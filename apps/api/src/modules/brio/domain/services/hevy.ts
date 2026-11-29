@@ -185,6 +185,22 @@ const ALIASES: Record<string, string> = {
   'incline chest fly|dumbbell': 'dumbbell_incline_fly',
   'chest supported incline row|dumbbell': 'chest_supported_dumbbell_row',
   'rope straight arm pulldown': 'straight_arm_lat_pulldown',
+  // Segunda ampliación: variantes que ya estaban con otro código.
+  'low cable fly crossovers': 'low_cable_fly',
+  'high cable fly crossovers': 'high_cable_fly',
+  'knee push up': 'kneeling_push_up',
+  'bench press close grip|barbell': 'close_grip_bench_press',
+  'bench press close grip': 'close_grip_bench_press',
+  'lat pulldown underhand|cable': 'reverse_grip_lat_pulldown',
+  'incline curl|dumbbell': 'incline_dumbbell_curl',
+  hyperextension: 'back_extension',
+  'stair machine': 'floors_stair_machine',
+  'donkey kicks': 'donkey_kick',
+  'standing calf raise|smith machine': 'smith_standing_calf_raise',
+  'wood chop|cable': 'cable_woodchop',
+  'medicine ball slam': 'ball_slams',
+  'sled drag': 'sled_pull',
+  'meadows row|barbell': 'barbell_meadows_rows',
 };
 
 /**
