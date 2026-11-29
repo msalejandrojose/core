@@ -2815,6 +2815,21 @@ export const HEVY_EXERCISES: readonly SeedExercise[] = [
       'Baja el peso con control al acabar.',
     ],
   },
+  {
+    code: 'isometric_bench_press',
+    measure: 'TIME',
+    name: 'Press banca isométrico',
+    compound: true,
+    p: ['CHEST'],
+    s: ['TRICEPS', 'FRONT_DELT'],
+    description:
+      'Press de banca en el que aguantas la barra parada a mitad de recorrido, o empujas contra los topes del rack, sin mover el peso: fuerza máxima en un punto concreto y mucha tensión en el pecho.',
+    steps: [
+      'Túmbate en el banco con la barra a la altura de los topes del rack, a mitad de recorrido.',
+      'Empuja con fuerza contra la barra, o aguántala quieta si la tienes en las manos, sin que se mueva.',
+      'Mantén la tensión el tiempo marcado y suelta despacio.',
+    ],
+  },
 ];
 
 /** Nombres de Hevy que tiene que reconocer el catálogo (para las pruebas). */
