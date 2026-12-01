@@ -310,6 +310,29 @@ export function dayLoad(sessions: { load: PlanLoad }[]): PlanLoad {
   );
 }
 
+/**
+ * Carga que supone lo que de verdad se ha entrenado ese día, por los minutos
+ * totales: así un día con un entreno que no estaba en el plan (o más largo de
+ * lo previsto) también pide más comida. Menos de 20 min no cuenta.
+ */
+export function workoutsLoad(workouts: { durationSec: number }[]): PlanLoad {
+  const minutes = workouts.reduce((s, w) => s + w.durationSec, 0) / 60;
+  if (minutes < 20) return 'REST';
+  if (minutes < 40) return 'LOW';
+  if (minutes < 75) return 'MEDIUM';
+  return 'HIGH';
+}
+
+/** Carga de un día para la dieta: la mayor entre lo planificado (sin las saltadas) y lo entrenado. */
+export function dietDayLoad(day: {
+  sessions: { load: PlanLoad; status: DayStatus }[];
+  workouts: { durationSec: number }[];
+}): PlanLoad {
+  const planned = dayLoad(day.sessions.filter((s) => s.status !== 'SKIPPED'));
+  const done = workoutsLoad(day.workouts);
+  return LOAD_EXTRA_KCAL[done] > LOAD_EXTRA_KCAL[planned] ? done : planned;
+}
+
 const PENDING: DayStatus[] = ['TODAY', 'PLANNED', 'MISSED'];
 
 export function buildWeek(
@@ -403,6 +426,11 @@ export interface DayDiet {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /**
+   * kcal de entreno que cuentan ese día (las ya hechas, con el porcentaje que
+   * la persona haya elegido contar). Suman al objetivo igual que en Hoy.
+   */
+  exerciseKcal: number;
 }
 
 /**
@@ -420,6 +448,7 @@ export function weekDiet(
   days: { day: string; load: PlanLoad }[],
   baseKcal: number,
   proteinG: number,
+  exerciseKcal: Record<string, number> = {},
 ): DayDiet[] {
   const meanExtra =
     days.reduce((s, d) => s + LOAD_EXTRA_KCAL[d.load], 0) / (days.length || 1);
@@ -437,6 +466,7 @@ export function weekDiet(
       proteinG: Math.round(proteinG),
       carbsG,
       fatG,
+      exerciseKcal: exerciseKcal[day] ?? 0,
     };
   });
 }

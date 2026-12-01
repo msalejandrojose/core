@@ -2,6 +2,8 @@ import type { ActualSession, PlannedSession } from '../entities/plan.entity';
 import {
   buildWeek,
   dayLoad,
+  dietDayLoad,
+  workoutsLoad,
   isoWeek,
   mondayOf,
   templateByCode,
@@ -283,5 +285,45 @@ describe('varias sesiones el mismo día', () => {
       dayLoad([{ load: 'LOW' }, { load: 'HIGH' }, { load: 'MEDIUM' }]),
     ).toBe('HIGH');
     expect(dayLoad([])).toBe('REST');
+  });
+
+  it('un entreno hecho sube la carga del día aunque no estuviera planificado', () => {
+    expect(workoutsLoad([{ durationSec: 10 * 60 }])).toBe('REST');
+    expect(workoutsLoad([{ durationSec: 30 * 60 }])).toBe('LOW');
+    expect(workoutsLoad([{ durationSec: 60 * 60 }])).toBe('MEDIUM');
+    expect(
+      workoutsLoad([{ durationSec: 50 * 60 }, { durationSec: 40 * 60 }]),
+    ).toBe('HIGH');
+    expect(
+      dietDayLoad({ sessions: [], workouts: [{ durationSec: 60 * 60 }] }),
+    ).toBe('MEDIUM');
+  });
+
+  it('manda la mayor carga entre lo planificado y lo entrenado; lo saltado no cuenta', () => {
+    expect(
+      dietDayLoad({
+        sessions: [{ load: 'HIGH', status: 'DONE' }],
+        workouts: [{ durationSec: 30 * 60 }],
+      }),
+    ).toBe('HIGH');
+    expect(
+      dietDayLoad({
+        sessions: [{ load: 'HIGH', status: 'SKIPPED' }],
+        workouts: [],
+      }),
+    ).toBe('REST');
+  });
+
+  it('la dieta lleva las kcal de entreno ya hechas de cada día', () => {
+    const diet = weekDiet(
+      [
+        { day: '2026-11-09', load: 'MEDIUM' },
+        { day: '2026-11-10', load: 'REST' },
+      ],
+      2200,
+      160,
+      { '2026-11-09': 420 },
+    );
+    expect(diet.map((d) => d.exerciseKcal)).toEqual([420, 0]);
   });
 });

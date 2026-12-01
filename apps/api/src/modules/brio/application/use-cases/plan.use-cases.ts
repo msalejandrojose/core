@@ -15,7 +15,7 @@ import {
 import {
   DEFAULT_WEEK,
   buildWeek,
-  dayLoad,
+  dietDayLoad,
   templateByCode,
   weekDays,
   weekDiet,
@@ -36,6 +36,15 @@ import {
   BRIO_PROFILE_REPOSITORY,
   type BrioProfileRepositoryPort,
 } from '../ports/brio-profile-repository.port';
+import {
+  BRIO_DIARY_REPOSITORY,
+  type BrioDiaryRepositoryPort,
+} from '../ports/brio-diary-repository.port';
+import {
+  BRIO_CONNECTION_PREFS,
+  countedExerciseKcal,
+  type ConnectionPrefsPort,
+} from '../ports/connection-prefs.port';
 
 // Casos de uso del plan de entrenamiento. Van juntos en un archivo porque son
 // cortos y comparten el mismo repositorio; cada clase sigue siendo un caso de uso.
@@ -67,6 +76,10 @@ export class GetPlanWeekUseCase {
     private readonly plans: BrioPlanRepositoryPort,
     @Inject(BRIO_PROFILE_REPOSITORY)
     private readonly profiles: BrioProfileRepositoryPort,
+    @Inject(BRIO_DIARY_REPOSITORY)
+    private readonly diary: BrioDiaryRepositoryPort,
+    @Inject(BRIO_CONNECTION_PREFS)
+    private readonly prefs: ConnectionPrefsPort,
   ) {}
 
   async execute(userId: string, day: string | null): Promise<PlanWeek> {
@@ -76,11 +89,20 @@ export class GetPlanWeekUseCase {
       profile?.timezone ?? 'Europe/Madrid',
     );
     const dates = weekDays(day ?? today);
-    const [planned, actuals, plan] = await Promise.all([
+    const [planned, actuals, plan, logs, prefs] = await Promise.all([
       this.plans.plannedBetween(userId, dates[0], dates[6]),
       this.plans.actualsBetween(userId, dates[0], dates[6]),
       this.plans.findActivePlan(userId),
+      this.diary.listDailyLogsBetween(userId, dates[0], dates[6]),
+      this.prefs.get(userId),
     ]);
+    // Lo mismo que cuenta Hoy: las kcal quemadas por el porcentaje elegido.
+    const exerciseKcal = Object.fromEntries(
+      logs.map((l) => [
+        l.logDate,
+        countedExerciseKcal(l.kcalBurned, prefs.exerciseKcalSharePct),
+      ]),
+    );
     const week = buildWeek(day ?? today, today, planned, actuals);
     const baseKcal = profile?.dailyKcalTarget ?? null;
     const toRace = daysTo(plan?.raceDate ?? null, today);
@@ -99,13 +121,14 @@ export class GetPlanWeekUseCase {
         baseKcal === null
           ? null
           : weekDiet(
-              // Un día sin nada planificado cuenta como descanso para la dieta.
+              // Un día sin nada planificado ni entrenado cuenta como descanso.
               week.days.map((d) => ({
                 day: d.day,
-                load: dayLoad(d.sessions),
+                load: dietDayLoad(d),
               })),
               baseKcal,
               profile?.proteinTargetG ?? 0,
+              exerciseKcal,
             ),
     };
   }
