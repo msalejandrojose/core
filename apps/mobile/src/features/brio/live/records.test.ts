@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkout, addExercise, toggleSet, editSet } from './live-workout';
-import { detectRecords, muscleLoad, epley, type ExerciseBest } from './records';
+import { detectRecords, muscleLoad, epley, recordForSet, type ExerciseBest } from './records';
 
 const bench = {
   exerciseId: 'b',
@@ -112,5 +112,35 @@ describe('músculos del entreno', () => {
   it('sin series hechas no hay carga', () => {
     const w = addExercise(emptyWorkout('t', 0), bench, null);
     expect(muscleLoad(w, new Map([['b', [{ muscle: 'CHEST', weight: 1 }]]])).values).toEqual({});
+  });
+});
+
+describe('medalla en directo', () => {
+  const best: ExerciseBest = { heaviestKg: 80, bestSet: { weightKg: 80, reps: 5 }, maxReps: null };
+  const withSets = (sets: { weight: string; reps: string; done?: boolean; warmup?: boolean }[]) => {
+    let w = addExercise(emptyWorkout('t', 0), bench, null);
+    w = { ...w, exercises: [{ ...w.exercises[0], sets: sets.map((s) => ({ weight: s.weight, reps: s.reps, distance: '', time: '', cal: '', done: !!s.done, warmup: s.warmup })) }] };
+    return w.exercises[0];
+  };
+
+  it('la primera serie que supera el máximo se lleva la medalla; las siguientes iguales no', () => {
+    const e = withSets([{ weight: '82,5', reps: '5', done: true }, { weight: '82,5', reps: '5' }]);
+    expect(recordForSet(e, 0, best)).toBe('weight');
+    // La segunda ya no supera lo que acabas de hacer.
+    expect(recordForSet(e, 1, best)).toBeNull();
+    // Subir más sí vuelve a darla.
+    const more = withSets([{ weight: '82,5', reps: '5', done: true }, { weight: '85', reps: '5' }]);
+    expect(recordForSet(more, 1, best)).toBe('weight');
+  });
+
+  it('mismo peso con más repeticiones: mejor 1RM estimado', () => {
+    expect(recordForSet(withSets([{ weight: '80', reps: '8' }]), 0, best)).toBe('e1rm');
+  });
+
+  it('el calentamiento, lo que no supera y sin histórico no dan medalla', () => {
+    expect(recordForSet(withSets([{ weight: '100', reps: '5', warmup: true }]), 0, best)).toBeNull();
+    expect(recordForSet(withSets([{ weight: '70', reps: '5' }]), 0, best)).toBeNull();
+    expect(recordForSet(withSets([{ weight: '100', reps: '5' }]), 0, null)).toBeNull();
+    expect(recordForSet(withSets([{ weight: '100', reps: '5' }]), 0, undefined)).toBeNull();
   });
 });
