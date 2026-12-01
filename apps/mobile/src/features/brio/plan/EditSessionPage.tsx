@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useHistory, useParams } from 'react-router-dom';
+import { Link, useHistory, useLocation, useParams } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { isApiError } from '../api';
@@ -10,7 +10,7 @@ import { hevyApi, hevyErrorText, useHevyStatus } from '../profile/hevy.api';
 import { routineSummary } from '../routines/routine-draft';
 import { newRoutineForDayPath, routinesForKind, sessionFromRoutine, useRoutinePick } from '../routines/routine-pick';
 import { useRoutines, type Routine } from '../routines/routines.api';
-import { planApi, usePlanWeekData, type PlanFavorite, type PlanLoad } from './plan.api';
+import { planApi, usePlanWeekData, type PlanFavorite, type PlanLoad, type PlanSession } from './plan.api';
 import { favoriteForm, favoriteMeta, hasDistance, isFavoriteSelected, selectionKey } from './session-pick';
 import { LOAD_CLASS, LOAD_LABEL, STATUS_TEXT, dayFull, dayNumber, fmtMinutes } from './plan-labels';
 import { usePlanTemplates } from './usePlanTemplates';
@@ -45,7 +45,13 @@ export default function EditSessionPage() {
   const templates = usePlanTemplates();
   const { status: hevy } = useHevyStatus();
   const entry = data?.days.find((d) => d.day === (day ?? data.today));
-  const planned = entry?.planned ?? null;
+  // Un día puede tener varias sesiones: `?s=<id>` elige una y `?s=new` prepara otra nueva.
+  const wanted = new URLSearchParams(useLocation().search).get('s');
+  const sessions: PlanSession[] = entry?.sessions ?? (entry?.planned ? [{ ...entry.planned, status: entry.status, actual: entry.actual, autoCompleted: entry.autoCompleted }] : []);
+  const current = wanted === 'new' ? null : (sessions.find((x) => x.id === wanted) ?? sessions.find((x) => x.id === entry?.planned?.id) ?? sessions[0] ?? null);
+  const planned = current;
+  /** Qué se está editando: cambia al cambiar de día o de sesión y vuelve a rellenar el formulario. */
+  const formKey = entry ? `${entry.day}:${current?.id ?? 'new'}` : null;
 
   const [kind, setKind] = useState<string>('OTHER');
   const [favorites, setFavorites] = useState<PlanFavorite[]>([]);
@@ -79,9 +85,9 @@ export default function EditSessionPage() {
 
   // El formulario se rellena una vez por día cargado; después manda lo que escribes.
   useEffect(() => {
-    if (!entry || loadedFor === entry.day) return;
-    setLoadedFor(entry.day);
-    const p = entry.planned;
+    if (!entry || !formKey || loadedFor === formKey) return;
+    setLoadedFor(formKey);
+    const p = current;
     setKind(p?.kind ?? 'OTHER');
     setTitle(p?.title ?? '');
     setLoad(p?.load ?? 'MEDIUM');
@@ -93,7 +99,7 @@ export default function EditSessionPage() {
     setActualNotes(p?.actualNotes ?? '');
     setTemplateCode(p?.templateCode ?? null);
     setRoutineId(typeof p?.structure?.routineId === 'string' ? p.structure.routineId : null);
-  }, [entry, loadedFor]);
+  }, [entry, formKey, loadedFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true;
@@ -112,12 +118,12 @@ export default function EditSessionPage() {
     if (pickedId) reloadRoutines();
   }, [pickedId, reloadRoutines]);
   useEffect(() => {
-    if (!pickedId || !entry || loadedFor !== entry.day) return;
+    if (!pickedId || !entry || loadedFor !== formKey) return;
     const r = routines?.find((x) => x.id === pickedId);
     if (!r) return;
     clearPick();
     chooseRoutine(r);
-  }, [pickedId, routines, entry, loadedFor, clearPick]);
+  }, [pickedId, routines, entry, loadedFor, formKey, clearPick]);
 
   const back = () => (history.length > 1 ? history.goBack() : history.replace('/tabs/entrenos/plan'));
 
@@ -222,7 +228,14 @@ export default function EditSessionPage() {
   const isCardio = hasDistance(kind);
   const diet = data?.diet?.find((d) => d.day === entry.day) ?? null;
   const canCheck = !!planned && planned.load !== 'REST' && entry.day <= (data?.today ?? '');
-  const done = entry.status === 'DONE';
+  const status = current?.status ?? (sessions.length ? 'FREE' : entry.status);
+  const actual = current ? current.actual : sessions.length ? null : entry.actual;
+  const autoCompleted = current?.autoCompleted ?? false;
+  const done = status === 'DONE';
+  const sessionPath = `/tabs/entrenos/plan/sesion/${entry.day}`;
+  /** El check de la sesión que se está editando (o del día, con una API antigua). */
+  const check = (body: { done: boolean; skipped?: boolean; sessionId?: string | null; actualNotes?: string | null }) =>
+    current ? planApi.completeSession(current.id, body) : planApi.complete(entry.day, body);
   const withReps = reps != null ? { ...(planned?.structure ?? templates.find((t) => t.code === templateCode)?.structure ?? {}), reps } : null;
   const structure = routineId ? { ...(withReps ?? planned?.structure ?? {}), routineId } : withoutRoutine(withReps);
   const routine = routines?.find((r) => r.id === routineId) ?? null;
@@ -232,23 +245,22 @@ export default function EditSessionPage() {
   const inFavorites = favorites.some((f) => isFavoriteSelected(f, { routineId, templateCode, title }));
   const showMore = showAll || !favorites.length || (load !== 'REST' && !!chosen && !inFavorites);
 
-  const save = () =>
-    run(
-      () =>
-        planApi.setDay(entry.day, {
-          ...(templateCode ? { templateCode } : {}),
-          kind,
-          title: title.trim(),
-          load,
-          startTime: time || null,
-          plannedDurationMin: numOrNull(minutes) ? Math.round(numOrNull(minutes)!) : null,
-          plannedDistanceM: isCardio && numOrNull(km) ? Math.round(numOrNull(km)! * 1000) : null,
-          structure,
-          notes: notes.trim() || null,
-        }),
-      'Sesión guardada',
-      true,
-    );
+  const save = () => {
+    const body = {
+      ...(templateCode ? { templateCode } : {}),
+      kind,
+      title: title.trim(),
+      load,
+      startTime: time || null,
+      plannedDurationMin: numOrNull(minutes) ? Math.round(numOrNull(minutes)!) : null,
+      plannedDistanceM: isCardio && numOrNull(km) ? Math.round(numOrNull(km)! * 1000) : null,
+      structure,
+      notes: notes.trim() || null,
+    };
+    // Sesión que ya existe: se cambia. Otra nueva en un día con sesiones: se añade. Día vacío: se pone.
+    const action = current ? () => planApi.updateSession(current.id, body) : sessions.length ? () => planApi.addSession(entry.day, body) : () => planApi.setDay(entry.day, body);
+    return run(action, 'Sesión guardada', true);
+  };
 
   return (
     <IonPage>
@@ -265,14 +277,35 @@ export default function EditSessionPage() {
             </button>
           </div>
 
-          {entry.actual ? (
+          {sessions.length > 0 ? (
+            <div className="plan__chips plan__sessions" role="group" aria-label="Entrenos de este día">
+              {sessions.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={current?.id === x.id}
+                  className={`plan__chip${current?.id === x.id ? ' is-on' : ''}`}
+                  onClick={() => history.replace(`${sessionPath}?s=${x.id}`)}
+                >
+                  {x.startTime ? `${x.startTime} · ` : ''}
+                  {x.title}
+                  {x.status === 'DONE' ? ' ✓' : ''}
+                </button>
+              ))}
+              <button type="button" aria-pressed={!current} className={`plan__chip plan__chip--new${!current ? ' is-on' : ''}`} onClick={() => history.replace(`${sessionPath}?s=new`)}>
+                + Otro entreno
+              </button>
+            </div>
+          ) : null}
+
+          {actual ? (
             <div className="rk-list">
-              <Link to={`/tabs/entrenos/rendimiento/entrenos/${entry.actual.id}`} className="rk-row">
+              <Link to={`/tabs/entrenos/rendimiento/entrenos/${actual.id}`} className="rk-row">
                 <span className="rk-row__main">
-                  <span className="rk-row__title">{entry.actual.title}</span>
+                  <span className="rk-row__title">{actual.title}</span>
                   <span className="rk-row__sub">
-                    Entreno registrado · {fmtMinutes(Math.round(entry.actual.durationSec / 60))}
-                    {entry.actual.distanceM ? ` · ${formatNumber(entry.actual.distanceM / 1000, 1)} km` : ''}
+                    Entreno registrado · {fmtMinutes(Math.round(actual.durationSec / 60))}
+                    {actual.distanceM ? ` · ${formatNumber(actual.distanceM / 1000, 1)} km` : ''}
                   </span>
                 </span>
                 <Chevron />
@@ -283,7 +316,7 @@ export default function EditSessionPage() {
           {canCheck ? (
             <section className="rk-section" aria-labelledby="chk">
               <div className="rk-sechead">
-                <h2 id="chk">Cómo fue · {STATUS_TEXT[entry.status].toLowerCase()}</h2>
+                <h2 id="chk">Cómo fue · {STATUS_TEXT[status].toLowerCase()}</h2>
               </div>
               <textarea
                 className="perf__notes"
@@ -295,8 +328,8 @@ export default function EditSessionPage() {
                 onChange={(e) => setActualNotes(e.target.value)}
               />
               <div className="plan__check">
-                {done && !entry.autoCompleted ? (
-                  <button type="button" className="plan__btn" disabled={saving} onClick={() => void run(() => planApi.complete(entry.day, { done: false, actualNotes }), 'Sesión desmarcada')}>
+                {done && !autoCompleted ? (
+                  <button type="button" className="plan__btn" disabled={saving} onClick={() => void run(() => check({ done: false, actualNotes }), 'Sesión desmarcada')}>
                     Desmarcar
                   </button>
                 ) : null}
@@ -305,21 +338,21 @@ export default function EditSessionPage() {
                     type="button"
                     className="plan__btn"
                     disabled={saving}
-                    onClick={() => void run(() => planApi.complete(entry.day, { done: false, skipped: entry.status !== 'SKIPPED', actualNotes }), entry.status === 'SKIPPED' ? 'Sesión recuperada' : 'Sesión saltada')}
+                    onClick={() => void run(() => check({ done: false, skipped: status !== 'SKIPPED', actualNotes }), status === 'SKIPPED' ? 'Sesión recuperada' : 'Sesión saltada')}
                   >
-                    {entry.status === 'SKIPPED' ? 'No saltar' : 'Saltar'}
+                    {status === 'SKIPPED' ? 'No saltar' : 'Saltar'}
                   </button>
                 ) : null}
                 <button
                   type="button"
                   className="plan__btn plan__btn--primary"
                   disabled={saving}
-                  onClick={() => void run(() => planApi.complete(entry.day, { done: true, sessionId: entry.actual?.id ?? null, actualNotes }), done ? 'Notas guardadas' : 'Sesión hecha')}
+                  onClick={() => void run(() => check({ done: true, sessionId: actual?.id ?? null, actualNotes }), done ? 'Notas guardadas' : 'Sesión hecha')}
                 >
                   {done ? 'Guardar notas' : 'Marcar como hecha'}
                 </button>
               </div>
-              {entry.autoCompleted ? <p className="rk-note">Se ha marcado sola porque registraste un entreno de este tipo ese día.</p> : null}
+              {autoCompleted ? <p className="rk-note">Se ha marcado sola porque registraste un entreno de este tipo ese día.</p> : null}
             </section>
           ) : null}
 
@@ -480,8 +513,19 @@ export default function EditSessionPage() {
           ) : null}
 
           {planned ? (
-            <button type="button" className="perf__delete" disabled={saving} onClick={() => void run(() => planApi.clearDay(entry.day), 'Día quitado del plan', true)}>
-              Quitar del plan
+            <button
+              type="button"
+              className="perf__delete"
+              disabled={saving}
+              onClick={() =>
+                void run(
+                  () => (current ? planApi.removeSession(current.id) : planApi.clearDay(entry.day)),
+                  sessions.length > 1 ? 'Entreno quitado del plan' : 'Día quitado del plan',
+                  true,
+                )
+              }
+            >
+              {sessions.length > 1 ? 'Quitar este entreno del plan' : 'Quitar del plan'}
             </button>
           ) : null}
         </div>

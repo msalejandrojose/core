@@ -42,7 +42,8 @@ import { RecoveryRow } from './pages/RecoveryRow';
 import { TomorrowRow } from './plan/TomorrowRow';
 import { WeekPlanCard } from './plan/WeekPlanCard';
 import './plan/plan.css';
-import { usePlanWeekData } from './plan/plan.api';
+import { usePlanWeekData, type PlannedSession } from './plan/plan.api';
+import { PlannedWorkoutDialog } from './today/PlannedWorkoutDialog';
 import { useRecentHealth } from './profile/garmin.api';
 import { DayRingsCard, TodayWorkoutCard, WeekStrip, type DoneWorkout } from './today/TodayVisuals';
 import { dayRings, greeting } from './today/today-visuals';
@@ -118,6 +119,8 @@ export default function TodayPage() {
   const goToToday = useBrioStore((s) => s.goToToday);
   const stepDay = useBrioStore((s) => s.stepDay);
   const openRegister = useRegisterStore((s) => s.open);
+  /** Sesión planificada abierta («qué toca» con Empezar o Cancelar). */
+  const [plannedOpen, setPlannedOpen] = useState<PlannedSession | null>(null);
   const habitsByMeal = useHabitsStore((s) => s.byMeal);
   const loadHabits = useHabitsStore((s) => s.load);
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
@@ -434,10 +437,8 @@ export default function TodayPage() {
                 }))}
                 isToday={isToday}
                 onDelete={deleteWorkout}
-                onStart={() => {
-                  const routineId = todayPlan?.planned?.structure?.routineId;
-                  openRegister('activity', undefined, { routineId: typeof routineId === 'string' ? routineId : null });
-                }}
+                onStart={() => openRegister('activity')}
+                onPlanned={setPlannedOpen}
               />
 
               {isToday ? (
@@ -549,6 +550,7 @@ export default function TodayPage() {
             </>
           )}
         </div>
+        {plannedOpen ? <PlannedWorkoutDialog session={plannedOpen} isToday={isToday} onClose={() => setPlannedOpen(null)} /> : null}
       </IonContent>
     </IonPage>
   );
