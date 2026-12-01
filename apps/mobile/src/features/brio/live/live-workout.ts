@@ -64,7 +64,8 @@ export interface LiveWorkout {
   focus?: number;
 }
 
-const fmt = (n: number) => String(n).replace('.', ',');
+/** Un número como en la app: coma decimal y como mucho dos decimales (15,909090 → 15,91). */
+const fmt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 const num = (v: string) => {
   const n = Number(v.replace(',', '.'));
   return v.trim() !== '' && Number.isFinite(n) ? n : null;
@@ -560,4 +561,22 @@ export function moveExercise(w: LiveWorkout, from: number, to: number): LiveWork
     exercises: regroup(exs, normalizeGroups(exs.map((e) => e.group))),
     ...(focus !== undefined ? { focus } : {}),
   };
+}
+
+/**
+ * Pesos con demasiados decimales (15,909090…, de conversiones de unidades) a
+ * dos como mucho. Idempotente: si ya está bien, devuelve el mismo entreno.
+ */
+export function tidyWeights(w: LiveWorkout): LiveWorkout {
+  let changed = false;
+  const exercises = w.exercises.map((e) => ({
+    ...e,
+    sets: e.sets.map((s) => {
+      const n = num(s.weight);
+      if (n === null || /^\d+(,\d{1,2})?$/.test(s.weight.trim().replace('.', ','))) return s;
+      changed = true;
+      return { ...s, weight: fmt(n) };
+    }),
+  }));
+  return changed ? { ...w, exercises } : w;
 }

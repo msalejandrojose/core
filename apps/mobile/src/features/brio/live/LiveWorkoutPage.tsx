@@ -38,6 +38,7 @@ import {
   skipRest,
   toLogBody,
   toggleSet,
+  tidyWeights,
   toggleWarmup,
   workNumber,
 } from './live-workout';
@@ -168,6 +169,10 @@ export default function LiveWorkoutPage() {
   const cards = useRef(new Map<number, HTMLElement>());
 
   // Notificación al acabar el descanso, para cuando la app esté en segundo plano.
+  // Pesos con muchos decimales (de una conversión de unidades): se ordenan al abrir el entreno.
+  useEffect(() => {
+    if (workout && tidyWeights(workout) !== workout) update(tidyWeights);
+  }, [workout, update]);
   const restUntil = workout?.restUntil ?? null;
   const nextName = workout ? nextExerciseName(workout) : null;
   useEffect(() => {
@@ -351,7 +356,8 @@ export default function LiveWorkoutPage() {
     const cols = columnsFor(e.measure, e.bodyweight);
     const withRir = e.measure === 'REPS';
     const grid = {
-      gridTemplateColumns: `32px ${hasPrev ? '58px ' : ''}repeat(${cols.length}, minmax(0, 1fr)) ${withRir ? '42px ' : ''}44px`,
+      // El peso lleva más sitio que lo demás: «102,5» tiene que verse entero.
+      gridTemplateColumns: `32px ${hasPrev ? '62px ' : ''}${cols.map((c) => (c === 'weight' ? 'minmax(0, 1.35fr)' : 'minmax(0, 1fr)')).join(' ')} ${withRir ? '38px ' : ''}42px`,
     };
     return { e, hasPrev, cols, withRir, grid };
   };

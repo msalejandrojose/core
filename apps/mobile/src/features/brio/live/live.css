@@ -540,3 +540,59 @@
   overflow: hidden;
   border-radius: var(--brio-radius-xl);
 }
+
+/* Pulido de las series: el peso se ve entero, cabecera de ejercicio más compacta. */
+.live__set {
+  column-gap: 6px;
+  min-height: 48px;
+}
+.live__num input {
+  height: 38px;
+  padding: 0 2px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  text-overflow: clip;
+}
+.live__check {
+  width: 42px;
+  height: 38px;
+}
+.live__set-n {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+.live__sets-head {
+  column-gap: 6px;
+  padding-bottom: 2px;
+}
+.live__ex-head {
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 12px;
+}
+.live__ex-head .rk-row__title {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.live__ex-head .rk-row__sub {
+  margin-top: 2px;
+  font-size: 13px;
+}
+.live__ex-head .rk-textbtn {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 15px;
+}
+.live__folded {
+  min-height: 52px;
+  padding: 8px 14px;
+}
+.live__folded-name {
+  font-size: 15px;
+}
+.live__prev {
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
