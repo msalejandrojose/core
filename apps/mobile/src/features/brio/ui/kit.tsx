@@ -14,7 +14,19 @@ import './kit.css';
 /* ------------------------------- Iconos ---------------------------------- */
 
 /** Icono de trazo del diseño: 24×24, extremos redondeados, `currentColor`. */
-export function Icon({ d, size = 22, stroke = 2, fill = 'none', className }: { d: string; size?: number; stroke?: number; fill?: string; className?: string }) {
+export function Icon({
+  d,
+  size = 22,
+  stroke = 2,
+  fill = 'none',
+  className,
+}: {
+  d: string;
+  size?: number;
+  stroke?: number;
+  fill?: string;
+  className?: string;
+}) {
   return (
     <svg
       aria-hidden="true"
@@ -33,6 +45,7 @@ export function Icon({ d, size = 22, stroke = 2, fill = 'none', className }: { d
   );
 }
 
+
 export function Chevron() {
   return <Icon d={PATHS.forward} size={13} stroke={3} className="rk-chevron" />;
 }
@@ -43,7 +56,11 @@ export function Chevron() {
 export function BackLink({ label, fallback }: { label: string; fallback: string }) {
   const history = useHistory();
   return (
-    <button type="button" className="rk-back" onClick={() => (history.length > 1 ? history.goBack() : history.replace(fallback))}>
+    <button
+      type="button"
+      className="rk-back"
+      onClick={() => (history.length > 1 ? history.goBack() : history.replace(fallback))}
+    >
       <Icon d={PATHS.back} size={20} stroke={2.4} />
       {label}
     </button>
@@ -116,7 +133,12 @@ export function SheetBar({
       </button>
       <span className="rk-sheetbar__title">{title}</span>
       {action ? (
-        <button type="button" className="rk-textbtn rk-textbtn--strong rk-sheetbar__end" onClick={action.onClick} disabled={action.disabled}>
+        <button
+          type="button"
+          className="rk-textbtn rk-textbtn--strong rk-sheetbar__end"
+          onClick={action.onClick}
+          disabled={action.disabled}
+        >
           {action.label}
         </button>
       ) : (
@@ -184,7 +206,12 @@ export function Segmented<T extends string>({
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
           {o.label}
         </button>
       ))}
@@ -211,7 +238,14 @@ export function SearchField({
     <label className="rk-search">
       <Icon d={PATHS.search} size={17} stroke={2.4} />
       <span className="rk-visually-hidden">{label}</span>
-      <input type="search" placeholder={placeholder} value={value} autoFocus={autoFocus} onFocus={onFocus} onChange={(e) => onChange?.(e.target.value)} />
+      <input
+        type="search"
+        placeholder={placeholder}
+        value={value}
+        autoFocus={autoFocus}
+        onFocus={onFocus}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
     </label>
   );
 }
