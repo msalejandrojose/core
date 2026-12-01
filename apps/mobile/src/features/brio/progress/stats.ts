@@ -84,6 +84,12 @@ export function avgOf(days: ProgressDay[], b: Bucket, pick: (d: ProgressDay) => 
   return own.reduce((s, d) => s + pick(d), 0) / own.length;
 }
 
+/** Último % de grasa apuntado dentro de un tramo (o null si no se apuntó ninguno). */
+export function lastBodyFatIn(weights: Progress['weights'], b: Bucket): number | null {
+  const own = weights.filter((w) => inBucket(w.day, b) && w.bodyFatPct !== null && w.bodyFatPct !== undefined);
+  return own.length ? (own[own.length - 1].bodyFatPct as number) : null;
+}
+
 /** Último peso conocido dentro de un tramo (o null si no hubo pesadas). */
 export function lastWeightIn(weights: Progress['weights'], b: Bucket): number | null {
   const own = weights.filter((w) => inBucket(w.day, b));
