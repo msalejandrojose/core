@@ -1,10 +1,41 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExerciseFigure } from './ExerciseFigure';
 import { partsFor } from './parts';
-import { poseAt, solvePose } from './motion';
-import { useLoop, usePrefersReducedMotion } from './use-loop';
+import { phase, poseAt, solvePose, type Motion } from './motion';
 import { motionFor } from './motions';
 import './exercise-guide.css';
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!mq) return;
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return reduced;
+}
+
+/** Avance del movimiento (0 a 1) en bucle mientras está montado y en marcha. */
+function useLoop(motion: Motion | null, running: boolean): number {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (!motion || !running) return;
+    const ms = motion.ms ?? 3000;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      setT(phase((now - start) / ms));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [motion, running]);
+  return t;
+}
 
 interface Props {
   code: string | null;

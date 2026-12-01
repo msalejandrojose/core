@@ -5,8 +5,6 @@ import { MUSCLE_NAME } from '../performance/labels';
 import type { Exercise } from '../performance/perf.api';
 import { ExerciseAnimation } from './ExerciseAnimation';
 import { ExerciseMuscles } from './ExerciseMuscles';
-import { rigSuitable } from './atlas-rig';
-import { ExerciseRig } from './ExerciseRig';
 import { ExerciseProgress } from './ExerciseProgress';
 import { motionFor } from './motions';
 import './exercise-guide.css';
@@ -44,13 +42,7 @@ export function ExerciseGuide({ exercise }: { exercise: Exercise }) {
         />
       ) : null}
       {hasMuscles && !showMotion ? <ExerciseMuscles code={exercise.code} muscles={exercise.muscles} name={exercise.name} /> : null}
-      {/* La figura realista si el movimiento se ve de frente; si no (tumbado, muy inclinado), el muñeco de perfil. */}
-      {showMotion && hasMuscles && rigSuitable(motionFor(exercise.code)) ? (
-        <ExerciseRig code={exercise.code} muscles={exercise.muscles} name={exercise.name} />
-      ) : null}
-      {showMotion && !(hasMuscles && rigSuitable(motionFor(exercise.code))) ? (
-        <ExerciseAnimation code={exercise.code} primary={primary} name={exercise.name} />
-      ) : null}
+      {showMotion ? <ExerciseAnimation code={exercise.code} primary={primary} name={exercise.name} /> : null}
       {showMotion && main ? <span className="exguide__legend">En verde, lo que más trabaja</span> : null}
 
       {exercise.description ? (
