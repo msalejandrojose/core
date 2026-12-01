@@ -61,6 +61,18 @@ public extension BrioWorkoutAttributes.ContentState {
         return ex.sets[setIndex]
     }
 
+    /// Los ejercicios que vienen después del actual (con series sin hacer), hasta tres.
+    var upcoming: [BrioLiveExercise] {
+        guard !exercises.isEmpty else { return [] }
+        let after = Array(exercises.indices.filter { $0 > focus })
+        let before = Array(exercises.indices.filter { $0 < focus })
+        let pending = (after + before).filter { exercises[$0].sets.contains { !$0.d } }
+        return pending.prefix(3).map { exercises[$0] }
+    }
+
+    /// Todas las series del entreno están hechas: toca finalizar.
+    var allDone: Bool { totalCount > 0 && doneCount == totalCount }
+
     var doneCount: Int { exercises.reduce(0) { $0 + $1.sets.filter(\.d).count } }
     var totalCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
     var exerciseDone: Bool { current.map { $0.sets.allSatisfy(\.d) } ?? true }

@@ -4,10 +4,12 @@ import type { ActivityState } from './live-activity';
 /** Plugin propio (native/ios/App/BrioLiveActivityPlugin.swift). Solo en iOS. */
 interface BrioLiveActivityPlugin {
   isAvailable(): Promise<{ available: boolean }>;
-  start(o: { state: ActivityState }): Promise<{ active: boolean }>;
-  update(o: { state: ActivityState }): Promise<{ active: boolean }>;
+  /** `skipped`: la Live Activity tenía cambios sin recoger y no se pisó; hay que traerlos y volver a mandar. */
+  start(o: { state: ActivityState }): Promise<{ active: boolean; skipped?: boolean }>;
+  update(o: { state: ActivityState }): Promise<{ active: boolean; skipped?: boolean }>;
   end(): Promise<void>;
-  takeChanges(): Promise<{ state: ActivityState | null }>;
+  /** `finish`: se tocó «Finalizar entreno» en la Live Activity. */
+  takeChanges(): Promise<{ state: ActivityState | null; finish?: boolean }>;
   addListener(event: 'change', cb: () => void): Promise<PluginListenerHandle>;
 }
 

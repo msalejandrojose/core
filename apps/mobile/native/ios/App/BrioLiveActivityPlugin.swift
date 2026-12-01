@@ -61,8 +61,12 @@ public class BrioLiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             let stale = Date().addingTimeInterval(60 * 60 * 4)
             if let activity = Activity<BrioWorkoutAttributes>.activities.first {
-                // Conserva el contador para que un cambio pendiente no se pise.
-                state.rev = max(state.rev, activity.content.state.rev)
+                // Si la Live Activity tiene toques que la web aún no ha recogido (su contador va
+                // por delante), no se pisa con un estado viejo: se avisa para que la web los traiga.
+                if activity.content.state.rev > state.rev {
+                    call.resolve(["active": true, "skipped": true])
+                    return
+                }
                 await activity.update(ActivityContent(state: state, staleDate: stale))
                 call.resolve(["active": true])
                 return
@@ -103,10 +107,14 @@ public class BrioLiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func takeChanges(_ call: CAPPluginCall) {
         let key = "brio.live.pending"
+        // «Finalizar entreno» tocado en la Live Activity (se recoge una sola vez).
+        let finishKey = "brio.live.finish"
+        let finish = UserDefaults.standard.bool(forKey: finishKey)
+        if finish { UserDefaults.standard.removeObject(forKey: finishKey) }
         guard let data = UserDefaults.standard.data(forKey: key),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else { return call.resolve(["state": NSNull()]) }
+        else { return call.resolve(["state": NSNull(), "finish": finish]) }
         UserDefaults.standard.removeObject(forKey: key)
-        call.resolve(["state": obj])
+        call.resolve(["state": obj, "finish": finish])
     }
 }
