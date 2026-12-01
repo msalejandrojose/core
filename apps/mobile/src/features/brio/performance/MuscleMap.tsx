@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useBrioStore } from '../brio.store';
-import type { AtlasPart, AtlasView, Figure, Side } from './body-atlas';
+import type { AtlasPart, AtlasView } from './body-atlas';
+import { useAtlas } from './use-atlas';
 import { MUSCLE_NAME } from './labels';
 
 /**
@@ -9,8 +8,6 @@ import { MUSCLE_NAME } from './labels';
  * entrenamiento relativa (0–1). Enseña DÓNDE has entrenado, no el estado del
  * músculo. El dibujo (body-atlas) pesa, así que se carga aparte.
  */
-
-type Atlas = Record<Figure, Record<Side, AtlasView>>;
 
 /** Del blanco (sin trabajo) al color de actividad (lo más trabajado). */
 function heat(v: number): string {
@@ -98,58 +95,12 @@ function Legend() {
   );
 }
 
-const FIGURE_KEY = 'brio.musclemap.figure';
-const FIGURE_LABEL: Record<Figure, string> = { male: 'Hombre', female: 'Mujer' };
-
-function savedFigure(): Figure | null {
-  try {
-    const v = localStorage.getItem(FIGURE_KEY);
-    return v === 'male' || v === 'female' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Mapa muscular de frente y de espalda. La figura sale de tu perfil y se puede cambiar. */
+/** Mapa muscular de frente y de espalda. La figura sale del sexo de tu perfil (Ajustes › Tus datos). */
 export function MuscleMap(props: MuscleMapProps) {
-  const profile = useBrioStore((s) => s.profile);
-  const profileStatus = useBrioStore((s) => s.profileStatus);
-  const loadProfile = useBrioStore((s) => s.loadProfile);
-  const [chosen, setChosen] = useState<Figure | null>(savedFigure);
-  const [atlas, setAtlas] = useState<Atlas | null>(null);
-
-  useEffect(() => {
-    if (profileStatus === 'idle') void loadProfile();
-  }, [profileStatus, loadProfile]);
-
-  useEffect(() => {
-    let alive = true;
-    void import('./body-atlas').then((m) => alive && setAtlas(m.ATLAS));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const figure: Figure = chosen ?? (profile?.sex === 'FEMALE' ? 'female' : 'male');
-
-  function choose(next: Figure) {
-    setChosen(next);
-    try {
-      localStorage.setItem(FIGURE_KEY, next);
-    } catch {
-      /* sin almacenamiento, la elección dura lo que la pantalla */
-    }
-  }
+  const { atlas, figure } = useAtlas();
 
   return (
     <div className="musclemap">
-      <div className="musclemap__modes" role="group" aria-label="Figura">
-        {(['male', 'female'] as const).map((f) => (
-          <button key={f} type="button" aria-pressed={figure === f} className={figure === f ? 'is-on' : ''} onClick={() => choose(f)}>
-            {FIGURE_LABEL[f]}
-          </button>
-        ))}
-      </div>
       <div className="musclemap__views">
         {atlas ? (
           <>
