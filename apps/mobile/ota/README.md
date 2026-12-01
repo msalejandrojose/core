@@ -109,3 +109,12 @@ código nativo, lo que toca es una versión de tienda, no una OTA.
 
 Al instalar una versión nueva de la tienda, la app usa la web que trae y olvida
 las bajadas anteriores (`resetWhenUpdate`).
+
+## Tras un build nativo nuevo
+
+Si el pipeline se saltó la publicación por «cambia algo nativo» y ya instalaste
+el build nativo que lo incluye (el run de *Mobile build* acaba en
+`App installed`), un commit con `[ota-native-ok]` en el mensaje desbloquea la
+siguiente OTA: publica todo lo web pendiente desde la última publicada. Solo
+vale si la web nueva ya funciona con ese build; los teléfonos con un build
+anterior no deberían recibirla (para eso está `minNativeVersion`).
