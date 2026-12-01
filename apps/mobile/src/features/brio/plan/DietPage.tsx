@@ -80,7 +80,7 @@ function GoalCard({ profile }: { profile: BrioProfile | null }) {
 
 /**
  * Comida (antes «Dieta y menú»). Arriba, la semana: las calorías de cada día
- * (salen de tu objetivo de peso y de la carga de tu plan) y, al tocar un día,
+ * (las de tu objetivo de peso, como en Hoy; la carga del plan da el color) y, al tocar un día,
  * lo que vas a comer en cada comida. Una comida sin elegir es un hueco con «+».
  * Debajo, los accesos (añadir comida, lo de hoy, recetas, compra) y tu objetivo.
  */
@@ -122,7 +122,9 @@ export default function DietPage() {
   const days = (data?.days ?? []).map((d, i) => {
     const diet = data?.diet?.[i];
     const load: PlanLoad = diet?.load ?? d.planned?.load ?? 'REST';
-    const k = diet?.kcalTarget ?? profile?.dailyKcalTarget ?? 2400;
+    // Las kcal del día son las de tu objetivo de peso, las mismas que en Hoy. La carga del
+    // plan solo colorea el día; ya no mueve la cifra.
+    const k = profile?.dailyKcalTarget ?? diet?.kcalTarget ?? 2400;
     return { date: d.day, n: dayNumber(d.day), letter: dayLetter(d.day), full: dayFull(d.day), load, k, planned: d.planned };
   });
   if (!days.length) {
@@ -364,7 +366,7 @@ export default function DietPage() {
           <FoodShortcuts shoppingPath={shoppingPath} />
 
           <GoalCard profile={profile} />
-          <p className="rk-note">Las calorías de cada día salen de tu objetivo de peso y de la carga de tu plan de entrenos. Los valores son aproximados.</p>
+          <p className="rk-note">Las calorías de cada día salen de tu objetivo de peso, las mismas que ves en Hoy. La carga de tu plan de entrenos solo da el color. Los valores son aproximados.</p>
         </div>
       </IonContent>
     </IonPage>
