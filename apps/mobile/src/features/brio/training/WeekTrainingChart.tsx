@@ -44,7 +44,12 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
                   {c.blocks.slice(0, MAX_BLOCKS).map((b, i) => {
                     const { path, color } = activityLook({ code: b.code, kind: b.kind, name: b.name });
                     return (
-                      <span key={i} className={`wchart__block wchart__block--${b.state}`} style={{ ['--brick' as string]: color }} title={b.name}>
+                      <span
+                        key={i}
+                        className={`wchart__block wchart__block--${b.state}${i === Math.min(total, MAX_BLOCKS) - 1 ? ' is-top' : ''}`}
+                        style={{ ['--brick' as string]: color }}
+                        title={b.name}
+                      >
                         <Icon d={path} size={16} stroke={2.3} />
                       </span>
                     );

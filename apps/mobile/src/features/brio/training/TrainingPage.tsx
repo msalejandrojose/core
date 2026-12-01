@@ -48,48 +48,44 @@ export default function TrainingPage() {
 
           {week ? <WeekTrainingChart week={week} onChange={setAnchor} /> : <SkeletonList rows={4} />}
 
-          <div className="rk-list food-hub">
-            <button type="button" className="rk-row" onClick={() => open('activity')}>
-              <span className="food-hub__icon is-tint" aria-hidden="true">
-                <Icon d={PATHS.plus} size={20} stroke={2.4} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Registrar entreno</span>
-                <span className="rk-row__sub">Fútbol, gimnasio, carrera… o empieza uno en directo</span>
-              </span>
-              <Chevron />
-            </button>
-            <Link to="/tabs/entrenos/plan" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d={PATHS.copy} size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Planificar la semana</span>
-                <span className="rk-row__sub">Añade sesiones, usa plantillas y fija un objetivo</span>
-              </span>
-              <Chevron />
-            </Link>
-            <Link to="/tabs/entrenos/rutinas" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d={PATHS.strength} size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Mis rutinas</span>
-                <span className="rk-row__sub">Créalas, edítalas y empieza una</span>
-              </span>
-              <Chevron />
-            </Link>
-            <Link to="/tabs/entrenos/semana-tipo" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 13h3M13 13h3M8 17h3" size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Tu semana tipo</span>
-                <span className="rk-row__sub">Futsal, fútbol 7, gimnasio… con su día y su hora</span>
-              </span>
-              <Chevron />
-            </Link>
-          </div>
+          <section aria-label="Acciones" className="tr-actions">
+            <div className="tr-actions__main">
+              <button type="button" className="tr-big tr-big--tint" onClick={() => open('activity')}>
+                <span className="tr-big__icon" aria-hidden="true">
+                  <Icon d={PATHS.plus} size={30} stroke={2.6} />
+                </span>
+                <span className="tr-big__title">Registrar entreno</span>
+                <span className="tr-big__sub">Apunta o empieza ya</span>
+              </button>
+              <Link to="/tabs/entrenos/rutinas" className="tr-big tr-big--strength">
+                <span className="tr-big__icon" aria-hidden="true">
+                  <Icon d={PATHS.strength} size={30} stroke={2.4} />
+                </span>
+                <span className="tr-big__title">Mis rutinas</span>
+                <span className="tr-big__sub">Elige y empieza</span>
+              </Link>
+            </div>
+            <div className="tr-actions__more">
+              <Link to="/tabs/entrenos/plan" className="tr-small">
+                <span className="tr-small__icon" aria-hidden="true">
+                  <Icon d={PATHS.copy} size={20} />
+                </span>
+                <span className="tr-small__text">
+                  <span className="tr-small__title">Planificar</span>
+                  <span className="tr-small__sub">La semana</span>
+                </span>
+              </Link>
+              <Link to="/tabs/entrenos/semana-tipo" className="tr-small">
+                <span className="tr-small__icon" aria-hidden="true">
+                  <Icon d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 13h3M13 13h3M8 17h3" size={20} />
+                </span>
+                <span className="tr-small__text">
+                  <span className="tr-small__title">Semana tipo</span>
+                  <span className="tr-small__sub">Tus fijos</span>
+                </span>
+              </Link>
+            </div>
+          </section>
 
           <section aria-labelledby="rendimiento" className="rk-section">
             <SectionHeader id="rendimiento">Rendimiento</SectionHeader>
