@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIonViewDidEnter } from '@ionic/react';
 import { useHistory } from 'react-router-dom';
 import { activityLook } from '../ui/activity-look';
@@ -21,7 +21,9 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
   // Se vuelve a construir al entrar en la pantalla y al cambiar de semana.
   const [run, setRun] = useState(0);
   const lastBuild = useRef(0);
-  if (lastBuild.current === 0) lastBuild.current = Date.now();
+  useEffect(() => {
+    lastBuild.current = Date.now();
+  }, []);
   useIonViewDidEnter(() => {
     if (Date.now() - lastBuild.current < 1500) return;
     lastBuild.current = Date.now();
