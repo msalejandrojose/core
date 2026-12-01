@@ -115,3 +115,29 @@
 .exmus__legend i.is-secondary {
   background: color-mix(in srgb, var(--brio-activity) 62%, var(--brio-surface));
 }
+
+/* Figura realista haciendo el movimiento: los músculos fijos (no laten) y el material que sujeta. */
+.exrig__svg {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+}
+.exrig .exmus__zone.is-working {
+  animation: none;
+  opacity: 1;
+}
+.exrig__gear rect {
+  fill: var(--brio-ink-2, #555);
+}
+
+/* Sin contorno, el cuerpo se dibuja con sus propias piezas: gris suave con juntas claras. */
+.exrig .exmus__zone:not(.is-working),
+.exrig .exmus__detail {
+  fill: var(--brio-surface-fill, #e9e9ee);
+  stroke: var(--brio-surface);
+  stroke-width: 1.5;
+}
+.exrig .exmus__detail--hair {
+  fill: var(--brio-ink-muted);
+  opacity: 0.35;
+}
