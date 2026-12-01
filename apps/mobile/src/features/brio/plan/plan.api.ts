@@ -73,6 +73,8 @@ export interface DayDiet {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /** kcal de entreno ya hechas ese día que suman al objetivo (como en Hoy). */
+  exerciseKcal?: number;
 }
 
 export interface PlanGoal {

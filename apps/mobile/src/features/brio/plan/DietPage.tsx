@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { IonContent, IonPage, useIonViewWillEnter } from '@ionic/react';
+import { IonContent, IonPage, useIonViewDidEnter, useIonViewWillEnter } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { isApiError, type BrioProfile } from '../api';
 import { useBrioStore } from '../brio.store';
@@ -94,6 +94,17 @@ export default function DietPage() {
   };
   const [menu, setMenu] = useState<MenuWeek | null>(null);
   const [busy, setBusy] = useState(false);
+  // Los días se vuelven a «cargar» al entrar en la pantalla (y al cambiar de semana).
+  const [build, setBuild] = useState(0);
+  const lastBuild = useRef(0);
+  useEffect(() => {
+    lastBuild.current = Date.now();
+  }, []);
+  useIonViewDidEnter(() => {
+    if (Date.now() - lastBuild.current < 1500) return;
+    lastBuild.current = Date.now();
+    setBuild((b) => b + 1);
+  });
   const refreshDay = useBrioStore((s) => s.refreshDay);
 
   useEffect(() => {
@@ -120,9 +131,9 @@ export default function DietPage() {
   const days = (data?.days ?? []).map((d, i) => {
     const diet = data?.diet?.[i];
     const load: PlanLoad = diet?.load ?? d.planned?.load ?? 'REST';
-    // Las kcal del día son las de tu objetivo de peso, las mismas que en Hoy. La carga del
-    // plan solo colorea el día; ya no mueve la cifra.
-    const k = profile?.dailyKcalTarget ?? diet?.kcalTarget ?? 2400;
+    // Las kcal del día son las de tu objetivo de peso, las mismas que en Hoy, y suben con el
+    // entreno que ya hayas hecho ese día (igual que «quedan» en Hoy). La carga del plan solo colorea.
+    const k = (profile?.dailyKcalTarget ?? diet?.kcalTarget ?? 2400) + (diet?.exerciseKcal ?? 0);
     return { date: d.day, n: dayNumber(d.day), letter: dayLetter(d.day), full: dayFull(d.day), load, k, planned: d.planned };
   });
   if (!days.length) {
@@ -148,7 +159,8 @@ export default function DietPage() {
   const loggedOf = (meal: string) => logged.filter((e) => e.mealType === meal);
   const loggedKcal = logged.reduce((t, e) => t + e.kcal, 0);
   const max = Math.max(...days.map((d) => d.k));
-  const min = Math.min(...days.map((d) => d.k)) - 400;
+  // Margen corto por debajo: así los días con más carga (más kcal) se ven claramente más altos.
+  const min = Math.min(...days.map((d) => d.k)) - 150;
   // El menú viene ajustado al objetivo guardado; si previsualizas otro objetivo, la diferencia se ve en «de X kcal».
   const meals = menu?.days?.find((d) => d.day === cur.date)?.meals ?? [];
   const plannedCount = (day: string) => menu?.days?.find((d) => d.day === day)?.meals.filter(isPlanned).length ?? 0;
@@ -221,7 +233,7 @@ export default function DietPage() {
           {data ? <WeekNav from={data.from} to={data.to} today={data.today} isoWeek={data.isoWeek} onChange={changeWeek} /> : null}
 
           <section aria-label="Calorías por día" className="diet__chart">
-            <div role="tablist" aria-label="Días" className="diet__days">
+            <div role="tablist" aria-label="Días" className="diet__days" key={`${data?.from}-${build}`}>
               {days.map((d, i) => {
                 const k = d.k;
                 const on = i === sel;
@@ -234,13 +246,14 @@ export default function DietPage() {
                     aria-selected={on}
                     aria-label={`${d.full} ${d.n}: objetivo ${kcal(k)} kcal${count ? `, ${count} de 4 comidas elegidas` : ', sin comidas elegidas'}`}
                     className={`diet__day${on ? ' is-sel' : ''}`}
+                    style={{ ['--i' as string]: i }}
                     onClick={() => setSelDay(d.date)}
                   >
                     <span className="diet__day-k">{(k / 1000).toFixed(1).replace('.', ',')}</span>
                     <span
                       className="diet__bar"
                       aria-hidden="true"
-                      style={{ height: Math.round(24 + ((k - min) / Math.max(1, max - min)) * 60), background: BAR[d.load] }}
+                      style={{ height: Math.round(24 + ((k - min) / Math.max(1, max - min)) * 70), background: BAR[d.load] }}
                     />
                     <span className="diet__day-letter">{d.letter}</span>
                     <span className={`diet__day-dot${count ? ' is-on' : ''}${count === 4 ? ' is-full' : ''}`} aria-hidden="true" />

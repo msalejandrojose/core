@@ -340,27 +340,17 @@ export default function TodayPage() {
         <div className="rk-screen today">
           <header className="today-head">
             <div className="today-head__row">
-              <div className="today-nav">
-                <button
-                  type="button"
-                  className="today-nav__arrow"
-                  aria-label="Día anterior"
-                  onClick={() => void stepDay(-1)}
-                >
-                  <Icon d={PATHS.back} size={16} stroke={2.6} />
-                </button>
+              <div className="today-head__text">
+                <h1 className="is-greeting">{firstDay ? 'Hoy' : isToday ? greeting(hourIn(timezone)) : pastTitle(day, today)}</h1>
                 <span className="today-head__kicker" aria-live="polite" aria-label={longDate(day)}>
+                  {isToday && firstName ? `${firstName} · ` : ''}
                   {shortDate(day)}
+                  {isToday ? null : (
+                    <button type="button" className="today-head__back" onClick={() => void goToToday()}>
+                      Volver a hoy
+                    </button>
+                  )}
                 </span>
-                <button
-                  type="button"
-                  className="today-nav__arrow"
-                  aria-label="Día siguiente"
-                  disabled={isToday}
-                  onClick={() => void stepDay(1)}
-                >
-                  <Icon d={PATHS.forward} size={16} stroke={2.6} />
-                </button>
               </div>
               <div className="today-head__actions">
                 {firstDay ? null : (
@@ -399,16 +389,6 @@ export default function TodayPage() {
                 </Link>
               </div>
             </div>
-            {isToday ? (
-              <h1 className={firstDay ? undefined : 'is-greeting'}>{firstDay ? 'Hoy' : greeting(hourIn(timezone), firstName)}</h1>
-            ) : (
-              <div className="today-past">
-                <h1>{pastTitle(day, today)}</h1>
-                <button type="button" className="today-past__back" onClick={() => void goToToday()}>
-                  Volver a hoy
-                </button>
-              </div>
-            )}
           </header>
 
           <LiveWorkoutBanner />

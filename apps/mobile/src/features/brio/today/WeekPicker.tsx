@@ -149,10 +149,10 @@ export function WeekPicker({
 
       {mode === 'week' ? (
         week ? (
-          <WeekStrip days={week.days} today={today} selected={selected} onSelect={onSelect} />
+          <WeekStrip key={week.from} days={week.days} today={today} selected={selected} onSelect={onSelect} />
         ) : null
       ) : (
-        <div className={`wpick__month${loading ? ' is-loading' : ''}`} aria-busy={loading}>
+        <div key={month} className={`wpick__month${loading ? ' is-loading' : ''}`} aria-busy={loading}>
           <div className="wpick__letters" aria-hidden="true">
             {LETTERS.map((l) => (
               <span key={l}>{l}</span>
@@ -170,6 +170,7 @@ export function WeekPicker({
                   aria-pressed={c === selected}
                   aria-label={d ? `${Number(c.slice(8, 10))}, ${d.label}` : `${Number(c.slice(8, 10))}`}
                   disabled={c > today}
+                  style={{ ['--c' as string]: i }}
                   onClick={() => onSelect(c)}
                 >
                   <span className="wpick__n">{Number(c.slice(8, 10))}</span>

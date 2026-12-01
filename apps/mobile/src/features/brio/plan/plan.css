@@ -1160,3 +1160,42 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* Los días se «cargan»: cada barra crece desde abajo, una tras otra, y su cifra aparece al llegar. */
+@keyframes diet-bar-grow {
+  from {
+    height: 6px;
+    opacity: 0;
+  }
+}
+@keyframes diet-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.diet__bar {
+  animation: diet-bar-grow 0.7s cubic-bezier(0.25, 1.25, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+.diet__day-k {
+  animation: diet-fade-in 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 90ms + 450ms);
+}
+.diet__day-letter,
+.diet__day-dot {
+  animation: diet-fade-in 0.3s ease both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .diet__bar,
+  .diet__day-k,
+  .diet__day-letter,
+  .diet__day-dot {
+    animation: none;
+  }
+}
