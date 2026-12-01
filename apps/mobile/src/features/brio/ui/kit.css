@@ -492,3 +492,19 @@ a.rk-row {
   place-items: center;
   border-radius: 50%;
 }
+
+/* Guardar flotante: pegado abajo de la ficha, con un degradado para no pisar el contenido. */
+.rk-floatsave {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: var(--brio-space-m, 12px);
+  padding: 24px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, var(--brio-bg) 62%, transparent);
+  pointer-events: none;
+}
+.rk-floatsave__btn {
+  width: 100%;
+  box-shadow: var(--brio-shadow-float);
+  pointer-events: auto;
+}

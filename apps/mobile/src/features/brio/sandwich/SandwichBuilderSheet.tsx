@@ -7,7 +7,7 @@ import { SWIPE_TO_CLOSE } from '../sheets/swipe';
 import { formatKcal } from '../format';
 import { iconForFood } from '../ui/food-icons.data';
 import { FoodIcon } from '../ui/food-icons';
-import { Icon, SearchField, SectionHeader, SheetBar, Switch } from '../ui/kit';
+import { FloatingSave, Icon, SearchField, SectionHeader, SheetBar, Switch } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { defaultGramsOf, sandwichItems, sandwichName, toggleLine, type SandwichLine } from './sandwich';
 import '../plan/plan.css';
@@ -147,11 +147,7 @@ export function SandwichBuilderSheet({
       <IonContent>
         <div className="rk-sheet sandwich">
           <span className="rk-grab" aria-hidden="true" />
-          <SheetBar
-            title="Bocata, tostada o burrito"
-            onCancel={onClose}
-            action={{ label: busy ? 'Guardando…' : 'Añadir', onClick: () => void add(), disabled: busy || !base }}
-          />
+          <SheetBar title="Bocata, tostada o burrito" onCancel={onClose} />
 
           <section className="rk-section" aria-labelledby="pan">
             <SectionHeader id="pan">La base</SectionHeader>
@@ -269,6 +265,8 @@ export function SandwichBuilderSheet({
               ingrediente. Cada cosa entra con su cantidad típica.
             </p>
           )}
+
+          <FloatingSave label="Añadir" disabled={!base} busy={busy} onClick={() => void add()} />
         </div>
       </IonContent>
     </IonModal>

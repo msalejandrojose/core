@@ -86,6 +86,33 @@ export function LargeTitle({ children, sub }: { children: ReactNode; sub?: React
   );
 }
 
+/**
+ * Botón de guardar flotante: va al final de la ficha y se queda pegado abajo
+ * mientras haces scroll, siempre en el mismo sitio. Se coloca como último hijo
+ * del contenedor de la ficha.
+ */
+export function FloatingSave({
+  label = 'Guardar',
+  busyLabel = 'Guardando…',
+  onClick,
+  disabled,
+  busy,
+}: {
+  label?: string;
+  busyLabel?: string;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}) {
+  return (
+    <div className="rk-floatsave">
+      <button type="button" className="rk-btn rk-floatsave__btn" disabled={disabled || busy} onClick={onClick}>
+        {busy ? busyLabel : label}
+      </button>
+    </div>
+  );
+}
+
 /** Barra de hoja modal: asa, "Cancelar · Título · Acción". */
 export function SheetBar({
   title,

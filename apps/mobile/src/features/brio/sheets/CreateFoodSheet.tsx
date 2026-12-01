@@ -3,7 +3,7 @@ import { IonContent, IonModal } from '@ionic/react';
 import { SWIPE_TO_CLOSE } from './swipe';
 import { brioApi, isApiError, type Food } from '../api';
 import { tapSuccess } from '../haptics';
-import { SectionHeader, SheetBar, Switch } from '../ui/kit';
+import { FloatingSave, SectionHeader, SheetBar, Switch } from '../ui/kit';
 import { toast } from '@/lib/toast';
 import './sheets.css';
 
@@ -92,11 +92,7 @@ export function CreateFoodSheet({ isOpen, initialName, barcode, onClose, onCreat
       <IonContent>
         <div className="rk-sheet">
           <span className="rk-grab" aria-hidden="true" />
-          <SheetBar
-            title="Nuevo alimento"
-            onCancel={onClose}
-            action={{ label: 'Crear', onClick: () => void save(), disabled: !valid || saving }}
-          />
+          <SheetBar title="Nuevo alimento" onCancel={onClose} />
 
           <div className="rk-list">
             <label className="rk-row mealedit__text">
@@ -170,6 +166,8 @@ export function CreateFoodSheet({ isOpen, initialName, barcode, onClose, onCreat
               </div>
             </div>
           </section>
+
+          <FloatingSave label="Crear alimento" disabled={!valid} busy={saving} onClick={() => void save()} />
         </div>
       </IonContent>
     </IonModal>

@@ -5,7 +5,7 @@ import { brioApi, isApiError, type Food } from '../api';
 import { formatKcal } from '../format';
 import { iconForFood } from '../ui/food-icons.data';
 import { FoodIcon } from '../ui/food-icons';
-import { Icon, SearchField, SectionHeader, SheetBar, Stepper } from '../ui/kit';
+import { FloatingSave, Icon, SearchField, SectionHeader, SheetBar, Stepper } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { defaultGrams, perServing, type RecipeLine } from '../recipes/recipe-math';
 import { toast } from '@/lib/toast';
@@ -92,11 +92,7 @@ export default function NewRecipePage() {
     <IonPage>
       <IonContent>
         <div className="rk-screen recipe">
-          <SheetBar
-            title="Nueva receta"
-            onCancel={back}
-            action={{ label: saving ? 'Guardando…' : 'Guardar', onClick: () => void save(), disabled: saving }}
-          />
+          <SheetBar title="Nueva receta" onCancel={back} />
 
           <div className="rk-list">
             <label className="rk-row recipe__name">
@@ -232,6 +228,8 @@ export default function NewRecipePage() {
             </button>
           </div>
           <p className="rk-note">Para importarla de una web o de una foto, pásasela al coach y la guarda por ti.</p>
+
+          <FloatingSave busy={saving} onClick={() => void save()} />
         </div>
       </IonContent>
     </IonPage>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { IonModal } from '@ionic/react';
 import { isApiError } from '../api';
 import { toast } from '@/lib/toast';
-import { SheetBar } from '../ui/kit';
+import { FloatingSave, SheetBar } from '../ui/kit';
 import { planApi, type PlanGoal } from './plan.api';
 import '../performance/performance.css';
 
@@ -47,15 +47,6 @@ export function GoalSheet({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
         <SheetBar
           title="Tu objetivo"
           onCancel={onClose}
-          action={{
-            label: 'Guardar',
-            disabled: name.trim().length < 2 || saving,
-            onClick: () =>
-              void run(
-                () => planApi.saveGoal({ name: name.trim(), raceDate: date || null, raceDistanceM: distance }),
-                'Objetivo guardado',
-              ),
-          }}
         />
         <div className="rk-list">
           <label className="rk-row perf__field">
@@ -86,6 +77,11 @@ export function GoalSheet({ isOpen, goal, onClose, onSaved }: { isOpen: boolean;
             Archivar objetivo
           </button>
         ) : null}
+        <FloatingSave
+          disabled={name.trim().length < 2}
+          busy={saving}
+          onClick={() => void run(() => planApi.saveGoal({ name: name.trim(), raceDate: date || null, raceDistanceM: distance }), 'Objetivo guardado')}
+        />
       </div>
     </IonModal>
   );

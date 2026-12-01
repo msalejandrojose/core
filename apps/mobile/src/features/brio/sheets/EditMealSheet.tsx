@@ -3,7 +3,7 @@ import { IonModal, useIonAlert } from '@ionic/react';
 import { brioApi, isApiError, type MealEntry, type MealType } from '../api';
 import { MEAL_ORDER, formatKcal, mealLabel } from '../format';
 import { tapSuccess } from '../haptics';
-import { Segmented, SheetBar } from '../ui/kit';
+import { FloatingSave, Segmented, SheetBar } from '../ui/kit';
 import { toast } from '@/lib/toast';
 import './sheets.css';
 
@@ -100,11 +100,7 @@ export function EditMealSheet({ entry, onClose, onChanged }: EditMealSheetProps)
       handle
     >
       <div className="rk-sheet">
-        <SheetBar
-          title="Editar"
-          onCancel={onClose}
-          action={{ label: 'Guardar', onClick: () => void save(), disabled: !valid || saving }}
-        />
+        <SheetBar title="Editar" onCancel={onClose} />
         {entry ? (
           <>
             <div className="rk-list">
@@ -175,6 +171,7 @@ export function EditMealSheet({ entry, onClose, onChanged }: EditMealSheetProps)
             </button>
           </>
         ) : null}
+        {entry ? <FloatingSave disabled={!valid} busy={saving} onClick={() => void save()} /> : null}
       </div>
     </IonModal>
   );
