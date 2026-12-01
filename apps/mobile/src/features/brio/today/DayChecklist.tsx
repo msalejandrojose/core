@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { DaySummary, MealHabits, MealType } from '../api';
+import type { PlannedSession } from '../plan/plan.api';
 import { suggestionFor } from './suggestion';
 import { MEAL_HOUR, MEAL_ORDER, formatDuration, formatKcal, joinNames, mealLabel, timeIn } from '../format';
 import { CheckCircle, Chevron } from '../ui/kit';
@@ -21,6 +22,8 @@ export function DayChecklist({
   onAdd,
   onLogMenu,
   onAddWorkout,
+  plannedSessions = [],
+  onPlanned,
 }: {
   summary: DaySummary;
   isToday: boolean;
@@ -36,6 +39,9 @@ export function DayChecklist({
   /** Apuntar en el diario lo que había en el menú para esa comida. */
   onLogMenu?: (type: MealType) => void;
   onAddWorkout: () => void;
+  /** Sesiones planificadas que aún no se han hecho: tocar una abre qué toca, con Empezar o Cancelar. */
+  plannedSessions?: PlannedSession[];
+  onPlanned?: (session: PlannedSession) => void;
 }) {
   const sessions = summary.sessions;
   const doneMeals = MEAL_ORDER.filter((t) => summary.meals.some((m) => m.mealType === t)).length;
@@ -84,33 +90,48 @@ export function DayChecklist({
           </button>
         );
       })}
-      {sessions.length ? (
-        sessions.map((x) => {
-          const body = (
-            <>
-              <CheckCircle on color="var(--brio-activity)" />
+      {sessions.map((x) => {
+        const body = (
+          <>
+            <CheckCircle on color="var(--brio-activity)" />
+            <span className="rk-row__main">
+              <span className="rk-row__title">{x.activityTypeName}</span>
+              <span className="rk-row__sub">
+                {formatDuration(x.durationSec)} · {formatKcal(x.kcalBurned)} kcal
+              </span>
+            </span>
+            <span className="rk-row__value">{timeIn(x.startedAt, timezone)}</span>
+          </>
+        );
+        // Los entrenos de fuerza se abren para editar sus series.
+        return x.kind === 'STRENGTH' ? (
+          <Link key={x.id} to={`/tabs/today/entreno/${x.id}`} className="today-day__row is-done">
+            {body}
+            <Chevron />
+          </Link>
+        ) : (
+          <div key={x.id} className="today-day__row is-done">
+            {body}
+          </div>
+        );
+      })}
+      {/* Lo planificado que falta: tocarlo lleva a empezar esa sesión, no al registro genérico. */}
+      {onPlanned && plannedSessions.length
+        ? plannedSessions.map((p) => (
+            <button key={p.id} type="button" className="today-day__row" onClick={() => onPlanned(p)}>
+              <CheckCircle on={false} />
               <span className="rk-row__main">
-                <span className="rk-row__title">{x.activityTypeName}</span>
+                <span className="rk-row__title">Entreno</span>
                 <span className="rk-row__sub">
-                  {formatDuration(x.durationSec)} · {formatKcal(x.kcalBurned)} kcal
+                  Toca: {p.title}
+                  {p.startTime ? ` · ${p.startTime}` : ''}
                 </span>
               </span>
-              <span className="rk-row__value">{timeIn(x.startedAt, timezone)}</span>
-            </>
-          );
-          // Los entrenos de fuerza se abren para editar sus series.
-          return x.kind === 'STRENGTH' ? (
-            <Link key={x.id} to={`/tabs/today/entreno/${x.id}`} className="today-day__row is-done">
-              {body}
-              <Chevron />
-            </Link>
-          ) : (
-            <div key={x.id} className="today-day__row is-done">
-              {body}
-            </div>
-          );
-        })
-      ) : (
+              <span className="rk-row__value">{isToday ? 'Empezar' : '+'}</span>
+            </button>
+          ))
+        : null}
+      {!sessions.length && !(onPlanned && plannedSessions.length) ? (
         <button type="button" className="today-day__row" onClick={onAddWorkout}>
           <CheckCircle on={false} />
           <span className="rk-row__main">
@@ -121,7 +142,7 @@ export function DayChecklist({
           </span>
           <span className="rk-row__value">+</span>
         </button>
-      )}
+      ) : null}
     </section>
   );
 }

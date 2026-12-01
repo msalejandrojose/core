@@ -82,4 +82,16 @@ describe('DayChecklist', () => {
     expect(lunch.textContent).toContain('Lentejas');
     expect(lunch.textContent).not.toContain('Pasta');
   });
+
+  it('el entreno planificado que falta abre «qué toca» en vez del registro genérico', () => {
+    const onPlanned = vi.fn();
+    const onAddWorkout = vi.fn();
+    const pierna = { id: 'p1', day: '2026-11-24', title: 'Pierna', kind: 'STRENGTH', startTime: '18:00' } as never;
+    renderList({ summary: { ...summary, sessions: [] }, plannedSessions: [pierna], onPlanned, onAddWorkout });
+    const row = screen.getByRole('button', { name: /Entreno/ });
+    expect(row.textContent).toContain('Toca: Pierna · 18:00');
+    fireEvent.click(row);
+    expect(onPlanned).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }));
+    expect(onAddWorkout).not.toHaveBeenCalled();
+  });
 });

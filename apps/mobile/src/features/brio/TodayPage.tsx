@@ -45,7 +45,7 @@ import { RecoveryRow } from './pages/RecoveryRow';
 import { TomorrowRow } from './plan/TomorrowRow';
 import { WeekPlanCard } from './plan/WeekPlanCard';
 import './plan/plan.css';
-import { usePlanWeekData, type PlannedSession } from './plan/plan.api';
+import { pendingSessions, usePlanWeekData, type PlannedSession } from './plan/plan.api';
 import { PlannedWorkoutDialog } from './today/PlannedWorkoutDialog';
 import { useRecentHealth } from './profile/garmin.api';
 import { DayRingsCard, TodayWorkoutCard, type DoneWorkout } from './today/TodayVisuals';
@@ -546,6 +546,8 @@ export default function TodayPage() {
                 pending={pending}
                 habitsByMeal={habitsByMeal}
                 plannedWorkout={plannedTitle}
+                plannedSessions={pendingSessions(todayPlan)}
+                onPlanned={setPlannedOpen}
                 timezone={timezone}
                 menu={menuByMeal}
                 onLogMenu={(type) => void logMenuMeal(type)}
@@ -562,6 +564,8 @@ export default function TodayPage() {
                   pending={[]}
                   habitsByMeal={habitsByMeal}
                   plannedWorkout={null}
+                  plannedSessions={pendingSessions(todayPlan)}
+                  onPlanned={setPlannedOpen}
                   timezone={timezone}
                   menu={menuByMeal}
                   onLogMenu={(type) => void logMenuMeal(type)}
