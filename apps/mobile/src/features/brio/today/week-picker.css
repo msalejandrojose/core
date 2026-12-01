@@ -1,0 +1,94 @@
+/* Hoy: la semana con flechas y la vista del mes. */
+
+.wpick {
+  display: grid;
+  gap: 8px;
+}
+.wpick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wpick__title {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 0;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+.wpick__title:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.wpick__back {
+  color: var(--brio-tint);
+  font-size: 12px;
+  font-weight: 600;
+}
+.wpick__mode {
+  justify-self: center;
+  width: min(100%, 220px);
+}
+.wpick__month {
+  padding: 10px 8px 6px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+  transition: opacity 0.15s;
+}
+.wpick__month.is-loading {
+  opacity: 0.6;
+}
+.wpick__letters,
+.wpick__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 4px;
+}
+.wpick__letters {
+  margin-bottom: 4px;
+  color: var(--brio-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.wpick__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--brio-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.wpick__cell:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wpick__cell.is-selected {
+  background: var(--brio-tint-soft);
+}
+.wpick__n {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wpick__cell.is-today .wpick__n {
+  color: var(--brio-tint);
+}
+.wpick__sum {
+  margin: 8px 0 2px;
+  color: var(--brio-ink-2);
+  font-size: 13px;
+  text-align: center;
+}
