@@ -486,3 +486,23 @@ button.perf__card-head,
   background: var(--brio-tint);
   color: #ffffff;
 }
+
+/* Entrenos repetidos */
+.dup__banner {
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--brio-tint-soft, rgba(217, 119, 87, 0.12));
+}
+.dup__option {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+.dup__radio {
+  min-width: 64px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brio-tint);
+}

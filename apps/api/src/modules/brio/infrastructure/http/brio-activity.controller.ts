@@ -31,8 +31,13 @@ import { UpdateActivitySessionUseCase } from '../../application/use-cases/update
 import { ReplaceSessionSetsUseCase } from '../../application/use-cases/replace-session-sets.use-case';
 import { LinkSessionToRoutineUseCase } from '../../application/use-cases/routine.use-cases';
 import { DeleteActivitySessionUseCase } from '../../application/use-cases/delete-activity-session.use-case';
+import {
+  ListDuplicateSessionsUseCase,
+  MergeDuplicateSessionsUseCase,
+} from '../../application/use-cases/duplicate-sessions.use-cases';
 import { ActivitySessionResponseDto } from './dto/activity-session.response.dto';
 import { ActivityTypeResponseDto } from './dto/activity-type.response.dto';
+import { MergeDuplicatesDto } from './dto/merge-duplicates.dto';
 import { LogActivityDto } from './dto/log-activity.dto';
 import { ReplaceSetsDto, flattenSets } from './dto/strength-sets.dto';
 import {
@@ -53,6 +58,8 @@ export class BrioActivityController {
     private readonly getSession: GetActivitySessionUseCase,
     private readonly updateSession: UpdateActivitySessionUseCase,
     private readonly linkRoutine: LinkSessionToRoutineUseCase,
+    private readonly listDuplicates: ListDuplicateSessionsUseCase,
+    private readonly mergeDuplicates: MergeDuplicateSessionsUseCase,
   ) {}
 
   @Get('activity-types')
@@ -113,6 +120,40 @@ export class BrioActivityController {
       query.limit ?? 30,
     );
     return sessions.map((s) => ActivitySessionResponseDto.from(s));
+  }
+
+  @Get('activities/duplicates')
+  @ApiOperation({
+    summary:
+      'Entrenos que parecen repetidos (p. ej. a mano y del reloj), en grupos.',
+  })
+  async duplicates(@CurrentUser() current: AccessTokenPayload): Promise<{
+    groups: { keepId: string; sessions: ActivitySessionResponseDto[] }[];
+  }> {
+    const groups = await this.listDuplicates.execute(current.sub);
+    return {
+      groups: groups.map((g) => ({
+        keepId: g.keepId,
+        sessions: g.sessions.map((s) => ActivitySessionResponseDto.from(s)),
+      })),
+    };
+  }
+
+  @Post('activities/duplicates/merge')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Junta repetidos: conserva `keepId` (con los datos que le falten) y borra el resto.',
+  })
+  async merge(
+    @CurrentUser() current: AccessTokenPayload,
+    @Body() body: MergeDuplicatesDto,
+  ): Promise<void> {
+    await this.mergeDuplicates.execute(
+      current.sub,
+      body.keepId,
+      body.removeIds,
+    );
   }
 
   @Get('activities/:id')

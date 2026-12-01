@@ -2,10 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
-import type {
-  MuscleWeight,
-  StrengthSet,
-} from '../../domain/entities/performance.entity';
+import type { MuscleWeight } from '../../domain/entities/performance.entity';
 import type {
   HevyConnection,
   ImportedWorkoutItem,
@@ -19,30 +16,8 @@ import { toDateOnly, toDay } from './brio.mapper';
 /** Entrenos por tanda al importar (una transacción corta por tanda). */
 const IMPORT_CHUNK = 50;
 
-type StoredSet = Omit<StrengthSet, 'weightKg'> & { weightKg: Prisma.Decimal };
-
-/** ¿Las series guardadas son las mismas que las que llegan? */
-function sameSets(stored: StoredSet[], incoming: StrengthSet[]): boolean {
-  if (stored.length !== incoming.length) return false;
-  const norm = (s: StrengthSet | StoredSet) =>
-    [
-      s.exerciseId,
-      s.exerciseOrder,
-      s.setOrder,
-      Number(s.weightKg).toFixed(2),
-      s.reps,
-      s.rir ?? null,
-      s.restSec ?? null,
-      s.isWarmup,
-      s.distanceM ?? null,
-      s.durationSec ?? null,
-      s.calories ?? null,
-    ].join('|');
-  const sorted = [...incoming].sort(
-    (a, b) => a.exerciseOrder - b.exerciseOrder || a.setOrder - b.setOrder,
-  );
-  return stored.every((s, i) => norm(s) === norm(sorted[i]));
-}
+/** Margen para dar por «el mismo entreno» a dos sesiones casi a la misma hora. */
+const SAME_WORKOUT_SLACK_MS = 15 * 60_000;
 
 @Injectable()
 export class PrismaBrioHevyRepository implements BrioHevyRepositoryPort {
@@ -181,118 +156,75 @@ export class PrismaBrioHevyRepository implements BrioHevyRepositoryPort {
     return out;
   }
 
+  /**
+   * Importar nunca pisa ni duplica: un entreno que ya está (por su id de Hevy,
+   * o porque hay otra sesión —manual, de otro archivo o de la API— que coincide
+   * en el tiempo) se deja tal cual. Solo se crean los que faltan.
+   */
   private async upsertChunk(
     userId: string,
     items: ImportedWorkoutItem[],
   ): Promise<ImportedWorkoutOutcome[]> {
-    const existing = await this.prisma.brioActivitySession.findMany({
-      where: {
-        source: 'HEVY',
-        externalId: { in: items.map((it) => it.externalId) },
-      },
-      select: {
-        id: true,
-        userId: true,
-        externalId: true,
-        activityTypeId: true,
-        startedAt: true,
-        loggedOn: true,
-        durationSec: true,
-        kcalBurned: true,
-        notes: true,
-        routineId: true,
-        strengthSets: {
-          orderBy: [{ exerciseOrder: 'asc' }, { setOrder: 'asc' }],
-          select: {
-            exerciseId: true,
-            exerciseOrder: true,
-            setOrder: true,
-            weightKg: true,
-            reps: true,
-            rir: true,
-            restSec: true,
-            isWarmup: true,
-            distanceM: true,
-            durationSec: true,
-            calories: true,
-          },
-        },
-      },
-    });
-    const byExternalId = new Map(existing.map((e) => [e.externalId!, e]));
+    const ids = items.map((it) => it.externalId);
+    const times = items.map((it) => it.data.startedAt.getTime());
+    const from = new Date(Math.min(...times) - SAME_WORKOUT_SLACK_MS);
+    const to = new Date(
+      Math.max(
+        ...items.map(
+          (it) => it.data.startedAt.getTime() + it.data.durationSec * 1000,
+        ),
+      ) + SAME_WORKOUT_SLACK_MS,
+    );
+    const [byId, nearby] = await Promise.all([
+      this.prisma.brioActivitySession.findMany({
+        where: { source: 'HEVY', externalId: { in: ids } },
+        select: { externalId: true },
+      }),
+      this.prisma.brioActivitySession.findMany({
+        where: { userId, startedAt: { gte: from, lte: to } },
+        select: { startedAt: true, durationSec: true },
+      }),
+    ]);
+    const known = new Set(byId.map((e) => e.externalId!));
+    // Franjas ocupadas: las que ya había y las que vamos creando en esta tanda.
+    const busy = nearby.map((n) => ({
+      start: n.startedAt.getTime() - SAME_WORKOUT_SLACK_MS,
+      end: n.startedAt.getTime() + n.durationSec * 1000 + SAME_WORKOUT_SLACK_MS,
+    }));
 
     const newSessions: Prisma.BrioActivitySessionCreateManyInput[] = [];
-    const replacedSetsOf: string[] = [];
     const newSets: Prisma.BrioStrengthSetCreateManyInput[] = [];
-    const updates: Prisma.PrismaPromise<unknown>[] = [];
     const out: ImportedWorkoutOutcome[] = [];
+    const skipped = { created: false, changed: false, previousDay: null };
 
     for (const { externalId, data, routineId } of items) {
       const { sets, loggedOn, ...session } = data;
-      const fields = { ...session, loggedOn: toDateOnly(loggedOn) };
-      const row = byExternalId.get(externalId);
-      const setRows = (sessionId: string) =>
-        sets.map((s) => ({ ...s, sessionId, userId }));
-
-      if (!row) {
-        const id = randomUUID();
-        newSessions.push({
-          id,
-          userId,
-          source: 'HEVY',
-          externalId,
-          routineId,
-          ...fields,
-        });
-        newSets.push(...setRows(id));
-        // Por si el archivo trae el mismo entreno dos veces.
-        byExternalId.set(externalId, {
-          id,
-          userId,
-          externalId,
-          ...fields,
-          routineId,
-          strengthSets: sets.map((s) => ({
-            ...s,
-            weightKg: new Prisma.Decimal(s.weightKg),
-            distanceM: s.distanceM ?? null,
-            durationSec: s.durationSec ?? null,
-            calories: s.calories ?? null,
-          })),
-        });
-        out.push({ created: true, changed: false, previousDay: null });
+      const start = session.startedAt.getTime();
+      const end = start + session.durationSec * 1000;
+      if (
+        known.has(externalId) ||
+        busy.some((b) => start < b.end && b.start < end)
+      ) {
+        out.push(skipped);
         continue;
       }
-      // El id de Hevy es global: si ya lo importó otra cuenta, no se toca.
-      if (row.userId !== userId) {
-        out.push({ created: false, changed: false, previousDay: null });
-        continue;
-      }
-      const sessionChanged =
-        row.activityTypeId !== fields.activityTypeId ||
-        row.startedAt.getTime() !== fields.startedAt.getTime() ||
-        toDay(row.loggedOn) !== loggedOn ||
-        row.durationSec !== fields.durationSec ||
-        row.kcalBurned !== fields.kcalBurned ||
-        (row.notes ?? null) !== (fields.notes ?? null);
-      const setsChanged = !sameSets(row.strengthSets, sets);
-      const link = !row.routineId && routineId ? { routineId } : {};
-      if (sessionChanged || 'routineId' in link)
-        updates.push(
-          this.prisma.brioActivitySession.update({
-            where: { id: row.id },
-            data: { ...fields, ...link },
-          }),
-        );
-      if (setsChanged) {
-        replacedSetsOf.push(row.id);
-        newSets.push(...setRows(row.id));
-      }
-      out.push({
-        created: false,
-        changed: sessionChanged || setsChanged || 'routineId' in link,
-        previousDay: toDay(row.loggedOn),
+      const id = randomUUID();
+      newSessions.push({
+        id,
+        userId,
+        source: 'HEVY',
+        externalId,
+        routineId,
+        ...session,
+        loggedOn: toDateOnly(loggedOn),
       });
+      newSets.push(...sets.map((s) => ({ ...s, sessionId: id, userId })));
+      known.add(externalId);
+      busy.push({
+        start: start - SAME_WORKOUT_SLACK_MS,
+        end: end + SAME_WORKOUT_SLACK_MS,
+      });
+      out.push({ created: true, changed: false, previousDay: null });
     }
 
     const writes: Prisma.PrismaPromise<unknown>[] = [];
@@ -300,13 +232,6 @@ export class PrismaBrioHevyRepository implements BrioHevyRepositoryPort {
       writes.push(
         this.prisma.brioActivitySession.createMany({ data: newSessions }),
       );
-    if (replacedSetsOf.length)
-      writes.push(
-        this.prisma.brioStrengthSet.deleteMany({
-          where: { sessionId: { in: replacedSetsOf } },
-        }),
-      );
-    writes.push(...updates);
     if (newSets.length)
       writes.push(this.prisma.brioStrengthSet.createMany({ data: newSets }));
     if (writes.length) await this.prisma.$transaction(writes);

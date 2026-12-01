@@ -6,6 +6,11 @@ import { call, type ActivitySession, type LogActivityBody } from '../api';
  * `../api.ts`: solo lo que las pantallas usan.
  */
 
+export interface DuplicateGroup {
+  keepId: string;
+  sessions: ActivitySession[];
+}
+
 export type Period = '7d' | '30d' | '90d' | '6m' | '1y' | '3y' | 'all';
 export type Status = 'PROGRESSING' | 'POTENTIAL_PLATEAU' | 'REGRESSION' | 'INSUFFICIENT_DATA';
 export type Trend = 'UP' | 'STABLE' | 'DOWN' | 'INSUFFICIENT_DATA';
@@ -307,6 +312,10 @@ export const perfApi = {
   setExerciseMuscles: (id: string, muscles: { muscle: string; weight: number }[]) =>
     call<Exercise>('PUT', `/brio/exercises/${id}/muscles`, { body: { muscles } }),
   resetExerciseMuscles: (id: string) => call<Exercise>('DELETE', `/brio/exercises/${id}/muscles`),
+  /** Entrenos que parecen repetidos (a mano + reloj…), en grupos. */
+  duplicates: () => call<{ groups: DuplicateGroup[] }>('GET', '/brio/activities/duplicates'),
+  /** Conserva `keepId` (con los datos que le falten) y borra las repetidas. */
+  mergeDuplicates: (keepId: string, removeIds: string[]) => call<void>('POST', '/brio/activities/duplicates/merge', { body: { keepId, removeIds } }),
   /** Historial, del más reciente al más antiguo. `before` es el `startedAt` del último recibido. */
   history: (before: string | null, limit: number) =>
     call<ActivitySession[]>('GET', '/brio/activities', {
@@ -314,8 +323,7 @@ export const perfApi = {
     }),
   session: (id: string) => call<ActivitySession>('GET', `/brio/activities/${id}`),
   /** Edición parcial: `null` vacía un campo opcional. */
-  updateSession: (id: string, body: SessionPatch) =>
-    call<ActivitySession>('PATCH', `/brio/activities/${id}`, { body }),
+  updateSession: (id: string, body: SessionPatch) => call<ActivitySession>('PATCH', `/brio/activities/${id}`, { body }),
   replaceSets: (sessionId: string, exercises: NonNullable<LogActivityBody['exercises']>) =>
     call<ActivitySession>('PUT', `/brio/activities/${sessionId}/sets`, { body: { exercises } }),
   allRecommendations: () =>
@@ -327,18 +335,12 @@ export const perfApi = {
     call<HeartConfig>('PUT', '/brio/heart-config', { body }),
   summary: (period: Period) => call<Summary>('GET', '/brio/performance/summary', q(period)),
   recommendations: () => call<Recommendation[]>('GET', '/brio/performance/recommendations'),
-  dismiss: (id: string) =>
-    call<void>('PUT', '/brio/performance/recommendations/status', { body: { id, status: 'DISMISSED' } }),
-  restore: (id: string) =>
-    call<void>('PUT', '/brio/performance/recommendations/status', { body: { id, status: 'ACTIVE' } }),
+  dismiss: (id: string) => call<void>('PUT', '/brio/performance/recommendations/status', { body: { id, status: 'DISMISSED' } }),
+  restore: (id: string) => call<void>('PUT', '/brio/performance/recommendations/status', { body: { id, status: 'ACTIVE' } }),
   strength: (period: Period) => call<StrengthAnalysis>('GET', '/brio/performance/strength', q(period)),
   /** Progresión de un ejercicio; `analysis` es null si aún no hay series. */
   exerciseHistory: (id: string, period: Period) =>
-    call<{ exerciseId: string; analysis: ExerciseAnalysis | null }>(
-      'GET',
-      `/brio/performance/strength/exercises/${id}`,
-      q(period),
-    ),
+    call<{ exerciseId: string; analysis: ExerciseAnalysis | null }>('GET', `/brio/performance/strength/exercises/${id}`, q(period)),
   muscles: (period: Period) => call<MuscleResult>('GET', '/brio/performance/muscles', q(period)),
   cardio: (period: Period) => call<CardioAnalysis>('GET', '/brio/performance/cardio', q(period)),
   fatigue: (period: Period) => call<FatigueAnalysis>('GET', '/brio/performance/fatigue', q(period)),
