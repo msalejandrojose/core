@@ -49,10 +49,12 @@ export interface BrioPlanRepositoryPort {
     from: string,
     to: string,
   ): Promise<PlannedSession[]>;
+  /** La primera sesión del día (puede haber varias). */
   findPlanned(userId: string, day: string): Promise<PlannedSession | null>;
+  findPlannedById(userId: string, id: string): Promise<PlannedSession | null>;
   /**
-   * Pone la sesión de un día. Si ya había una, la sustituye y le quita el
-   * check: es otra sesión.
+   * Pone la sesión de un día. Si ya había una, sustituye la primera y le
+   * quita el check si cambia el tipo: es otra sesión. Las demás no se tocan.
    */
   upsertPlanned(
     userId: string,
@@ -60,10 +62,31 @@ export interface BrioPlanRepositoryPort {
     planId: string | null,
     data: PlannedSessionData,
   ): Promise<PlannedSession>;
+  /** Añade otra sesión al día, detrás de las que ya hubiera. */
+  addPlanned(
+    userId: string,
+    day: string,
+    planId: string | null,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession>;
+  /** Cambia una sesión concreta. `null` si no existe. */
+  updatePlannedById(
+    userId: string,
+    id: string,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession | null>;
+  /** Quita todas las sesiones de un día. */
   deletePlanned(userId: string, day: string): Promise<boolean>;
+  deletePlannedById(userId: string, id: string): Promise<boolean>;
+  /** Check de la primera sesión del día. */
   setCompletion(
     userId: string,
     day: string,
+    data: CompletionData,
+  ): Promise<PlannedSession | null>;
+  setCompletionById(
+    userId: string,
+    id: string,
     data: CompletionData,
   ): Promise<PlannedSession | null>;
 

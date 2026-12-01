@@ -374,8 +374,10 @@ export class PrismaBrioHevyRepository implements BrioHevyRepositoryPort {
     userId: string,
     day: string,
   ): Promise<PlannedForHevy | null> {
-    const row = await this.prisma.brioPlannedSession.findUnique({
-      where: { userId_day: { userId, day: toDateOnly(day) } },
+    // Con varias sesiones el mismo día, la primera (la principal).
+    const row = await this.prisma.brioPlannedSession.findFirst({
+      where: { userId, day: toDateOnly(day) },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
       select: { kind: true, title: true, templateCode: true, structure: true },
     });
     if (!row) return null;
@@ -395,8 +397,14 @@ export class PrismaBrioHevyRepository implements BrioHevyRepositoryPort {
     day: string,
     structure: Record<string, unknown>,
   ): Promise<void> {
+    const first = await this.prisma.brioPlannedSession.findFirst({
+      where: { userId, day: toDateOnly(day) },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true },
+    });
+    if (!first) return;
     await this.prisma.brioPlannedSession.update({
-      where: { userId_day: { userId, day: toDateOnly(day) } },
+      where: { id: first.id },
       data: { structure: structure as Prisma.InputJsonValue },
     });
   }

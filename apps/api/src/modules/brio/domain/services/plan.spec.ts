@@ -1,6 +1,7 @@
 import type { ActualSession, PlannedSession } from '../entities/plan.entity';
 import {
   buildWeek,
+  dayLoad,
   isoWeek,
   mondayOf,
   templateByCode,
@@ -32,6 +33,7 @@ function planned(
     completedSessionId: null,
     actualNotes: null,
     skipped: false,
+    position: 0,
     ...data,
   };
 }
@@ -207,5 +209,79 @@ describe('plantillas', () => {
       load: 'HIGH',
     });
     expect(templateByCode('nope')).toBeUndefined();
+  });
+});
+
+describe('varias sesiones el mismo día', () => {
+  const day = '2026-11-14'; // sábado
+  const cell = (w: ReturnType<typeof buildWeek>) =>
+    w.days.find((d) => d.day === day)!;
+
+  it('las enseña todas, en orden, y la principal es la primera pendiente', () => {
+    const w = buildWeek(
+      TODAY,
+      TODAY,
+      [
+        planned(day, {
+          id: 'a',
+          kind: 'STRENGTH',
+          title: 'Pierna',
+          position: 0,
+        }),
+        planned(day, { id: 'b', kind: 'RUN', title: 'Rodaje', position: 1 }),
+      ],
+      [],
+    );
+    expect(cell(w).sessions.map((s) => s.title)).toEqual(['Pierna', 'Rodaje']);
+    expect(cell(w).planned?.title).toBe('Pierna');
+    expect(cell(w).status).toBe('PLANNED');
+    expect(w.summary.planned).toBe(2);
+  });
+
+  it('un entreno real cumple una sola sesión: dos de fuerza, un solo gimnasio', () => {
+    const w = buildWeek(
+      TODAY,
+      '2026-11-15',
+      [
+        planned(day, {
+          id: 'a',
+          kind: 'STRENGTH',
+          title: 'Pierna',
+          position: 0,
+        }),
+        planned(day, {
+          id: 'b',
+          kind: 'STRENGTH',
+          title: 'Brazo',
+          position: 1,
+        }),
+      ],
+      [actual(day, 'STRENGTH', 'g1')],
+    );
+    expect(cell(w).sessions.map((s) => s.status)).toEqual(['DONE', 'MISSED']);
+    // Queda una pendiente: el día no está completo y la principal es la pendiente.
+    expect(cell(w).status).toBe('MISSED');
+    expect(cell(w).planned?.title).toBe('Brazo');
+    expect(w.summary).toMatchObject({ planned: 2, done: 1, missed: 1 });
+  });
+
+  it('con todas hechas, el día está hecho', () => {
+    const w = buildWeek(
+      TODAY,
+      '2026-11-15',
+      [
+        planned(day, { id: 'a', kind: 'STRENGTH', position: 0 }),
+        planned(day, { id: 'b', kind: 'RUN', position: 1 }),
+      ],
+      [actual(day, 'STRENGTH', 'g1'), actual(day, 'RUN', 'r1')],
+    );
+    expect(cell(w).status).toBe('DONE');
+  });
+
+  it('la dieta usa la carga más alta del día', () => {
+    expect(
+      dayLoad([{ load: 'LOW' }, { load: 'HIGH' }, { load: 'MEDIUM' }]),
+    ).toBe('HIGH');
+    expect(dayLoad([])).toBe('REST');
   });
 });

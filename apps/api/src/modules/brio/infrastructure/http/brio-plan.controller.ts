@@ -55,6 +55,38 @@ function assertDay(day: string): string {
   return day;
 }
 
+/** Los datos de una sesión a partir del cuerpo: plantilla con cambios, o campos propios. */
+function plannedData(body: SetPlannedDayDto): PlannedSessionData {
+  const { templateCode, ...fields } = body;
+  // Solo los campos que vienen en el cuerpo pisan a la plantilla.
+  const changes = Object.fromEntries(
+    Object.entries(fields).filter(([, v]) => v !== undefined),
+  ) as Partial<PlannedSessionData>;
+
+  if (templateCode) {
+    const data = fromTemplate(templateCode, changes);
+    if (!data) throw new BadRequestException('Plantilla desconocida.');
+    return data;
+  }
+  if (!body.kind || !body.title || !body.load) {
+    throw new BadRequestException(
+      'Sin plantilla hacen falta kind, title y load.',
+    );
+  }
+  return {
+    kind: body.kind,
+    templateCode: null,
+    title: body.title.trim(),
+    load: body.load,
+    startTime: body.startTime ?? null,
+    plannedDurationMin: body.plannedDurationMin ?? null,
+    plannedDistanceM: body.plannedDistanceM ?? null,
+    targetPaceSecPerKm: body.targetPaceSecPerKm ?? null,
+    structure: body.structure ?? null,
+    notes: body.notes?.trim() || null,
+  };
+}
+
 // Plan de entrenamiento: el objetivo, la semana planificada y el check de lo
 // hecho. Todo va scopeado a `current.sub`.
 @ApiTags('brio')
@@ -147,36 +179,59 @@ export class BrioPlanController {
     @Param('day') day: string,
     @Body() body: SetPlannedDayDto,
   ): Promise<PlannedSession> {
-    const { templateCode, ...fields } = body;
-    // Solo los campos que vienen en el cuerpo pisan a la plantilla.
-    const changes = Object.fromEntries(
-      Object.entries(fields).filter(([, v]) => v !== undefined),
-    ) as Partial<PlannedSessionData>;
-
-    let data: PlannedSessionData | null;
-    if (templateCode) {
-      data = fromTemplate(templateCode, changes);
-      if (!data) throw new BadRequestException('Plantilla desconocida.');
-    } else {
-      if (!body.kind || !body.title || !body.load) {
-        throw new BadRequestException(
-          'Sin plantilla hacen falta kind, title y load.',
-        );
-      }
-      data = {
-        kind: body.kind,
-        templateCode: null,
-        title: body.title.trim(),
-        load: body.load,
-        startTime: body.startTime ?? null,
-        plannedDurationMin: body.plannedDurationMin ?? null,
-        plannedDistanceM: body.plannedDistanceM ?? null,
-        targetPaceSecPerKm: body.targetPaceSecPerKm ?? null,
-        structure: body.structure ?? null,
-        notes: body.notes?.trim() || null,
-      };
-    }
+    const data = plannedData(body);
     return this.setDay.execute(current.sub, assertDay(day), data);
+  }
+
+  @Post('days/:day/sessions')
+  @ApiOperation({
+    summary:
+      'Añadir otra sesión a un día que ya tiene (fútbol por la mañana y gimnasio por la tarde).',
+  })
+  @ApiOkResponse({ description: 'Sesión planificada.' })
+  addSession(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('day') day: string,
+    @Body() body: SetPlannedDayDto,
+  ): Promise<PlannedSession> {
+    return this.setDay.add(current.sub, assertDay(day), plannedData(body));
+  }
+
+  @Put('sessions/:id')
+  @ApiOperation({ summary: 'Cambiar una sesión concreta del plan.' })
+  @ApiOkResponse({ description: 'Sesión planificada.' })
+  updateSession(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('id') id: string,
+    @Body() body: SetPlannedDayDto,
+  ): Promise<PlannedSession> {
+    return this.setDay.update(current.sub, id, plannedData(body));
+  }
+
+  @Delete('sessions/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Quitar una sesión del plan; las otras del día se quedan.',
+  })
+  @ApiNoContentResponse()
+  async removeSession(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.clearDay.removeSession(current.sub, id);
+  }
+
+  @Put('sessions/:id/completion')
+  @ApiOperation({
+    summary: 'Check de una sesión concreta (si el día tiene varias).',
+  })
+  @ApiOkResponse({ description: 'Sesión con su check.' })
+  completeSession(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('id') id: string,
+    @Body() body: CompleteDayDto,
+  ): Promise<PlannedSession> {
+    return this.completeDay.executeById(current.sub, id, body);
   }
 
   @Delete('days/:day')

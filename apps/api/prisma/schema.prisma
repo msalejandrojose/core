@@ -3127,6 +3127,8 @@ model BrioPlannedSession {
   actualNotes        String?   @map("actual_notes") @db.VarChar(500)
   /// Se decidió no hacerla (no cuenta como pendiente ni como hecha).
   skipped            Boolean   @default(false)
+  /// Orden entre las sesiones del mismo día (puede haber varias: 0 es la primera).
+  position           Int       @default(0) @db.TinyInt
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -3135,7 +3137,7 @@ model BrioPlannedSession {
   plan             BrioPlan?            @relation(fields: [planId], references: [id], onDelete: SetNull)
   completedSession BrioActivitySession? @relation(fields: [completedSessionId], references: [id], onDelete: SetNull)
 
-  @@unique([userId, day])
+  @@index([userId, day])
   @@index([planId])
   @@index([completedSessionId])
   @@map("brio_planned_session")

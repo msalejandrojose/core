@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_WEEK,
   buildWeek,
+  dayLoad,
   templateByCode,
   weekDays,
   weekDiet,
@@ -101,7 +102,7 @@ export class GetPlanWeekUseCase {
               // Un día sin nada planificado cuenta como descanso para la dieta.
               week.days.map((d) => ({
                 day: d.day,
-                load: d.planned?.load ?? 'REST',
+                load: dayLoad(d.sessions),
               })),
               baseKcal,
               profile?.proteinTargetG ?? 0,
@@ -171,6 +172,27 @@ export class SetPlannedDayUseCase {
     const plan = await this.plans.findActivePlan(userId);
     return this.plans.upsertPlanned(userId, day, plan?.id ?? null, data);
   }
+
+  /** Otra sesión el mismo día (fútbol por la mañana y gimnasio por la tarde). */
+  async add(
+    userId: string,
+    day: string,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession> {
+    const plan = await this.plans.findActivePlan(userId);
+    return this.plans.addPlanned(userId, day, plan?.id ?? null, data);
+  }
+
+  /** Cambia una sesión concreta del día. */
+  async update(
+    userId: string,
+    id: string,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession> {
+    const updated = await this.plans.updatePlannedById(userId, id, data);
+    if (!updated) throw new NotFoundException('BRIO_PLANNED_SESSION_NOT_FOUND');
+    return updated;
+  }
 }
 
 @Injectable()
@@ -182,6 +204,12 @@ export class ClearPlannedDayUseCase {
 
   async execute(userId: string, day: string): Promise<void> {
     await this.plans.deletePlanned(userId, day);
+  }
+
+  /** Quita una sola sesión; las demás del día se quedan. */
+  async removeSession(userId: string, id: string): Promise<void> {
+    if (!(await this.plans.deletePlannedById(userId, id)))
+      throw new NotFoundException('BRIO_PLANNED_SESSION_NOT_FOUND');
   }
 }
 
@@ -211,18 +239,41 @@ export class CompletePlannedDayUseCase {
     day: string,
     input: CompleteDayInput,
   ): Promise<PlannedSession> {
+    const updated = await this.plans.setCompletion(
+      userId,
+      day,
+      await this.completionOf(userId, input),
+    );
+    if (!updated) throw new NotFoundException('BRIO_PLANNED_SESSION_NOT_FOUND');
+    return updated;
+  }
+
+  /** El check de una sesión concreta (si el día tiene varias). */
+  async executeById(
+    userId: string,
+    id: string,
+    input: CompleteDayInput,
+  ): Promise<PlannedSession> {
+    const updated = await this.plans.setCompletionById(
+      userId,
+      id,
+      await this.completionOf(userId, input),
+    );
+    if (!updated) throw new NotFoundException('BRIO_PLANNED_SESSION_NOT_FOUND');
+    return updated;
+  }
+
+  private async completionOf(userId: string, input: CompleteDayInput) {
     if (input.sessionId) {
       const session = await this.activity.findSession(input.sessionId, userId);
       if (!session) throw new BrioActivitySessionNotFoundError(input.sessionId);
     }
-    const updated = await this.plans.setCompletion(userId, day, {
+    return {
       completedAt: input.done ? new Date() : null,
       completedSessionId: input.done ? (input.sessionId ?? null) : null,
       actualNotes: input.actualNotes?.trim() || null,
       skipped: !input.done && !!input.skipped,
-    });
-    if (!updated) throw new NotFoundException('BRIO_PLANNED_SESSION_NOT_FOUND');
-    return updated;
+    };
   }
 }
 

@@ -57,6 +57,7 @@ interface PlannedRow {
   completedSessionId: string | null;
   actualNotes: string | null;
   skipped: boolean;
+  position: number;
 }
 
 function toPlanned(row: PlannedRow): PlannedSession {
@@ -82,6 +83,7 @@ function toPlanned(row: PlannedRow): PlannedSession {
     completedSessionId: row.completedSessionId,
     actualNotes: row.actualNotes,
     skipped: row.skipped,
+    position: row.position,
   };
 }
 
@@ -134,7 +136,7 @@ export class PrismaBrioPlanRepository implements BrioPlanRepositoryPort {
   ): Promise<PlannedSession[]> {
     const rows = await this.prisma.brioPlannedSession.findMany({
       where: { userId, day: { gte: toDateOnly(from), lte: toDateOnly(to) } },
-      orderBy: { day: 'asc' },
+      orderBy: [{ day: 'asc' }, { position: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map(toPlanned);
   }
@@ -143,8 +145,19 @@ export class PrismaBrioPlanRepository implements BrioPlanRepositoryPort {
     userId: string,
     day: string,
   ): Promise<PlannedSession | null> {
-    const row = await this.prisma.brioPlannedSession.findUnique({
-      where: { userId_day: { userId, day: toDateOnly(day) } },
+    const row = await this.prisma.brioPlannedSession.findFirst({
+      where: { userId, day: toDateOnly(day) },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    return row ? toPlanned(row) : null;
+  }
+
+  async findPlannedById(
+    userId: string,
+    id: string,
+  ): Promise<PlannedSession | null> {
+    const row = await this.prisma.brioPlannedSession.findFirst({
+      where: { id, userId },
     });
     return row ? toPlanned(row) : null;
   }
@@ -155,27 +168,60 @@ export class PrismaBrioPlanRepository implements BrioPlanRepositoryPort {
     planId: string | null,
     data: PlannedSessionData,
   ): Promise<PlannedSession> {
-    const values = { ...data, planId, structure: json(data.structure) };
-    const where = { userId_day: { userId, day: toDateOnly(day) } };
-    const current = await this.prisma.brioPlannedSession.findUnique({
-      where,
-      select: { kind: true },
+    const first = await this.prisma.brioPlannedSession.findFirst({
+      where: { userId, day: toDateOnly(day) },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      select: { id: true, kind: true },
     });
-    // Cambiar el tipo de sesión borra su check (ya no es la misma); retocar
-    // la hora, la duración o el nombre lo conserva.
-    const reset =
-      current && current.kind !== data.kind
-        ? {
-            completedAt: null,
-            completedSessionId: null,
-            actualNotes: null,
-            skipped: false,
-          }
-        : {};
-    const row = await this.prisma.brioPlannedSession.upsert({
-      where,
-      update: { ...values, ...reset },
-      create: { userId, day: toDateOnly(day), ...values },
+    if (!first) return this.addPlanned(userId, day, planId, data);
+    const row = await this.prisma.brioPlannedSession.update({
+      where: { id: first.id },
+      data: {
+        ...this.values(data, planId),
+        ...this.resetIfOtherKind(first.kind, data.kind),
+      },
+    });
+    return toPlanned(row);
+  }
+
+  async addPlanned(
+    userId: string,
+    day: string,
+    planId: string | null,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession> {
+    const last = await this.prisma.brioPlannedSession.findFirst({
+      where: { userId, day: toDateOnly(day) },
+      orderBy: { position: 'desc' },
+      select: { position: true },
+    });
+    const row = await this.prisma.brioPlannedSession.create({
+      data: {
+        userId,
+        day: toDateOnly(day),
+        position: last ? last.position + 1 : 0,
+        ...this.values(data, planId),
+      },
+    });
+    return toPlanned(row);
+  }
+
+  async updatePlannedById(
+    userId: string,
+    id: string,
+    data: PlannedSessionData,
+  ): Promise<PlannedSession | null> {
+    const current = await this.prisma.brioPlannedSession.findFirst({
+      where: { id, userId },
+      select: { kind: true, planId: true },
+    });
+    if (!current) return null;
+    const row = await this.prisma.brioPlannedSession.update({
+      where: { id },
+      data: {
+        ...this.values(data, current.planId),
+        ...this.resetIfOtherKind(current.kind, data.kind),
+      },
     });
     return toPlanned(row);
   }
@@ -187,16 +233,51 @@ export class PrismaBrioPlanRepository implements BrioPlanRepositoryPort {
     return count > 0;
   }
 
+  async deletePlannedById(userId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.brioPlannedSession.deleteMany({
+      where: { id, userId },
+    });
+    return count > 0;
+  }
+
   async setCompletion(
     userId: string,
     day: string,
     data: CompletionData,
   ): Promise<PlannedSession | null> {
+    const first = await this.findPlanned(userId, day);
+    return first ? this.setCompletionById(userId, first.id, data) : null;
+  }
+
+  async setCompletionById(
+    userId: string,
+    id: string,
+    data: CompletionData,
+  ): Promise<PlannedSession | null> {
     const { count } = await this.prisma.brioPlannedSession.updateMany({
-      where: { userId, day: toDateOnly(day) },
+      where: { id, userId },
       data,
     });
-    return count ? this.findPlanned(userId, day) : null;
+    return count ? this.findPlannedById(userId, id) : null;
+  }
+
+  private values(data: PlannedSessionData, planId: string | null) {
+    return { ...data, planId, structure: json(data.structure) };
+  }
+
+  /**
+   * Cambiar el tipo de sesión borra su check (ya no es la misma); retocar la
+   * hora, la duración o el nombre lo conserva.
+   */
+  private resetIfOtherKind(before: string, after: string) {
+    return before !== after
+      ? {
+          completedAt: null,
+          completedSessionId: null,
+          actualNotes: null,
+          skipped: false,
+        }
+      : {};
   }
 
   async actualsBetween(
@@ -234,7 +315,9 @@ export class PrismaBrioPlanRepository implements BrioPlanRepositoryPort {
       where: { userId },
       select: { slots: true },
     });
-    return Array.isArray(row?.slots) ? (row.slots as unknown as WeekSlot[]) : [];
+    return Array.isArray(row?.slots)
+      ? (row.slots as unknown as WeekSlot[])
+      : [];
   }
 
   async saveWeekSlots(userId: string, slots: WeekSlot[]): Promise<WeekSlot[]> {

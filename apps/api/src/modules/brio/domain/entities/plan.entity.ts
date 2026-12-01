@@ -37,6 +37,8 @@ export interface PlannedSession {
   /** Lo que se hizo de verdad, en palabras del usuario. */
   actualNotes: string | null;
   skipped: boolean;
+  /** Orden entre las sesiones del mismo día (0 = la primera). */
+  position: number;
 }
 
 /** Lo que el plan necesita saber de un entreno real. */
