@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { planApi, type PlanDay, type PlanWeek } from '../plan/plan.api';
 import { shiftDay, weekRange } from '../plan/plan-labels';
 import { mondayOf } from '../progress/stats';
-import { Segmented } from '../ui/kit';
 import { dayInMonth, monthCells, monthStart, shiftMonth } from './month';
 import { weekDots } from './today-visuals';
 import { Dot, WeekStrip } from './TodayVisuals';
@@ -10,10 +9,6 @@ import './week-picker.css';
 
 type Mode = 'week' | 'month';
 
-const MODES: { value: Mode; label: string }[] = [
-  { value: 'week', label: 'Semana' },
-  { value: 'month', label: 'Mes' },
-];
 const LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 /** «Diciembre 2026» (sin el «de» que pone el idioma). */
@@ -119,9 +114,6 @@ export function WeekPicker({
   return (
     <section className="wpick" aria-label="Tu semana y tu mes">
       <div className="wpick__head">
-        <div className="wpick__mode">
-          <Segmented label="Vista" value={mode} onChange={setMode} options={MODES} small />
-        </div>
         <div className="wpick__nav">
           <button
             type="button"
@@ -150,6 +142,9 @@ export function WeekPicker({
             <Chevron dir="right" />
           </button>
         </div>
+        <button type="button" className="wpick__toggle" onClick={() => setMode(mode === 'week' ? 'month' : 'week')}>
+          {mode === 'week' ? 'Ver mes' : 'Ver semana'}
+        </button>
       </div>
 
       {mode === 'week' ? (

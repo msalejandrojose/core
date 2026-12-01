@@ -34,18 +34,20 @@
   font-size: 12px;
   font-weight: 600;
 }
-/* Selector Semana/Mes: una pastilla pequeña, encima y a la izquierda. */
-.wpick__mode {
+/* Cambio de vista: un solo botón a la derecha, dice a qué vista vas. */
+.wpick__toggle {
   flex: none;
-  width: 124px;
-}
-.wpick__mode .rk-seg {
-  border-radius: 10px;
-}
-.wpick__mode .rk-seg button {
-  min-height: 28px;
-  border-radius: 8px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+  font: inherit;
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
 .wpick__nav {
   display: flex;
