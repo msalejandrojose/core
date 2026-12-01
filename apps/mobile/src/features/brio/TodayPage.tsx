@@ -263,9 +263,10 @@ export default function TodayPage() {
       })
     : [];
   const macroTargets = {
-    proteinG: todayDiet?.proteinG ?? profile?.proteinTargetG ?? null,
-    carbsG: todayDiet?.carbsG ?? profile?.carbsTargetG ?? null,
-    fatG: todayDiet?.fatG ?? profile?.fatTargetG ?? null,
+    // Los de tu objetivo de peso, como las kcal; los del plan de entrenos solo si no hay perfil.
+    proteinG: profile?.proteinTargetG ?? todayDiet?.proteinG ?? null,
+    carbsG: profile?.carbsTargetG ?? todayDiet?.carbsG ?? null,
+    fatG: profile?.fatTargetG ?? todayDiet?.fatG ?? null,
   };
 
   /** Borrar un entreno del día, tras confirmarlo. Se quita también de la semana. */

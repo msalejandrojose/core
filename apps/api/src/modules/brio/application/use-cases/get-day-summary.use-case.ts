@@ -65,10 +65,21 @@ export class GetDaySummaryUseCase {
       this.prefs.get(userId),
     ]);
 
+    // El objetivo sigue siempre a tu objetivo de peso: hoy y los días que vienen
+    // usan el vigente (si cambias de objetivo, no se queda el de ayer). Un día
+    // pasado conserva el que tenía entonces.
+    const today = dayInTimezone(
+      new Date(),
+      profile?.timezone ?? 'Europe/Madrid',
+    );
+    const current = profile?.dailyKcalTarget ?? null;
+    const target = day >= today && current !== null ? current : null;
+    const stored = log ?? emptyLog(userId, day, current);
+
     return {
       day,
       exerciseKcalSharePct: prefs.exerciseKcalSharePct,
-      log: log ?? emptyLog(userId, day, profile?.dailyKcalTarget ?? null),
+      log: target === null ? stored : { ...stored, kcalTarget: target },
       meals,
       sessions,
       profile,

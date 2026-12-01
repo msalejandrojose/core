@@ -356,11 +356,11 @@ export default function LiveWorkoutPage() {
     return { e, hasPrev, cols, withRir, grid };
   };
 
-  const headRow = (i: number) => {
+  const headRow = (i: number, first = 'Serie') => {
     const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
     return (
       <div className="live__sets-head" style={grid} aria-hidden="true">
-        <span>Serie</span>
+        <span>{first}</span>
         {hasPrev ? <span>Anterior</span> : null}
         {cols.map((c) => (
           <span key={c}>{c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}</span>
@@ -371,8 +371,11 @@ export default function LiveWorkoutPage() {
     );
   };
 
-  /** Una serie de un ejercicio; `tag` la rotula cuando va mezclada con las de otro (superserie). */
-  const setRow = (i: number, k: number, tag?: string) => {
+  /**
+   * Una serie de un ejercicio. En una superserie lleva su letra («A1», «A2») en vez del
+   * número de serie: la ronda ya dice cuál es y el nombre está arriba, una sola vez.
+   */
+  const setRow = (i: number, k: number, badge?: string) => {
     const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
     const s = e.sets[k];
     const p = previousSetAt(e, k);
@@ -381,18 +384,23 @@ export default function LiveWorkoutPage() {
     const name = n === null ? 'Calentamiento' : `Serie ${n}`;
     return (
       <div key={`${i}-${k}`} className="live__set-wrap">
-        {tag ? <span className="live__set-tag">{tag}</span> : null}
         <div className={`live__set${s.done ? ' is-done' : ''}${s.warmup ? ' is-warmup' : ''}`} style={grid}>
-          <button
-            type="button"
-            className="live__set-n"
-            aria-pressed={!!s.warmup}
-            aria-label={s.warmup ? 'Serie de calentamiento. Toca para contarla como serie de trabajo.' : `Serie ${n}. Toca para marcarla como calentamiento.`}
-            disabled={s.done}
-            onClick={() => update((w) => toggleWarmup(w, i, k))}
-          >
-            {n ?? 'C'}
-          </button>
+          {badge ? (
+            <span className="live__ss-badge live__ss-badge--row" role="img" aria-label={`${e.name}, ${name}`}>
+              {badge}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="live__set-n"
+              aria-pressed={!!s.warmup}
+              aria-label={s.warmup ? 'Serie de calentamiento. Toca para contarla como serie de trabajo.' : `Serie ${n}. Toca para marcarla como calentamiento.`}
+              disabled={s.done}
+              onClick={() => update((w) => toggleWarmup(w, i, k))}
+            >
+              {n ?? 'C'}
+            </button>
+          )}
           {hasPrev ? (
             p && prevText ? (
               <button
@@ -561,8 +569,15 @@ export default function LiveWorkoutPage() {
         }}
         className="live__card"
       >
-        <p className="live__ss-label">Superserie {supersetLetter(g)} · alterna los ejercicios y descansa al acabar la vuelta</p>
         <section className="rk-list live__exercise is-superset" aria-label={`Superserie ${supersetLetter(g)}`}>
+          <div className="live__ss-top">
+            <span className="live__ss-title">Superserie {supersetLetter(g)}</span>
+            {isDone || units.length > 1 ? (
+              <button type="button" className="rk-textbtn" onClick={() => setExpanded(key, false)}>
+                Plegar
+              </button>
+            ) : null}
+          </div>
           <div className="live__ss-head">
             {u.map((i, n) => (
               <span key={i} className="live__ss-ex">
@@ -574,14 +589,15 @@ export default function LiveWorkoutPage() {
                 <GuideButton name={workout.exercises[i].name} onClick={() => guide.open(workout.exercises[i].exerciseId)} />
               </span>
             ))}
-            <button type="button" className="rk-textbtn" onClick={() => setExpanded(key, false)}>
-              {isDone || units.length > 1 ? 'Plegar' : ''}
-            </button>
           </div>
-          {sameCols ? headRow(u[0]) : null}
-          {Array.from({ length: rounds }, (_, k) =>
-            u.map((i, n) => (workout.exercises[i].sets[k] ? setRow(i, k, `${supersetLetter(g)}${n + 1} · ${workout.exercises[i].name}`) : null)),
-          )}
+          {sameCols ? headRow(u[0], '') : null}
+          {/* Cada ronda: una serie de cada ejercicio, una debajo de otra. Al acabar la ronda se descansa. */}
+          {Array.from({ length: rounds }, (_, k) => (
+            <div key={k} className="live__round" role="group" aria-label={`Ronda ${k + 1}`}>
+              <span className="live__round-label">Ronda {k + 1}</span>
+              {u.map((i, n) => (workout.exercises[i].sets[k] ? setRow(i, k, `${supersetLetter(g)}${n + 1}`) : null))}
+            </div>
+          ))}
           <div className="live__ss-foot">
             <span className="live__sets-btns">
               <button type="button" className="rk-textbtn" onClick={() => update((w) => u.reduce((acc, i) => addSet(acc, i), w))}>

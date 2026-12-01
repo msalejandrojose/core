@@ -488,10 +488,42 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.live__set-tag {
-  padding: 6px 14px 0;
+/* Cabecera de la superserie: título y «Plegar» en una línea; debajo, sus ejercicios. */
+.live__ss-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px 0;
+}
+.live__ss-title {
+  color: var(--brio-tint);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.live__ss-head {
+  padding-top: 4px;
+}
+/* Una ronda: etiqueta y una serie de cada ejercicio, con una línea entre rondas. */
+.live__round {
+  display: grid;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--brio-separator);
+}
+.live__round-label {
+  padding: 0 14px;
   color: var(--brio-ink-muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.live__ss-badge--row {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
 }
 .live__ss-foot {
   display: flex;

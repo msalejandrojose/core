@@ -80,7 +80,7 @@ function GoalCard({ profile }: { profile: BrioProfile | null }) {
 
 /**
  * Comida (antes «Dieta y menú»). Arriba, la semana: las calorías de cada día
- * (salen de tu objetivo de peso y de la carga de tu plan) y, al tocar un día,
+ * (las de tu objetivo de peso, como en Hoy; la carga del plan da el color) y, al tocar un día,
  * lo que vas a comer en cada comida. Una comida sin elegir es un hueco con «+».
  * Debajo, los accesos (añadir comida, lo de hoy, recetas, compra) y tu objetivo.
  */
@@ -116,13 +116,15 @@ export default function DietPage() {
       .catch(() => undefined);
   }, [anchor]);
   // Lo ya apuntado en el diario de ese día: se marca en el menú para que las dos listas cuadren.
-  const { meals: logged, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
+  const { meals: logged, remaining: remainingKcal, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
   useIonViewWillEnter(reloadLogged, [reloadLogged]);
   const prot = profile?.proteinTargetG ?? 150;
   const days = (data?.days ?? []).map((d, i) => {
     const diet = data?.diet?.[i];
     const load: PlanLoad = diet?.load ?? d.planned?.load ?? 'REST';
-    const k = diet?.kcalTarget ?? profile?.dailyKcalTarget ?? 2400;
+    // Las kcal del día son las de tu objetivo de peso, las mismas que en Hoy. La carga del
+    // plan solo colorea el día; ya no mueve la cifra.
+    const k = profile?.dailyKcalTarget ?? diet?.kcalTarget ?? 2400;
     return { date: d.day, n: dayNumber(d.day), letter: dayLetter(d.day), full: dayFull(d.day), load, k, planned: d.planned };
   });
   if (!days.length) {
@@ -274,13 +276,21 @@ export default function DietPage() {
                 <span className="rk-row__sub"> de {kcal(t)} kcal</span>
               </span>
               <span className={`diet__fit${fits ? ' is-ok' : ''}`}>
-                {total === 0 ? 'Sin elegir' : fits ? '✓ Ajustado' : diff < 0 ? `Faltan ${kcal(-diff)} kcal` : `+${kcal(diff)} kcal`}
+                {total === 0 ? 'Sin elegir' : fits ? '✓ Ajustado' : diff < 0 ? `Al menú le faltan ${kcal(-diff)} kcal` : `Al menú le sobran ${kcal(diff)} kcal`}
               </span>
             </div>
             <span className="rk-row__sub">
               Proteína {prot} g · hidratos {carbs} g · grasas {fat} g
             </span>
-            {loggedKcal > 0 ? <span className="diet__logged">✓ Apuntado en tu diario: {kcal(loggedKcal)} kcal</span> : null}
+            {canLog && (loggedKcal > 0 || remainingKcal !== null) ? (
+              <span className="diet__logged">
+                ✓ En tu diario: {kcal(loggedKcal)} kcal apuntadas
+                {remainingKcal !== null ? ` · te quedan ${kcal(Math.max(0, remainingKcal))} kcal` : ''}
+              </span>
+            ) : null}
+            <span className="rk-row__sub">
+              «Al menú le faltan» compara lo que has planificado con el objetivo del día; «te quedan» es lo mismo que ves en Hoy: objetivo menos lo que has apuntado.
+            </span>
           </section>
 
           <ul aria-label="Lo que vas a comer" className="rk-list diet__meals">
@@ -356,7 +366,7 @@ export default function DietPage() {
           <FoodShortcuts shoppingPath={shoppingPath} />
 
           <GoalCard profile={profile} />
-          <p className="rk-note">Las calorías de cada día salen de tu objetivo de peso y de la carga de tu plan de entrenos. Los valores son aproximados.</p>
+          <p className="rk-note">Las calorías de cada día salen de tu objetivo de peso, las mismas que ves en Hoy. La carga de tu plan de entrenos solo da el color. Los valores son aproximados.</p>
         </div>
       </IonContent>
     </IonPage>
