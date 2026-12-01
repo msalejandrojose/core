@@ -45,10 +45,16 @@ describe('entreno en directo', () => {
     expect(screen.getByLabelText('Prensa, Serie 1, kg')).toBeInTheDocument();
   });
 
-  it('una superserie enseña sus ejercicios mezclados, serie a serie', () => {
+  it('una superserie va por rondas: una serie de cada ejercicio, con su letra y el nombre solo arriba', () => {
     renderPage(workout([ex('Press banca', 1), ex('Remo', 1)]));
-    const tags = screen.getAllByText(/^[AB]\d · /).map((e) => e.textContent);
-    expect(tags).toEqual(['A1 · Press banca', 'A2 · Remo', 'A1 · Press banca', 'A2 · Remo']);
+    expect(screen.getByRole('group', { name: 'Ronda 1' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Ronda 2' })).toBeInTheDocument();
+    const ronda1 = screen.getByRole('group', { name: 'Ronda 1' });
+    expect(ronda1.textContent).toContain('A1');
+    expect(ronda1.textContent).toContain('A2');
+    // El nombre sale una vez en la cabecera, no en cada fila.
+    expect(screen.getAllByText('Press banca')).toHaveLength(1);
+    expect(screen.getAllByText('Remo')).toHaveLength(1);
   });
 
   it('terminar abre una ventana centrada (diálogo) y se puede cerrar', () => {
