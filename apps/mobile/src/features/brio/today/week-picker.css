@@ -20,8 +20,10 @@
   background: none;
   color: var(--brio-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  min-width: 0;
+  white-space: nowrap;
 }
 .wpick__title:disabled {
   cursor: default;
@@ -32,9 +34,30 @@
   font-size: 12px;
   font-weight: 600;
 }
-.wpick__mode {
-  justify-self: center;
-  width: min(100%, 220px);
+/* Cambio de vista: un solo botón a la derecha, dice a qué vista vas. */
+.wpick__toggle {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wpick__nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.wpick__nav .rk-iconbtn {
+  width: 36px;
+  height: 36px;
 }
 .wpick__month {
   padding: 10px 8px 6px;

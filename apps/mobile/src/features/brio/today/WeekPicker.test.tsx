@@ -50,7 +50,7 @@ describe('semana y mes de Hoy', () => {
     const spy = vi.spyOn(planApi, 'week').mockImplementation(async (d) => week(d ?? '2026-11-30', 'DONE'));
     const onSelect = vi.fn();
     renderPicker(onSelect);
-    fireEvent.click(screen.getByRole('button', { name: 'Mes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver mes' }));
     expect(await screen.findByText('Diciembre 2026')).toBeInTheDocument();
     await waitFor(() => expect(spy).toHaveBeenCalled());
     await screen.findAllByRole('button', { name: /martes: .*hecho/ });
