@@ -528,3 +528,70 @@
   width: 100%;
   margin-top: 8px;
 }
+
+/* Animación de la semana: cada día aparece en cadena, el seleccionado rebota y el check salta. */
+@keyframes tv-day-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tv-dot-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes tv-tick-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.tv-week__day {
+  animation: tv-day-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.tv-week__day:nth-child(1) { --i: 0; }
+.tv-week__day:nth-child(2) { --i: 1; }
+.tv-week__day:nth-child(3) { --i: 2; }
+.tv-week__day:nth-child(4) { --i: 3; }
+.tv-week__day:nth-child(5) { --i: 4; }
+.tv-week__day:nth-child(6) { --i: 5; }
+.tv-week__day:nth-child(7) { --i: 6; }
+.tv-week__tick {
+  animation: tv-tick-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms + 350ms);
+}
+.tv-week__pick {
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+.tv-week__pick:active:not(:disabled) {
+  transform: scale(0.93);
+}
+.tv-week__pick.is-selected .tv-week__dot {
+  animation: tv-dot-pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-week__day,
+  .tv-week__tick,
+  .tv-week__pick.is-selected .tv-week__dot {
+    animation: none;
+  }
+  .tv-week__pick {
+    transition: none;
+  }
+}

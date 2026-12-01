@@ -115,3 +115,29 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* El mes se despliega día a día. */
+@keyframes wpick-cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wpick__cell {
+  animation: wpick-cell-in 0.3s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--c, 0) * 14ms);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+.wpick__cell:active:not(:disabled) {
+  transform: scale(0.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wpick__cell {
+    animation: none;
+    transition: none;
+  }
+}
