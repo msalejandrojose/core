@@ -1,24 +1,8 @@
 import { useEffect } from 'react';
-import {
-  IonIcon,
-  IonLabel,
-  IonRouterOutlet,
-  IonTabBar,
-  IonTabButton,
-  IonTabs,
-} from '@ionic/react';
+import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
 import { Route, useLocation } from 'react-router-dom';
 import { RedirectPage } from './RedirectPage';
-import {
-  barbell,
-  barbellOutline,
-  restaurant,
-  restaurantOutline,
-  home,
-  homeOutline,
-  people,
-  peopleOutline,
-} from 'ionicons/icons';
+import { barbell, barbellOutline, restaurant, restaurantOutline, home, homeOutline, people, peopleOutline } from 'ionicons/icons';
 import TodayPage from '@/features/brio/TodayPage';
 import ProgressPage from '@/features/brio/progress/ProgressPage';
 import GoalsPage from '@/features/brio/progress/GoalsPage';
@@ -33,6 +17,7 @@ import YearPage from '@/features/brio/progress/YearPage';
 import EstadisticasPage from '@/features/brio/stats/EstadisticasPage';
 import SessionEditPage from '@/features/brio/performance/SessionEditPage';
 import HistoryPage from '@/features/brio/performance/HistoryPage';
+import DuplicatesPage from '@/features/brio/performance/DuplicatesPage';
 import ExercisesPage from '@/features/brio/performance/ExercisesPage';
 import ExerciseDetailPage from '@/features/brio/performance/ExerciseDetailPage';
 import PerformancePage from '@/features/brio/performance/PerformancePage';
@@ -80,7 +65,6 @@ import ChangePasswordPage from '@/features/profile/ChangePasswordPage';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
 import { useWidgetDeepLinks } from '@/features/brio/widgets/useWidgetDeepLinks';
-
 
 /**
  * Pestañas: Hoy · Entrenos · + · Alimentación · Social. `also` son rutas que
@@ -201,6 +185,7 @@ export default function TabsShell() {
           <Route exact path="/tabs/entrenos/rendimiento/carga" component={LoadPage} />
           <Route exact path="/tabs/entrenos/rendimiento/hibrido" component={HybridPage} />
           <Route exact path="/tabs/entrenos/rendimiento/entrenos" component={HistoryPage} />
+          <Route exact path="/tabs/entrenos/rendimiento/entrenos/repetidos" component={DuplicatesPage} />
           <Route exact path="/tabs/entrenos/rendimiento/entrenos/:id" component={SessionEditPage} />
           <Route exact path="/tabs/entrenos/rendimiento/ejercicios" component={ExercisesPage} />
           <Route exact path="/tabs/entrenos/rendimiento/ejercicios/:id" component={ExerciseDetailPage} />
@@ -216,17 +201,9 @@ export default function TabsShell() {
           <Route exact path="/tabs/settings/garmin" component={GarminConnectPage} />
           <Route exact path="/tabs/settings/eliminar" component={DeleteAccountPage} />
           <Route exact path="/tabs/settings/profile" component={ProfilePage} />
-          <Route
-            exact
-            path="/tabs/settings/change-password"
-            component={ChangePasswordPage}
-          />
+          <Route exact path="/tabs/settings/change-password" component={ChangePasswordPage} />
           {MOVED.map(([from, to]) => (
-            <Route
-              key={from}
-              path={from}
-              render={({ location }) => <RedirectPage to={location.pathname.replace(from, to)} />}
-            />
+            <Route key={from} path={from} render={({ location }) => <RedirectPage to={location.pathname.replace(from, to)} />} />
           ))}
           <Route exact path="/tabs">
             <RedirectPage to="/tabs/today" />

@@ -31,6 +31,7 @@ export default function HistoryPage() {
   const [error, setError] = useState(false);
   const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [duplicates, setDuplicates] = useState(0);
 
   async function load(before: string | null) {
     setLoading(true);
@@ -50,6 +51,10 @@ export default function HistoryPage() {
 
   useEffect(() => {
     void load(null);
+    perfApi
+      .duplicates()
+      .then((r) => setDuplicates(r.groups.length))
+      .catch(() => undefined);
   }, []);
 
   const days = new Map<string, ActivitySession[]>();
@@ -62,6 +67,16 @@ export default function HistoryPage() {
         <div className="rk-screen perf">
           <NavRow back={<BackLink label="Rendimiento" fallback="/tabs/entrenos/rendimiento" />} />
           <LargeTitle sub="Toca uno para verlo o cambiarlo">Entrenos</LargeTitle>
+
+          {duplicates > 0 ? (
+            <Link to="/tabs/entrenos/rendimiento/entrenos/repetidos" className="progress__link dup__banner">
+              <span className="rk-row__main">
+                <span className="rk-row__title">{duplicates === 1 ? 'Posible entreno repetido' : `${duplicates} posibles entrenos repetidos`}</span>
+                <span className="rk-row__sub">Revísalos y quédate con uno</span>
+              </span>
+              <Chevron />
+            </Link>
+          ) : null}
 
           {error && !sessions ? (
             <div className="rk-card">
