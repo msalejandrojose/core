@@ -1,9 +1,10 @@
 import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { useRegisterStore } from '../register.store';
 import { usePlanWeekData } from '../plan/plan.api';
-import { WeekPlanCard } from '../plan/WeekPlanCard';
-import { Chevron, Icon, NavRow, SectionHeader } from '../ui/kit';
+import { WeekTrainingChart } from './WeekTrainingChart';
+import { Chevron, Icon, LargeTitle, SectionHeader } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { SkeletonList } from '@/components/ux';
 import '../plan/plan.css';
@@ -27,8 +28,8 @@ const PERFORMANCE = [
  */
 export default function TrainingPage() {
   const open = useRegisterStore((s) => s.open);
-  const { data: week, reload } = usePlanWeekData();
-  const s = week?.summary;
+  const [anchor, setAnchor] = useState<string | undefined>();
+  const { data: week, reload } = usePlanWeekData(anchor);
 
   return (
     <IonPage>
@@ -43,17 +44,9 @@ export default function TrainingPage() {
           <IonRefresherContent />
         </IonRefresher>
         <div className="rk-screen training">
-          <NavRow />
-          <header className="rk-title">
-            <h1>Entrenos</h1>
-            <span className="rk-title__sub">
-              {s
-                ? s.planned
-                  ? `Esta semana: ${s.done} de ${s.planned} sesiones hechas`
-                  : 'Aún no tienes sesiones esta semana'
-                : 'Tu semana, tus rutinas y tu rendimiento'}
-            </span>
-          </header>
+          <LargeTitle>Entrenos</LargeTitle>
+
+          {week ? <WeekTrainingChart week={week} onChange={setAnchor} /> : <SkeletonList rows={4} />}
 
           <div className="rk-list food-hub">
             <button type="button" className="rk-row" onClick={() => open('activity')}>
@@ -66,6 +59,16 @@ export default function TrainingPage() {
               </span>
               <Chevron />
             </button>
+            <Link to="/tabs/entrenos/plan" className="rk-row">
+              <span className="food-hub__icon" aria-hidden="true">
+                <Icon d={PATHS.copy} size={20} />
+              </span>
+              <span className="rk-row__main">
+                <span className="rk-row__title">Planificar la semana</span>
+                <span className="rk-row__sub">Añade sesiones, usa plantillas y fija un objetivo</span>
+              </span>
+              <Chevron />
+            </Link>
             <Link to="/tabs/entrenos/rutinas" className="rk-row">
               <span className="food-hub__icon" aria-hidden="true">
                 <Icon d={PATHS.strength} size={20} />
@@ -86,29 +89,13 @@ export default function TrainingPage() {
               </span>
               <Chevron />
             </Link>
-            <Link to="/tabs/entrenos/plan" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d={PATHS.copy} size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Planificar la semana</span>
-                <span className="rk-row__sub">Sesiones, plantillas y objetivo</span>
-              </span>
-              <Chevron />
-            </Link>
           </div>
-
-          {week ? <WeekPlanCard week={week} /> : <SkeletonList rows={4} />}
 
           <section aria-labelledby="rendimiento" className="rk-section">
             <SectionHeader id="rendimiento">Rendimiento</SectionHeader>
             <div className="rk-list food-hub">
               {PERFORMANCE.map((p) => (
-                <Link
-                  key={p.to || 'resumen'}
-                  to={p.to ? `/tabs/entrenos/rendimiento/${p.to}` : '/tabs/entrenos/rendimiento'}
-                  className="rk-row"
-                >
+                <Link key={p.to || 'resumen'} to={p.to ? `/tabs/entrenos/rendimiento/${p.to}` : '/tabs/entrenos/rendimiento'} className="rk-row">
                   <span className="food-hub__icon" aria-hidden="true">
                     <Icon d={p.icon} size={20} />
                   </span>
