@@ -37,9 +37,9 @@
   letter-spacing: 0.3px;
 }
 .today-head h1.is-greeting {
-  font-size: 30px;
-  line-height: 36px;
-  letter-spacing: -0.2px;
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: -0.1px;
 }
 .today-head__actions {
   flex: none;
@@ -277,52 +277,27 @@ a.today-day__row {
   text-align: center;
 }
 
-/* Cambiar de día: flechas junto a la fecha y, fuera de hoy, «Volver a hoy». */
-.today-nav {
+/* Cabecera compacta: saludo y fecha a la izquierda, accesos a la derecha. */
+.today-head__text {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 2px;
-  margin-left: -10px;
   min-width: 0;
 }
-.today-nav .today-head__kicker {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.today-nav__arrow {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--brio-tint);
-  cursor: pointer;
-}
-.today-nav__arrow:disabled {
-  color: var(--brio-ink-muted);
-  opacity: 0.35;
-  cursor: default;
-}
-.today-past {
+.today-head__text .today-head__kicker {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--brio-space-m);
+  gap: 8px;
+  text-transform: none;
+  font-weight: 500;
 }
-.today-past__back {
-  flex: none;
-  min-height: 34px;
-  padding: 0 14px;
+.today-head__back {
+  padding: 0;
   border: 0;
-  border-radius: var(--brio-radius-pill);
-  background: var(--brio-tint-soft);
+  background: none;
   color: var(--brio-tint);
   font: inherit;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
