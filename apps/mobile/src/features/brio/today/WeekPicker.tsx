@@ -49,7 +49,17 @@ function useMonthDays(first: string, enabled: boolean) {
 }
 
 const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
-  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    aria-hidden="true"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <path d={dir === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
   </svg>
 );
@@ -98,7 +108,10 @@ export function WeekPicker({
 
   const dots = useMemo(() => {
     const list = cells.filter((c): c is string => !!c).map((c) => days.get(c));
-    return weekDots(list.filter((d): d is PlanDay => !!d), today);
+    return weekDots(
+      list.filter((d): d is PlanDay => !!d),
+      today,
+    );
   }, [cells, days, today]);
   const byDay = useMemo(() => new Map(dots.map((d) => [d.day, d])), [dots]);
   const count = (state: string) => dots.filter((d) => d.state === state).length;
@@ -106,36 +119,43 @@ export function WeekPicker({
   return (
     <section className="wpick" aria-label="Tu semana y tu mes">
       <div className="wpick__head">
-        <button
-          type="button"
-          className="rk-iconbtn"
-          aria-label={mode === 'week' ? 'Semana anterior' : 'Mes anterior'}
-          onClick={() => (mode === 'week' ? onSelect(shiftDay(selected, -7)) : goMonth(-1))}
-        >
-          <Chevron dir="left" />
-        </button>
-        <button
-          type="button"
-          className="wpick__title"
-          disabled={mode === 'week' ? today >= from && today <= to : month === thisMonth}
-          onClick={() => onSelect(today)}
-        >
-          <span>{mode === 'week' ? weekRange(from, to) : monthTitle(month)}</span>
-          {(mode === 'week' ? !(today >= from && today <= to) : month !== thisMonth) ? <span className="wpick__back">Volver a hoy</span> : null}
-        </button>
-        <button
-          type="button"
-          className="rk-iconbtn"
-          aria-label={mode === 'week' ? 'Semana siguiente' : 'Mes siguiente'}
-          disabled={mode === 'week' ? !canNextWeek : !canNextMonth}
-          onClick={() => (mode === 'week' ? onSelect(clamp(shiftDay(selected, 7))) : goMonth(1))}
-        >
-          <Chevron dir="right" />
-        </button>
+        <div className="wpick__mode">
+          <Segmented label="Vista" value={mode} onChange={setMode} options={MODES} small />
+        </div>
+        <div className="wpick__nav">
+          <button
+            type="button"
+            className="rk-iconbtn"
+            aria-label={mode === 'week' ? 'Semana anterior' : 'Mes anterior'}
+            onClick={() => (mode === 'week' ? onSelect(shiftDay(selected, -7)) : goMonth(-1))}
+          >
+            <Chevron dir="left" />
+          </button>
+          <button
+            type="button"
+            className="wpick__title"
+            disabled={mode === 'week' ? today >= from && today <= to : month === thisMonth}
+            onClick={() => onSelect(today)}
+          >
+            <span>{mode === 'week' ? weekRange(from, to) : monthTitle(month)}</span>
+            {(mode === 'week' ? !(today >= from && today <= to) : month !== thisMonth) ? <span className="wpick__back">Volver a hoy</span> : null}
+          </button>
+          <button
+            type="button"
+            className="rk-iconbtn"
+            aria-label={mode === 'week' ? 'Semana siguiente' : 'Mes siguiente'}
+            disabled={mode === 'week' ? !canNextWeek : !canNextMonth}
+            onClick={() => (mode === 'week' ? onSelect(clamp(shiftDay(selected, 7))) : goMonth(1))}
+          >
+            <Chevron dir="right" />
+          </button>
+        </div>
       </div>
 
       {mode === 'week' ? (
-        week ? <WeekStrip days={week.days} today={today} selected={selected} onSelect={onSelect} /> : null
+        week ? (
+          <WeekStrip days={week.days} today={today} selected={selected} onSelect={onSelect} />
+        ) : null
       ) : (
         <div className={`wpick__month${loading ? ' is-loading' : ''}`} aria-busy={loading}>
           <div className="wpick__letters" aria-hidden="true">
@@ -170,10 +190,6 @@ export function WeekPicker({
           ) : null}
         </div>
       )}
-
-      <div className="wpick__mode">
-        <Segmented label="Vista" value={mode} onChange={setMode} options={MODES} small />
-      </div>
     </section>
   );
 }

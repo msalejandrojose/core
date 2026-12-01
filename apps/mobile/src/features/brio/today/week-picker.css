@@ -20,8 +20,10 @@
   background: none;
   color: var(--brio-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  min-width: 0;
+  white-space: nowrap;
 }
 .wpick__title:disabled {
   cursor: default;
@@ -32,9 +34,28 @@
   font-size: 12px;
   font-weight: 600;
 }
+/* Selector Semana/Mes: una pastilla pequeña, encima y a la izquierda. */
 .wpick__mode {
-  justify-self: center;
-  width: min(100%, 220px);
+  flex: none;
+  width: 124px;
+}
+.wpick__mode .rk-seg {
+  border-radius: 10px;
+}
+.wpick__mode .rk-seg button {
+  min-height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.wpick__nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+.wpick__nav .rk-iconbtn {
+  width: 36px;
+  height: 36px;
 }
 .wpick__month {
   padding: 10px 8px 6px;
