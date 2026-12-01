@@ -1151,3 +1151,12 @@
   display: grid;
   gap: 6px;
 }
+
+/* Lo que ya está apuntado en el diario, dentro del menú. */
+.diet__logged {
+  display: block;
+  margin-top: 2px;
+  color: var(--brio-activity);
+  font-size: 13px;
+  font-weight: 600;
+}
