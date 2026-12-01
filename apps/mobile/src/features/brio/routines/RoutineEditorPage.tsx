@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useHistory, useLocation, useParams } from 'react-router-dom';
-import { IonContent, IonPage } from '@ionic/react';
+import { IonContent, IonItem, IonLabel, IonPage, IonReorder, IonReorderGroup } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { MUSCLE_NAME } from '../performance/labels';
+import { selectOnFocus } from '../ui/select-on-focus';
 import { BackLink, LargeTitle, NavRow, SectionHeader, Segmented, Stepper } from '../ui/kit';
 import { ExercisePicker } from './ExercisePicker';
 import { routineForDayParams, useRoutinePick } from './routine-pick';
@@ -46,6 +47,7 @@ function TextField({
       <input
         type="text"
         inputMode={inputMode ?? 'text'}
+        onFocus={selectOnFocus}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
@@ -64,6 +66,8 @@ export default function RoutineEditorPage() {
   const pickForDay = useRoutinePick((st) => st.set);
   const [draft, setDraft] = useState<RoutineDraft | null>(isNew ? { ...EMPTY_ROUTINE, ...(forDay.kind ? { kind: forDay.kind } : {}) } : null);
   const [picking, setPicking] = useState(false);
+  /** Modo de ordenar los ejercicios arrastrando. */
+  const [ordering, setOrdering] = useState(false);
   const [saving, setSaving] = useState(false);
   const starter = useStartRoutine();
   const guide = useExerciseGuide();
@@ -103,10 +107,12 @@ export default function RoutineEditorPage() {
   const set = (changes: Partial<RoutineDraft>) => setDraft({ ...draft, ...changes });
   const patch = (i: number, changes: Partial<RoutineDraftExercise>) =>
     set({ exercises: draft.exercises.map((e, j) => (j === i ? { ...e, ...changes } : e)) });
-  const move = (i: number, by: number) => {
+  const move = (i: number, by: number) => moveTo(i, i + by);
+  /** Mueve el ejercicio `from` a la posición `to` (las superseries se rehacen según queden). */
+  const moveTo = (from: number, to: number) => {
     const next = [...draft.exercises];
-    const [it] = next.splice(i, 1);
-    next.splice(Math.max(0, Math.min(next.length, i + by)), 0, it);
+    const [it] = next.splice(from, 1);
+    next.splice(Math.max(0, Math.min(next.length, to)), 0, it);
     set({ exercises: withGroups(next, normalizeGroups(next.map((e) => e.group))) });
   };
   const groups = draft.exercises.map((e) => e.group);
@@ -239,7 +245,41 @@ export default function RoutineEditorPage() {
                 </div>
               ) : null}
 
-              {draft.exercises.map((e, i) => (
+              {draft.exercises.length > 1 ? (
+                <div className="routine__order-bar">
+                  <button type="button" className="rk-textbtn" aria-pressed={ordering} onClick={() => setOrdering((x) => !x)}>
+                    {ordering ? 'Listo' : 'Ordenar arrastrando'}
+                  </button>
+                </div>
+              ) : null}
+
+              {ordering ? (
+                <IonReorderGroup
+                  disabled={false}
+                  className="routine__reorder"
+                  onIonItemReorder={(ev) => {
+                    const { from, to } = ev.detail;
+                    // El orden lo lleva el estado: el DOM no se toca.
+                    ev.detail.complete(false);
+                    moveTo(from, to);
+                  }}
+                >
+                  {draft.exercises.map((e, i) => (
+                    <IonItem key={`${e.exerciseId}-${i}`} lines="full">
+                      <IonLabel>
+                        <h2>{e.name}</h2>
+                        <p>
+                          {e.rows.length} {e.rows.length === 1 ? 'serie' : 'series'}
+                          {e.group ? ` · Superserie ${supersetLetter(e.group)}` : ''}
+                        </p>
+                      </IonLabel>
+                      <IonReorder slot="end" />
+                    </IonItem>
+                  ))}
+                </IonReorderGroup>
+              ) : null}
+
+              {!ordering && draft.exercises.map((e, i) => (
                 <div key={`${e.exerciseId}-${i}`}>
                 {e.group && groups[i - 1] !== e.group ? (
                   <p className="routine__ss-label">
@@ -284,6 +324,7 @@ export default function RoutineEditorPage() {
                           <input
                             type="text"
                             inputMode="numeric"
+                            onFocus={selectOnFocus}
                             aria-label={`Repeticiones de la serie ${k + 1}`}
                             value={r.reps}
                             placeholder="10"
@@ -292,6 +333,7 @@ export default function RoutineEditorPage() {
                           <input
                             type="text"
                             inputMode="decimal"
+                            onFocus={selectOnFocus}
                             aria-label={`Peso de la serie ${k + 1}`}
                             value={r.weight}
                             placeholder="—"
@@ -335,6 +377,7 @@ export default function RoutineEditorPage() {
                       <input
                         type="text"
                         inputMode="numeric"
+                        onFocus={selectOnFocus}
                         value={e.distance}
                         placeholder="1000"
                         onChange={(ev) => patch(i, { distance: ev.target.value.replace(/[^0-9]/g, '') })}
@@ -346,6 +389,7 @@ export default function RoutineEditorPage() {
                       <input
                         type="text"
                         inputMode="numeric"
+                        onFocus={selectOnFocus}
                         value={e.time}
                         placeholder="1:00"
                         onChange={(ev) => patch(i, { time: ev.target.value.replace(/[^0-9:]/g, '') })}
@@ -357,6 +401,7 @@ export default function RoutineEditorPage() {
                       <input
                         type="text"
                         inputMode="numeric"
+                        onFocus={selectOnFocus}
                         value={e.calories}
                         placeholder="15"
                         onChange={(ev) => patch(i, { calories: ev.target.value.replace(/[^0-9]/g, '') })}
@@ -369,6 +414,7 @@ export default function RoutineEditorPage() {
                       <input
                         type="text"
                         inputMode="decimal"
+                        onFocus={selectOnFocus}
                         value={e.rows[0]?.weight ?? ''}
                         placeholder="—"
                         onChange={(ev) => {

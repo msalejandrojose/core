@@ -5,6 +5,7 @@ import { toast } from '@/lib/toast';
 import { brioApi, isApiError, type Effort } from '../api';
 import { useBrioStore } from '../brio.store';
 import { tapSuccess } from '../haptics';
+import { selectOnFocus } from '../ui/select-on-focus';
 import { MUSCLE_NAME } from '../performance/labels';
 import { perfApi, type ExerciseAnalysis } from '../performance/perf.api';
 import { ExercisePicker } from '../routines/ExercisePicker';
@@ -82,12 +83,7 @@ function Num({
         value={value}
         placeholder={placeholder ?? '—'}
         // Al entrar se selecciona todo: cambiar un peso es teclear encima.
-        onFocus={(e) => {
-          const el = e.currentTarget;
-          el.select();
-          // iOS deshace la selección al soltar el dedo: se repite en el siguiente ciclo.
-          window.setTimeout(() => el.setSelectionRange(0, el.value.length), 0);
-        }}
+        onFocus={selectOnFocus}
         onChange={(e) => onChange(e.target.value.replace(time ? /[^0-9:]/g : /[^0-9.,]/g, ''))}
       />
     </label>

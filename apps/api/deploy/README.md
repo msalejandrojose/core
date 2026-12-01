@@ -81,8 +81,8 @@ Para que tarde poco:
   nuevo; si no se puede saber, se ejecuta. Si falla, no se despliega y la
   siguiente vez se reintenta. Son idempotentes. Para forzarlo: *Run workflow*
   con «force_seed», o `FORCE_SEED=1 deploy.sh ci`. `deploy.sh seed` lo lanza a
-  mano siempre. La cuenta de despliegue necesita poder crear/actualizar y
-  ejecutar jobs de Cloud Run (`run.developer`) y actuar como la cuenta de la API.
+  mano siempre. La cuenta de despliegue ya puede (`run.admin` y
+  `iam.serviceAccountUser` de `setup-github-deploy.sh`).
 - **Una sola imagen** (`api:<commit>`) para el servicio y los jobs de
   migraciones y seed. Por eso `prisma` y `dotenv` son dependencias de
   producción, y la imagen lleva `prisma/` y `prisma.config.ts`. El comando del

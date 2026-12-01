@@ -1,5 +1,12 @@
 # Pendiente: cargar los ejercicios nuevos en producción
 
+> **Actualización:** el deploy ya siembra solo cuando cambian los seeds o los
+> controllers (igual que las migraciones). El próximo push a `brio-dev` que
+> toque la API ejecutará el seed con los 41 ejercicios nuevos, porque el
+> commit desplegado (#297) no lo llegó a ejecutar. Lo de abajo solo hace falta
+> si quieres forzarlo a mano o ver cómo se hace: *Run workflow* con
+> «force_seed» en Actions, o `FORCE_SEED=1 apps/api/deploy/deploy.sh ci`.
+
 El PR #297 (ya fusionado en `brio-dev`) añade 41 ejercicios al catálogo de
 Brío y 15 alias de Hevy. El despliegue de la API terminó bien (run #17 de
 «Deploy Brío API»), pero **el seed no se ejecuta solo**: hasta que lo lances,
