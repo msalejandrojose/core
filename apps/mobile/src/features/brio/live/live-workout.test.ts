@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine } from '../routines/routines.api';
 import {
+  liveUnits,
+  moveExercise,
+  plannedSummary,
+  type LiveExercise,
+  type LiveWorkout,
   isHybrid,
   linkWithNext,
   setRest,
@@ -60,20 +65,65 @@ const routine: Routine = {
         { muscle: 'TRICEPS', weight: 0.5 },
       ],
     },
-    { exerciseId: 'row', code: null, name: 'Remo', sets: 2, reps: 10, weightKg: 50, restSec: null, supersetGroup: null, measure: 'REPS', isBodyweight: false, distanceM: null, durationSec: null, calories: null, muscles: [] },
+    {
+      exerciseId: 'row',
+      code: null,
+      name: 'Remo',
+      sets: 2,
+      reps: 10,
+      weightKg: 50,
+      restSec: null,
+      supersetGroup: null,
+      measure: 'REPS',
+      isBodyweight: false,
+      distanceM: null,
+      durationSec: null,
+      calories: null,
+      muscles: [],
+    },
   ],
 };
 
-const previous = [{ exerciseId: 'bench', day: '2026-11-10T08:00:00Z', sets: [{ weightKg: 70, reps: 8 }, { weightKg: 72.5, reps: 6 }] }];
+const previous = [
+  {
+    exerciseId: 'bench',
+    day: '2026-11-10T08:00:00Z',
+    sets: [
+      { weightKg: 70, reps: 8 },
+      { weightKg: 72.5, reps: 6 },
+    ],
+  },
+];
 const T0 = 1_000_000;
 
 describe('live-workout', () => {
   it('empieza con las series de la rutina y el peso de la última vez si la rutina no lo tiene', () => {
     const w = startFromRoutine(routine, previous, (m) => m, T0);
     expect(w.exercises[0].sets).toEqual([
-      { weight: '72,5', reps: '8', distance: '', time: '', cal: '', done: false },
-      { weight: '72,5', reps: '8', distance: '', time: '', cal: '', done: false },
-      { weight: '72,5', reps: '8', distance: '', time: '', cal: '', done: false },
+      {
+        weight: '72,5',
+        reps: '8',
+        distance: '',
+        time: '',
+        cal: '',
+        done: false,
+      },
+      {
+        weight: '72,5',
+        reps: '8',
+        distance: '',
+        time: '',
+        cal: '',
+        done: false,
+      },
+      {
+        weight: '72,5',
+        reps: '8',
+        distance: '',
+        time: '',
+        cal: '',
+        done: false,
+      },
     ]);
     expect(w.exercises[0].muscles).toBe('CHEST');
     expect(w.exercises[1].sets[0].weight).toBe('50');
@@ -101,7 +151,12 @@ describe('live-workout', () => {
     w = toggleSet(w, 0, 0, T0);
     w = toggleSet(w, 0, 1, T0);
     w = addSet(w, 1);
-    expect(progress(w)).toEqual({ done: 2, total: 6, volumeKg: 1160, distanceM: 0 });
+    expect(progress(w)).toEqual({
+      done: 2,
+      total: 6,
+      volumeKg: 1160,
+      distanceM: 0,
+    });
   });
 
   it('convierte en entreno para la API con la rutina enlazada', () => {
@@ -139,17 +194,35 @@ describe('live-workout', () => {
   it('añade ejercicios sueltos con lo de la última vez', () => {
     const w = addExercise(
       startFromRoutine(routine, [], (m) => m, T0),
-      { exerciseId: 'curl', name: 'Curl', bodyweight: false, measure: 'REPS', muscles: 'BICEPS', restSec: 60 },
+      {
+        exerciseId: 'curl',
+        name: 'Curl',
+        bodyweight: false,
+        measure: 'REPS',
+        muscles: 'BICEPS',
+        restSec: 60,
+      },
       { exerciseId: 'curl', day: 'x', sets: [{ weightKg: 12, reps: 12 }] },
     );
-    expect(w.exercises[2].sets[0]).toMatchObject({ weight: '12', reps: '12', done: false });
+    expect(w.exercises[2].sets[0]).toMatchObject({
+      weight: '12',
+      reps: '12',
+      done: false,
+    });
   });
 
   it('textos: la última vez y el reloj', () => {
     expect(previousLine(previous[0])).toBe('La última vez: 70×8, 72,5×6');
-    expect(previousLine({ exerciseId: 'x', day: '', sets: [{ weightKg: 60, reps: 8 }, { weightKg: 60, reps: 7 }] })).toBe(
-      'La última vez: 60 kg × 8, 7',
-    );
+    expect(
+      previousLine({
+        exerciseId: 'x',
+        day: '',
+        sets: [
+          { weightKg: 60, reps: 8 },
+          { weightKg: 60, reps: 7 },
+        ],
+      }),
+    ).toBe('La última vez: 60 kg × 8, 7');
     expect(previousLine(null)).toBeNull();
     expect(clock(65_000)).toBe('1:05');
     expect(clock(3_725_000)).toBe('1:02:05');
@@ -172,24 +245,61 @@ describe('live-workout', () => {
     const hyrox: Routine = {
       ...routine,
       exercises: [
-        { ...routine.exercises[1], exerciseId: 'run', name: 'Carrera', measure: 'DISTANCE', isBodyweight: true, sets: 1, reps: 1, weightKg: null, distanceM: 1000 },
-        { ...routine.exercises[1], exerciseId: 'sled', name: 'Trineo', measure: 'DISTANCE', isBodyweight: false, sets: 1, reps: 1, weightKg: 152, distanceM: 50 },
+        {
+          ...routine.exercises[1],
+          exerciseId: 'run',
+          name: 'Carrera',
+          measure: 'DISTANCE',
+          isBodyweight: true,
+          sets: 1,
+          reps: 1,
+          weightKg: null,
+          distanceM: 1000,
+        },
+        {
+          ...routine.exercises[1],
+          exerciseId: 'sled',
+          name: 'Trineo',
+          measure: 'DISTANCE',
+          isBodyweight: false,
+          sets: 1,
+          reps: 1,
+          weightKg: 152,
+          distanceM: 50,
+        },
       ],
     };
     let w = startFromRoutine(hyrox, [], (m) => m, T0);
     expect(isHybrid(w)).toBe(true);
-    expect(w.exercises[0].sets[0]).toMatchObject({ distance: '1000', time: '' });
+    expect(w.exercises[0].sets[0]).toMatchObject({
+      distance: '1000',
+      time: '',
+    });
     w = editSet(w, 0, 0, { time: '4:05' });
     w = toggleSet(w, 0, 0, T0);
     w = toggleSet(w, 1, 0, T0);
-    expect(progress(w)).toMatchObject({ done: 2, distanceM: 1050, volumeKg: 0 });
+    expect(progress(w)).toMatchObject({
+      done: 2,
+      distanceM: 1050,
+      volumeKg: 0,
+    });
     expect(toLogBody(w, 'hyb', 'VIGOROUS', T0 + 600_000).exercises).toEqual([
-      { exerciseId: 'run', sets: [{ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }] },
+      {
+        exerciseId: 'run',
+        sets: [{ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }],
+      },
       { exerciseId: 'sled', sets: [{ weightKg: 152, reps: 0, distanceM: 50 }] },
     ]);
-    expect(previousLine({ exerciseId: 'run', day: '', sets: [{ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }] }, 'DISTANCE')).toBe(
-      'La última vez: 1 km en 4:05',
-    );
+    expect(
+      previousLine(
+        {
+          exerciseId: 'run',
+          day: '',
+          sets: [{ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }],
+        },
+        'DISTANCE',
+      ),
+    ).toBe('La última vez: 1 km en 4:05');
   });
 
   it('un ejercicio con todas sus series hechas cuenta como hecho y se salta al siguiente pendiente', () => {
@@ -216,9 +326,16 @@ describe('live-workout', () => {
     expect(previousSetLabel({ weightKg: 10, reps: 8 }, 'REPS', true)).toBe('+10×8');
     expect(previousSetLabel({ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }, 'DISTANCE', false)).toBe('1 km');
     expect(previousSetLabel({ weightKg: 0, reps: 0, durationSec: 90 }, 'TIME', false)).toBe('1:30');
-    expect(previousAsSet({ weightKg: 72.5, reps: 6 }, 'REPS')).toEqual({ weight: '72,5', reps: '6' });
+    expect(previousAsSet({ weightKg: 72.5, reps: 6 }, 'REPS')).toEqual({
+      weight: '72,5',
+      reps: '6',
+    });
     const copied = editSet(w, 0, 0, previousAsSet({ weightKg: 72.5, reps: 6 }, 'REPS'));
-    expect(copied.exercises[0].sets[0]).toMatchObject({ weight: '72,5', reps: '6', done: false });
+    expect(copied.exercises[0].sets[0]).toMatchObject({
+      weight: '72,5',
+      reps: '6',
+      done: false,
+    });
   });
 
   it('resumen del ejercicio hecho: series y la mejor', () => {
@@ -294,5 +411,78 @@ describe('live-workout', () => {
       { reps: 10, weightKg: 70 },
       { reps: 6, weightKg: 82.5 },
     ]);
+  });
+});
+
+describe('bloques, resumen previsto y orden', () => {
+  const ex = (name: string, group: number | null) => ({ ...base(name), group });
+  function base(name: string): LiveExercise {
+    return {
+      exerciseId: name,
+      name,
+      bodyweight: false,
+      measure: 'REPS',
+      muscles: '',
+      restSec: 90,
+      group: null,
+      previous: null,
+      sets: [
+        {
+          weight: '60',
+          reps: '10',
+          distance: '',
+          time: '',
+          cal: '',
+          done: false,
+        },
+        {
+          weight: '60',
+          reps: '10',
+          distance: '',
+          time: '',
+          cal: '',
+          done: false,
+        },
+        {
+          weight: '60',
+          reps: '10',
+          distance: '',
+          time: '',
+          cal: '',
+          done: false,
+        },
+      ],
+    };
+  }
+
+  it('una superserie forma un solo bloque; lo suelto, uno por ejercicio', () => {
+    expect(liveUnits([ex('a', null), ex('b', 1), ex('c', 1), ex('d', null), ex('e', 2), ex('f', 2)])).toEqual([[0], [1, 2], [3], [4, 5]]);
+  });
+
+  it('resume lo previsto', () => {
+    expect(plannedSummary(base('a'))).toBe('3 series · 60 kg × 10');
+    expect(
+      plannedSummary({
+        ...base('a'),
+        bodyweight: true,
+        sets: [{ ...base('a').sets[0], weight: '' }],
+      }),
+    ).toBe('1 serie · 10 reps');
+  });
+
+  it('mover un ejercicio rehace las superseries', () => {
+    const w: LiveWorkout = {
+      routineId: null,
+      name: 't',
+      startedAt: 0,
+      restUntil: null,
+      restFor: null,
+      exercises: [ex('a', 1), ex('b', 1), ex('c', null)],
+    };
+    const moved = moveExercise(w, 0, 2);
+    expect(moved.exercises.map((e) => e.name)).toEqual(['b', 'c', 'a']);
+    // b y a ya no van seguidos: dejan de ser superserie.
+    expect(moved.exercises.map((e) => e.group)).toEqual([null, null, null]);
+    expect(moveExercise(w, 0, 0)).toBe(w);
   });
 });

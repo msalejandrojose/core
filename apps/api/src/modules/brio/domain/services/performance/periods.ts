@@ -5,6 +5,7 @@ export const PERFORMANCE_PERIODS = [
   '90d',
   '6m',
   '1y',
+  '3y',
   'all',
 ] as const;
 export type PerformancePeriod = (typeof PERFORMANCE_PERIODS)[number];
@@ -15,6 +16,7 @@ const DAYS: Record<PerformancePeriod, number | null> = {
   '90d': 90,
   '6m': 182,
   '1y': 365,
+  '3y': 1095,
   all: null,
 };
 

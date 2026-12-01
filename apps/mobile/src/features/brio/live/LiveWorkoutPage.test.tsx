@@ -1,0 +1,70 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/api/client', () => ({ apiClient: {} }));
+vi.mock('../reminders/reminders.native', () => ({ scheduleRestEnd: vi.fn(), cancelRestEnd: vi.fn() }));
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import LiveWorkoutPage from './LiveWorkoutPage';
+import { useLiveStore } from './live.store';
+import type { LiveExercise, LiveWorkout } from './live-workout';
+
+const ex = (name: string, group: number | null): LiveExercise => ({
+  exerciseId: name,
+  name,
+  bodyweight: false,
+  measure: 'REPS',
+  muscles: '',
+  restSec: 90,
+  group,
+  previous: null,
+  sets: [
+    { weight: '60', reps: '10', distance: '', time: '', cal: '', done: false },
+    { weight: '60', reps: '10', distance: '', time: '', cal: '', done: false },
+  ],
+});
+
+const workout = (exercises: LiveExercise[]): LiveWorkout => ({ routineId: null, name: 'Pierna', startedAt: 0, restUntil: null, restFor: null, exercises });
+
+function renderPage(w: LiveWorkout) {
+  useLiveStore.setState({ workout: w });
+  return render(
+    <MemoryRouter>
+      <LiveWorkoutPage />
+    </MemoryRouter>,
+  );
+}
+
+describe('entreno en directo', () => {
+  it('solo el ejercicio activo va desplegado; el resto, plegado con su resumen', () => {
+    renderPage(workout([ex('Sentadilla', null), ex('Prensa', null), ex('Curl femoral', null)]));
+    expect(screen.getAllByLabelText(/Serie 1, peso|Sentadilla, Serie 1, kg/i).length).toBeGreaterThan(0);
+    // Prensa y Curl femoral solo como filas plegadas.
+    expect(screen.getByRole('button', { name: /Prensa, pendiente: 2 series · 60 kg × 10/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Prensa, Serie 1, kg')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Prensa, pendiente/ }));
+    expect(screen.getByLabelText('Prensa, Serie 1, kg')).toBeInTheDocument();
+  });
+
+  it('una superserie enseña sus ejercicios mezclados, serie a serie', () => {
+    renderPage(workout([ex('Press banca', 1), ex('Remo', 1)]));
+    const tags = screen.getAllByText(/^[AB]\d · /).map((e) => e.textContent);
+    expect(tags).toEqual(['A1 · Press banca', 'A2 · Remo', 'A1 · Press banca', 'A2 · Remo']);
+  });
+
+  it('terminar abre una ventana centrada (diálogo) y se puede cerrar', () => {
+    renderPage(workout([ex('Sentadilla', null)]));
+    fireEvent.click(screen.getByRole('button', { name: 'Terminar' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('live__modal');
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir entrenando' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('al entrar en un campo de peso se selecciona todo', () => {
+    renderPage(workout([ex('Sentadilla', null)]));
+    const input = screen.getByLabelText('Sentadilla, Serie 1, kg') as HTMLInputElement;
+    const select = vi.spyOn(input, 'select');
+    fireEvent.focus(input);
+    expect(select).toHaveBeenCalled();
+  });
+});

@@ -398,3 +398,113 @@
   overflow: visible;
   white-space: nowrap;
 }
+
+/* Terminar entreno: ventana centrada con fondo atenuado (antes salía abajo y perdías el foco). */
+.live__modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: rgba(0, 0, 0, 0.45);
+  animation: live-fade 0.18s ease-out both;
+}
+.live__modal-card {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: live-pop 0.22s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.live__modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+@keyframes live-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes live-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live__modal,
+  .live__modal-card {
+    animation: none;
+  }
+}
+
+/* Entrenar más compacto: filas de serie más bajas y bloques pendientes plegados. */
+.live__set-wrap {
+  display: grid;
+}
+.live__set {
+  min-height: 44px;
+}
+.live__folded.is-pending {
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+.live__folded.is-pending .live__folded-check {
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink-2);
+}
+
+/* Superserie: los ejercicios mezclados serie a serie, en un solo bloque. */
+.live__ss-head {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px 4px;
+}
+.live__ss-ex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live__ss-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--brio-activity);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.live__ss-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live__set-tag {
+  padding: 6px 14px 0;
+  color: var(--brio-ink-muted);
+  font-size: 12px;
+}
+.live__ss-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px 10px;
+}
+
+/* Ordenar arrastrando. */
+.live__order-note {
+  margin: 0 0 8px;
+}
+.live__reorder {
+  overflow: hidden;
+  border-radius: var(--brio-radius-xl);
+}
