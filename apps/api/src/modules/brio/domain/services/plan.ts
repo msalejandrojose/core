@@ -223,9 +223,24 @@ export type DayStatus =
   /** Sin nada planificado. */
   | 'FREE';
 
+/** Una sesión planificada con su estado: un día puede tener varias. */
+export interface DaySession extends PlannedSession {
+  status: DayStatus;
+  /** Entreno real que la cumple. */
+  actual: ActualSession | null;
+  /** true si se dio por hecha sola, por un entreno registrado. */
+  autoCompleted: boolean;
+}
+
 export interface WeekDay {
   day: string;
+  /**
+   * La sesión principal del día: la primera pendiente o, si todas están
+   * hechas, la primera. Con una sola sesión, esa.
+   */
   planned: PlannedSession | null;
+  /** Todas las sesiones del día, en orden (puede haber varias). */
+  sessions: DaySession[];
   status: DayStatus;
   /** Entreno real que cumple la sesión, o el del día si no había plan. */
   actual: ActualSession | null;
@@ -287,6 +302,16 @@ export interface WeekView {
   summary: WeekSummary;
 }
 
+/** Carga más alta entre las sesiones de un día (la que manda en la dieta). */
+export function dayLoad(sessions: { load: PlanLoad }[]): PlanLoad {
+  return sessions.reduce<PlanLoad>(
+    (top, s) => (LOAD_EXTRA_KCAL[s.load] > LOAD_EXTRA_KCAL[top] ? s.load : top),
+    'REST',
+  );
+}
+
+const PENDING: DayStatus[] = ['TODAY', 'PLANNED', 'MISSED'];
+
 export function buildWeek(
   day: string,
   today: string,
@@ -294,17 +319,45 @@ export function buildWeek(
   actuals: ActualSession[],
 ): WeekView {
   const dates = weekDays(day);
-  const days = dates.map((date) => {
-    const p = planned.find((x) => x.day === date) ?? null;
+  const days = dates.map((date): WeekDay => {
     const ofDay = actuals.filter((a) => a.day === date);
+    // Cada entreno real cumple una sola sesión (si hay dos de fútbol planificadas,
+    // un partido no las da por hechas a las dos).
+    const used = new Set<string>();
+    const sessions = planned
+      .filter((x) => x.day === date)
+      .map((p): DaySession => {
+        const st = dayStatus(
+          p,
+          ofDay.filter((a) => !used.has(a.id)),
+          date,
+          today,
+        );
+        if (st.status === 'DONE' && st.actual) used.add(st.actual.id);
+        return { ...p, ...st };
+      });
+    const work = sessions.filter((x) => x.status !== 'REST');
+    const primary =
+      sessions.find((x) => PENDING.includes(x.status)) ?? sessions[0] ?? null;
+    const allDone = work.length > 0 && work.every((x) => x.status === 'DONE');
+    const status: DayStatus = !primary
+      ? 'FREE'
+      : allDone
+        ? 'DONE'
+        : primary.status;
     return {
       day: date,
-      planned: p,
-      ...dayStatus(p, ofDay, date, today),
+      planned: primary ? plannedOf(primary) : null,
+      sessions,
+      status,
+      actual: primary?.actual ?? ofDay[0] ?? null,
+      autoCompleted: primary?.autoCompleted ?? false,
       workouts: ofDay,
     };
   });
-  const sessions = days.filter((d) => d.planned && d.planned.load !== 'REST');
+  const sessions = days.flatMap((d) =>
+    d.sessions.filter((x) => x.load !== 'REST'),
+  );
   return {
     from: dates[0],
     to: dates[6],
@@ -312,14 +365,23 @@ export function buildWeek(
     days,
     summary: {
       planned: sessions.length,
-      done: sessions.filter((d) => d.status === 'DONE').length,
-      missed: sessions.filter((d) => d.status === 'MISSED').length,
+      done: sessions.filter((x) => x.status === 'DONE').length,
+      missed: sessions.filter((x) => x.status === 'MISSED').length,
       plannedMinutes: sessions.reduce(
-        (m, d) => m + (d.planned?.plannedDurationMin ?? 0),
+        (m, x) => m + (x.plannedDurationMin ?? 0),
         0,
       ),
     },
   };
+}
+
+/** La sesión sin el estado calculado (para `planned`, que siempre fue una sesión pura). */
+function plannedOf(s: DaySession): PlannedSession {
+  const { status: _s, actual: _a, autoCompleted: _c, ...rest } = s;
+  void _s;
+  void _a;
+  void _c;
+  return rest;
 }
 
 // --------------------------------- Dieta ----------------------------------

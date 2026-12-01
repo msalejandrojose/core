@@ -36,9 +36,19 @@ export interface PlannedSession {
   skipped: boolean;
 }
 
+/** Una sesión del día con su estado: un día puede tener varias (API nueva). */
+export interface PlanSession extends PlannedSession {
+  status: DayStatus;
+  actual: { id: string; kind: string; title: string; durationSec: number; distanceM: number | null } | null;
+  autoCompleted: boolean;
+}
+
 export interface PlanDay {
   day: string;
+  /** La sesión principal del día: la primera pendiente o, si están todas hechas, la primera. */
   planned: PlannedSession | null;
+  /** Todas las sesiones del día, en orden (puede faltar con una API antigua). */
+  sessions?: PlanSession[];
   status: DayStatus;
   actual: { id: string; kind: string; title: string; durationSec: number; distanceM: number | null } | null;
   autoCompleted: boolean;
@@ -135,6 +145,12 @@ export const planApi = {
   archiveGoal: () => call<void>('DELETE', '/brio/plan'),
   setDay: (day: string, body: SetDayBody) => call<PlannedSession>('PUT', `/brio/plan/days/${day}`, { body }),
   clearDay: (day: string) => call<void>('DELETE', `/brio/plan/days/${day}`),
+  /** Otra sesión el mismo día (no sustituye a las que ya hay). */
+  addSession: (day: string, body: SetDayBody) => call<PlannedSession>('POST', `/brio/plan/days/${day}/sessions`, { body }),
+  updateSession: (id: string, body: SetDayBody) => call<PlannedSession>('PUT', `/brio/plan/sessions/${id}`, { body }),
+  removeSession: (id: string) => call<void>('DELETE', `/brio/plan/sessions/${id}`),
+  completeSession: (id: string, body: { done: boolean; skipped?: boolean; sessionId?: string | null; actualNotes?: string | null }) =>
+    call<PlannedSession>('PUT', `/brio/plan/sessions/${id}/completion`, { body }),
   complete: (day: string, body: { done: boolean; skipped?: boolean; sessionId?: string | null; actualNotes?: string | null }) =>
     call<PlannedSession>('PUT', `/brio/plan/days/${day}/completion`, { body }),
   weekTemplate: () => call<WeekSlot[]>('GET', '/brio/plan/week-template'),
@@ -161,4 +177,17 @@ export function usePlanWeekData(day?: string) {
   }, [day, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { data, error, reload };
+}
+
+/** Estados en los que una sesión sigue pendiente de hacer. */
+const PENDING_STATUS: DayStatus[] = ['TODAY', 'PLANNED', 'MISSED'];
+
+/**
+ * Las sesiones pendientes del día (no descanso, ni hechas ni saltadas), en
+ * orden. Con una API antigua sin `sessions`, la sesión principal si sigue pendiente.
+ */
+export function pendingSessions(day: PlanDay | null): PlannedSession[] {
+  if (!day) return [];
+  if (day.sessions) return day.sessions.filter((s) => s.load !== 'REST' && PENDING_STATUS.includes(s.status));
+  return day.planned && day.planned.load !== 'REST' && PENDING_STATUS.includes(day.status) ? [day.planned] : [];
 }

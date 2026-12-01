@@ -8,7 +8,8 @@ name: Deploy Brío API
 #      de migraciones y seed;
 #   2. si las dos cosas van bien, `deploy.sh release`: el job de migraciones
 #      `brio-api-migrate` (solo si hay migraciones nuevas desde lo desplegado)
-#      y el despliegue.
+#      y, si han cambiado los seeds o los controllers, el job de seed
+#      `brio-api-seed`; después el despliegue.
 # Si fallan los tests o una migración, no se despliega y sigue la versión
 # anterior (la imagen de un build que no se despliega se queda en Artifact
 # Registry y la borra la limpieza).
@@ -32,6 +33,10 @@ on:
         default: false
       force_deps:
         description: Reconstruir la base de dependencias aunque no hayan cambiado
+        type: boolean
+        default: false
+      force_seed:
+        description: Ejecutar el job de seed aunque no hayan cambiado los seeds
         type: boolean
         default: false
 
@@ -135,7 +140,8 @@ jobs:
         with:
           skip_install: ${{ steps.gcloud.outputs.installed }}
 
-      - name: Migrate (if needed) and deploy
+      - name: Migrate and seed (if needed) and deploy
         env:
           FORCE_MIGRATE: ${{ inputs.force_migrate && '1' || '' }}
+          FORCE_SEED: ${{ inputs.force_seed && '1' || '' }}
         run: apps/api/deploy/deploy.sh release

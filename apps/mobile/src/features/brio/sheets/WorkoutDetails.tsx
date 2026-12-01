@@ -1,3 +1,4 @@
+import { selectOnFocus } from '../ui/select-on-focus';
 import { useEffect, useState } from 'react';
 import { SearchField, SectionHeader } from '../ui/kit';
 import { perfApi, type Exercise } from '../performance/perf.api';
@@ -25,6 +26,7 @@ function NumField({
       <input
         type="text"
         inputMode={decimal ? 'decimal' : 'numeric'}
+        onFocus={selectOnFocus}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9.,]/g, ''))}

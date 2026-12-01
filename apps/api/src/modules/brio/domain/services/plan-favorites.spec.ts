@@ -20,6 +20,7 @@ const s = (day: string, changes: Partial<PlannedSession>): PlannedSession => ({
   completedSessionId: null,
   actualNotes: null,
   skipped: false,
+  position: 0,
   ...changes,
 });
 

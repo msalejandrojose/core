@@ -11,6 +11,7 @@ import { PATHS } from '../ui/paths';
 import { useRegisterStore } from '../register.store';
 import { MEAL_LABEL, menuApi, type MenuMeal, type MenuWeek } from './menu.api';
 import { isPlanned } from './plan-meal';
+import { useLoggedMeals } from './use-logged-meals';
 import { usePlanWeekData, type PlanLoad } from './plan.api';
 import { WeekNav } from './WeekNav';
 import { LOAD_CLASS, LOAD_LABEL, dayFull, dayLetter, dayNumber, fmtMinutes } from './plan-labels';
@@ -114,6 +115,9 @@ export default function DietPage() {
       .then(setMenu)
       .catch(() => undefined);
   }, [anchor]);
+  // Lo ya apuntado en el diario de ese día: se marca en el menú para que las dos listas cuadren.
+  const { meals: logged, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
+  useIonViewWillEnter(reloadLogged, [reloadLogged]);
   const prot = profile?.proteinTargetG ?? 150;
   const days = (data?.days ?? []).map((d, i) => {
     const diet = data?.diet?.[i];
@@ -138,6 +142,8 @@ export default function DietPage() {
 
   const sel = Math.max(0, days.findIndex((d) => d.date === (selDay ?? data?.today)));
   const cur = days[sel];
+  const loggedOf = (meal: string) => logged.filter((e) => e.mealType === meal);
+  const loggedKcal = logged.reduce((t, e) => t + e.kcal, 0);
   const max = Math.max(...days.map((d) => d.k));
   const min = Math.min(...days.map((d) => d.k)) - 400;
   // El menú viene ajustado al objetivo guardado; si previsualizas otro objetivo, la diferencia se ve en «de X kcal».
@@ -163,6 +169,7 @@ export default function DietPage() {
       async () => {
         await menuApi.logMeal(cur.date, m.meal);
         if (cur.date === data?.today) await refreshDay();
+        reloadLogged();
       },
       'No se pudo apuntar',
       `${MEAL_LABEL[m.meal]} apuntada en tu diario`,
@@ -273,6 +280,7 @@ export default function DietPage() {
             <span className="rk-row__sub">
               Proteína {prot} g · hidratos {carbs} g · grasas {fat} g
             </span>
+            {loggedKcal > 0 ? <span className="diet__logged">✓ Apuntado en tu diario: {kcal(loggedKcal)} kcal</span> : null}
           </section>
 
           <ul aria-label="Lo que vas a comer" className="rk-list diet__meals">
@@ -280,13 +288,20 @@ export default function DietPage() {
               const mine = isPlanned(m);
               const label = MEAL_LABEL[m.meal];
               const addPath = `/tabs/comida/menu/${cur.date}/${m.meal}`;
+              const eaten = loggedOf(m.meal);
+              const eatenKcal = eaten.reduce((t, e) => t + e.kcal, 0);
               if (!mine) {
                 return (
                   <li key={m.meal}>
                     <Link to={addPath} className="rk-row diet__meal diet__meal--empty" aria-label={`Elegir qué vas a comer en ${label.toLowerCase()}`}>
                       <span className="rk-row__main">
                         <span className="diet__meal-name">{label}</span>
-                        <span className="rk-row__sub">Toca para elegir plato o receta</span>
+                        <span className="rk-row__sub">{eaten.length ? 'Toca para planificar otra vez' : 'Toca para elegir plato o receta'}</span>
+                        {eaten.length ? (
+                          <span className="diet__logged">
+                            ✓ Apuntado: {eaten.map((e) => e.name).join(', ')} · {kcal(eatenKcal)} kcal
+                          </span>
+                        ) : null}
                       </span>
                       <span className="diet__plus" aria-hidden="true">
                         <Icon d={PATHS.plus} size={20} stroke={2.4} />
@@ -317,11 +332,16 @@ export default function DietPage() {
                     <span className="rk-row__sub">
                       {kcal(m.kcal)} kcal · {formatNumber(Math.round(m.proteinG))} g de proteína
                     </span>
+                    {eaten.length ? (
+                      <span className="diet__logged">
+                        ✓ Apuntado: {eaten.map((e) => e.name).join(', ')} · {kcal(eatenKcal)} kcal
+                      </span>
+                    ) : null}
                     <span className="diet__meal-actions">
                       <Link to={addPath} className="diet__action" aria-label={`Añadir algo más a ${label.toLowerCase()}`}>
                         + Añadir más
                       </Link>
-                      {canLog ? (
+                      {canLog && !eaten.length ? (
                         <button type="button" className="diet__action" disabled={busy} onClick={() => void logMeal(m)}>
                           Lo he comido
                         </button>

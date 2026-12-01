@@ -1,0 +1,135 @@
+/* Resumen al terminar un entreno: celebración, cifras y mapa muscular. */
+
+.wsum {
+  position: relative;
+  padding-bottom: 40px;
+}
+.wsum__head {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+.wsum__emoji {
+  font-size: 56px;
+  line-height: 1;
+  animation: wsum-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.wsum__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.wsum__sub {
+  margin: 0;
+  color: var(--brio-ink-2);
+  font-size: 15px;
+}
+.wsum__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+  margin: 16px 0 8px;
+  padding: 14px 8px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+  text-align: center;
+}
+.wsum__stats strong {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.wsum__stats span {
+  color: var(--brio-ink-muted);
+  font-size: 12px;
+}
+.wsum__records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wsum__record {
+  gap: 12px;
+}
+.wsum__medal {
+  font-size: 24px;
+}
+.wsum__record-v {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wsum__muscles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0 4px;
+  list-style: none;
+}
+.wsum__muscles li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: var(--brio-radius-m, 10px);
+  font-size: 14px;
+}
+.wsum__muscles li.is-on {
+  background: var(--brio-surface);
+}
+.wsum__muscles strong {
+  font-variant-numeric: tabular-nums;
+}
+.wsum__done {
+  width: 100%;
+  margin-top: 24px;
+}
+
+/* Confeti: cae una vez y se queda quieto fuera de pantalla. */
+.wsum__confetti {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 100vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wsum__confetti span {
+  position: absolute;
+  top: -16px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: wsum-fall linear both;
+}
+@keyframes wsum-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100vh) rotate(540deg);
+  }
+}
+@keyframes wsum-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wsum__confetti {
+    display: none;
+  }
+  .wsum__emoji {
+    animation: none;
+  }
+}

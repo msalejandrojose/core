@@ -23,41 +23,49 @@ describe('evolución de un ejercicio', () => {
   it('enseña la última sesión, el cambio de carga y los dos gráficos; el periodo se puede cambiar', async () => {
     history.mockResolvedValue({
       exerciseId: 'x',
-      analysis: { history: [point('2026-09-01', 52, 40), point('2026-10-01', 59, 40), point('2026-11-17', 66, 38)] } as never,
+      analysis: {
+        history: [point('2026-09-01', 52, 40), point('2026-10-01', 59, 40), point('2026-11-17', 66, 38)],
+      } as never,
     });
     render(<ExerciseProgress exerciseId="x" isBodyweight={false} />);
-    expect(await screen.findByText('Carga más alta (kg)')).toBeInTheDocument();
-    expect(screen.getByText('Repeticiones por sesión')).toBeInTheDocument();
+    expect(await screen.findByText('Carga por sesión (kg × repeticiones)')).toBeInTheDocument();
+    expect(screen.getByText('Repeticiones (línea) y series (barras)')).toBeInTheDocument();
     expect(screen.getByText('Última sesión')).toBeInTheDocument();
-    expect(screen.getByText('66 kg')).toBeInTheDocument();
-    expect(screen.getByText(/\+14 kg de carga en 3 meses · 3 sesiones/)).toBeInTheDocument();
-    expect(history).toHaveBeenLastCalledWith('x', '90d');
-
-    fireEvent.click(screen.getByRole('button', { name: '1 año' }));
+    expect(screen.getByText('2.508 kg')).toBeInTheDocument();
+    expect(screen.getByText(/\+14 kg de carga en un año · 3 sesiones/)).toBeInTheDocument();
     expect(history).toHaveBeenLastCalledWith('x', '1y');
-    expect(await screen.findByText(/en un año/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '3 años' }));
+    expect(history).toHaveBeenLastCalledWith('x', '3y');
+    expect(await screen.findByText(/en 3 años/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Total' }));
+    expect(history).toHaveBeenLastCalledWith('x', 'all');
   });
 
   it('la tabla da los mismos datos sin depender del gráfico', async () => {
     history.mockResolvedValue({
       exerciseId: 'x',
-      analysis: { history: [point('2026-11-10', 60, 40), point('2026-11-17', 66, 38)] } as never,
+      analysis: {
+        history: [point('2026-11-10', 60, 40), point('2026-11-17', 66, 38)],
+      } as never,
     });
     render(<ExerciseProgress exerciseId="x" isBodyweight={false} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Ver como tabla' }));
     const rows = screen.getAllByRole('row');
     expect(rows).toHaveLength(3);
-    expect(rows[1].textContent).toContain('66 kg');
+    expect(rows[1].textContent).toContain('2.508 kg');
   });
 
   it('en peso corporal sin lastre solo hay gráfico de repeticiones', async () => {
     history.mockResolvedValue({
       exerciseId: 'x',
-      analysis: { history: [point('2026-11-10', 0, 30), point('2026-11-17', 0, 34)] } as never,
+      analysis: {
+        history: [point('2026-11-10', 0, 30), point('2026-11-17', 0, 34)],
+      } as never,
     });
     render(<ExerciseProgress exerciseId="x" isBodyweight />);
-    expect(await screen.findByText('Repeticiones por sesión')).toBeInTheDocument();
-    expect(screen.queryByText('Carga más alta (kg)')).not.toBeInTheDocument();
+    expect(await screen.findByText('Repeticiones (línea) y series (barras)')).toBeInTheDocument();
+    expect(screen.queryByText('Carga por sesión (kg × repeticiones)')).not.toBeInTheDocument();
   });
 
   it('sin series todavía, lo explica', async () => {

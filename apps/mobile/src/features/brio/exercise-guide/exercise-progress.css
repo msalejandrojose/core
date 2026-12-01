@@ -104,3 +104,12 @@
   border-top: 1px solid var(--brio-separator);
   color: var(--brio-ink);
 }
+
+/* Series como barras sobre la línea de repeticiones (segundo eje a la derecha). */
+.exprog__bar {
+  fill: var(--brio-tint);
+  opacity: 0.22;
+}
+.exprog__tick--bar {
+  opacity: 0.8;
+}

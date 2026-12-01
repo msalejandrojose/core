@@ -467,3 +467,15 @@
   width: 100%;
   margin-bottom: var(--brio-space-m);
 }
+
+/* Ordenar ejercicios arrastrando. */
+.routine__order-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 8px;
+}
+.routine__reorder {
+  overflow: hidden;
+  margin-bottom: var(--brio-space-m);
+  border-radius: var(--brio-radius-xl);
+}

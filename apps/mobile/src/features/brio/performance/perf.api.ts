@@ -6,7 +6,7 @@ import { call, type ActivitySession, type LogActivityBody } from '../api';
  * `../api.ts`: solo lo que las pantallas usan.
  */
 
-export type Period = '7d' | '30d' | '90d' | '6m' | '1y' | 'all';
+export type Period = '7d' | '30d' | '90d' | '6m' | '1y' | '3y' | 'all';
 export type Status = 'PROGRESSING' | 'POTENTIAL_PLATEAU' | 'REGRESSION' | 'INSUFFICIENT_DATA';
 export type Trend = 'UP' | 'STABLE' | 'DOWN' | 'INSUFFICIENT_DATA';
 

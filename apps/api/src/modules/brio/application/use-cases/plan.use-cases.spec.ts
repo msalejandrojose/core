@@ -29,6 +29,7 @@ const session = (day: string, title: string): PlannedSession => ({
   completedSessionId: null,
   actualNotes: null,
   skipped: false,
+  position: 0,
 });
 
 function plans(existing: PlannedSession[], slots: WeekSlot[] = []) {

@@ -4,18 +4,18 @@ import { formatNumber } from '../format';
 import { perfApi, type ExerciseAnalysis, type Period } from '../performance/perf.api';
 import './exercise-progress.css';
 
-type Range = Extract<Period, '30d' | '90d' | '6m' | '1y'>;
+type Range = Extract<Period, '30d' | '1y' | '3y' | 'all'>;
 const RANGES: { value: Range; label: string }[] = [
   { value: '30d', label: '1 mes' },
-  { value: '90d', label: '3 meses' },
-  { value: '6m', label: '6 meses' },
   { value: '1y', label: '1 año' },
+  { value: '3y', label: '3 años' },
+  { value: 'all', label: 'Total' },
 ];
 const RANGE_TEXT: Record<Range, string> = {
   '30d': 'en el último mes',
-  '90d': 'en 3 meses',
-  '6m': 'en 6 meses',
   '1y': 'en un año',
+  '3y': 'en 3 años',
+  all: 'en todo el historial',
 };
 
 type Point = ExerciseAnalysis['history'][number];
@@ -61,11 +61,14 @@ function useWidth(fallback = 320) {
 
 const H = 132;
 const PAD = { top: 12, right: 10, bottom: 22, left: 34 };
+/** Con un segundo eje (barras) hace falta sitio a la derecha. */
+const PAD_BARS_RIGHT = 30;
 
 /**
- * Una línea en el tiempo. Los dos gráficos de la ficha comparten el eje de
- * fechas y la sesión señalada, pero cada uno tiene su escala (nunca dos ejes
- * en el mismo gráfico).
+ * Una línea en el tiempo; opcionalmente con barras sobre un segundo eje (a la
+ * derecha). Los dos gráficos de la ficha comparten el eje de fechas y la
+ * sesión señalada. El de repeticiones y series lleva dos ejes a propósito: la
+ * línea (repeticiones) a la izquierda y las barras (series) a la derecha.
  */
 function LineChart({
   points,
@@ -75,6 +78,7 @@ function LineChart({
   floorZero,
   active,
   onActive,
+  bars,
 }: {
   points: Point[];
   value: (p: Point) => number;
@@ -83,18 +87,26 @@ function LineChart({
   floorZero: boolean;
   active: number | null;
   onActive: (i: number | null) => void;
+  bars?: { value: (p: Point) => number };
 }) {
   const { ref, width } = useWidth();
   const titleId = useId();
   const t0 = dayDate(points[0].day).getTime();
   const t1 = dayDate(points[points.length - 1].day).getTime();
   const span = Math.max(1, t1 - t0);
-  const innerW = Math.max(40, width - PAD.left - PAD.right);
+  const padRight = bars ? PAD_BARS_RIGHT : PAD.right;
+  const innerW = Math.max(40, width - PAD.left - padRight);
   const innerH = H - PAD.top - PAD.bottom;
   const values = points.map(value);
   const scale = niceScale(values, floorZero);
-  const x = (p: Point) =>
-    PAD.left + (points.length === 1 ? innerW / 2 : ((dayDate(p.day).getTime() - t0) / span) * innerW);
+  const barValues = bars ? points.map(bars.value) : [];
+  const barScale = bars ? niceScale(barValues, true) : null;
+  const yBar = (v: number) => (barScale ? PAD.top + innerH - ((v - barScale.min) / (barScale.max - barScale.min)) * innerH : 0);
+  const barW = Math.max(2, Math.min(14, (innerW / Math.max(points.length, 1)) * 0.6));
+  // Muchos años: la etiqueta lleva el año («mar 24») para no confundir meses.
+  const longSpan = span > 400 * 86_400_000;
+  const tickLabel = (day: string) => (longSpan ? `${monthLabel(day)} ${String(dayDate(day).getFullYear()).slice(2)}` : monthLabel(day));
+  const x = (p: Point) => PAD.left + (points.length === 1 ? innerW / 2 : ((dayDate(p.day).getTime() - t0) / span) * innerW);
   const y = (v: number) => PAD.top + innerH - ((v - scale.min) / (scale.max - scale.min)) * innerH;
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)},${y(values[i]).toFixed(1)}`).join('');
   const area = `${path}L${x(points[points.length - 1]).toFixed(1)},${PAD.top + innerH}L${x(points[0]).toFixed(1)},${PAD.top + innerH}Z`;
@@ -103,7 +115,7 @@ function LineChart({
   const monthTicks: { x: number; label: string }[] = [];
   for (const p of points) {
     const px = x(p);
-    const label = monthLabel(p.day);
+    const label = tickLabel(p.day);
     const last = monthTicks[monthTicks.length - 1];
     if (last && (last.label === label || px - last.x < 44)) continue;
     monthTicks.push({ x: px, label });
@@ -113,8 +125,7 @@ function LineChart({
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
     let best = 0;
-    for (let i = 1; i < points.length; i += 1)
-      if (Math.abs(x(points[i]) - px) < Math.abs(x(points[best]) - px)) best = i;
+    for (let i = 1; i < points.length; i += 1) if (Math.abs(x(points[i]) - px) < Math.abs(x(points[best]) - px)) best = i;
     onActive(best);
   }
 
@@ -137,47 +148,70 @@ function LineChart({
         >
           {scale.ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="exprog__grid" />
+              <line x1={PAD.left} x2={width - padRight} y1={y(t)} y2={y(t)} className="exprog__grid" />
               <text x={PAD.left - 6} y={y(t)} className="exprog__tick" textAnchor="end" dominantBaseline="middle">
                 {formatNumber(t, t % 1 ? 1 : 0)}
               </text>
             </g>
           ))}
+          {barScale
+            ? barScale.ticks.map((t) => (
+                <text
+                  key={`b${t}`}
+                  x={width - padRight + 6}
+                  y={yBar(t)}
+                  className="exprog__tick exprog__tick--bar"
+                  textAnchor="start"
+                  dominantBaseline="middle"
+                >
+                  {formatNumber(t, t % 1 ? 1 : 0)}
+                </text>
+              ))
+            : null}
           {monthTicks.map((m) => (
             <text key={`${m.label}${m.x}`} x={m.x} y={H - 6} className="exprog__tick" textAnchor="middle">
               {m.label}
             </text>
           ))}
+          {bars
+            ? points.map((p, i) => (
+                <rect
+                  key={`bar${i}`}
+                  x={x(p) - barW / 2}
+                  y={yBar(barValues[i])}
+                  width={barW}
+                  height={Math.max(0, PAD.top + innerH - yBar(barValues[i]))}
+                  className="exprog__bar"
+                  rx={1.5}
+                />
+              ))
+            : null}
           <path d={area} className="exprog__area" />
           <path d={path} className="exprog__line" />
-          {points.length <= 40
-            ? points.map((p, i) => <circle key={i} cx={x(p)} cy={y(values[i])} r={2.5} className="exprog__dot" />)
-            : null}
+          {points.length <= 40 ? points.map((p, i) => <circle key={i} cx={x(p)} cy={y(values[i])} r={2.5} className="exprog__dot" />) : null}
           {a ? (
             <g>
               <line x1={x(a)} x2={x(a)} y1={PAD.top} y2={PAD.top + innerH} className="exprog__cross" />
               <circle cx={x(a)} cy={y(value(a))} r={5} className="exprog__marker" />
             </g>
           ) : (
-            <circle
-              cx={x(points[points.length - 1])}
-              cy={y(values[values.length - 1])}
-              r={4.5}
-              className="exprog__marker"
-            />
+            <circle cx={x(points[points.length - 1])} cy={y(values[values.length - 1])} r={4.5} className="exprog__marker" />
           )}
           {/* Zona táctil más grande que la línea. */}
           <rect x={PAD.left - 8} y={0} width={innerW + 16} height={H} fill="transparent" />
         </svg>
       </div>
-      <span className="rk-visually-hidden">{format(values[values.length - 1])} en la última sesión.</span>
+      <span className="rk-visually-hidden">
+        {format(values[values.length - 1])} en la última sesión
+        {bars ? `, ${barValues[barValues.length - 1]} series` : ''}.
+      </span>
     </figure>
   );
 }
 
 /** Evolución de la carga y de las repeticiones de un ejercicio, con selector de periodo. */
 export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: string; isBodyweight: boolean }) {
-  const [range, setRange] = useState<Range>('90d');
+  const [range, setRange] = useState<Range>('1y');
   const [data, setData] = useState<ExerciseAnalysis | null | undefined>(undefined);
   const [error, setError] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -199,6 +233,7 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
 
   const points = data?.history ?? [];
   const showWeight = !isBodyweight || points.some((p) => p.topWeightKg > 0);
+  const volume = (n: number) => `${formatNumber(Math.round(n), 0)} kg`;
   const first = points[0];
   const last = points[points.length - 1];
   const shown = active !== null ? points[active] : last;
@@ -215,13 +250,15 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
         <div className="exprog__loading" aria-busy="true" aria-label="Cargando tu historial" />
       ) : !points.length ? (
         <p className="exguide__empty">
-          {data ? `No lo has hecho ${RANGE_TEXT[range]}. Prueba con un periodo más largo.` : 'Aún no has registrado este ejercicio. Cuando lo hagas, aquí verás cómo progresas.'}
+          {data
+            ? `No lo has hecho ${RANGE_TEXT[range]}. Prueba con un periodo más largo.`
+            : 'Aún no has registrado este ejercicio. Cuando lo hagas, aquí verás cómo progresas.'}
         </p>
       ) : (
         <>
           <div className="exprog__readout" aria-live="polite">
             <span className="exprog__readout-day">{active !== null ? shortDay(shown!.day) : 'Última sesión'}</span>
-            {showWeight ? <span className="exprog__readout-v">{kg(shown!.topWeightKg)}</span> : null}
+            {showWeight ? <span className="exprog__readout-v">{volume(shown!.volumeKg)}</span> : null}
             <span className="exprog__readout-v">{shown!.totalReps} reps</span>
             <span className="exprog__readout-s">
               {shown!.workingSets} {shown!.workingSets === 1 ? 'serie' : 'series'}
@@ -229,9 +266,7 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
           </div>
           {delta !== null && showWeight ? (
             <p className="exprog__delta">
-              {delta === 0
-                ? `Misma carga ${RANGE_TEXT[range]}`
-                : `${delta > 0 ? '+' : '−'}${kg(Math.abs(delta))} de carga ${RANGE_TEXT[range]}`}
+              {delta === 0 ? `Misma carga ${RANGE_TEXT[range]}` : `${delta > 0 ? '+' : '−'}${kg(Math.abs(delta))} de carga ${RANGE_TEXT[range]}`}
               {' · '}
               {points.length} {points.length === 1 ? 'sesión' : 'sesiones'}
             </p>
@@ -243,10 +278,10 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
           {showWeight ? (
             <LineChart
               points={points}
-              value={(p) => p.topWeightKg}
-              format={kg}
-              title="Carga más alta (kg)"
-              floorZero={false}
+              value={(p) => p.volumeKg}
+              format={volume}
+              title="Carga por sesión (kg × repeticiones)"
+              floorZero
               active={active}
               onActive={setActive}
             />
@@ -255,10 +290,11 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
             points={points}
             value={(p) => p.totalReps}
             format={(n) => `${n} repeticiones`}
-            title="Repeticiones por sesión"
+            title="Repeticiones (línea) y series (barras)"
             floorZero
             active={active}
             onActive={setActive}
+            bars={{ value: (p) => p.workingSets }}
           />
           <button type="button" className="rk-textbtn exprog__table-btn" aria-expanded={table} onClick={() => setTable((v) => !v)}>
             {table ? 'Ocultar la tabla' : 'Ver como tabla'}
@@ -268,7 +304,7 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
               <thead>
                 <tr>
                   <th scope="col">Día</th>
-                  {showWeight ? <th scope="col">Carga máx.</th> : null}
+                  {showWeight ? <th scope="col">Carga</th> : null}
                   <th scope="col">Reps</th>
                   <th scope="col">Series</th>
                 </tr>
@@ -277,7 +313,7 @@ export function ExerciseProgress({ exerciseId, isBodyweight }: { exerciseId: str
                 {[...points].reverse().map((p, i) => (
                   <tr key={`${p.day}-${i}`}>
                     <td>{shortDay(p.day)}</td>
-                    {showWeight ? <td>{kg(p.topWeightKg)}</td> : null}
+                    {showWeight ? <td>{volume(p.volumeKg)}</td> : null}
                     <td>{p.totalReps}</td>
                     <td>{p.workingSets}</td>
                   </tr>

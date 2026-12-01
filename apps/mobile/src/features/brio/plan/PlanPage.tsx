@@ -245,6 +245,7 @@ export default function PlanPage() {
                           <span className="plan__row-title">{d.planned?.title ?? 'Sin plan'}</span>
                           <span className="rk-row__sub">
                             {d.planned?.plannedDurationMin ? fmtMinutes(d.planned.plannedDurationMin) : d.planned ? 'Sin entrenamiento' : 'Elige una sesión abajo'}
+                            {d.sessions && d.sessions.length > 1 ? ` · +${d.sessions.length - 1} más` : ''}
                           </span>
                         </span>
                         {d.planned ? <span className={`plan__load ${LOAD_CLASS[d.planned.load]}`}>{LOAD_LABEL[d.planned.load]}</span> : null}
@@ -276,6 +277,11 @@ export default function PlanPage() {
                     <Link to={`/tabs/entrenos/plan/sesion/${sel.day}`} className="plan__btn">
                       Detalles del día
                     </Link>
+                    {sel.planned ? (
+                      <Link to={`/tabs/entrenos/plan/sesion/${sel.day}?s=new`} className="plan__btn">
+                        + Otro entreno
+                      </Link>
+                    ) : null}
                     <Link to="/tabs/comida" className="plan__btn plan__btn--primary">
                       Ajustar dieta
                     </Link>

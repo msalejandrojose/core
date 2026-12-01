@@ -1,0 +1,129 @@
+import { doneSets, type LiveWorkout } from './live-workout';
+
+/**
+ * Marcas personales y músculos trabajados de un entreno terminado. Todo puro:
+ * la pantalla trae del histórico lo mejor que habías hecho en cada ejercicio
+ * (antes de guardar el entreno de hoy) y aquí se compara.
+ */
+
+/** Lo mejor de cada ejercicio antes de hoy, del análisis de fuerza de la API. */
+export interface ExerciseBest {
+  /** Mayor peso movido en una serie de trabajo. */
+  heaviestKg: number | null;
+  /** Mejor serie (por e1RM). */
+  bestSet: { weightKg: number; reps: number } | null;
+  /** Más repeticiones en una serie, de todas las sesiones. */
+  maxReps: number | null;
+}
+
+export type RecordKind = 'weight' | 'e1rm' | 'reps';
+
+export interface RecordHit {
+  exerciseId: string;
+  name: string;
+  kind: RecordKind;
+  /** Lo de hoy y lo anterior (kg, kg estimados o repeticiones). */
+  value: number;
+  previous: number;
+  /** La serie de hoy que la bate. */
+  weightKg: number;
+  reps: number;
+}
+
+/** Epley, con un tope de repeticiones: más allá no es una estimación fiable. */
+export const epley = (weightKg: number, reps: number): number => (reps <= 1 ? weightKg : weightKg * (1 + Math.min(reps, 12) / 30));
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Marcas que bate el entreno. Un ejercicio sin histórico no cuenta (la primera
+ * vez todo sería récord). Por ejercicio sale una sola marca: el peso máximo si
+ * lo has subido; si no, el mejor 1RM estimado; y en peso corporal, las
+ * repeticiones.
+ */
+export function detectRecords(w: LiveWorkout, bests: Map<string, ExerciseBest | null>): RecordHit[] {
+  const hits: RecordHit[] = [];
+  for (const e of w.exercises) {
+    if (e.measure !== 'REPS') continue;
+    const best = bests.get(e.exerciseId);
+    if (!best) continue;
+    const sets = doneSets(e).filter((s) => !s.isWarmup && s.reps >= 1);
+    if (!sets.length) continue;
+
+    const withWeight = sets.filter((s) => s.weightKg > 0);
+    if (withWeight.length && best.heaviestKg !== null) {
+      const top = withWeight.reduce((a, s) => (s.weightKg > a.weightKg || (s.weightKg === a.weightKg && s.reps > a.reps) ? s : a));
+      if (top.weightKg > best.heaviestKg) {
+        hits.push({
+          exerciseId: e.exerciseId,
+          name: e.name,
+          kind: 'weight',
+          value: top.weightKg,
+          previous: best.heaviestKg,
+          weightKg: top.weightKg,
+          reps: top.reps,
+        });
+        continue;
+      }
+      if (best.bestSet) {
+        const prev = epley(best.bestSet.weightKg, best.bestSet.reps);
+        const top1 = withWeight.reduce((a, s) => (epley(s.weightKg, s.reps) > epley(a.weightKg, a.reps) ? s : a));
+        const today = epley(top1.weightKg, top1.reps);
+        if (today > prev + 0.05) {
+          hits.push({
+            exerciseId: e.exerciseId,
+            name: e.name,
+            kind: 'e1rm',
+            value: round1(today),
+            previous: round1(prev),
+            weightKg: top1.weightKg,
+            reps: top1.reps,
+          });
+          continue;
+        }
+      }
+    }
+    if (!withWeight.length && best.maxReps !== null) {
+      const top = Math.max(...sets.map((s) => s.reps));
+      if (top > best.maxReps) {
+        hits.push({
+          exerciseId: e.exerciseId,
+          name: e.name,
+          kind: 'reps',
+          value: top,
+          previous: best.maxReps,
+          weightKg: 0,
+          reps: top,
+        });
+      }
+    }
+  }
+  return hits;
+}
+
+export interface MuscleLoad {
+  /** Músculo → carga relativa de 0 a 1 (el más trabajado vale 1). */
+  values: Record<string, number>;
+  /** Series «efectivas» por músculo, ordenadas de más a menos (sin calentamientos). */
+  ranking: { muscle: string; sets: number }[];
+}
+
+/**
+ * Qué músculos has trabajado hoy: cada serie de trabajo suma a cada músculo
+ * del ejercicio según su peso (1 principal, 0,5 secundario, 0,25 indirecto).
+ */
+export function muscleLoad(w: LiveWorkout, muscles: Map<string, { muscle: string; weight: number }[]>): MuscleLoad {
+  const raw: Record<string, number> = {};
+  for (const e of w.exercises) {
+    const n = doneSets(e).filter((s) => !s.isWarmup).length;
+    if (!n) continue;
+    for (const m of muscles.get(e.exerciseId) ?? []) raw[m.muscle] = (raw[m.muscle] ?? 0) + n * m.weight;
+  }
+  const max = Math.max(0, ...Object.values(raw));
+  const values: Record<string, number> = {};
+  for (const [m, v] of Object.entries(raw)) values[m] = max ? Math.round((v / max) * 100) / 100 : 0;
+  const ranking = Object.entries(raw)
+    .map(([muscle, sets]) => ({ muscle, sets: Math.round(sets * 10) / 10 }))
+    .sort((a, b) => b.sets - a.sets);
+  return { values, ranking };
+}

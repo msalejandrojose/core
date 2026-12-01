@@ -17,7 +17,9 @@ export function DayChecklist({
   habitsByMeal,
   plannedWorkout,
   timezone,
+  menu = {},
   onAdd,
+  onLogMenu,
   onAddWorkout,
 }: {
   summary: DaySummary;
@@ -28,7 +30,11 @@ export function DayChecklist({
   /** Título del entreno del plan de ese día, si hay. */
   plannedWorkout: string | null;
   timezone: string;
+  /** Lo que tienes planificado en el menú para cada comida (si no está ya apuntada). */
+  menu?: Partial<Record<MealType, { name: string; kcal: number }>>;
   onAdd: (type: MealType) => void;
+  /** Apuntar en el diario lo que había en el menú para esa comida. */
+  onLogMenu?: (type: MealType) => void;
   onAddWorkout: () => void;
 }) {
   const sessions = summary.sessions;
@@ -49,10 +55,13 @@ export function DayChecklist({
         const entries = summary.meals.filter((m) => m.mealType === type);
         const on = entries.length > 0;
         const kcal = entries.reduce((t, m) => t + m.kcal, 0);
-        const usual = !on && isToday && pending.includes(type) ? suggestionFor(type, habitsByMeal[type]) : null;
+        const planned = !on && onLogMenu ? menu[type] : undefined;
+        const usual = !on && !planned && isToday && pending.includes(type) ? suggestionFor(type, habitsByMeal[type]) : null;
         const sub = on
           ? joinNames(entries.map((e) => e.name))
-          : usual
+          : planned
+            ? `Del menú: ${planned.name} · toca para apuntarla`
+            : usual
             ? `Lo de siempre · ${formatKcal(usual.kcal)} kcal`
             : isToday && pending.includes(type)
               ? 'Sin registrar'
@@ -62,7 +71,7 @@ export function DayChecklist({
             key={type}
             type="button"
             className={`today-day__row${on ? ' is-done' : ''}`}
-            onClick={() => onAdd(type)}
+            onClick={() => (planned && onLogMenu ? onLogMenu(type) : onAdd(type))}
           >
             <CheckCircle on={on} color="var(--brio-activity)" />
             <span className="rk-row__main">
@@ -70,7 +79,7 @@ export function DayChecklist({
               <span className="rk-row__sub">{sub}</span>
             </span>
             <span className="rk-row__value">
-              {on ? `${formatKcal(kcal)} kcal` : isToday ? MEAL_HOUR[type] : '+'}
+              {on ? `${formatKcal(kcal)} kcal` : planned ? `${formatKcal(planned.kcal)} kcal` : isToday ? MEAL_HOUR[type] : '+'}
             </span>
           </button>
         );

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { DaySummary } from '../api';
@@ -61,5 +61,25 @@ describe('DayChecklist', () => {
   it('sin entreno ofrece el del plan', () => {
     renderList({ summary: { ...summary, sessions: [] }, plannedWorkout: 'Pierna' });
     expect(screen.getByRole('button', { name: /Entreno/ }).textContent).toContain('Toca: Pierna');
+  });
+
+  it('una comida planificada en el menú y sin apuntar se ofrece para apuntarla, sin duplicar lo ya apuntado', () => {
+    const onLogMenu = vi.fn();
+    const onAdd = vi.fn();
+    renderList({
+      menu: { DINNER: { name: 'Merluza con patata', kcal: 520 }, LUNCH: { name: 'Pasta', kcal: 700 } },
+      onLogMenu,
+      onAdd,
+    });
+    const dinner = screen.getByRole('button', { name: /Cena/ });
+    expect(dinner.textContent).toContain('Del menú: Merluza con patata');
+    expect(dinner.textContent).toContain('520 kcal');
+    fireEvent.click(dinner);
+    expect(onLogMenu).toHaveBeenCalledWith('DINNER');
+    expect(onAdd).not.toHaveBeenCalled();
+    // La comida ya está apuntada: manda el diario, no el menú.
+    const lunch = screen.getByRole('button', { name: /Comida/ });
+    expect(lunch.textContent).toContain('Lentejas');
+    expect(lunch.textContent).not.toContain('Pasta');
   });
 });

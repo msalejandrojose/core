@@ -7,9 +7,12 @@ import {
   IonRefresher,
   IonRefresherContent,
   useIonAlert,
+  useIonViewWillEnter,
 } from '@ionic/react';
-import { brioApi, type DaySummary, type MealType } from './api';
+import { brioApi, isApiError, type DaySummary, type MealType } from './api';
 import { DayChecklist } from './today/DayChecklist';
+import { menuApi, type Meal } from './plan/menu.api';
+import { useDayMenu } from './plan/use-day-menu';
 import { suggestionFor, type Suggestion } from './today/suggestion';
 import {
   MEAL_ORDER,
@@ -42,7 +45,8 @@ import { RecoveryRow } from './pages/RecoveryRow';
 import { TomorrowRow } from './plan/TomorrowRow';
 import { WeekPlanCard } from './plan/WeekPlanCard';
 import './plan/plan.css';
-import { usePlanWeekData } from './plan/plan.api';
+import { usePlanWeekData, type PlannedSession } from './plan/plan.api';
+import { PlannedWorkoutDialog } from './today/PlannedWorkoutDialog';
 import { useRecentHealth } from './profile/garmin.api';
 import { DayRingsCard, TodayWorkoutCard, WeekStrip, type DoneWorkout } from './today/TodayVisuals';
 import { dayRings, greeting } from './today/today-visuals';
@@ -118,6 +122,8 @@ export default function TodayPage() {
   const goToToday = useBrioStore((s) => s.goToToday);
   const stepDay = useBrioStore((s) => s.stepDay);
   const openRegister = useRegisterStore((s) => s.open);
+  /** Sesión planificada abierta («qué toca» con Empezar o Cancelar). */
+  const [plannedOpen, setPlannedOpen] = useState<PlannedSession | null>(null);
   const habitsByMeal = useHabitsStore((s) => s.byMeal);
   const loadHabits = useHabitsStore((s) => s.load);
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
@@ -130,6 +136,25 @@ export default function TodayPage() {
   /** El día que se ve: hoy, o el que elijas con las flechas o la semana. */
   const isToday = day === today;
   const { data: week, reload: reloadWeek } = usePlanWeekData(day);
+  // Lo que planificaste en Comida para este día: aparece en «Tu día» hasta que lo apuntas.
+  const { meals: menuMeals, reload: reloadMenu } = useDayMenu(day);
+  useIonViewWillEnter(reloadMenu);
+  const menuByMeal = useMemo(
+    () =>
+      Object.fromEntries(
+        menuMeals.filter((m) => m.items?.length).map((m) => [m.meal, { name: joinNames(m.items!.map((i) => i.name)), kcal: m.kcal }]),
+      ) as Partial<Record<MealType, { name: string; kcal: number }>>,
+    [menuMeals],
+  );
+  async function logMenuMeal(type: MealType) {
+    try {
+      await menuApi.logMeal(day, type as Meal);
+      await refreshDay();
+      toast.success(`${mealLabel(type)} apuntada`, 'Del menú que planificaste.');
+    } catch (e) {
+      toast.error('No se pudo apuntar', isApiError(e) ? e.message : undefined);
+    }
+  }
   const [askDelete] = useIonAlert();
   const health = useRecentHealth();
 
@@ -434,10 +459,8 @@ export default function TodayPage() {
                 }))}
                 isToday={isToday}
                 onDelete={deleteWorkout}
-                onStart={() => {
-                  const routineId = todayPlan?.planned?.structure?.routineId;
-                  openRegister('activity', undefined, { routineId: typeof routineId === 'string' ? routineId : null });
-                }}
+                onStart={() => openRegister('activity')}
+                onPlanned={setPlannedOpen}
               />
 
               {isToday ? (
@@ -524,6 +547,8 @@ export default function TodayPage() {
                 habitsByMeal={habitsByMeal}
                 plannedWorkout={plannedTitle}
                 timezone={timezone}
+                menu={menuByMeal}
+                onLogMenu={(type) => void logMenuMeal(type)}
                 onAdd={(t) => openRegister('meal', t)}
                 onAddWorkout={() => openRegister('activity')}
               />
@@ -538,6 +563,8 @@ export default function TodayPage() {
                   habitsByMeal={habitsByMeal}
                   plannedWorkout={null}
                   timezone={timezone}
+                  menu={menuByMeal}
+                  onLogMenu={(type) => void logMenuMeal(type)}
                   onAdd={(t) => openRegister('meal', t)}
                   onAddWorkout={() => openRegister('activity')}
                 />
@@ -549,6 +576,7 @@ export default function TodayPage() {
             </>
           )}
         </div>
+        {plannedOpen ? <PlannedWorkoutDialog session={plannedOpen} isToday={isToday} onClose={() => setPlannedOpen(null)} /> : null}
       </IonContent>
     </IonPage>
   );

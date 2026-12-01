@@ -4,10 +4,10 @@
 #   apps/api/deploy/deploy.sh            # sube el secreto, construye, migra y despliega
 #   apps/api/deploy/deploy.sh ci         # construye, migra y despliega (GitHub Actions: el secreto ya está en Secret Manager)
 #   apps/api/deploy/deploy.sh build      # base de dependencias (si han cambiado) + compilar + imagen (GitHub Actions, en paralelo con los tests)
-#   apps/api/deploy/deploy.sh release    # migra (si hace falta) y despliega la imagen ya construida de este commit
+#   apps/api/deploy/deploy.sh release    # migra y siembra (si hace falta) y despliega la imagen ya construida de este commit
 #   apps/api/deploy/deploy.sh migrate    # construye y aplica las migraciones pendientes, sin desplegar
 #   apps/api/deploy/deploy.sh secrets    # sube apps/api/.env.cloudrun como nueva versión del secreto y redespliega
-#   apps/api/deploy/deploy.sh seed       # ejecuta los seeds (catálogo, IAM, agentes) contra la BBDD de producción
+#   apps/api/deploy/deploy.sh seed       # ejecuta los seeds (catálogo, IAM, agentes) contra la BBDD de producción (a mano, siempre)
 #
 # FORCE_DEPS=1 reconstruye la base de dependencias aunque ya exista (p. ej. para
 # coger una versión nueva de Node 24 Alpine).
@@ -19,6 +19,14 @@
 # ejecuta si cambia apps/api/prisma/migrations/ entre el commit desplegado (el
 # de la etiqueta de la imagen que sirve Cloud Run) y este; si no se puede saber,
 # se ejecuta. FORCE_MIGRATE=1 lo ejecuta siempre.
+#
+# Los seeds (catálogo de ejercicios, IAM, secciones, agentes) corren igual, en el
+# job `brio-api-seed`, justo después de migrar y antes de desplegar: solo si
+# cambian los seeds (apps/api/src/seeds/) o los controllers (las secciones de la
+# API salen de sus @RequiresPermission) entre el commit desplegado y este. Si el
+# seed falla, el despliegue se para y la próxima vez se vuelve a intentar (por
+# eso va antes de desplegar: el commit desplegado no avanza). Son idempotentes.
+# FORCE_SEED=1 lo ejecuta siempre.
 #
 # Requiere gcloud con sesión iniciada. Ver deploy/README.md.
 set -euo pipefail
@@ -37,6 +45,9 @@ API="$ROOT/apps/api"
 TAG="${IMAGE_TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}"
 IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}/api:${TAG}"
 MIGRATIONS="apps/api/prisma/migrations"
+# Lo que, si cambia, obliga a volver a sembrar: los seeds y los controllers
+# (`sync-api-sections` lee sus @RequiresPermission).
+SEED_PATHS=("apps/api/src/seeds" ":(glob)apps/api/src/**/*.controller.ts")
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT}/${REPO}"
 
 # Base de dependencias (etapa `deps` del Dockerfile): api-deps:<huella>. La
@@ -229,8 +240,10 @@ prune() {
   prune_images || echo "⚠ No se pudieron borrar las imágenes viejas de Artifact Registry (el despliegue está hecho)."
 }
 
+# Los seeds con la imagen que se le pase (por defecto, la que sirve Cloud Run).
+# Corren en orden: IAM, secciones de la API, catálogo de Brío y agentes.
 seed() {
-  local image; image="$(current_image)"
+  local image="${1:-$(current_image)}"
   "${G[@]}" run jobs deploy "${SERVICE}-seed" --region "$REGION" --image "$image" \
     --service-account "$SA" \
     --env-vars-file "$API/deploy/cloudrun.env.yaml" \
@@ -241,14 +254,40 @@ seed() {
   "${G[@]}" run jobs execute "${SERVICE}-seed" --region "$REGION" --wait
 }
 
+# ¿Han cambiado los seeds desde lo que está desplegado? Ante la duda, sí.
+needs_seed() {
+  if [ "${FORCE_SEED:-}" = 1 ]; then echo "› Seeds: forzados (FORCE_SEED=1)."; return 0; fi
+  local image deployed
+  image="$(current_image 2>/dev/null || true)"
+  deployed="${image##*/api:}"
+  if [ -z "$image" ] || [ "$deployed" = "$image" ]; then
+    echo "› Seeds: no sé qué commit está desplegado ($image), se ejecutan."; return 0
+  fi
+  if ! git -C "$ROOT" cat-file -e "${deployed}^{commit}" 2>/dev/null; then
+    echo "› Seeds: el commit desplegado ($deployed) no está en el historial, se ejecutan."; return 0
+  fi
+  if git -C "$ROOT" diff --quiet "$deployed" HEAD -- "${SEED_PATHS[@]}"; then
+    echo "› Seeds: sin cambios desde $deployed, no se ejecuta el job."; return 1
+  fi
+  echo "› Seeds con cambios desde $deployed:"
+  git -C "$ROOT" diff --name-only "$deployed" HEAD -- "${SEED_PATHS[@]}" | sed 's/^/    /'
+  return 0
+}
+
+# Migra y siembra si hace falta, siempre antes de desplegar.
+prepare_release() {
+  migrate_if_needed
+  if needs_seed; then seed "$IMAGE"; fi
+}
+
 case "${1:-all}" in
   # Revisión nueva (sufijo) para que la API relea el secreto aunque la imagen no cambie.
   secrets) ensure_base; push_secret; deploy "$(current_image)" --revision-suffix "s$(date +%s)" ;;
   seed) seed ;;
-  all) ensure_base; push_secret; build; migrate; deploy "$IMAGE"; prune ;;
-  ci) build; migrate_if_needed; deploy "$IMAGE"; prune ;;
+  all) ensure_base; push_secret; build; migrate; seed "$IMAGE"; deploy "$IMAGE"; prune ;;
+  ci) build; prepare_release; deploy "$IMAGE"; prune ;;
   build) build ;;
-  release) migrate_if_needed; deploy "$IMAGE"; prune ;;
+  release) prepare_release; deploy "$IMAGE"; prune ;;
   migrate) build; migrate ;;
   *) echo "Uso: $0 [all|ci|build|release|migrate|secrets|seed]"; exit 1 ;;
 esac

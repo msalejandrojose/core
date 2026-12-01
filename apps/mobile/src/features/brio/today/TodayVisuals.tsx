@@ -4,7 +4,7 @@ import { ActivityIcon } from '../ui/activity-icons';
 import { activityLook } from '../ui/activity-look';
 import type { DayTotals } from '../api';
 import { formatDuration, formatNumber } from '../format';
-import type { PlanDay, PlannedSession } from '../plan/plan.api';
+import { pendingSessions, type PlanDay, type PlannedSession } from '../plan/plan.api';
 import { LOAD_LABEL, fmtMinutes } from '../plan/plan-labels';
 import { Chevron, Icon } from '../ui/kit';
 import { macroBars, weekDots, type DayRing, type WeekDot } from './today-visuals';
@@ -251,6 +251,7 @@ function DoneRow({ w, onDelete }: { w: DoneWorkout; onDelete?: (w: DoneWorkout) 
 export function TodayWorkoutCard({
   day,
   onStart,
+  onPlanned,
   doneMinutes,
   done = [],
   isToday = true,
@@ -259,7 +260,10 @@ export function TodayWorkoutCard({
   /** Borrar un entreno de la lista (deslizando a la izquierda o desde su detalle). */
   onDelete?: (w: DoneWorkout) => void;
   day: PlanDay | null;
+  /** «Añadir otro entreno»: registrar uno cualquiera. */
   onStart: () => void;
+  /** Tocar una sesión planificada: ver qué toca y empezarla o cancelar. */
+  onPlanned: (session: PlannedSession) => void;
   doneMinutes: number;
   /** Otro día: los textos hablan de «ese día» y no se ofrece empezar lo planificado. */
   isToday?: boolean;
@@ -267,38 +271,39 @@ export function TodayWorkoutCard({
   done?: DoneWorkout[];
 }) {
   const planned: PlannedSession | null = day?.planned ?? null;
+  const pending = pendingSessions(day);
+  // Sesiones ya cumplidas a mano o por un entreno (la primera da el título si no hay lista).
+  const doneSession = day?.sessions?.find((x) => x.status === 'DONE') ?? null;
+  const hasDone = done.length > 0 || day?.status === 'DONE' || !!day?.actual || !!doneSession;
   // Entrenos sin plan también cuentan (un pádel improvisado, por ejemplo).
-  if (!done.length && (!day || (!planned && !day.actual))) return null;
+  if (!hasDone && !pending.length && (!day || !planned)) return null;
 
-  if (done.length || day?.status === 'DONE' || day?.actual) {
-    // Varios entrenos: cada uno en su fila; uno solo: el título grande de siempre.
-    if (done.length > 1) {
-      const kcal = done.reduce((t, w) => t + w.kcal, 0);
-      return (
-        <section className="tv-card tv-workout is-done is-stack" aria-labelledby="tv-done">
-          <div className="tv-workout__done-head">
-            <span id="tv-done" className="tv-workout__kicker">
-              {isToday ? 'Hoy has entrenado' : 'Entrenaste'} {done.length} veces
-            </span>
-            <span className="tv-workout__total">
-              {fmtMinutes(doneMinutes)} · {formatNumber(Math.round(kcal))} kcal
-            </span>
-          </div>
-          <ul className="tv-done-list">
-            {done.map((w) => (
-              <DoneRow key={w.id} w={w} onDelete={onDelete} />
-            ))}
-          </ul>
-          <button type="button" className="tv-workout__another" onClick={onStart}>
-            + Añadir otro entreno
-          </button>
-        </section>
-      );
-    }
-    const title = done[0]?.name ?? day?.actual?.title ?? planned?.title ?? 'Entreno';
-    return (
+  const doneBlock = hasDone ? (
+    done.length > 1 ? (
+      <section className="tv-card tv-workout is-done is-stack" aria-labelledby="tv-done">
+        <div className="tv-workout__done-head">
+          <span id="tv-done" className="tv-workout__kicker">
+            {isToday ? 'Hoy has entrenado' : 'Entrenaste'} {done.length} veces
+          </span>
+          <span className="tv-workout__total">
+            {fmtMinutes(doneMinutes)} · {formatNumber(Math.round(done.reduce((t, w) => t + w.kcal, 0)))} kcal
+          </span>
+        </div>
+        <ul className="tv-done-list">
+          {done.map((w) => (
+            <DoneRow key={w.id} w={w} onDelete={onDelete} />
+          ))}
+        </ul>
+        <button type="button" className="tv-workout__another" onClick={onStart}>
+          + Añadir otro entreno
+        </button>
+      </section>
+    ) : (
       <section className="tv-card tv-workout is-done is-stack">
-        <Link to={done[0]?.to ?? (day ? `/tabs/entrenos/plan/sesion/${day.day}` : '/tabs/entrenos/plan')} className="tv-workout__done">
+        <Link
+          to={done[0]?.to ?? (day ? `/tabs/entrenos/plan/sesion/${day.day}` : '/tabs/entrenos/plan')}
+          className="tv-workout__done"
+        >
           <span className="tv-workout__check" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24">
               <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
@@ -306,7 +311,7 @@ export function TodayWorkoutCard({
           </span>
           <span className="rk-row__main">
             <span className="tv-workout__kicker">{isToday ? 'Entreno de hoy hecho' : 'Entreno hecho'}</span>
-            <span className="tv-workout__title">{title}</span>
+            <span className="tv-workout__title">{done[0]?.name ?? day?.actual?.title ?? doneSession?.title ?? planned?.title ?? 'Entreno'}</span>
             <span className="tv-workout__meta">
               {done[0]
                 ? formatDuration(done[0].durationSec)
@@ -323,12 +328,11 @@ export function TodayWorkoutCard({
           + Añadir otro entreno
         </button>
       </section>
-    );
-  }
+    )
+  ) : null;
 
-  if (!planned || !day) return null;
-
-  if (planned.load === 'REST') {
+  // Día de descanso (solo si no hay nada más que enseñar).
+  if (!hasDone && !pending.length && planned && day && planned.load === 'REST') {
     return (
       <Link to={`/tabs/entrenos/plan/sesion/${day.day}`} className="tv-card tv-workout is-rest">
         <span className="rk-row__main">
@@ -341,33 +345,49 @@ export function TodayWorkoutCard({
     );
   }
 
-  const meta = [
-    `Carga ${LOAD_LABEL[planned.load].toLowerCase()}`,
-    planned.plannedDurationMin ? fmtMinutes(planned.plannedDurationMin) : null,
-    planned.plannedDistanceM ? `${(planned.plannedDistanceM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
-  ].filter(Boolean);
+  // Cada sesión pendiente en su tarjeta: tocarla abre qué toca, con Empezar o Cancelar.
+  const pendingBlocks = pending.map((p) => {
+    const meta = [
+      `Carga ${LOAD_LABEL[p.load].toLowerCase()}`,
+      p.plannedDurationMin ? fmtMinutes(p.plannedDurationMin) : null,
+      p.plannedDistanceM ? `${(p.plannedDistanceM / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} km` : null,
+    ].filter(Boolean);
+    return (
+      <section key={p.id} className="tv-card tv-workout" aria-label={p.title}>
+        <span className="tv-workout__kicker">
+          {isToday ? 'Hoy entrenas' : 'Tocaba entrenar'}
+          {p.startTime ? ` · ${p.startTime}` : ''}
+        </span>
+        <span className="tv-workout__title">{p.title}</span>
+        <span className="tv-workout__chips">
+          {meta.map((m) => (
+            <span key={m} className="tv-workout__chip">
+              {m}
+            </span>
+          ))}
+        </span>
+        <div className="tv-workout__actions">
+          <button type="button" className="tv-workout__start" onClick={() => onPlanned(p)}>
+            {isToday && p.kind === 'STRENGTH' ? 'Empezar entreno' : 'Registrar entreno'}
+          </button>
+          <Link to={`/tabs/entrenos/plan/sesion/${p.day}?s=${p.id}`} className="tv-workout__more">
+            Ver sesión
+          </Link>
+        </div>
+      </section>
+    );
+  });
 
+  if (!doneBlock && pendingBlocks.length === 1) return pendingBlocks[0];
   return (
-    <section className="tv-card tv-workout" aria-labelledby="tv-workout-title">
-      <span className="tv-workout__kicker">{isToday ? 'Hoy entrenas' : 'Tocaba entrenar'}{planned.startTime ? ` · ${planned.startTime}` : ''}</span>
-      <span id="tv-workout-title" className="tv-workout__title">
-        {planned.title}
-      </span>
-      <span className="tv-workout__chips">
-        {meta.map((m) => (
-          <span key={m} className="tv-workout__chip">
-            {m}
-          </span>
-        ))}
-      </span>
-      <div className="tv-workout__actions">
-        <button type="button" className="tv-workout__start" onClick={onStart}>
-          {isToday && planned.kind === 'STRENGTH' ? 'Empezar entreno' : 'Registrar entreno'}
+    <>
+      {doneBlock}
+      {pendingBlocks}
+      {pendingBlocks.length && !doneBlock ? (
+        <button type="button" className="tv-workout__another tv-workout__another--solo" onClick={onStart}>
+          + Añadir otro entreno
         </button>
-        <Link to={`/tabs/entrenos/plan/sesion/${day.day}`} className="tv-workout__more">
-          Ver sesión
-        </Link>
-      </div>
-    </section>
+      ) : null}
+    </>
   );
 }

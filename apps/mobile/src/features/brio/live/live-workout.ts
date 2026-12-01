@@ -71,12 +71,7 @@ const num = (v: string) => {
 };
 
 /** Empieza un entreno con las series de la rutina; el peso, el de la rutina o el de la última vez. */
-export function startFromRoutine(
-  r: Routine,
-  previous: PreviousSets[],
-  muscleName: (m: string) => string,
-  now = Date.now(),
-): LiveWorkout {
+export function startFromRoutine(r: Routine, previous: PreviousSets[], muscleName: (m: string) => string, now = Date.now()): LiveWorkout {
   return {
     routineId: r.id,
     name: r.name,
@@ -128,10 +123,20 @@ const mapExercise = (w: LiveWorkout, i: number, f: (e: LiveExercise) => LiveExer
   exercises: w.exercises.map((e, j) => (j === i ? f(e) : e)),
 });
 
-export const EMPTY_LIVE_SET: LiveSet = { weight: '', reps: '', distance: '', time: '', cal: '', done: false };
+export const EMPTY_LIVE_SET: LiveSet = {
+  weight: '',
+  reps: '',
+  distance: '',
+  time: '',
+  cal: '',
+  done: false,
+};
 
 export function editSet(w: LiveWorkout, i: number, k: number, changes: Partial<Omit<LiveSet, 'done'>>): LiveWorkout {
-  return mapExercise(w, i, (e) => ({ ...e, sets: e.sets.map((s, y) => (y === k ? { ...s, ...changes } : s)) }));
+  return mapExercise(w, i, (e) => ({
+    ...e,
+    sets: e.sets.map((s, y) => (y === k ? { ...s, ...changes } : s)),
+  }));
 }
 
 /**
@@ -167,13 +172,28 @@ export function toggleSet(w: LiveWorkout, i: number, k: number, now = Date.now()
 export function addSet(w: LiveWorkout, i: number): LiveWorkout {
   return mapExercise(w, i, (e) => {
     const last = e.sets[e.sets.length - 1];
-    return { ...e, sets: [...e.sets, { ...EMPTY_LIVE_SET, ...(last ?? {}), rir: '', warmup: false, done: false }] };
+    return {
+      ...e,
+      sets: [
+        ...e.sets,
+        {
+          ...EMPTY_LIVE_SET,
+          ...(last ?? {}),
+          rir: '',
+          warmup: false,
+          done: false,
+        },
+      ],
+    };
   });
 }
 
 /** Marca (o desmarca) una serie como calentamiento. */
 export function toggleWarmup(w: LiveWorkout, i: number, k: number): LiveWorkout {
-  return mapExercise(w, i, (e) => ({ ...e, sets: e.sets.map((s, y) => (y === k ? { ...s, warmup: !s.warmup } : s)) }));
+  return mapExercise(w, i, (e) => ({
+    ...e,
+    sets: e.sets.map((s, y) => (y === k ? { ...s, warmup: !s.warmup } : s)),
+  }));
 }
 
 /** Quita la última serie si aún no está hecha (y queda al menos una). */
@@ -193,11 +213,7 @@ export function removeSet(w: LiveWorkout, i: number, k: number): LiveWorkout {
   return mapExercise(w, i, (e) => (e.sets.length > 1 ? { ...e, sets: e.sets.filter((_, y) => y !== k) } : e));
 }
 
-export function addExercise(
-  w: LiveWorkout,
-  e: Omit<LiveExercise, 'sets' | 'previous' | 'group'>,
-  previous: PreviousSets | null,
-): LiveWorkout {
+export function addExercise(w: LiveWorkout, e: Omit<LiveExercise, 'sets' | 'previous' | 'group'>, previous: PreviousSets | null): LiveWorkout {
   const top = previous?.sets.length ? Math.max(...previous.sets.map((s) => s.weightKg)) : null;
   const first = previous?.sets[0];
   const reps = first?.reps || 10;
@@ -226,12 +242,24 @@ const regroup = (exs: LiveExercise[], gs: (number | null)[]) => exs.map((e, k) =
 
 export function removeExercise(w: LiveWorkout, i: number): LiveWorkout {
   const exs = w.exercises.filter((_, j) => j !== i);
-  return { ...w, exercises: regroup(exs, normalizeGroups(exs.map((e) => e.group))) };
+  return {
+    ...w,
+    exercises: regroup(exs, normalizeGroups(exs.map((e) => e.group))),
+  };
 }
 
 /** Une con el siguiente en superserie (o los separa) sobre la marcha. */
 export function linkWithNext(w: LiveWorkout, i: number): LiveWorkout {
-  return { ...w, exercises: regroup(w.exercises, toggleLink(w.exercises.map((e) => e.group), i)) };
+  return {
+    ...w,
+    exercises: regroup(
+      w.exercises,
+      toggleLink(
+        w.exercises.map((e) => e.group),
+        i,
+      ),
+    ),
+  };
 }
 
 /** Cambia el descanso del ejercicio (en superserie, el que cuenta es el del último). */
@@ -239,14 +267,22 @@ export function setRest(w: LiveWorkout, i: number, sec: number): LiveWorkout {
   return mapExercise(w, i, (e) => ({ ...e, restSec: sec > 0 ? sec : null }));
 }
 
-export const skipRest = (w: LiveWorkout): LiveWorkout => ({ ...w, restUntil: null, restFor: null });
+export const skipRest = (w: LiveWorkout): LiveWorkout => ({
+  ...w,
+  restUntil: null,
+  restFor: null,
+});
 
 export function addRest(w: LiveWorkout, sec: number, now = Date.now()): LiveWorkout {
   if (!w.restUntil) return w;
-  return { ...w, restUntil: Math.max(now, w.restUntil) + sec * 1000, restFor: (w.restFor ?? 0) + sec };
+  return {
+    ...w,
+    restUntil: Math.max(now, w.restUntil) + sec * 1000,
+    restFor: (w.restFor ?? 0) + sec,
+  };
 }
 
-interface DoneSet {
+export interface DoneSet {
   weightKg: number;
   reps: number;
   distanceM?: number;
@@ -257,7 +293,7 @@ interface DoneSet {
 }
 
 /** Series válidas hechas, según cómo se mide el ejercicio. */
-function doneSets(e: LiveExercise): DoneSet[] {
+export function doneSets(e: LiveExercise): DoneSet[] {
   return e.sets.flatMap((s): DoneSet[] => {
     if (!s.done) return [];
     const weight = Math.round((num(s.weight) ?? 0) * 100) / 100;
@@ -291,7 +327,12 @@ function doneSets(e: LiveExercise): DoneSet[] {
 /** Lleva algo que no va por repeticiones (carrera, remo, trineo…): entreno híbrido. */
 export const isHybrid = (w: LiveWorkout) => w.exercises.some((e) => e.measure !== 'REPS');
 
-export function progress(w: LiveWorkout): { done: number; total: number; volumeKg: number; distanceM: number } {
+export function progress(w: LiveWorkout): {
+  done: number;
+  total: number;
+  volumeKg: number;
+  distanceM: number;
+} {
   let done = 0;
   let total = 0;
   let volumeKg = 0;
@@ -308,12 +349,7 @@ export function progress(w: LiveWorkout): { done: number; total: number; volumeK
 }
 
 /** Entreno para `POST /brio/activities`: solo las series marcadas como hechas. */
-export function toLogBody(
-  w: LiveWorkout,
-  activityTypeId: string,
-  effort: NonNullable<LogActivityBody['effort']>,
-  now = Date.now(),
-): LogActivityBody {
+export function toLogBody(w: LiveWorkout, activityTypeId: string, effort: NonNullable<LogActivityBody['effort']>, now = Date.now()): LogActivityBody {
   const exercises = w.exercises
     .map((e) => ({
       exerciseId: e.exerciseId,
@@ -349,7 +385,10 @@ export function routineWithTodayWeights(r: Routine, w: LiveWorkout): SaveRoutine
       const top = sets.length ? Math.max(...sets.map((s) => s.weightKg)) : null;
       // Con series distintas, cada una se queda con el peso que moviste en ella.
       const setPlan = e.setPlan?.length
-        ? e.setPlan.map((p, k) => ({ reps: p.reps, weightKg: sets[k] && sets[k].weightKg > 0 ? sets[k].weightKg : p.weightKg }))
+        ? e.setPlan.map((p, k) => ({
+            reps: p.reps,
+            weightKg: sets[k] && sets[k].weightKg > 0 ? sets[k].weightKg : p.weightKg,
+          }))
         : null;
       return {
         exerciseId: e.exerciseId,
@@ -373,8 +412,7 @@ export function previousLine(p: PreviousSets | null, measure: Measure = 'REPS'):
   if (!p?.sets.length) return null;
   if (measure !== 'REPS') {
     const parts = p.sets.map((s) => {
-      const what =
-        measure === 'DISTANCE' ? formatDistance(s.distanceM) : measure === 'CALORIES' ? (s.calories ? `${s.calories} cal` : '') : '';
+      const what = measure === 'DISTANCE' ? formatDistance(s.distanceM) : measure === 'CALORIES' ? (s.calories ? `${s.calories} cal` : '') : '';
       const time = formatTime(s.durationSec);
       return [what, time && (what ? `en ${time}` : time)].filter(Boolean).join(' ');
     });
@@ -437,11 +475,18 @@ export function previousAsSet(p: PrevSet, measure: Measure): Partial<Omit<LiveSe
   const weight = p.weightKg ? fmt(p.weightKg) : '';
   switch (measure) {
     case 'DISTANCE':
-      return { weight, distance: p.distanceM ? String(p.distanceM) : '', time: formatTime(p.durationSec) };
+      return {
+        weight,
+        distance: p.distanceM ? String(p.distanceM) : '',
+        time: formatTime(p.durationSec),
+      };
     case 'TIME':
       return { weight, time: formatTime(p.durationSec) };
     case 'CALORIES':
-      return { cal: p.calories ? String(p.calories) : '', time: formatTime(p.durationSec) };
+      return {
+        cal: p.calories ? String(p.calories) : '',
+        time: formatTime(p.durationSec),
+      };
     default:
       return { weight, reps: String(p.reps) };
   }
@@ -457,12 +502,7 @@ export function doneSummary(e: LiveExercise): string {
   if (e.measure !== 'REPS') {
     const first = done[0];
     if (!first) return count;
-    const what =
-      e.measure === 'DISTANCE'
-        ? formatDistance(num(first.distance))
-        : e.measure === 'CALORIES'
-          ? first.cal && `${first.cal} cal`
-          : '';
+    const what = e.measure === 'DISTANCE' ? formatDistance(num(first.distance)) : e.measure === 'CALORIES' ? first.cal && `${first.cal} cal` : '';
     const time = first.time && (what ? `en ${first.time}` : first.time);
     const detail = [what, time].filter(Boolean).join(' ');
     return detail ? `${count} · ${detail}` : count;
@@ -475,4 +515,49 @@ export function doneSummary(e: LiveExercise): string {
   if (!best) return count;
   const w = num(best.weight);
   return `${count} · mejor ${w ? `${fmt(w)} kg × ` : ''}${best.reps}${w ? '' : ' reps'}`;
+}
+
+/**
+ * Bloques de la pantalla: un ejercicio suelto, o los ejercicios seguidos de una
+ * superserie (que se enseñan juntos, alternando serie a serie).
+ */
+export function liveUnits(exercises: Pick<LiveExercise, 'group'>[]): number[][] {
+  const units: number[][] = [];
+  exercises.forEach((e, i) => {
+    const prev = units[units.length - 1];
+    if (e.group != null && prev && exercises[prev[0]].group === e.group) prev.push(i);
+    else units.push([i]);
+  });
+  return units;
+}
+
+/** Lo previsto de un ejercicio sin empezar, para su fila plegada: «3 series · 60 kg × 10». */
+export function plannedSummary(e: LiveExercise): string {
+  const count = `${e.sets.length} ${e.sets.length === 1 ? 'serie' : 'series'}`;
+  const first = e.sets.find((s) => !s.warmup) ?? e.sets[0];
+  if (!first) return count;
+  if (e.measure === 'REPS') {
+    const w = num(first.weight);
+    const reps = first.reps ? `${first.reps}` : '';
+    if (!reps) return count;
+    return `${count} · ${w ? `${fmt(w)} kg × ` : ''}${reps}${w ? '' : ' reps'}`;
+  }
+  const what = e.measure === 'DISTANCE' ? formatDistance(num(first.distance)) : e.measure === 'CALORIES' ? (first.cal ? `${first.cal} cal` : '') : '';
+  const detail = [what, first.time && (what ? `en ${first.time}` : first.time)].filter(Boolean).join(' ');
+  return detail ? `${count} · ${detail}` : count;
+}
+
+/** Mueve el ejercicio `from` a la posición `to` (arrastrando); las superseries se rehacen. */
+export function moveExercise(w: LiveWorkout, from: number, to: number): LiveWorkout {
+  const n = w.exercises.length;
+  if (from === to || from < 0 || to < 0 || from >= n || to >= n) return w;
+  const exs = [...w.exercises];
+  const [moved] = exs.splice(from, 1);
+  exs.splice(to, 0, moved);
+  const focus = w.focus === undefined ? undefined : w.exercises[w.focus] === undefined ? undefined : exs.indexOf(w.exercises[w.focus]);
+  return {
+    ...w,
+    exercises: regroup(exs, normalizeGroups(exs.map((e) => e.group))),
+    ...(focus !== undefined ? { focus } : {}),
+  };
 }
