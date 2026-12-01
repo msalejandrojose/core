@@ -3,9 +3,10 @@ import { useHistory, useParams } from 'react-router-dom';
 import { IonContent, IonPage, useIonAlert } from '@ionic/react';
 import { ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
-import { isApiError, brioApi, type ActivitySession } from '../api';
+import { isApiError, type ActivitySession } from '../api';
 import { formatKcal, longDate } from '../format';
 import { useBrioStore } from '../brio.store';
+import { deleteWorkoutOptimistic } from '../optimistic';
 import { CardioFields, StrengthEditor } from '../sheets/WorkoutDetails';
 import {
   cardioDraftFromSession,
@@ -97,13 +98,11 @@ export default function SessionEditPage() {
           text: 'Borrar',
           role: 'destructive',
           handler: () => {
-            brioApi
-              .deleteActivity(id)
-              .then(() => {
-                void refreshDay();
-                toast.success('Entreno borrado');
-                back();
-              })
+            // Se vuelve atrás y desaparece de Hoy al instante; si el servidor falla, vuelve y se avisa.
+            const day = useBrioStore.getState().day;
+            back();
+            deleteWorkoutOptimistic(id, day)
+              .then(() => toast.success('Entreno borrado'))
               .catch(() => toast.error('No se pudo borrar'));
           },
         },

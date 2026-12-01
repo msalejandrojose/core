@@ -7,7 +7,7 @@ import { useBrioStore } from './brio.store';
 import { useRegisterStore } from './register.store';
 import { useHabitsStore } from './habits.store';
 import { useWaterStore, WATER_GOAL } from './water.store';
-import { deleteEntries, logItems } from './relog';
+import { logMealsOptimistic, undoMealsOptimistic } from './optimistic';
 import { tapSuccess } from './haptics';
 import { FoodIcon } from './ui/food-icons';
 import { Icon, SectionHeader, SheetBar } from './ui/kit';
@@ -48,7 +48,6 @@ export function RegisterSheets() {
   const close = useRegisterStore((s) => s.close);
   const day = useBrioStore((s) => s.day);
   const profile = useBrioStore((s) => s.profile);
-  const refreshDay = useBrioStore((s) => s.refreshDay);
   const habits = useHabitsStore((s) => s.byMeal[mealType]);
   const loadHabits = useHabitsStore((s) => s.load);
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
@@ -71,15 +70,14 @@ export function RegisterSheets() {
     if (!suggestion) return;
     setLogging(true);
     try {
-      const created = await logItems(suggestion.items, mealType, day);
-      await refreshDay();
-      invalidateHabits();
-      void tapSuccess();
+      // Sale en «Tu día» al instante y la hoja se cierra sin esperar.
       close();
+      void tapSuccess();
+      const created = await logMealsOptimistic(suggestion.items, mealType, day);
+      invalidateHabits();
       const kcal = created.reduce((s, e) => s + e.kcal, 0);
       snackbar.undo(`${MEAL_LOGGED[mealType]} · ${formatKcal(kcal)} kcal`, async () => {
-        await deleteEntries(created.map((c) => c.id));
-        await refreshDay();
+        await undoMealsOptimistic(created.map((c) => c.id), day);
         invalidateHabits();
       }, { tone: 'food', icon: 'food', undone: 'Comida quitada' });
     } catch {
