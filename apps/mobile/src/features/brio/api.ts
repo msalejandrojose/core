@@ -136,6 +136,8 @@ export const brioApi = {
   logWeight: (body: LogWeightBody) => typed(apiClient.POST('/brio/weight', { body })),
   getDay: (day?: string) => typed(apiClient.GET('/brio/day', { params: { query: day ? { day } : {} } })),
   getProgress: (days: number) => typed(apiClient.GET('/brio/progress', { params: { query: { days } } })),
+  /** Progreso de `days` días que acaban en `day` (un mes pasado, por ejemplo). */
+  getProgressUntil: (days: number, day: string) => typed(apiClient.GET('/brio/progress', { params: { query: { days, day } } })),
   activityTypes: () => typed(apiClient.GET('/brio/activity-types')),
   logActivity: (body: LogActivityBody) => typed(apiClient.POST('/brio/activities', { body })),
   deleteActivity: (id: string) => typed(apiClient.DELETE('/brio/activities/{id}', byId(id))),

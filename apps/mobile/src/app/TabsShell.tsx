@@ -30,6 +30,7 @@ import DigestionPage from '@/features/brio/progress/DigestionPage';
 import CoachPage from '@/features/brio/coach/CoachPage';
 import SharePage from '@/features/brio/progress/SharePage';
 import YearPage from '@/features/brio/progress/YearPage';
+import EstadisticasPage from '@/features/brio/stats/EstadisticasPage';
 import SessionEditPage from '@/features/brio/performance/SessionEditPage';
 import HistoryPage from '@/features/brio/performance/HistoryPage';
 import ExercisesPage from '@/features/brio/performance/ExercisesPage';
@@ -192,6 +193,7 @@ export default function TabsShell() {
           <Route exact path="/tabs/progress/digestion" component={DigestionPage} />
           <Route exact path="/tabs/progress/compartir" component={SharePage} />
           <Route exact path="/tabs/progress/anual" component={YearPage} />
+          <Route exact path="/tabs/progress/estadisticas" component={EstadisticasPage} />
           <Route exact path="/tabs/entrenos/rendimiento" component={PerformancePage} />
           <Route exact path="/tabs/entrenos/rendimiento/fuerza" component={StrengthPerfPage} />
           <Route exact path="/tabs/entrenos/rendimiento/musculos" component={MusclesPage} />
