@@ -92,10 +92,12 @@ describe('medalla y RIR en directo', () => {
     expect(screen.getAllByText('🏅').length).toBeGreaterThan(0);
   });
 
-  it('el RIR se explica al tocar su cabecera', () => {
+  it('ya no hay columna de RIR: solo peso y repeticiones', () => {
     renderPage(workout([ex('Sentadilla', null)]));
-    expect(screen.queryByText(/cuántas más podrías haber hecho/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '¿Qué es el RIR?' }));
-    expect(screen.getByText(/cuántas más podrías haber hecho/i)).toBeInTheDocument();
+    expect(screen.queryByText('RIR ?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/repeticiones en reserva/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Sentadilla, Serie 1, kg')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sentadilla, Serie 1, Reps')).toBeInTheDocument();
   });
+
 });

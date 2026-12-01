@@ -676,21 +676,3 @@
     animation: none;
   }
 }
-
-/* Ayuda del RIR. */
-.live__rir-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brio-tint);
-  font: inherit;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.live__rir-note {
-  margin: 4px 14px 6px;
-  color: var(--brio-ink-2);
-  font-size: 13px;
-  line-height: 1.35;
-}

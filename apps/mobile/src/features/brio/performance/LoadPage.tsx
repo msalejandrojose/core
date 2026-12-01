@@ -118,7 +118,7 @@ export default function LoadPage() {
             </section>
 
             <p className="rk-note">
-              La carga es esfuerzo (RPE) × minutos. {a.dataQuality.withRecordedRpe} de {a.dataQuality.sessions} sesiones tienen RPE apuntado; en {a.dataQuality.withEstimatedRpe} se deduce de la intensidad o del RIR
+              La carga es esfuerzo (RPE) × minutos. {a.dataQuality.withRecordedRpe} de {a.dataQuality.sessions} sesiones tienen RPE apuntado; en {a.dataQuality.withEstimatedRpe} se deduce de la intensidad
               {a.dataQuality.withoutLoad ? ` y ${a.dataQuality.withoutLoad} no cuentan por no tener ningún dato de esfuerzo` : ''}. Son indicadores de carga: no predicen lesiones ni miden la recuperación del cuerpo.
             </p>
           </>

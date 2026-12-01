@@ -96,9 +96,6 @@ function ExerciseCard({ ex }: { ex: ExerciseAnalysis }) {
               <span key={s}>{SIGNAL_LABEL[s] ?? s}</span>
             ))}
           </div>
-          {ex.rirCoverage < 0.5 ? (
-            <p className="rk-row__sub perf__wrap">Pocas series con RIR: el 1RM asume que fueron al fallo y queda por debajo del real.</p>
-          ) : null}
           <Link to={`/tabs/entrenos/rendimiento/ejercicios/${ex.exerciseId}`} className="rk-textbtn">
             Ver la evolución y cómo se hace
           </Link>
@@ -148,7 +145,7 @@ export default function StrengthPerfPage() {
             </section>
           </>
         ) : (
-          <Empty>Registra tus sesiones de fuerza con sus ejercicios y series (peso, repeticiones y RIR) para ver tu progresión.</Empty>
+          <Empty>Registra tus sesiones de fuerza con sus ejercicios y series (peso y repeticiones) para ver tu progresión.</Empty>
         );
       }}
     </PerfPage>

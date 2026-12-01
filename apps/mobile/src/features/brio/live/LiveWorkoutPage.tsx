@@ -169,8 +169,7 @@ export default function LiveWorkoutPage() {
   const medalSeq = useRef(0);
   /** Medalla que se enseña un momento al batir una marca. */
   const [medal, setMedal] = useState<{ id: number; name: string; detail: string } | null>(null);
-  /** Ayuda de qué es el RIR. */
-  const [rirHelp, setRirHelp] = useState(false);
+
   /** Ejercicio con el selector de descanso abierto. */
   const [restOpen, setRestOpen] = useState<number | null>(null);
   const restWasRunning = useRef(false);
@@ -394,16 +393,15 @@ export default function LiveWorkoutPage() {
     const e = workout.exercises[i];
     const hasPrev = !!e.previous?.sets.length;
     const cols = columnsFor(e.measure, e.bodyweight);
-    const withRir = e.measure === 'REPS';
     const grid = {
       // El peso lleva más sitio que lo demás: «102,5» tiene que verse entero.
-      gridTemplateColumns: `32px ${hasPrev ? '62px ' : ''}${cols.map((c) => (c === 'weight' ? 'minmax(0, 1.35fr)' : 'minmax(0, 1fr)')).join(' ')} ${withRir ? '38px ' : ''}42px`,
+      gridTemplateColumns: `32px ${hasPrev ? '62px ' : ''}${cols.map((c) => (c === 'weight' ? 'minmax(0, 1.35fr)' : 'minmax(0, 1fr)')).join(' ')} 42px`,
     };
-    return { e, hasPrev, cols, withRir, grid };
+    return { e, hasPrev, cols, grid };
   };
 
   const headRow = (i: number, first = 'Serie') => {
-    const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
+    const { e, hasPrev, cols, grid } = columnsOf(i);
     return (
       <>
         <div className="live__sets-head" style={grid}>
@@ -414,18 +412,8 @@ export default function LiveWorkoutPage() {
               {c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}
             </span>
           ))}
-          {withRir ? (
-            <button type="button" className="live__rir-btn" aria-expanded={rirHelp} aria-label="¿Qué es el RIR?" onClick={() => setRirHelp((x) => !x)}>
-              RIR ?
-            </button>
-          ) : null}
           <span aria-hidden="true" />
         </div>
-        {withRir && rirHelp ? (
-          <p className="live__rir-note">
-            <strong>RIR</strong> = repeticiones en reserva: cuántas más podrías haber hecho al acabar la serie. 0 = al fallo, 2 = te quedaban dos. Es opcional; sirve para calcular mejor tu fuerza.
-          </p>
-        ) : null}
       </>
     );
   };
@@ -435,7 +423,7 @@ export default function LiveWorkoutPage() {
    * número de serie: la ronda ya dice cuál es y el nombre está arriba, una sola vez.
    */
   const setRow = (i: number, k: number, badge?: string) => {
-    const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
+    const { e, hasPrev, cols, grid } = columnsOf(i);
     const s = e.sets[k];
     const p = previousSetAt(e, k);
     const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight) : null;
@@ -488,13 +476,6 @@ export default function LiveWorkoutPage() {
               onChange={(v) => update((w) => editSet(w, i, k, { [c]: v }))}
             />
           ))}
-          {withRir ? (
-            <Num
-              label={`${e.name}, ${name}, repeticiones en reserva`}
-              value={s.rir ?? ''}
-              onChange={(v) => update((w) => editSet(w, i, k, { rir: v.replace(/[.,]/g, '') }))}
-            />
-          ) : null}
           <button
             type="button"
             className="live__check"
