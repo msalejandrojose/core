@@ -116,7 +116,7 @@ export default function DietPage() {
       .catch(() => undefined);
   }, [anchor]);
   // Lo ya apuntado en el diario de ese día: se marca en el menú para que las dos listas cuadren.
-  const { meals: logged, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
+  const { meals: logged, remaining: remainingKcal, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
   useIonViewWillEnter(reloadLogged, [reloadLogged]);
   const prot = profile?.proteinTargetG ?? 150;
   const days = (data?.days ?? []).map((d, i) => {
@@ -274,13 +274,21 @@ export default function DietPage() {
                 <span className="rk-row__sub"> de {kcal(t)} kcal</span>
               </span>
               <span className={`diet__fit${fits ? ' is-ok' : ''}`}>
-                {total === 0 ? 'Sin elegir' : fits ? '✓ Ajustado' : diff < 0 ? `Faltan ${kcal(-diff)} kcal` : `+${kcal(diff)} kcal`}
+                {total === 0 ? 'Sin elegir' : fits ? '✓ Ajustado' : diff < 0 ? `Al menú le faltan ${kcal(-diff)} kcal` : `Al menú le sobran ${kcal(diff)} kcal`}
               </span>
             </div>
             <span className="rk-row__sub">
               Proteína {prot} g · hidratos {carbs} g · grasas {fat} g
             </span>
-            {loggedKcal > 0 ? <span className="diet__logged">✓ Apuntado en tu diario: {kcal(loggedKcal)} kcal</span> : null}
+            {canLog && (loggedKcal > 0 || remainingKcal !== null) ? (
+              <span className="diet__logged">
+                ✓ En tu diario: {kcal(loggedKcal)} kcal apuntadas
+                {remainingKcal !== null ? ` · te quedan ${kcal(Math.max(0, remainingKcal))} kcal` : ''}
+              </span>
+            ) : null}
+            <span className="rk-row__sub">
+              «Al menú le faltan» compara lo que has planificado con el objetivo del día; «te quedan» es lo mismo que ves en Hoy: objetivo menos lo que has apuntado.
+            </span>
           </section>
 
           <ul aria-label="Lo que vas a comer" className="rk-list diet__meals">
