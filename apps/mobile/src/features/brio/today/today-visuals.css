@@ -595,3 +595,40 @@
     transition: none;
   }
 }
+
+/* Los anillos se dibujan, la leyenda entra y los macros se llenan, uno tras otro. */
+@keyframes tv-arc-draw {
+  from {
+    stroke-dasharray: 0 var(--c);
+  }
+}
+@keyframes tv-fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes tv-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+.tv-rings__arc {
+  animation: tv-arc-draw 1s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 140ms + 100ms);
+}
+.tv-rings__legend li {
+  animation: tv-slide-in 0.4s ease both;
+  animation-delay: calc(var(--i, 0) * 140ms + 300ms);
+}
+.tv-macro__bar > span {
+  animation: tv-fill-x 0.8s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 120ms + 500ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-rings__arc,
+  .tv-rings__legend li,
+  .tv-macro__bar > span {
+    animation: none;
+  }
+}
