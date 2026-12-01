@@ -1,5 +1,5 @@
 import { IonContent, IonModal } from '@ionic/react';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Segmented, SheetBar } from '../ui/kit';
 import { MUSCLE_NAME } from '../performance/labels';
 import type { Exercise } from '../performance/perf.api';
@@ -7,14 +7,9 @@ import { ExerciseAnimation } from './ExerciseAnimation';
 import { ExerciseMuscles } from './ExerciseMuscles';
 import { rigSuitable } from './atlas-rig';
 import { ExerciseRig } from './ExerciseRig';
-import { webglAvailable } from './webgl';
 import { ExerciseProgress } from './ExerciseProgress';
 import { motionFor } from './motions';
 import './exercise-guide.css';
-
-/** Vista 3D: prueba con un solo ejercicio. Pesa (three.js), así que se carga aparte. */
-const Exercise3D = lazy(() => import('./Exercise3D'));
-const EXPERIMENT_3D = new Set(['back_squat']);
 
 const names = (muscles: Exercise['muscles'], pick: (w: number) => boolean) =>
   muscles
@@ -31,10 +26,8 @@ export function ExerciseGuide({ exercise }: { exercise: Exercise }) {
   const animated = !!motionFor(exercise.code);
   const hasMuscles = exercise.muscles.length > 0;
   // Por defecto la silueta con los músculos; el muñeco que hace el movimiento queda en su pestaña.
-  const [view, setView] = useState<'muscles' | 'motion' | '3d'>('muscles');
-  const has3d = !!exercise.code && EXPERIMENT_3D.has(exercise.code) && webglAvailable();
+  const [view, setView] = useState<'muscles' | 'motion'>('muscles');
   const showMotion = animated && (view === 'motion' || !hasMuscles);
-  const show3d = has3d && view === '3d';
 
   return (
     <div className="exguide">
@@ -47,21 +40,15 @@ export function ExerciseGuide({ exercise }: { exercise: Exercise }) {
           options={[
             { value: 'muscles', label: 'Músculos' },
             { value: 'motion', label: 'Movimiento' },
-            ...(has3d ? [{ value: '3d' as const, label: '3D' }] : []),
           ]}
         />
       ) : null}
-      {show3d ? (
-        <Suspense fallback={<div className="exmus__loading" aria-busy="true" />}>
-          <Exercise3D code={exercise.code} muscles={exercise.muscles} name={exercise.name} />
-        </Suspense>
-      ) : null}
-      {hasMuscles && !showMotion && !show3d ? <ExerciseMuscles code={exercise.code} muscles={exercise.muscles} name={exercise.name} /> : null}
+      {hasMuscles && !showMotion ? <ExerciseMuscles code={exercise.code} muscles={exercise.muscles} name={exercise.name} /> : null}
       {/* La figura realista si el movimiento se ve de frente; si no (tumbado, muy inclinado), el muñeco de perfil. */}
-      {showMotion && !show3d && hasMuscles && rigSuitable(motionFor(exercise.code)) ? (
+      {showMotion && hasMuscles && rigSuitable(motionFor(exercise.code)) ? (
         <ExerciseRig code={exercise.code} muscles={exercise.muscles} name={exercise.name} />
       ) : null}
-      {showMotion && !show3d && !(hasMuscles && rigSuitable(motionFor(exercise.code))) ? (
+      {showMotion && !(hasMuscles && rigSuitable(motionFor(exercise.code))) ? (
         <ExerciseAnimation code={exercise.code} primary={primary} name={exercise.name} />
       ) : null}
       {showMotion && main ? <span className="exguide__legend">En verde, lo que más trabaja</span> : null}
