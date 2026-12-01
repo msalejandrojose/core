@@ -74,6 +74,15 @@ Para que tarde poco:
   de la imagen que sirve Cloud Run) y el nuevo; si no se puede saber, se
   ejecuta. Para forzarlo: *Run workflow* con «force_migrate», o
   `FORCE_MIGRATE=1 deploy.sh ci`. El job se apunta a la imagen nueva igualmente.
+- **Seeds solo si han cambiado**: el job `brio-api-seed` (IAM, secciones de la
+  API, catálogo de Brío, agentes) se ejecuta justo después de migrar y antes de
+  desplegar si cambian `apps/api/src/seeds/` o algún `*.controller.ts` (las
+  secciones salen de sus `@RequiresPermission`) entre el commit desplegado y el
+  nuevo; si no se puede saber, se ejecuta. Si falla, no se despliega y la
+  siguiente vez se reintenta. Son idempotentes. Para forzarlo: *Run workflow*
+  con «force_seed», o `FORCE_SEED=1 deploy.sh ci`. `deploy.sh seed` lo lanza a
+  mano siempre. La cuenta de despliegue necesita poder crear/actualizar y
+  ejecutar jobs de Cloud Run (`run.developer`) y actuar como la cuenta de la API.
 - **Una sola imagen** (`api:<commit>`) para el servicio y los jobs de
   migraciones y seed. Por eso `prisma` y `dotenv` son dependencias de
   producción, y la imagen lleva `prisma/` y `prisma.config.ts`. El comando del
