@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import { useIonViewDidEnter } from '@ionic/react';
 import { useHistory } from 'react-router-dom';
 import { activityLook } from '../ui/activity-look';
 import { Icon } from '../ui/kit';
@@ -16,6 +18,22 @@ const MAX_BLOCKS = 4;
 export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange: (day: string | undefined) => void }) {
   const history = useHistory();
   const chart = weekChart(week);
+  // Se vuelve a construir al entrar en la pantalla y al cambiar de semana.
+  const [run, setRun] = useState(0);
+  const lastBuild = useRef(0);
+  if (lastBuild.current === 0) lastBuild.current = Date.now();
+  useIonViewDidEnter(() => {
+    if (Date.now() - lastBuild.current < 1500) return;
+    lastBuild.current = Date.now();
+    setRun((r) => r + 1);
+  });
+  // Orden de construcción: primero la fila de abajo de izquierda a derecha, luego la siguiente…
+  const order = new Map<string, number>();
+  let n = 0;
+  for (let level = 0; level < MAX_BLOCKS; level += 1)
+    chart.columns.forEach((c, ci) => {
+      if (c.blocks[level]) order.set(`${ci}-${level}`, n++);
+    });
   return (
     <section aria-label="Entrenos de la semana" className="wchart">
       <WeekNav from={week.from} to={week.to} today={week.today} isoWeek={week.isoWeek} onChange={onChange} />
@@ -28,8 +46,8 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
           <span className="wchart__label">{chart.todo === 1 ? 'por hacer' : 'por hacer'}</span>
           {chart.missed ? <span className="wchart__missed">· {chart.missed} sin hacer</span> : null}
         </div>
-        <div className="wchart__days">
-          {chart.columns.map((c) => {
+        <div className="wchart__days" key={`${week.from}-${run}`}>
+          {chart.columns.map((c, ci) => {
             const isToday = c.day === week.today;
             const total = c.blocks.length;
             return (
@@ -47,10 +65,10 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
                       <span
                         key={i}
                         className={`wchart__block wchart__block--${b.state}${i === Math.min(total, MAX_BLOCKS) - 1 ? ' is-top' : ''}`}
-                        style={{ ['--brick' as string]: color }}
+                        style={{ ['--brick' as string]: color, ['--n' as string]: order.get(`${ci}-${i}`) ?? 0 }}
                         title={b.name}
                       >
-                        <Icon d={path} size={16} stroke={2.3} />
+                        <Icon d={path} size={19} stroke={2.3} />
                       </span>
                     );
                   })}

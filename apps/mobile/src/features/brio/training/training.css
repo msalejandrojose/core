@@ -55,7 +55,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  min-height: 170px;
+  min-height: 200px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -79,11 +79,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 28px;
-  border-radius: 6px;
+  width: 44px;
+  height: 33px;
+  border-radius: 7px;
   box-sizing: border-box;
   margin-top: 2px;
+  animation: wchart-drop 0.45s cubic-bezier(0.3, 1.45, 0.5, 1) both;
+  animation-delay: calc(var(--n, 0) * 90ms + 150ms);
 }
 .wchart__stack > .wchart__block:not(.is-top)::before,
 .wchart__stack > .wchart__block:not(.is-top)::after {
@@ -93,20 +95,21 @@
 .wchart__block::after {
   content: '';
   position: absolute;
-  top: -4px;
-  width: 11px;
-  height: 5px;
+  top: -5px;
+  width: 12px;
+  height: 6px;
   border-radius: 3px 3px 0 0;
+
   background: inherit;
   border: inherit;
   border-bottom: 0;
   box-sizing: border-box;
 }
 .wchart__block::before {
-  left: 6px;
+  left: 7px;
 }
 .wchart__block::after {
-  right: 6px;
+  right: 7px;
 }
 .wchart__block--done {
   background: var(--brick);
@@ -123,7 +126,7 @@
   color: var(--brio-ink-muted);
 }
 .wchart__empty {
-  width: 40px;
+  width: 44px;
   height: 5px;
   border-radius: 3px;
   background: var(--brio-ink-muted);
@@ -161,6 +164,7 @@
   gap: 6px;
 }
 .wchart__legend .wchart__block {
+  animation: none;
   width: 16px;
   height: 11px;
   border-radius: 3px;
@@ -270,4 +274,24 @@
 .tr-small__sub {
   font-size: 12px;
   color: var(--brio-ink-muted);
+}
+
+/* Cada pieza cae en su sitio y encaja. */
+@keyframes wchart-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.92);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wchart__block {
+    animation: none;
+  }
 }
