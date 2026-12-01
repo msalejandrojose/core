@@ -8,7 +8,7 @@ import { dayLetter, dayNumber } from '../plan/plan-labels';
 import type { PlanWeek } from '../plan/plan.api';
 import { weekChart } from './week-chart';
 
-const MAX_BLOCKS = 4;
+const MAX_BLOCKS = 3;
 
 /**
  * Gráfica de la semana en Entrenos: por cada día, un bloque por entreno
@@ -70,7 +70,7 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
                         style={{ ['--brick' as string]: color, ['--n' as string]: order.get(`${ci}-${i}`) ?? 0 }}
                         title={b.name}
                       >
-                        <Icon d={path} size={19} stroke={2.3} />
+                        <Icon d={path} size={22} stroke={2.2} />
                       </span>
                     );
                   })}
