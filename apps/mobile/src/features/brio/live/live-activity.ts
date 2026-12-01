@@ -72,6 +72,25 @@ export function toActivityState(w: LiveWorkout, rev = 0): ActivityState {
 }
 
 /**
+ * ¿Es el mismo estado? Sirve para no volver a mandar a la Live Activity lo que
+ * ya tiene (lo que acaba de llegar de ella pasa por la app y vuelve igual).
+ */
+export function sameActivity(a: ActivityState, b: ActivityState): boolean {
+  if (a.title !== b.title || a.startedAt !== b.startedAt || a.focus !== b.focus || (a.restUntil ?? null) !== (b.restUntil ?? null)) return false;
+  if (a.exercises.length !== b.exercises.length) return false;
+  return a.exercises.every((x, i) => {
+    const y = b.exercises[i];
+    return (
+      x.name === y.name &&
+      x.unit === y.unit &&
+      x.rest === y.rest &&
+      x.sets.length === y.sets.length &&
+      x.sets.every((s, k) => s.w === y.sets[k].w && s.r === y.sets[k].r && s.d === y.sets[k].d)
+    );
+  });
+}
+
+/**
  * Aplica al entreno lo que se cambió desde la Live Activity (series marcadas,
  * peso, repes, ejercicio enfocado y descanso). Si el entreno cambió de forma
  * mientras tanto (otros ejercicios o series), solo se toma lo que encaja.

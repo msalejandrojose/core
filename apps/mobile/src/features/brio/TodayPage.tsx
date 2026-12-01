@@ -48,7 +48,8 @@ import './plan/plan.css';
 import { usePlanWeekData, type PlannedSession } from './plan/plan.api';
 import { PlannedWorkoutDialog } from './today/PlannedWorkoutDialog';
 import { useRecentHealth } from './profile/garmin.api';
-import { DayRingsCard, TodayWorkoutCard, WeekStrip, type DoneWorkout } from './today/TodayVisuals';
+import { DayRingsCard, TodayWorkoutCard, type DoneWorkout } from './today/TodayVisuals';
+import { WeekPicker } from './today/WeekPicker';
 import { dayRings, greeting } from './today/today-visuals';
 import { DaySwipe } from './today/DaySwipe';
 import { ProgressRow } from './today/ProgressRow';
@@ -427,9 +428,7 @@ export default function TodayPage() {
             <FirstDay profile={profile} summary={summary} />
           ) : (
             <>
-              {week ? (
-                <WeekStrip days={week.days} today={today} selected={day} onSelect={(d) => void loadDay(d)} />
-              ) : null}
+              <WeekPicker week={week} today={today} selected={day} onSelect={(d) => void loadDay(d)} />
 
               <DaySwipe day={summary.day} canGoNext={!isToday} onStep={(d) => void stepDay(d)}>
                 <DayRingsCard rings={rings} totals={totals} targets={macroTargets} />

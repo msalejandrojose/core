@@ -145,6 +145,14 @@ export default function LiveWorkoutPage() {
   const guide = useExerciseGuide({ prefetch: true });
   const [picking, setPicking] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  // «Finalizar entreno» tocado en la Live Activity: se abre directamente la ventana de terminar.
+  const finishRequested = useLiveStore((st) => st.finishRequested);
+  const clearFinish = useLiveStore((st) => st.clearFinish);
+  useEffect(() => {
+    if (!finishRequested) return;
+    setFinishing(true);
+    clearFinish();
+  }, [finishRequested, clearFinish]);
   const [effort, setEffort] = useState<Effort>('MODERATE');
   const [updateRoutine, setUpdateRoutine] = useState(true);
   const [saving, setSaving] = useState(false);

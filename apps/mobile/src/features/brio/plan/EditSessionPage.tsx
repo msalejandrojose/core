@@ -4,7 +4,7 @@ import { IonContent, IonPage } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { isApiError } from '../api';
 import { formatNumber } from '../format';
-import { CheckCircle, Chevron, Segmented } from '../ui/kit';
+import { CheckCircle, Chevron, FloatingSave, Segmented } from '../ui/kit';
 import { ActivityIcon } from '../ui/activity-icons';
 import { hevyApi, hevyErrorText, useHevyStatus } from '../profile/hevy.api';
 import { routineSummary } from '../routines/routine-draft';
@@ -272,9 +272,7 @@ export default function EditSessionPage() {
               Cancelar
             </button>
             <span className="rk-sheetbar__title">{heading}</span>
-            <button type="button" className="rk-textbtn rk-textbtn--strong rk-sheetbar__end" disabled={saving || title.trim().length < 2} onClick={() => void save()}>
-              Guardar
-            </button>
+            <span />
           </div>
 
           {sessions.length > 0 ? (
@@ -528,6 +526,8 @@ export default function EditSessionPage() {
               {sessions.length > 1 ? 'Quitar este entreno del plan' : 'Quitar del plan'}
             </button>
           ) : null}
+
+          <FloatingSave disabled={title.trim().length < 2} busy={saving} onClick={() => void save()} />
         </div>
       </IonContent>
     </IonPage>

@@ -15,7 +15,7 @@ import {
   type DraftCardio,
   type DraftExercise,
 } from '../sheets/workout-draft';
-import { SectionHeader, Stepper } from '../ui/kit';
+import { FloatingSave, SectionHeader, Stepper } from '../ui/kit';
 import { perfApi } from './perf.api';
 import '../sheets/sheets.css';
 import './performance.css';
@@ -120,14 +120,7 @@ export default function SessionEditPage() {
               Cancelar
             </button>
             <span className="rk-sheetbar__title">Editar entreno</span>
-            <button
-              type="button"
-              className="rk-textbtn rk-textbtn--strong rk-sheetbar__end"
-              disabled={!session || !valid || saving}
-              onClick={() => void save()}
-            >
-              Guardar
-            </button>
+            <span />
           </div>
 
           {failed ? (
@@ -191,6 +184,8 @@ export default function SessionEditPage() {
               </button>
             </>
           )}
+
+          {session && cardio && drafts ? <FloatingSave disabled={!valid} busy={saving} onClick={() => void save()} /> : null}
         </div>
       </IonContent>
     </IonPage>

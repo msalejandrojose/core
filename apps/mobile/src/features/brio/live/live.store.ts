@@ -11,6 +11,10 @@ interface LiveState {
   workout: LiveWorkout | null;
   set: (w: LiveWorkout | null) => void;
   update: (f: (w: LiveWorkout) => LiveWorkout) => void;
+  /** Se pidió terminar el entreno (botón de la Live Activity): la pantalla abre «Terminar». No se guarda. */
+  finishRequested: boolean;
+  requestFinish: () => void;
+  clearFinish: () => void;
 }
 
 export const useLiveStore = create<LiveState>()(
@@ -19,6 +23,9 @@ export const useLiveStore = create<LiveState>()(
       workout: null,
       set: (workout) => set({ workout }),
       update: (f) => set((s) => (s.workout ? { workout: f(s.workout) } : s)),
+      finishRequested: false,
+      requestFinish: () => set({ finishRequested: true }),
+      clearFinish: () => set({ finishRequested: false }),
     }),
     {
       name: 'brio-live-workout',

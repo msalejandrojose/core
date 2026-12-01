@@ -57,8 +57,13 @@ struct BrioWorkoutLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Controls(state: s, compact: true)
-                        .padding(.top, 4)
+                    if s.allDone {
+                        FinishButton(compact: true)
+                            .padding(.top, 4)
+                    } else {
+                        Controls(state: s, compact: true)
+                            .padding(.top, 4)
+                    }
                 }
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundStyle(activityGreen)
@@ -82,6 +87,7 @@ struct BrioWorkoutLiveActivity: Widget {
 
 @available(iOS 17.0, *)
 private func setLine(_ s: BrioWorkoutAttributes.ContentState) -> String {
+    if s.allDone { return "Entreno completado" }
     guard let ex = s.current else { return "" }
     if ex.sets.allSatisfy(\.d) { return "Ejercicio completado" }
     return "Serie \(s.setIndex + 1) de \(ex.sets.count) · ejercicio \(s.focus + 1)/\(s.exercises.count)"
@@ -106,7 +112,7 @@ private struct LockScreenView: View {
     let state: BrioWorkoutAttributes.ContentState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "dumbbell.fill").foregroundStyle(activityGreen)
                 Text(state.title)
@@ -159,9 +165,53 @@ private struct LockScreenView: View {
                 .foregroundStyle(.white.opacity(state.focus < state.exercises.count - 1 ? 0.9 : 0.25))
                 .disabled(state.focus >= state.exercises.count - 1)
             }
-            Controls(state: state, compact: false)
+            if state.allDone {
+                FinishButton(compact: false)
+            } else {
+                Controls(state: state, compact: false)
+                UpcomingLine(exercises: state.upcoming)
+            }
         }
-        .padding(14)
+        .padding(12)
+    }
+}
+
+/// «Luego: A · B · C»: los tres ejercicios que vienen después del actual. Dos líneas como
+/// mucho, porque la Live Activity de la pantalla bloqueada no puede pasar de unos 160 pt.
+@available(iOS 17.0, *)
+private struct UpcomingLine: View {
+    let exercises: [BrioLiveExercise]
+
+    var body: some View {
+        if !exercises.isEmpty {
+            (Text("Luego  ").foregroundColor(.white.opacity(0.45))
+                + Text(exercises.map(\.name).joined(separator: "  ·  ")).foregroundColor(.white.opacity(0.75)))
+                .font(.caption2)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Siguientes: \(exercises.map(\.name).joined(separator: ", "))")
+        }
+    }
+}
+
+/// Entreno acabado: un botón grande abre la app con la ventana de terminar.
+@available(iOS 17.0, *)
+private struct FinishButton: View {
+    let compact: Bool
+
+    var body: some View {
+        Button(intent: BrioFinishWorkoutIntent()) {
+            HStack(spacing: 6) {
+                Image(systemName: "flag.checkered")
+                Text("Finalizar entreno")
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .frame(height: compact ? 36 : 40)
+            .background(activityGreen, in: Capsule())
+            .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
     }
 }
 

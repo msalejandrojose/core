@@ -4,7 +4,7 @@ import { IonContent, IonItem, IonLabel, IonPage, IonReorder, IonReorderGroup } f
 import { toast } from '@/lib/toast';
 import { MUSCLE_NAME } from '../performance/labels';
 import { selectOnFocus } from '../ui/select-on-focus';
-import { BackLink, LargeTitle, NavRow, SectionHeader, Segmented, Stepper } from '../ui/kit';
+import { BackLink, FloatingSave, LargeTitle, NavRow, SectionHeader, Segmented, Stepper } from '../ui/kit';
 import { ExercisePicker } from './ExercisePicker';
 import { routineForDayParams, useRoutinePick } from './routine-pick';
 import { GuideButton } from '../exercise-guide/GuideButton';
@@ -189,11 +189,6 @@ export default function RoutineEditorPage() {
               ) : (
                 <BackLink label="Rutinas" fallback="/tabs/entrenos/rutinas" />
               )
-            }
-            actions={
-              <button type="button" className="rk-textbtn rk-textbtn--strong" disabled={!canSave || saving} onClick={() => void save()}>
-                Guardar
-              </button>
             }
           />
           <LargeTitle>{isNew ? 'Nueva rutina' : draft.name || 'Rutina'}</LargeTitle>
@@ -530,14 +525,12 @@ export default function RoutineEditorPage() {
             />
           </section>
 
-          <button type="button" className="rk-btn routine__save" disabled={!canSave || saving} onClick={() => void save()}>
-            {isNew ? 'Crear rutina' : 'Guardar cambios'}
-          </button>
           {!isNew ? (
             <button type="button" className="rk-textbtn routine__delete" disabled={saving} onClick={() => void remove()}>
               Quitar rutina
             </button>
           ) : null}
+          <FloatingSave label={isNew ? 'Crear rutina' : 'Guardar cambios'} disabled={!canSave} busy={saving} onClick={() => void save()} />
         </div>
         {guide.sheet}
       </IonContent>

@@ -15,6 +15,7 @@ public extension Notification.Name {
 @available(iOS 17.0, *)
 enum BrioLiveActions {
     static let pendingKey = "brio.live.pending"
+    static let finishKey = "brio.live.finish"
 
     static func apply(_ change: (inout BrioWorkoutAttributes.ContentState) -> Void) async {
         guard let activity = Activity<BrioWorkoutAttributes>.activities.first else { return }
@@ -77,6 +78,23 @@ struct BrioMoveExerciseIntent: LiveActivityIntent {
     init(delta: Int) { self.delta = delta }
     func perform() async throws -> some IntentResult {
         await BrioLiveActions.apply { $0.moveExercise(delta) }
+        return .result()
+    }
+}
+
+/// «Finalizar entreno»: abre la app y deja la marca para que la web abra la ventana de
+/// terminar (guardar el entreno necesita la app delante, con red y tus datos).
+@available(iOS 17.0, *)
+struct BrioFinishWorkoutIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Finalizar entreno"
+    static var isDiscoverable = false
+    static var openAppWhenRun: Bool = true
+    init() {}
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(true, forKey: BrioLiveActions.finishKey)
+        await MainActor.run {
+            NotificationCenter.default.post(name: .brioLiveActivityChanged, object: nil)
+        }
         return .result()
     }
 }

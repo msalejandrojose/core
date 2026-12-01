@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentFocus, mergeActivityState, toActivityState } from './live-activity';
+import { currentFocus, mergeActivityState, sameActivity, toActivityState } from './live-activity';
 import { emptyWorkout, toggleSet, type LiveExercise, type LiveWorkout } from './live-workout';
 
 const ex = (name: string, extra: Partial<LiveExercise> = {}): LiveExercise => ({
@@ -70,5 +70,20 @@ describe('mergeActivityState', () => {
     const st = toActivityState(w);
     st.exercises[1] = { ...st.exercises[1], name: 'Otro', sets: [{ w: '1', r: '1', d: true }] };
     expect(mergeActivityState(w, st).exercises[1]).toEqual(w.exercises[1]);
+  });
+});
+
+describe('sameActivity', () => {
+  it('reconoce el mismo estado aunque sea otro objeto, y distingue un cambio de serie, de foco o de descanso', () => {
+    const a = toActivityState(workout(), 1);
+    expect(sameActivity(a, toActivityState(workout(), 1))).toBe(true);
+    // El número de revisión no cuenta: lo lleva la Live Activity.
+    expect(sameActivity(a, toActivityState(workout(), 9))).toBe(true);
+    expect(sameActivity(a, toActivityState(toggleSet(workout(), 0, 0, 5000), 1))).toBe(false);
+    expect(sameActivity(a, { ...a, focus: 1 })).toBe(false);
+    expect(sameActivity(a, { ...a, restUntil: 99 })).toBe(false);
+    const heavier = toActivityState(workout(), 1);
+    heavier.exercises[0].sets[0].w = '62,5';
+    expect(sameActivity(a, heavier)).toBe(false);
   });
 });

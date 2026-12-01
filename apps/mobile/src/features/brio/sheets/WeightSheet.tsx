@@ -4,7 +4,7 @@ import { isApiError, brioApi } from '../api';
 import { formatNumber, formatWeight, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
 import { tapSuccess } from '../haptics';
-import { SheetBar } from '../ui/kit';
+import { FloatingSave, SheetBar } from '../ui/kit';
 import { snackbar } from '@/lib/snackbar';
 import { toast } from '@/lib/toast';
 import { DayPicker } from './DayPicker';
@@ -91,9 +91,7 @@ export function WeightSheet({ isOpen, onClose }: WeightSheetProps) {
         <span className="weight__note">
           {last !== null ? `Último registro: ${formatWeight(last)}` : 'Tu primer registro de peso'}
         </span>
-        <button type="button" className="rk-btn" disabled={saving} onClick={() => void save()}>
-          Guardar
-        </button>
+        <FloatingSave busy={saving} onClick={() => void save()} />
       </div>
     </IonModal>
   );

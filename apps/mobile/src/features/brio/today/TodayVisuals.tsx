@@ -95,7 +95,7 @@ export function DayRingsCard({
  * Punto de un día: lleno con el icono del deporte si entrenaste (el «check»),
  * vacío con el icono de lo planificado si no, y sin icono en descanso o sin plan.
  */
-function Dot({ d }: { d: WeekDot }) {
+export function Dot({ d }: { d: WeekDot }) {
   const look = d.sport ? activityLook(d.sport) : null;
   const done = d.state === 'done';
   return (

@@ -6,7 +6,7 @@ import { brioApi, isApiError, type Food } from '../api';
 import { formatNumber } from '../format';
 import { FoodIcon } from '../ui/food-icons';
 import { iconForFood } from '../ui/food-icons.data';
-import { SearchField, SheetBar, Stepper } from '../ui/kit';
+import { FloatingSave, SearchField, SheetBar, Stepper } from '../ui/kit';
 import { MEAL_LABEL, menuApi, type Meal } from './menu.api';
 import { dayFull, dayNumber } from './plan-labels';
 import { isPlanMeal, planMealKcal, portionGrams, stepServings, type PlanPortion } from './plan-meal';
@@ -121,7 +121,7 @@ export default function PlanMealPage() {
       <IonContent>
         <div className="rk-sheet plan-sheet">
           <span className="rk-grab" aria-hidden="true" />
-          <SheetBar title={title} onCancel={back} action={{ label: 'Añadir', onClick: () => void addPicked(), disabled: !picked || saving || !portionGramsOk(picked, portion) }} />
+          <SheetBar title={title} onCancel={back} />
 
           {picked ? (
             <section className="planmeal__picked" aria-label="Cantidad">
@@ -240,6 +240,7 @@ export default function PlanMealPage() {
             </>
           )}
           <p className="rk-note">Lo que pongas sustituye al plato sugerido de esa comida. No se apunta en tu diario hasta que lo marques como comido.</p>
+          {picked ? <FloatingSave label="Añadir al menú" disabled={!portionGramsOk(picked, portion)} busy={saving} onClick={() => void addPicked()} /> : null}
         </div>
       </IonContent>
     </IonPage>
