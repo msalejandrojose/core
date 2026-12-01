@@ -25,6 +25,8 @@ import {
   isExerciseDone,
   isHybrid,
   liveUnits,
+  markRecord,
+  repSets,
   moveExercise,
   nextPending,
   plannedSummary,
@@ -38,6 +40,7 @@ import {
   skipRest,
   toLogBody,
   toggleSet,
+  tidyWeights,
   toggleWarmup,
   workNumber,
 } from './live-workout';
@@ -45,7 +48,7 @@ import { REST_OPTIONS, closesRound, linkedWithNext, restLabel, supersetLetter } 
 import type { Measure } from '../performance/perf.api';
 import { cancelRestEnd, scheduleRestEnd } from '../reminders/reminders.native';
 import { previousSetsApi } from './live.api';
-import { detectRecords, muscleLoad, type ExerciseBest } from './records';
+import { detectRecords, muscleLoad, recordForSet, type ExerciseBest } from './records';
 import { WorkoutSummary, type WorkoutSummaryData } from './WorkoutSummary';
 import { useLiveStore } from './live.store';
 import { useNow } from './useNow';
@@ -160,6 +163,13 @@ export default function LiveWorkoutPage() {
   const [summary, setSummary] = useState<WorkoutSummaryData | null>(null);
   /** Modo de ordenar ejercicios arrastrando. */
   const [ordering, setOrdering] = useState(false);
+  /** Lo mejor de antes de hoy en cada ejercicio, para dar la medalla al batir una marca en directo. */
+  const [bests, setBests] = useState<Map<string, ExerciseBest | null>>(() => new Map());
+  const askedBests = useRef(new Set<string>());
+  const medalSeq = useRef(0);
+  /** Medalla que se enseña un momento al batir una marca. */
+  const [medal, setMedal] = useState<{ id: number; name: string; detail: string } | null>(null);
+
   /** Ejercicio con el selector de descanso abierto. */
   const [restOpen, setRestOpen] = useState<number | null>(null);
   const restWasRunning = useRef(false);
@@ -168,6 +178,28 @@ export default function LiveWorkoutPage() {
   const cards = useRef(new Map<number, HTMLElement>());
 
   // Notificación al acabar el descanso, para cuando la app esté en segundo plano.
+  // Lo mejor de cada ejercicio (una vez cada uno), para detectar marcas mientras entrenas.
+  useEffect(() => {
+    for (const e of workout?.exercises ?? []) {
+      if (e.measure !== 'REPS' || askedBests.current.has(e.exerciseId)) continue;
+      askedBests.current.add(e.exerciseId);
+      perfApi
+        .exerciseHistory(e.exerciseId, 'all')
+        .then((r) => setBests((m) => new Map(m).set(e.exerciseId, toBest(r.analysis))))
+        .catch(() => undefined);
+    }
+  }, [workout?.exercises]);
+  // La medalla se retira sola.
+  useEffect(() => {
+    if (!medal) return;
+    const t = window.setTimeout(() => setMedal(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [medal]);
+
+  // Pesos con muchos decimales (de una conversión de unidades): se ordenan al abrir el entreno.
+  useEffect(() => {
+    if (workout && tidyWeights(workout) !== workout) update(tidyWeights);
+  }, [workout, update]);
   const restUntil = workout?.restUntil ?? null;
   const nextName = workout ? nextExerciseName(workout) : null;
   useEffect(() => {
@@ -301,6 +333,18 @@ export default function LiveWorkoutPage() {
     const after = toggleSet(workout, i, k);
     update((w) => toggleSet(w, i, k));
     if (!wasDone) {
+      // ¿Marca personal? La medalla va en la serie y sale un aviso con confeti de haptics.
+      const e = after.exercises[i];
+      const kind = recordForSet(e, k, bests.get(e.exerciseId));
+      if (kind) {
+        const v = repSets(e).find((x) => x.k === k)!;
+        update((w) => markRecord(w, i, k, kind));
+        void tapSuccess();
+        const kg = `${String(v.weightKg).replace('.', ',')} kg`;
+        const detail = kind === 'reps' ? `${v.reps} repeticiones` : `${kg} × ${v.reps}${kind === 'weight' ? ' · peso máximo' : ' · mejor 1RM'}`;
+        medalSeq.current += 1;
+        setMedal({ id: medalSeq.current, name: e.name, detail });
+      }
       const unit = units.find((u) => u.includes(i))!;
       if (unit.every((j) => isExerciseDone(after.exercises[j]))) {
         // Bloque terminado: se pliega arriba y la pantalla baja al siguiente pendiente.
@@ -349,25 +393,28 @@ export default function LiveWorkoutPage() {
     const e = workout.exercises[i];
     const hasPrev = !!e.previous?.sets.length;
     const cols = columnsFor(e.measure, e.bodyweight);
-    const withRir = e.measure === 'REPS';
     const grid = {
-      gridTemplateColumns: `32px ${hasPrev ? '58px ' : ''}repeat(${cols.length}, minmax(0, 1fr)) ${withRir ? '42px ' : ''}44px`,
+      // El peso lleva más sitio que lo demás: «102,5» tiene que verse entero.
+      gridTemplateColumns: `32px ${hasPrev ? '62px ' : ''}${cols.map((c) => (c === 'weight' ? 'minmax(0, 1.35fr)' : 'minmax(0, 1fr)')).join(' ')} 42px`,
     };
-    return { e, hasPrev, cols, withRir, grid };
+    return { e, hasPrev, cols, grid };
   };
 
   const headRow = (i: number, first = 'Serie') => {
-    const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
+    const { e, hasPrev, cols, grid } = columnsOf(i);
     return (
-      <div className="live__sets-head" style={grid} aria-hidden="true">
-        <span>{first}</span>
-        {hasPrev ? <span>Anterior</span> : null}
-        {cols.map((c) => (
-          <span key={c}>{c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}</span>
-        ))}
-        {withRir ? <span>RIR</span> : null}
-        <span />
-      </div>
+      <>
+        <div className="live__sets-head" style={grid}>
+          <span aria-hidden="true">{first}</span>
+          {hasPrev ? <span aria-hidden="true">Anterior</span> : null}
+          {cols.map((c) => (
+            <span key={c} aria-hidden="true">
+              {c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}
+            </span>
+          ))}
+          <span aria-hidden="true" />
+        </div>
+      </>
     );
   };
 
@@ -376,7 +423,7 @@ export default function LiveWorkoutPage() {
    * número de serie: la ronda ya dice cuál es y el nombre está arriba, una sola vez.
    */
   const setRow = (i: number, k: number, badge?: string) => {
-    const { e, hasPrev, cols, withRir, grid } = columnsOf(i);
+    const { e, hasPrev, cols, grid } = columnsOf(i);
     const s = e.sets[k];
     const p = previousSetAt(e, k);
     const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight) : null;
@@ -384,7 +431,7 @@ export default function LiveWorkoutPage() {
     const name = n === null ? 'Calentamiento' : `Serie ${n}`;
     return (
       <div key={`${i}-${k}`} className="live__set-wrap">
-        <div className={`live__set${s.done ? ' is-done' : ''}${s.warmup ? ' is-warmup' : ''}`} style={grid}>
+        <div className={`live__set${s.done ? ' is-done' : ''}${s.warmup ? ' is-warmup' : ''}${s.pr ? ' has-pr' : ''}`} style={grid}>
           {badge ? (
             <span className="live__ss-badge live__ss-badge--row" role="img" aria-label={`${e.name}, ${name}`}>
               {badge}
@@ -398,7 +445,7 @@ export default function LiveWorkoutPage() {
               disabled={s.done}
               onClick={() => update((w) => toggleWarmup(w, i, k))}
             >
-              {n ?? 'C'}
+              {s.pr ? '🏅' : (n ?? 'C')}
             </button>
           )}
           {hasPrev ? (
@@ -429,13 +476,6 @@ export default function LiveWorkoutPage() {
               onChange={(v) => update((w) => editSet(w, i, k, { [c]: v }))}
             />
           ))}
-          {withRir ? (
-            <Num
-              label={`${e.name}, ${name}, repeticiones en reserva`}
-              value={s.rir ?? ''}
-              onChange={(v) => update((w) => editSet(w, i, k, { rir: v.replace(/[.,]/g, '') }))}
-            />
-          ) : null}
           <button
             type="button"
             className="live__check"
@@ -857,6 +897,16 @@ export default function LiveWorkoutPage() {
             <button type="button" onClick={() => update(skipRest)}>
               Saltar
             </button>
+          </div>
+        ) : null}
+        {medal ? (
+          <div key={medal.id} className="live__medal" role="status" aria-live="polite">
+            <span className="live__medal-icon" aria-hidden="true">
+              🏅
+            </span>
+            <strong className="live__medal-title">¡Nuevo récord!</strong>
+            <span className="live__medal-name">{medal.name}</span>
+            <span className="live__medal-detail">{medal.detail}</span>
           </div>
         ) : null}
         {guide.sheet}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
-import { brioApi, type MealEntry } from '../api';
+import type { MealEntry } from '../api';
+import { deleteMealOptimistic } from '../optimistic';
 import { EditMealSheet } from '../sheets/EditMealSheet';
 import { MEAL_ORDER, dayLabel, formatKcal, joinNames, mealLabel, ratio, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
@@ -52,8 +53,8 @@ export default function FoodDayPage() {
 
   async function removeEntry(id: string) {
     try {
-      await brioApi.deleteMeal(id);
-      await refreshDay();
+      // Desaparece al instante; si el servidor falla, vuelve.
+      await deleteMealOptimistic(id, day);
       invalidateHabits();
     } catch {
       toast.error('No se pudo borrar');

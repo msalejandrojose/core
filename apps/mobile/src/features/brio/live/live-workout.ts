@@ -11,7 +11,12 @@ import type { Measure } from '../performance/perf.api';
  * se decide cómo cambia y cómo se convierte en un entreno para la API.
  */
 
+/** Qué marca bate una serie: más peso, mejor 1RM estimado o más repeticiones. */
+export type SetRecord = 'weight' | 'e1rm' | 'reps';
+
 export interface LiveSet {
+  /** Si esta serie ha batido una marca personal (medalla); se quita al desmarcarla. */
+  pr?: SetRecord;
   weight: string;
   reps: string;
   /** Metros, tiempo («4:05») y calorías, para lo que no va por repeticiones. */
@@ -64,7 +69,8 @@ export interface LiveWorkout {
   focus?: number;
 }
 
-const fmt = (n: number) => String(n).replace('.', ',');
+/** Un número como en la app: coma decimal y como mucho dos decimales (15,909090 → 15,91). */
+const fmt = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 const num = (v: string) => {
   const n = Number(v.replace(',', '.'));
   return v.trim() !== '' && Number.isFinite(n) ? n : null;
@@ -151,7 +157,7 @@ export function toggleSet(w: LiveWorkout, i: number, k: number, now = Date.now()
   const next = mapExercise(w, i, (e) => ({
     ...e,
     sets: e.sets.map((s, y) => {
-      if (y === k) return { ...s, done };
+      if (y === k) return done ? { ...s, done } : { ...s, done, pr: undefined };
       // El peso del calentamiento no se arrastra a las series de trabajo.
       if (done && !set.warmup && y > k && !s.done && !s.warmup && !s.weight.trim()) return { ...s, weight: set.weight };
       return s;
@@ -384,12 +390,18 @@ export function routineWithTodayWeights(r: Routine, w: LiveWorkout): SaveRoutine
       const sets = live ? doneSets(live).filter((s) => !s.isWarmup) : [];
       const top = sets.length ? Math.max(...sets.map((s) => s.weightKg)) : null;
       // Con series distintas, cada una se queda con el peso que moviste en ella.
+      const weights = sets.map((s) => s.weightKg);
+      // Si hoy hiciste una pirámide (series con pesos distintos) y la rutina aún no la tenía,
+      // la rutina se la queda: cada serie con el peso que moviste, no todas con el mayor.
+      const pyramid = !e.setPlan?.length && sets.length === e.sets && sets.length > 1 && weights.some((x) => x !== weights[0]);
       const setPlan = e.setPlan?.length
         ? e.setPlan.map((p, k) => ({
             reps: p.reps,
             weightKg: sets[k] && sets[k].weightKg > 0 ? sets[k].weightKg : p.weightKg,
           }))
-        : null;
+        : pyramid
+          ? sets.map((s) => ({ reps: e.reps, weightKg: s.weightKg > 0 ? s.weightKg : null }))
+          : null;
       return {
         exerciseId: e.exerciseId,
         sets: e.sets,
@@ -454,7 +466,7 @@ export function previousSetAt(e: LiveExercise, k: number): PrevSet | null {
   return n === null ? null : (e.previous?.sets[n - 1] ?? null);
 }
 
-/** Texto corto de una serie anterior para la columna «Anterior»: «80×8», «1000 m», «1:30»… */
+/** Texto corto de una serie anterior para la columna «Anterior»: el peso («80»), «1000 m», «1:30»… */
 export function previousSetLabel(p: PrevSet, measure: Measure, bodyweight: boolean): string {
   const kg = p.weightKg ? `${fmt(p.weightKg)}` : '';
   switch (measure) {
@@ -465,8 +477,9 @@ export function previousSetLabel(p: PrevSet, measure: Measure, bodyweight: boole
     case 'CALORIES':
       return p.calories ? `${p.calories} cal` : '—';
     default:
-      // Con peso corporal, el «kg» es lastre: si no hubo, solo cuentan las reps.
-      return kg ? `${bodyweight ? '+' : ''}${kg}×${p.reps}` : `${p.reps} reps`;
+      // Solo el peso usado (las repeticiones ya salen al copiar la serie). Con peso corporal,
+      // el «kg» es lastre: si no hubo, cuentan las reps.
+      return kg ? `${bodyweight ? '+' : ''}${kg}` : `${p.reps} reps`;
   }
 }
 
@@ -560,4 +573,36 @@ export function moveExercise(w: LiveWorkout, from: number, to: number): LiveWork
     exercises: regroup(exs, normalizeGroups(exs.map((e) => e.group))),
     ...(focus !== undefined ? { focus } : {}),
   };
+}
+
+/**
+ * Pesos con demasiados decimales (15,909090…, de conversiones de unidades) a
+ * dos como mucho. Idempotente: si ya está bien, devuelve el mismo entreno.
+ */
+export function tidyWeights(w: LiveWorkout): LiveWorkout {
+  let changed = false;
+  const exercises = w.exercises.map((e) => ({
+    ...e,
+    sets: e.sets.map((s) => {
+      const n = num(s.weight);
+      if (n === null || /^\d+(,\d{1,2})?$/.test(s.weight.trim().replace('.', ','))) return s;
+      changed = true;
+      return { ...s, weight: fmt(n) };
+    }),
+  }));
+  return changed ? { ...w, exercises } : w;
+}
+
+/** Las series de repeticiones con su número, peso y reps (para detectar marcas); `done` y `warmup` tal cual. */
+export function repSets(e: LiveExercise): { k: number; weightKg: number; reps: number; done: boolean; warmup: boolean }[] {
+  return e.sets.flatMap((s, k) => {
+    const reps = num(s.reps);
+    if (reps === null || reps < 1) return [];
+    return [{ k, weightKg: Math.round((num(s.weight) ?? 0) * 100) / 100, reps: Math.round(reps), done: s.done, warmup: !!s.warmup }];
+  });
+}
+
+/** Marca (o quita) la medalla de una serie. */
+export function markRecord(w: LiveWorkout, i: number, k: number, pr: SetRecord | undefined): LiveWorkout {
+  return mapExercise(w, i, (e) => ({ ...e, sets: e.sets.map((s, y) => (y === k ? { ...s, pr } : s)) }));
 }

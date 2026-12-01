@@ -9,9 +9,9 @@ import {
   useIonAlert,
   useIonViewWillEnter,
 } from '@ionic/react';
-import { brioApi, isApiError, type DaySummary, type MealType } from './api';
+import { isApiError, type DaySummary, type MealType } from './api';
 import { DayChecklist } from './today/DayChecklist';
-import { menuApi, type Meal } from './plan/menu.api';
+import type { Meal } from './plan/menu.api';
 import { useDayMenu } from './plan/use-day-menu';
 import { suggestionFor, type Suggestion } from './today/suggestion';
 import {
@@ -29,7 +29,7 @@ import {
 import { useBrioStore } from './brio.store';
 import { useRegisterStore } from './register.store';
 import { useHabitsStore } from './habits.store';
-import { deleteEntries, logItems } from './relog';
+import { deleteWorkoutOptimistic, logMealsOptimistic, logMenuMealOptimistic, undoMealsOptimistic } from './optimistic';
 import { tapSuccess } from './haptics';
 import { FoodIcon } from './ui/food-icons';
 import { Icon } from './ui/kit';
@@ -148,9 +148,12 @@ export default function TodayPage() {
     [menuMeals],
   );
   async function logMenuMeal(type: MealType) {
+    const planned = menuMeals.find((m) => m.meal === type);
+    if (!planned) return;
     try {
-      await menuApi.logMeal(day, type as Meal);
-      await refreshDay();
+      // Sale en «Tu día» al instante; si falla, vuelve a como estaba.
+      void tapSuccess();
+      await logMenuMealOptimistic(day, type as Meal, planned);
       toast.success(`${mealLabel(type)} apuntada`, 'Del menú que planificaste.');
     } catch (e) {
       toast.error('No se pudo apuntar', isApiError(e) ? e.message : undefined);
@@ -282,8 +285,8 @@ export default function TodayPage() {
           handler: () => {
             void (async () => {
               try {
-                await brioApi.deleteActivity(w.id);
-                await refreshDay();
+                // Desaparece de la lista al instante; si el servidor falla, vuelve.
+                await deleteWorkoutOptimistic(w.id, day);
                 reloadWeek();
                 void tapSuccess();
                 toast.success('Entreno eliminado');
@@ -300,16 +303,15 @@ export default function TodayPage() {
   async function logSuggestion(s: Suggestion) {
     setLogging(true);
     try {
-      const created = await logItems(s.items, s.mealType);
-      await refreshDay();
+      // La comida aparece en «Tu día» al instante; la petición va detrás.
+      const created = await logMealsOptimistic(s.items, s.mealType);
       invalidateHabits();
       void tapSuccess();
       const kcal = created.reduce((sum, e) => sum + e.kcal, 0);
       snackbar.undo(
         `${MEAL_LOGGED[s.mealType]} · ${formatKcal(kcal)} kcal`,
         async () => {
-          await deleteEntries(created.map((c) => c.id));
-          await refreshDay();
+          await undoMealsOptimistic(created.map((c) => c.id), day);
           invalidateHabits();
         },
         { tone: 'food', icon: 'food', undone: 'Comida quitada' },

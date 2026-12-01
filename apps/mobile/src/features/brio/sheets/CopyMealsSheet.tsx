@@ -5,7 +5,7 @@ import { brioApi, type DaySummary, type MealEntry, type MealType } from '../api'
 import { MEAL_ORDER, formatKcal, joinNames, mealLabel, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
 import { useHabitsStore } from '../habits.store';
-import { deleteEntries, logItems } from '../relog';
+import { logMealsOptimistic, undoMealsOptimistic } from '../optimistic';
 import { tapSuccess } from '../haptics';
 import { CheckCircle, SectionHeader, SheetBar } from '../ui/kit';
 import { snackbar } from '@/lib/snackbar';
@@ -45,7 +45,6 @@ interface CopyMealsSheetProps {
 export function CopyMealsSheet({ isOpen, onClose }: CopyMealsSheetProps) {
   const day = useBrioStore((s) => s.day);
   const profile = useBrioStore((s) => s.profile);
-  const refreshDay = useBrioStore((s) => s.refreshDay);
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
   const today = todayIn(profile?.timezone ?? 'Europe/Madrid');
   const days = Array.from({ length: DAYS_BACK }, (_, i) => shift(day, -(i + 1)));
@@ -88,22 +87,21 @@ export function CopyMealsSheet({ isOpen, onClose }: CopyMealsSheetProps) {
   async function copy() {
     setSaving(true);
     try {
+      // Cierra sin esperar: las comidas salen en el día al instante.
+      onClose();
+      void tapSuccess();
       const created: MealEntry[] = [];
       for (const meal of chosen) {
-        created.push(...(await logItems(meal.entries, meal.type, day)));
+        created.push(...(await logMealsOptimistic(meal.entries, meal.type, day)));
       }
-      await refreshDay();
       invalidateHabits();
-      void tapSuccess();
       snackbar.undo(
         `${chosen.length === 1 ? '1 comida copiada' : `${chosen.length} comidas copiadas`} · ${formatKcal(total)} kcal`,
         async () => {
-          await deleteEntries(created.map((c) => c.id));
-          await refreshDay();
+          await undoMealsOptimistic(created.map((c) => c.id), day);
         },
         { tone: 'food', icon: 'food', undone: 'Copia deshecha' },
       );
-      onClose();
     } catch {
       toast.error('No se pudo copiar');
     } finally {

@@ -5,7 +5,8 @@ import { brioApi, type Food, type FoodSection, type HabitItem, type MealType } f
 import { MEAL_ORDER, formatKcal, joinNames, mealLabel, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
 import { useHabitsStore } from '../habits.store';
-import { deleteEntries, logItems, type RelogItem } from '../relog';
+import { logMealsOptimistic, undoMealsOptimistic } from '../optimistic';
+import type { RelogItem } from '../relog';
 import { tapSuccess } from '../haptics';
 import { FoodIcon } from '../ui/food-icons';
 import { FOOD_ICONS, type FoodIconKey } from '../ui/food-icons.data';
@@ -104,7 +105,6 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   const day = useBrioStore((s) => s.day);
   const timezone = useBrioStore((s) => s.profile?.timezone ?? 'Europe/Madrid');
   const summary = useBrioStore((s) => s.summary);
-  const refreshDay = useBrioStore((s) => s.refreshDay);
   const habitsByMeal = useHabitsStore((s) => s.byMeal);
   const loadHabits = useHabitsStore((s) => s.load);
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
@@ -266,18 +266,17 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     if (items.length === 0) return;
     setSaving(true);
     try {
-      const created = await logItems(items, mealType, on);
-      await refreshDay();
-      invalidateHabits();
+      // La hoja se cierra y la comida sale en el día al instante; la petición va detrás.
+      onClose();
       void tapSuccess();
+      const created = await logMealsOptimistic(items, mealType, on);
+      invalidateHabits();
       const kcal = created.reduce((s, e) => s + e.kcal, 0);
       snackbar.undo(
         `${MEAL_LOGGED[mealType]}${on === realToday ? '' : ` · ${dayChipLabel(on, realToday).toLowerCase()}`} · ${formatKcal(kcal)} kcal`, async () => {
-        await deleteEntries(created.map((c) => c.id));
-        await refreshDay();
+        await undoMealsOptimistic(created.map((c) => c.id), on);
         invalidateHabits();
       }, { tone: 'food', icon: 'food', undone: 'Comida quitada' });
-      onClose();
     } catch {
       toast.error('No se pudo añadir');
     } finally {

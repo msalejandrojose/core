@@ -49,6 +49,12 @@ interface BrioState {
   loadDay: (day?: string) => Promise<void>;
   /** Refresca el día visible (tras registrar comida, actividad o peso). */
   refreshDay: () => Promise<void>;
+  /**
+   * Cambia al instante el resumen que se está viendo (respuesta optimista) y
+   * devuelve cómo deshacerlo: vuelve a lo de antes si nada más lo tocó; si
+   * llegó otra cosa entre medias, pide el día de nuevo.
+   */
+  patchSummary: (f: (s: DaySummary) => DaySummary) => () => void;
   /** Mueve el día visible en días naturales (−1 = ayer). */
   stepDay: (delta: number) => Promise<void>;
   /** Vuelve a hoy según la zona horaria del perfil. */
@@ -149,6 +155,17 @@ export const useBrioStore = create<BrioState>((set, get) => ({
       // Refresco silencioso: el dato anterior sigue siendo mejor que un error
       // a pantalla completa justo después de guardar algo con éxito.
     }
+  },
+
+  patchSummary: (f) => {
+    const before = get().summary;
+    if (!before) return () => undefined;
+    const patched = f(before);
+    set({ summary: patched });
+    return () => {
+      if (get().summary === patched) set({ summary: before });
+      else void get().refreshDay();
+    };
   },
 
   stepDay: async (delta) => {

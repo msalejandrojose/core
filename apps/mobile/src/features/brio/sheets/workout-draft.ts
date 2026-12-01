@@ -93,7 +93,7 @@ export function cardioBody(c: DraftCardio): Partial<LogActivityBody> {
   };
 }
 
-const text = (n: number) => String(n).replace('.', ',');
+const text = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 
 /** Campos de cardio de una edición: `null` quita el dato. */
 export interface CardioPatch {

@@ -76,7 +76,8 @@ export function paceToSec(pace: string): number | null {
 
 export const secToPace = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-const kgText = (w: number | null | undefined) => (w ? String(w).replace('.', ',') : '');
+/** Peso para mostrarlo: coma decimal y dos decimales como mucho (15,909090 → 15,91). */
+const kgText = (w: number | null | undefined) => (w ? String(Math.round(w * 100) / 100).replace('.', ',') : '');
 
 /** Las series de un ejercicio de rutina una a una, tengan plan propio o no. */
 export function setsOf(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | 'setPlan'>): RoutineSetPlan[] {

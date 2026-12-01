@@ -191,6 +191,27 @@ describe('live-workout', () => {
     expect(body.exercises?.map((e) => e.weightKg)).toEqual([75, 50]);
   });
 
+  it('una pirámide de hoy se guarda en la rutina serie a serie, no solo el mayor peso', () => {
+    let w = startFromRoutine(routine, [], (m) => m, T0);
+    const sets = w.exercises[0].sets.length;
+    for (let k = 0; k < sets; k += 1) {
+      w = editSet(w, 0, k, { weight: String(60 + k * 5) });
+      w = toggleSet(w, 0, k, T0);
+    }
+    const body = routineWithTodayWeights(routine, w);
+    expect(body.exercises?.[0].setPlan?.map((p) => p.weightKg)).toEqual(Array.from({ length: sets }, (_, k) => 60 + k * 5));
+    expect(body.exercises?.[0].weightKg).toBe(60 + (sets - 1) * 5);
+  });
+
+  it('con el mismo peso en todas las series, la rutina sigue con un solo peso', () => {
+    let w = startFromRoutine(routine, [], (m) => m, T0);
+    for (let k = 0; k < w.exercises[0].sets.length; k += 1) {
+      w = editSet(w, 0, k, { weight: '80' });
+      w = toggleSet(w, 0, k, T0);
+    }
+    expect(routineWithTodayWeights(routine, w).exercises?.[0].setPlan).toBeUndefined();
+  });
+
   it('añade ejercicios sueltos con lo de la última vez', () => {
     const w = addExercise(
       startFromRoutine(routine, [], (m) => m, T0),
@@ -321,9 +342,9 @@ describe('live-workout', () => {
     const bench = w.exercises[0];
     expect(previousSetAt(bench, 1)).toEqual({ weightKg: 72.5, reps: 6 });
     expect(previousSetAt(bench, 2)).toBeNull();
-    expect(previousSetLabel({ weightKg: 72.5, reps: 6 }, 'REPS', false)).toBe('72,5×6');
+    expect(previousSetLabel({ weightKg: 72.5, reps: 6 }, 'REPS', false)).toBe('72,5');
     expect(previousSetLabel({ weightKg: 0, reps: 12 }, 'REPS', true)).toBe('12 reps');
-    expect(previousSetLabel({ weightKg: 10, reps: 8 }, 'REPS', true)).toBe('+10×8');
+    expect(previousSetLabel({ weightKg: 10, reps: 8 }, 'REPS', true)).toBe('+10');
     expect(previousSetLabel({ weightKg: 0, reps: 0, distanceM: 1000, durationSec: 245 }, 'DISTANCE', false)).toBe('1 km');
     expect(previousSetLabel({ weightKg: 0, reps: 0, durationSec: 90 }, 'TIME', false)).toBe('1:30');
     expect(previousAsSet({ weightKg: 72.5, reps: 6 }, 'REPS')).toEqual({

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/api/client', () => ({ apiClient: {} }));
 vi.mock('../reminders/reminders.native', () => ({ scheduleRestEnd: vi.fn(), cancelRestEnd: vi.fn() }));
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LiveWorkoutPage from './LiveWorkoutPage';
 import { useLiveStore } from './live.store';
@@ -73,4 +73,31 @@ describe('entreno en directo', () => {
     fireEvent.focus(input);
     expect(select).toHaveBeenCalled();
   });
+});
+
+describe('medalla y RIR en directo', () => {
+  it('al marcar una serie que bate tu marca sale la medalla en la serie y el aviso', async () => {
+    const { perfApi } = await import('../performance/perf.api');
+    vi.spyOn(perfApi, 'exerciseHistory').mockResolvedValue({
+      exerciseId: 'Sentadilla',
+      analysis: { sessions: 5, heaviestKg: 50, bestSet: { weightKg: 50, reps: 8 }, history: [{ maxReps: 10 }] } as never,
+    });
+    renderPage(workout([ex('Sentadilla', null)]));
+    // 60 kg > 50 kg de tu mejor marca.
+    await waitFor(() => expect(perfApi.exerciseHistory).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.click(screen.getByRole('button', { name: /Marcar Sentadilla, serie 1 como hecha/i }));
+    expect(await screen.findByText('¡Nuevo récord!')).toBeInTheDocument();
+    expect(screen.getByText(/60 kg × 10 · peso máximo/)).toBeInTheDocument();
+    expect(screen.getAllByText('🏅').length).toBeGreaterThan(0);
+  });
+
+  it('ya no hay columna de RIR: solo peso y repeticiones', () => {
+    renderPage(workout([ex('Sentadilla', null)]));
+    expect(screen.queryByText('RIR ?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/repeticiones en reserva/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Sentadilla, Serie 1, kg')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sentadilla, Serie 1, Reps')).toBeInTheDocument();
+  });
+
 });

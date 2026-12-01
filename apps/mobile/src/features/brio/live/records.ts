@@ -1,4 +1,4 @@
-import { doneSets, type LiveWorkout } from './live-workout';
+import { doneSets, repSets, type LiveExercise, type LiveWorkout, type SetRecord } from './live-workout';
 
 /**
  * Marcas personales y músculos trabajados de un entreno terminado. Todo puro:
@@ -16,7 +16,7 @@ export interface ExerciseBest {
   maxReps: number | null;
 }
 
-export type RecordKind = 'weight' | 'e1rm' | 'reps';
+export type RecordKind = SetRecord;
 
 export interface RecordHit {
   exerciseId: string;
@@ -126,4 +126,30 @@ export function muscleLoad(w: LiveWorkout, muscles: Map<string, { muscle: string
     .map(([muscle, sets]) => ({ muscle, sets: Math.round(sets * 10) / 10 }))
     .sort((a, b) => b.sets - a.sets);
   return { values, ranking };
+}
+
+/**
+ * ¿Bate esta serie una marca? Se compara con lo mejor de antes de hoy y con lo
+ * ya hecho hoy en el ejercicio (la medalla es para la primera serie que supera
+ * el máximo, no para todas las siguientes). Sin histórico, nunca: la primera
+ * vez todo sería récord.
+ */
+export function recordForSet(e: LiveExercise, k: number, best: ExerciseBest | null | undefined): RecordKind | null {
+  if (!best || e.measure !== 'REPS') return null;
+  const all = repSets(e);
+  const set = all.find((s) => s.k === k);
+  if (!set || set.warmup) return null;
+  const before = all.filter((s) => s.k !== k && s.done && !s.warmup);
+
+  if (set.weightKg > 0) {
+    const heaviest = Math.max(best.heaviestKg ?? 0, ...before.map((s) => s.weightKg));
+    if (best.heaviestKg !== null && set.weightKg > heaviest) return 'weight';
+    if (best.bestSet) {
+      const prev = Math.max(epley(best.bestSet.weightKg, best.bestSet.reps), ...before.filter((s) => s.weightKg > 0).map((s) => epley(s.weightKg, s.reps)));
+      if (epley(set.weightKg, set.reps) > prev + 0.05) return 'e1rm';
+    }
+    return null;
+  }
+  const mostReps = Math.max(best.maxReps ?? 0, ...before.filter((s) => s.weightKg === 0).map((s) => s.reps));
+  return best.maxReps !== null && set.reps > mostReps ? 'reps' : null;
 }
