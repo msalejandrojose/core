@@ -40,38 +40,23 @@
   opacity: 0.8;
 }
 
-.stats__weeks {
-  display: grid;
-  gap: 10px;
+.stats__month-card {
   margin-top: 8px;
+  padding: 12px 8px 8px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
   transition: opacity 0.15s;
 }
-.stats__weeks.is-loading {
+.stats__month-card.is-loading {
   opacity: 0.5;
 }
-.stats__week {
+.stats__calendar {
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px 4px;
 }
-.stats__week-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 6px;
-}
-.stats__week-title {
-  color: var(--brio-ink-2);
-  font-size: 13px;
-  font-weight: 600;
-}
-.stats__week-sum {
-  color: var(--brio-ink-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.stats__out {
-  opacity: 0.3;
+.stats__day {
+  cursor: default;
 }
 
 .stats__grid {

@@ -8,7 +8,7 @@ import { weekDots } from '../today/today-visuals';
 import { shiftMonth, monthStart } from '../today/month';
 import { Dot } from '../today/TodayVisuals';
 import { BackLink, LargeTitle, NavRow, SectionHeader, SheetBar, Switch } from '../ui/kit';
-import { monthStats, monthWeeks, monthsBack, weekSummary, type MonthStats } from './month-stats';
+import { monthStats, monthWeeks, monthsBack, type MonthStats } from './month-stats';
 import { renderMonthCard, type CardData } from './month-card';
 import { shareImage } from './share-image';
 import { useMonthData } from './use-month-stats';
@@ -18,11 +18,6 @@ import './stats.css';
 const MONTH_NAMES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MONTH_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const monthTitle = (first: string) => `${MONTH_NAMES[Number(first.slice(5, 7)) - 1][0].toUpperCase()}${MONTH_NAMES[Number(first.slice(5, 7)) - 1].slice(1)} ${first.slice(0, 4)}`;
-const dayRange = (from: string) => {
-  const to = new Date(Date.parse(from) + 6 * 86_400_000).toISOString().slice(0, 10);
-  const m = (d: string) => MONTH_SHORT[Number(d.slice(5, 7)) - 1];
-  return m(from) === m(to) ? `${Number(from.slice(8))}–${Number(to.slice(8))} ${m(to)}` : `${Number(from.slice(8))} ${m(from)} – ${Number(to.slice(8))} ${m(to)}`;
-};
 const hm = (minutes: number) => (minutes ? formatDuration(minutes * 60) : '0 min');
 const kmText = (km: number) => `${formatNumber(km, km % 1 ? 1 : 0)} km`;
 
@@ -139,7 +134,7 @@ export default function EstadisticasPage() {
       <IonContent>
         <div className="rk-screen stats">
           <NavRow back={<BackLink label="Hoy" fallback="/tabs/today" />} />
-          <LargeTitle sub="Tu mes, semana a semana">Estadísticas</LargeTitle>
+          <LargeTitle sub="Tu mes de un vistazo">Estadísticas</LargeTitle>
 
           <div className="stats__months" role="tablist" aria-label="Meses">
             {months.map((m, i) => (
@@ -178,33 +173,27 @@ export default function EstadisticasPage() {
             <ErrorState message="No se pudieron cargar las estadísticas. Comprueba tu conexión." />
           ) : (
             <>
-              <section className={`stats__weeks${loading && !data ? ' is-loading' : ''}`} aria-label="Semanas del mes" aria-busy={loading && !data}>
-                {rows.map((r) => {
-                  const dots = dotsOf(r.days);
-                  const sum = data ? weekSummary(r, data.plan) : null;
-                  return (
-                    <div key={r.from} className="stats__week">
-                      <div className="stats__week-head">
-                        <span className="stats__week-title">
-                          Semana {r.isoWeek} · {dayRange(r.from)}
+              <section className={`stats__month-card${loading && !data ? ' is-loading' : ''}`} aria-label={`Calendario de ${monthTitle(month)}`} aria-busy={loading && !data}>
+                <div className="wpick__letters" aria-hidden="true">
+                  {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((l) => (
+                    <span key={l}>{l}</span>
+                  ))}
+                </div>
+                <div className="stats__calendar" role="group" aria-label={monthTitle(month)}>
+                  {rows.flatMap((r) => {
+                    const dots = dotsOf(r.days);
+                    return r.days.map((d, i) =>
+                      d.inMonth ? (
+                        <span key={d.day} className={`wpick__cell stats__day${dots[i].isToday ? ' is-today' : ''}`} aria-label={`${Number(d.day.slice(8))}, ${dots[i].label}`}>
+                          <span className="wpick__n">{Number(d.day.slice(8))}</span>
+                          <Dot d={dots[i]} />
                         </span>
-                        {sum ? (
-                          <span className="stats__week-sum">
-                            {sum.workouts ? `${sum.workouts} ${sum.workouts === 1 ? 'entreno' : 'entrenos'} · ${hm(sum.minutes)}` : 'Sin entrenos'}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="tv-week" role="group" aria-label={`Semana ${r.isoWeek}`}>
-                        {r.days.map((d, i) => (
-                          <span key={d.day} className={`tv-week__day${dots[i].isToday ? ' is-today' : ''}${d.inMonth ? '' : ' stats__out'}`} aria-label={d.inMonth ? dots[i].label : undefined}>
-                            <span className="tv-week__letter">{Number(d.day.slice(8))}</span>
-                            <Dot d={dots[i]} />
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+                      ) : (
+                        <span key={d.day} aria-hidden="true" />
+                      ),
+                    );
+                  })}
+                </div>
               </section>
 
               {stats ? (

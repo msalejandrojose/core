@@ -11,7 +11,7 @@ export function ProgressRow() {
         </span>
         <span className="rk-row__main">
           <span className="rk-row__title">Estadísticas</span>
-          <span className="rk-row__sub">Tu mes por semanas, km, peso y compartir</span>
+          <span className="rk-row__sub">Tu mes de un vistazo, km, peso y compartir</span>
         </span>
         <Chevron />
       </Link>

@@ -43,11 +43,11 @@ const renderPage = () =>
   );
 
 describe('estadísticas', () => {
-  it('enseña el mes por semanas y sus cifras', async () => {
+  it('enseña el mes en un calendario y sus cifras', async () => {
     renderPage();
-    expect(await screen.findByText(/Semana 49 · 30 nov – 6 dic/)).toBeInTheDocument();
-    expect(screen.getAllByRole('group', { name: /Semana/ })).toHaveLength(5);
-    expect((await screen.findAllByText(/2 entrenos · 2 h/)).length).toBeGreaterThan(0);
+    // El mes entero en un solo calendario: los 31 días de diciembre.
+    expect(await screen.findByRole('group', { name: 'Diciembre 2026' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^\d+, /)).toHaveLength(31);
     expect(await screen.findByText('El mes en cifras')).toBeInTheDocument();
     // Dos entrenos de una hora.
     expect(screen.getAllByText('entrenos').length).toBeGreaterThan(0);
