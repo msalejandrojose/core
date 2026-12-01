@@ -1,4 +1,6 @@
 import { useHistory } from 'react-router-dom';
+import { activityLook } from '../ui/activity-look';
+import { Icon } from '../ui/kit';
 import { WeekNav } from '../plan/WeekNav';
 import { dayLetter, dayNumber } from '../plan/plan-labels';
 import type { PlanWeek } from '../plan/plan.api';
@@ -29,12 +31,7 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
         <div className="wchart__days">
           {chart.columns.map((c) => {
             const isToday = c.day === week.today;
-            const blocks = [
-              ...Array.from({ length: c.done }, () => 'done'),
-              ...Array.from({ length: c.todo }, () => 'todo'),
-              ...Array.from({ length: c.missed }, () => 'missed'),
-            ];
-            const total = blocks.length;
+            const total = c.blocks.length;
             return (
               <button
                 key={c.day}
@@ -44,9 +41,14 @@ export function WeekTrainingChart({ week, onChange }: { week: PlanWeek; onChange
                 onClick={() => history.push(`/tabs/entrenos/plan/sesion/${c.day}`)}
               >
                 <span className="wchart__stack">
-                  {blocks.slice(0, MAX_BLOCKS).map((b, i) => (
-                    <span key={i} className={`wchart__block wchart__block--${b}`} />
-                  ))}
+                  {c.blocks.slice(0, MAX_BLOCKS).map((b, i) => {
+                    const { path, color } = activityLook({ code: b.code, kind: b.kind, name: b.name });
+                    return (
+                      <span key={i} className={`wchart__block wchart__block--${b.state}`} style={{ ['--brick' as string]: color }} title={b.name}>
+                        <Icon d={path} size={16} stroke={2.3} />
+                      </span>
+                    );
+                  })}
                   {total > MAX_BLOCKS ? <span className="wchart__more">+{total - MAX_BLOCKS}</span> : null}
                   {!total ? <span className="wchart__empty" /> : null}
                 </span>
