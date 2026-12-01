@@ -99,6 +99,19 @@
   font-weight: 700;
   letter-spacing: 0.3px;
 }
+.rk-title--action {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.rk-title--action .rk-title__sub {
+  grid-column: 1 / -1;
+}
+.rk-title__action {
+  display: flex;
+  align-items: center;
+}
 .rk-title__sub {
   font-size: 15px;
   color: var(--brio-ink-muted);

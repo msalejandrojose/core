@@ -77,10 +77,11 @@ export function NavRow({ back, actions }: { back?: ReactNode; actions?: ReactNod
   );
 }
 
-export function LargeTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+export function LargeTitle({ children, sub, action }: { children: ReactNode; sub?: ReactNode; action?: ReactNode }) {
   return (
-    <header className="rk-title">
+    <header className={`rk-title${action ? ' rk-title--action' : ''}`}>
       <h1>{children}</h1>
+      {action ? <div className="rk-title__action">{action}</div> : null}
       {sub ? <span className="rk-title__sub">{sub}</span> : null}
     </header>
   );

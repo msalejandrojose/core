@@ -1,9 +1,10 @@
 import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { useRegisterStore } from '../register.store';
 import { usePlanWeekData } from '../plan/plan.api';
-import { WeekPlanCard } from '../plan/WeekPlanCard';
-import { Chevron, Icon, NavRow, SectionHeader } from '../ui/kit';
+import { WeekTrainingChart } from './WeekTrainingChart';
+import { Chevron, Icon, LargeTitle, SectionHeader } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { SkeletonList } from '@/components/ux';
 import '../plan/plan.css';
@@ -27,8 +28,8 @@ const PERFORMANCE = [
  */
 export default function TrainingPage() {
   const open = useRegisterStore((s) => s.open);
-  const { data: week, reload } = usePlanWeekData();
-  const s = week?.summary;
+  const [anchor, setAnchor] = useState<string | undefined>();
+  const { data: week, reload } = usePlanWeekData(anchor);
 
   return (
     <IonPage>
@@ -43,72 +44,54 @@ export default function TrainingPage() {
           <IonRefresherContent />
         </IonRefresher>
         <div className="rk-screen training">
-          <NavRow />
-          <header className="rk-title">
-            <h1>Entrenos</h1>
-            <span className="rk-title__sub">
-              {s
-                ? s.planned
-                  ? `Esta semana: ${s.done} de ${s.planned} sesiones hechas`
-                  : 'Aún no tienes sesiones esta semana'
-                : 'Tu semana, tus rutinas y tu rendimiento'}
-            </span>
-          </header>
+          <LargeTitle>Entrenos</LargeTitle>
 
-          <div className="rk-list food-hub">
-            <button type="button" className="rk-row" onClick={() => open('activity')}>
-              <span className="food-hub__icon is-tint" aria-hidden="true">
-                <Icon d={PATHS.plus} size={20} stroke={2.4} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Registrar entreno</span>
-                <span className="rk-row__sub">Fútbol, gimnasio, carrera… o empieza uno en directo</span>
-              </span>
-              <Chevron />
-            </button>
-            <Link to="/tabs/entrenos/rutinas" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d={PATHS.strength} size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Mis rutinas</span>
-                <span className="rk-row__sub">Créalas, edítalas y empieza una</span>
-              </span>
-              <Chevron />
-            </Link>
-            <Link to="/tabs/entrenos/semana-tipo" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 13h3M13 13h3M8 17h3" size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Tu semana tipo</span>
-                <span className="rk-row__sub">Futsal, fútbol 7, gimnasio… con su día y su hora</span>
-              </span>
-              <Chevron />
-            </Link>
-            <Link to="/tabs/entrenos/plan" className="rk-row">
-              <span className="food-hub__icon" aria-hidden="true">
-                <Icon d={PATHS.copy} size={20} />
-              </span>
-              <span className="rk-row__main">
-                <span className="rk-row__title">Planificar la semana</span>
-                <span className="rk-row__sub">Sesiones, plantillas y objetivo</span>
-              </span>
-              <Chevron />
-            </Link>
-          </div>
+          {week ? <WeekTrainingChart week={week} onChange={setAnchor} /> : <SkeletonList rows={4} />}
 
-          {week ? <WeekPlanCard week={week} /> : <SkeletonList rows={4} />}
+          <section aria-label="Acciones" className="tr-actions">
+            <div className="tr-actions__main">
+              <button type="button" className="tr-big tr-big--tint" onClick={() => open('activity')}>
+                <span className="tr-big__icon" aria-hidden="true">
+                  <Icon d={PATHS.plus} size={30} stroke={2.6} />
+                </span>
+                <span className="tr-big__title">Registrar entreno</span>
+                <span className="tr-big__sub">Apunta o empieza ya</span>
+              </button>
+              <Link to="/tabs/entrenos/rutinas" className="tr-big tr-big--strength">
+                <span className="tr-big__icon" aria-hidden="true">
+                  <Icon d={PATHS.strength} size={30} stroke={2.4} />
+                </span>
+                <span className="tr-big__title">Mis rutinas</span>
+                <span className="tr-big__sub">Elige y empieza</span>
+              </Link>
+            </div>
+            <div className="tr-actions__more">
+              <Link to="/tabs/entrenos/plan" className="tr-small">
+                <span className="tr-small__icon" aria-hidden="true">
+                  <Icon d={PATHS.copy} size={20} />
+                </span>
+                <span className="tr-small__text">
+                  <span className="tr-small__title">Planificar</span>
+                  <span className="tr-small__sub">La semana</span>
+                </span>
+              </Link>
+              <Link to="/tabs/entrenos/semana-tipo" className="tr-small">
+                <span className="tr-small__icon" aria-hidden="true">
+                  <Icon d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 13h3M13 13h3M8 17h3" size={20} />
+                </span>
+                <span className="tr-small__text">
+                  <span className="tr-small__title">Semana tipo</span>
+                  <span className="tr-small__sub">Tus fijos</span>
+                </span>
+              </Link>
+            </div>
+          </section>
 
           <section aria-labelledby="rendimiento" className="rk-section">
             <SectionHeader id="rendimiento">Rendimiento</SectionHeader>
             <div className="rk-list food-hub">
               {PERFORMANCE.map((p) => (
-                <Link
-                  key={p.to || 'resumen'}
-                  to={p.to ? `/tabs/entrenos/rendimiento/${p.to}` : '/tabs/entrenos/rendimiento'}
-                  className="rk-row"
-                >
+                <Link key={p.to || 'resumen'} to={p.to ? `/tabs/entrenos/rendimiento/${p.to}` : '/tabs/entrenos/rendimiento'} className="rk-row">
                   <span className="food-hub__icon" aria-hidden="true">
                     <Icon d={p.icon} size={20} />
                   </span>

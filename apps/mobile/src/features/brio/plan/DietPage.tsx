@@ -6,7 +6,7 @@ import { isApiError, type BrioProfile } from '../api';
 import { useBrioStore } from '../brio.store';
 import { formatNumber } from '../format';
 import { dailyDeltaKcal, etaLabel, goalSummary } from '../progress/weight-goal';
-import { Chevron, Icon, NavRow } from '../ui/kit';
+import { Chevron, Icon, LargeTitle } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { useRegisterStore } from '../register.store';
 import { MEAL_LABEL, menuApi, type MenuMeal, type MenuWeek } from './menu.api';
@@ -54,9 +54,7 @@ function GoalCard({ profile }: { profile: BrioProfile | null }) {
       ? 'Comes para mantener tu peso. Fija un peso objetivo y las calorías se ajustan solas.'
       : g.kind === 'maintain' || g.weeklyKg === 0
         ? (vsTdee ?? 'Comes lo que gastas.')
-        : [[pace, g.etaWeeks ? `llegas hacia el ${etaLabel(g.etaWeeks)}` : null].filter(Boolean).join(' · '), vsTdee]
-            .filter(Boolean)
-            .join('\n');
+        : [[pace, g.etaWeeks ? `llegas hacia el ${etaLabel(g.etaWeeks)}` : null].filter(Boolean).join(' · '), vsTdee].filter(Boolean).join('\n');
 
   return (
     <Link
@@ -142,7 +140,10 @@ export default function DietPage() {
     );
   }
 
-  const sel = Math.max(0, days.findIndex((d) => d.date === (selDay ?? data?.today)));
+  const sel = Math.max(
+    0,
+    days.findIndex((d) => d.date === (selDay ?? data?.today)),
+  );
   const cur = days[sel];
   const loggedOf = (meal: string) => logged.filter((e) => e.mealType === meal);
   const loggedKcal = logged.reduce((t, e) => t + e.kcal, 0);
@@ -194,19 +195,28 @@ export default function DietPage() {
     <IonPage>
       <IonContent>
         <div className="rk-screen plan">
-          <NavRow
-            actions={
+          <LargeTitle
+            sub={<span className="plan__sub">Toca un día para ver y elegir lo que vas a comer</span>}
+            action={
               <Link to={shoppingPath} aria-label="Lista de la compra" className="rk-iconbtn">
-                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  aria-hidden="true"
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6M10 21h.01M17 21h.01" />
                 </svg>
               </Link>
             }
-          />
-          <header className="rk-title">
-            <h1>Comida</h1>
-            <span className="rk-title__sub plan__sub">Toca un día para ver y elegir lo que vas a comer</span>
-          </header>
+          >
+            Comida
+          </LargeTitle>
 
           {data ? <WeekNav from={data.from} to={data.to} today={data.today} isoWeek={data.isoWeek} onChange={changeWeek} /> : null}
 
@@ -266,9 +276,7 @@ export default function DietPage() {
                 </span>
                 <span className="rk-row__sub">{session}</span>
               </div>
-              <span className={`plan__load ${LOAD_CLASS[cur.load]}`}>
-                {cur.load === 'REST' ? 'Descanso' : `Carga ${LOAD_LABEL[cur.load].toLowerCase()}`}
-              </span>
+              <span className={`plan__load ${LOAD_CLASS[cur.load]}`}>{cur.load === 'REST' ? 'Descanso' : `Carga ${LOAD_LABEL[cur.load].toLowerCase()}`}</span>
             </div>
             <div className="diet__total">
               <span>
@@ -289,7 +297,8 @@ export default function DietPage() {
               </span>
             ) : null}
             <span className="rk-row__sub">
-              «Al menú le faltan» compara lo que has planificado con el objetivo del día; «te quedan» es lo mismo que ves en Hoy: objetivo menos lo que has apuntado.
+              «Al menú le faltan» compara lo que has planificado con el objetivo del día; «te quedan» es lo mismo que ves en Hoy: objetivo menos lo que has
+              apuntado.
             </span>
           </section>
 
@@ -366,7 +375,10 @@ export default function DietPage() {
           <FoodShortcuts shoppingPath={shoppingPath} />
 
           <GoalCard profile={profile} />
-          <p className="rk-note">Las calorías de cada día salen de tu objetivo de peso, las mismas que ves en Hoy. La carga de tu plan de entrenos solo da el color. Los valores son aproximados.</p>
+          <p className="rk-note">
+            Las calorías de cada día salen de tu objetivo de peso, las mismas que ves en Hoy. La carga de tu plan de entrenos solo da el color. Los valores son
+            aproximados.
+          </p>
         </div>
       </IonContent>
     </IonPage>
@@ -388,9 +400,7 @@ function FoodShortcuts({ shoppingPath = '/tabs/comida/compra' }: { shoppingPath?
         </span>
         <span className="rk-row__main">
           <span className="rk-row__title">Añadir comida</span>
-          <span className="rk-row__sub">
-            {left != null ? `Hoy te quedan ${formatNumber(Math.max(0, Math.round(left)))} kcal` : 'Apunta lo que has comido'}
-          </span>
+          <span className="rk-row__sub">{left != null ? `Hoy te quedan ${formatNumber(Math.max(0, Math.round(left)))} kcal` : 'Apunta lo que has comido'}</span>
         </span>
         <Chevron />
       </button>
