@@ -1,0 +1,107 @@
+/* Estadísticas: el mes por semanas, cifras y compartir. */
+
+.stats__months {
+  display: flex;
+  gap: 6px;
+  margin: 4px -16px 8px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stats__months::-webkit-scrollbar {
+  display: none;
+}
+.stats__month {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  min-width: 52px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brio-surface);
+  color: var(--brio-ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.stats__month small {
+  color: var(--brio-ink-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.stats__month.is-on {
+  background: var(--brio-tint);
+  color: var(--brio-on-tint);
+}
+.stats__month.is-on small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.stats__month-card {
+  margin-top: 8px;
+  padding: 12px 8px 8px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+  transition: opacity 0.15s;
+}
+.stats__month-card.is-loading {
+  opacity: 0.5;
+}
+.stats__calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px 4px;
+}
+.stats__day {
+  cursor: default;
+}
+
+.stats__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.stats__cell {
+  display: grid;
+  gap: 2px;
+  padding: 14px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+}
+.stats__cell--wide {
+  grid-column: 1 / -1;
+}
+.stats__cell strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.stats__cell span {
+  color: var(--brio-ink-2);
+  font-size: 13px;
+}
+.stats__share {
+  width: 100%;
+  margin-top: var(--brio-space-m, 12px);
+}
+.stats__sheet {
+  align-items: stretch;
+}
+.stats__preview {
+  display: block;
+  width: min(100%, 260px);
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  border-radius: 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  object-fit: cover;
+}
+.stats__preview--loading {
+  background: var(--brio-surface);
+}
+.stats__send {
+  width: 100%;
+}
