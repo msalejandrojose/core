@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useIonViewDidEnter } from '@ionic/react';
 import { Link } from 'react-router-dom';
 import { ActivityIcon } from '../ui/activity-icons';
 import { activityLook } from '../ui/activity-look';
@@ -11,6 +12,38 @@ import { macroBars, weekDots, type DayRing, type WeekDot } from './today-visuals
 import { doneWorkoutFacts, type DoneWorkoutInfo } from './done-workout';
 import { SwipeRow } from './SwipeRow';
 import './today-visuals.css';
+
+/** Número que sube desde 0 hasta `target` al aparecer (y al volver a pasar `run`). */
+function useCountUp(target: number, run: number, ms = 900): number {
+  const [value, setValue] = useState(target);
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof requestAnimationFrame === 'undefined') {
+      setValue(target);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / ms);
+      setValue(Math.round(target * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, run, ms]);
+  return value;
+}
+
+/** Gramos de un macro: cuentan hacia arriba al cargar el día. */
+function MacroValue({ grams, target, run }: { grams: number; target: number | null; run: number }) {
+  const shown = useCountUp(grams, run);
+  return (
+    <span className="tv-macro__value">
+      {shown}
+      {target ? `/${target}` : ''} g
+    </span>
+  );
+}
 
 /** Anillos concéntricos (de fuera a dentro), estilo «actividad» de iOS. */
 function Rings({ rings, size }: { rings: DayRing[]; size: number }) {
@@ -38,6 +71,7 @@ function Rings({ rings, size }: { rings: DayRing[]; size: number }) {
                 strokeDasharray={`${dash} ${c}`}
                 transform="rotate(-90 60 60)"
                 className="tv-rings__arc"
+                style={{ ['--c' as string]: c, ['--i' as string]: i }}
               />
             ) : null}
           </g>
@@ -58,13 +92,24 @@ export function DayRingsCard({
   targets: { proteinG: number | null; carbsG: number | null; fatG: number | null };
 }) {
   const macros = macroBars(totals, targets);
+  // Los anillos y los macros se vuelven a «cargar» al entrar en la pantalla.
+  const [run, setRun] = useState(0);
+  const lastRun = useRef(0);
+  useEffect(() => {
+    lastRun.current = Date.now();
+  }, []);
+  useIonViewDidEnter(() => {
+    if (Date.now() - lastRun.current < 1500) return;
+    lastRun.current = Date.now();
+    setRun((r) => r + 1);
+  });
   return (
     <Link to="/tabs/today/comida" className="tv-card tv-rings" aria-label="Tu día: comida, entreno y pasos. Abrir comida.">
-      <div className="tv-rings__top">
+      <div className="tv-rings__top" key={run}>
         <Rings rings={rings} size={112} />
         <ul className="tv-rings__legend">
-          {rings.map((r) => (
-            <li key={r.key}>
+          {rings.map((r, i) => (
+            <li key={r.key} style={{ ['--i' as string]: i }}>
               <span className="tv-rings__dot" style={{ background: r.color }} aria-hidden="true" />
               <span className="tv-rings__label">{r.label}</span>
               <span className="tv-rings__value">{r.value}</span>
@@ -73,17 +118,14 @@ export function DayRingsCard({
         </ul>
         <Chevron />
       </div>
-      <div className="tv-macros">
-        {macros.map((m) => (
-          <div key={m.key} className="tv-macro">
+      <div className="tv-macros" key={`m${run}`}>
+        {macros.map((m, i) => (
+          <div key={m.key} className="tv-macro" style={{ ['--i' as string]: i }}>
             <span className="tv-macro__label">{m.label}</span>
             <span className="tv-macro__bar" aria-hidden="true">
               <span style={{ transform: `scaleX(${Math.min(1, m.ratio)})`, background: m.color }} />
             </span>
-            <span className="tv-macro__value">
-              {m.grams}
-              {m.target ? `/${m.target}` : ''} g
-            </span>
+            <MacroValue grams={m.grams} target={m.target} run={run} />
           </div>
         ))}
       </div>

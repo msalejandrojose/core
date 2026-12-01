@@ -152,38 +152,40 @@ export function WeekPicker({
           <WeekStrip key={week.from} days={week.days} today={today} selected={selected} onSelect={onSelect} />
         ) : null
       ) : (
-        <div key={month} className={`wpick__month${loading ? ' is-loading' : ''}`} aria-busy={loading}>
-          <div className="wpick__letters" aria-hidden="true">
-            {LETTERS.map((l) => (
-              <span key={l}>{l}</span>
-            ))}
+        <div className="wpick__expand">
+          <div key={month} className={`wpick__month${loading ? ' is-loading' : ''}`} aria-busy={loading}>
+            <div className="wpick__letters" aria-hidden="true">
+              {LETTERS.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </div>
+            <div className="wpick__grid" role="group" aria-label={monthTitle(month)}>
+              {cells.map((c, i) => {
+                if (!c) return <span key={`b${i}`} />;
+                const d = byDay.get(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`wpick__cell${c === selected ? ' is-selected' : ''}${c === today ? ' is-today' : ''}`}
+                    aria-pressed={c === selected}
+                    aria-label={d ? `${Number(c.slice(8, 10))}, ${d.label}` : `${Number(c.slice(8, 10))}`}
+                    disabled={c > today}
+                    style={{ ['--c' as string]: i }}
+                    onClick={() => onSelect(c)}
+                  >
+                    <span className="wpick__n">{Number(c.slice(8, 10))}</span>
+                    {d ? <Dot d={d} /> : <span className="tv-week__dot is-free" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+            {!loading ? (
+              <p className="wpick__sum">
+                {count('done')} con entreno · {count('missed')} sin hacer · {count('planned') + count('today')} por hacer
+              </p>
+            ) : null}
           </div>
-          <div className="wpick__grid" role="group" aria-label={monthTitle(month)}>
-            {cells.map((c, i) => {
-              if (!c) return <span key={`b${i}`} />;
-              const d = byDay.get(c);
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  className={`wpick__cell${c === selected ? ' is-selected' : ''}${c === today ? ' is-today' : ''}`}
-                  aria-pressed={c === selected}
-                  aria-label={d ? `${Number(c.slice(8, 10))}, ${d.label}` : `${Number(c.slice(8, 10))}`}
-                  disabled={c > today}
-                  style={{ ['--c' as string]: i }}
-                  onClick={() => onSelect(c)}
-                >
-                  <span className="wpick__n">{Number(c.slice(8, 10))}</span>
-                  {d ? <Dot d={d} /> : <span className="tv-week__dot is-free" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </div>
-          {!loading ? (
-            <p className="wpick__sum">
-              {count('done')} con entreno · {count('missed')} sin hacer · {count('planned') + count('today')} por hacer
-            </p>
-          ) : null}
         </div>
       )}
     </section>

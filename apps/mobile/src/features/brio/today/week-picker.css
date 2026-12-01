@@ -141,3 +141,27 @@
     transition: none;
   }
 }
+
+/* «Ver mes»: el calendario se despliega hacia abajo en vez de aparecer de golpe. */
+@keyframes wpick-expand {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-10px) scaleY(0.9);
+  }
+  to {
+    max-height: 560px;
+    opacity: 1;
+    transform: none;
+  }
+}
+.wpick__expand {
+  overflow: hidden;
+  transform-origin: top center;
+  animation: wpick-expand 0.5s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wpick__expand {
+    animation: none;
+  }
+}
