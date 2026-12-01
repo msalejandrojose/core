@@ -2,7 +2,7 @@ import { vi, describe, expect, it } from 'vitest';
 
 // La ficha arrastra el cliente de la API, que exige VITE_API_URL; aquí no se llama.
 vi.mock('@/api/client', () => ({ apiClient: {} }));
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { Exercise } from '../performance/perf.api';
 import { ExerciseGuide } from './ExerciseGuide';
 
@@ -23,8 +23,11 @@ const base: Exercise = {
 };
 
 describe('ficha de un ejercicio', () => {
-  it('muestra la animación, la descripción, los pasos y lo que trabaja', () => {
+  it('muestra la silueta de músculos, la descripción, los pasos y lo que trabaja; el movimiento queda en su pestaña', () => {
     render(<ExerciseGuide exercise={base} />);
+    expect(screen.getByRole('img', { name: /Músculos que trabaja Good morning con barra: Isquiotibiales, Lumbar\. También: Glúteos/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Animación de cómo se hace/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Movimiento' }));
     expect(screen.getByRole('button', { name: /Animación de cómo se hace: Good morning con barra/ })).toBeInTheDocument();
     expect(screen.getByText(/inclinas el torso hacia delante/)).toBeInTheDocument();
     const steps = screen.getAllByRole('listitem');
@@ -49,6 +52,7 @@ describe('ficha de un ejercicio', () => {
     window.matchMedia = ((q: string) => ({ ...original(q), matches: q.includes('reduce') })) as typeof window.matchMedia;
     try {
       render(<ExerciseGuide exercise={base} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Movimiento' }));
       expect(screen.getByRole('img', { name: /Animación de cómo se hace/ })).toBeInTheDocument();
       expect(screen.getByText('Inicio')).toBeInTheDocument();
       expect(screen.getByText('Final')).toBeInTheDocument();

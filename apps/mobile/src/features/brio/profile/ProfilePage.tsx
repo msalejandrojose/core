@@ -5,7 +5,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { lastLoginMethod } from '@/features/auth/login-method';
 import { toast } from '@/lib/toast';
 import { ErrorState } from '@/components/ux';
-import { isApiError, type ActivityLevel } from '../api';
+import { isApiError, type ActivityLevel, type Sex } from '../api';
 import { formatWeight } from '../format';
 import { useBrioStore } from '../brio.store';
 import { BackLink, Chevron, NavRow, SectionHeader } from '../ui/kit';
@@ -29,12 +29,19 @@ const LEVEL_LABEL: Record<ActivityLevel, string> = {
   VERY_ACTIVE: 'Muy alta',
 };
 
-type Sheet = 'height' | 'birth' | 'activity';
+type Sheet = 'height' | 'birth' | 'activity' | 'sex';
 const SHEET_TITLE: Record<Sheet, string> = {
   height: 'Altura',
   birth: 'Fecha de nacimiento',
   activity: 'Actividad diaria',
+  sex: 'Sexo',
 };
+const SEX_LABEL: Record<Sex, string> = { MALE: 'Hombre', FEMALE: 'Mujer', OTHER: 'Otro' };
+/** Las dos figuras que tiene el mapa muscular y las animaciones de los ejercicios. */
+const SEX_OPTIONS: { value: Sex; label: string; desc: string }[] = [
+  { value: 'MALE', label: 'Hombre', desc: 'Figura de hombre en el mapa muscular y en los ejercicios' },
+  { value: 'FEMALE', label: 'Mujer', desc: 'Figura de mujer en el mapa muscular y en los ejercicios' },
+];
 
 /** Perfil (lienzo "Perfil"): tus datos, ajustes, privacidad y cuenta. */
 export default function ProfilePage() {
@@ -52,6 +59,7 @@ export default function ProfilePage() {
   const [height, setHeight] = useState(170);
   const [birth, setBirth] = useState('');
   const [level, setLevel] = useState<ActivityLevel>('MODERATE');
+  const [sex, setSex] = useState<Sex | null>(null);
 
   useEffect(() => {
     if (profileStatus === 'idle') void loadProfile();
@@ -61,6 +69,7 @@ export default function ProfilePage() {
     setHeight(profile?.heightCm ?? 170);
     setBirth(profile?.birthDate?.slice(0, 10) ?? '');
     setLevel(profile?.activityLevel ?? 'MODERATE');
+    setSex(profile?.sex ?? null);
     setSheet(which);
   }
 
@@ -74,7 +83,9 @@ export default function ProfilePage() {
         ? height !== profile.heightCm && { heightCm: height }
         : which === 'birth'
           ? birth && birth !== profile.birthDate?.slice(0, 10) && { birthDate: birth }
-          : level !== profile.activityLevel && { activityLevel: level };
+          : which === 'sex'
+            ? sex !== null && sex !== profile.sex && { sex }
+            : level !== profile.activityLevel && { activityLevel: level };
     if (!changes) return;
     try {
       await saveProfile(profileBody(profile, changes));
@@ -132,6 +143,11 @@ export default function ProfilePage() {
                 </span>
                 <Chevron />
               </Link>
+              <button type="button" className="rk-row" onClick={() => open('sex')} disabled={!profile}>
+                <span className="rk-row__main rk-row__title">Sexo</span>
+                <span className="rk-row__value">{profile?.sex ? SEX_LABEL[profile.sex] : 'Sin indicar'}</span>
+                <Chevron />
+              </button>
               <button type="button" className="rk-row" onClick={() => open('birth')} disabled={!profile}>
                 <span className="rk-row__main rk-row__title">Fecha de nacimiento</span>
                 <span className="rk-row__value">{shortDate(profile?.birthDate ?? null)}</span>
@@ -143,7 +159,7 @@ export default function ProfilePage() {
                 <Chevron />
               </button>
             </div>
-            <p className="rk-note">Con estos datos calculamos tus calorías. El peso lo registras con el +.</p>
+            <p className="rk-note">Con estos datos calculamos tus calorías y elegimos la figura del mapa muscular y de los ejercicios. El peso lo registras con el +.</p>
           </section>
           )}
 
@@ -259,6 +275,29 @@ export default function ProfilePage() {
                   onChange={(e) => setBirth(e.target.value)}
                 />
               </label>
+            ) : null}
+
+            {sheet === 'sex' ? (
+              <div role="radiogroup" aria-label="Sexo" className="profile__radios">
+                {SEX_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={sex === o.value}
+                    className="profile__radio-row"
+                    onClick={() => setSex(o.value)}
+                  >
+                    <span className="profile__radio-wrap" aria-hidden="true">
+                      <span className={`profile__radio${sex === o.value ? ' is-on' : ''}`} />
+                    </span>
+                    <span className="profile__radio-cell">
+                      <span className="rk-row__title">{o.label}</span>
+                      <span className="rk-row__sub">{o.desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             ) : null}
 
             {sheet === 'activity' ? (

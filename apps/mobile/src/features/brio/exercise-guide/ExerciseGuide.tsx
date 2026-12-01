@@ -1,8 +1,10 @@
 import { IonContent, IonModal } from '@ionic/react';
-import { SheetBar } from '../ui/kit';
+import { useState } from 'react';
+import { Segmented, SheetBar } from '../ui/kit';
 import { MUSCLE_NAME } from '../performance/labels';
 import type { Exercise } from '../performance/perf.api';
 import { ExerciseAnimation } from './ExerciseAnimation';
+import { ExerciseMuscles } from './ExerciseMuscles';
 import { ExerciseProgress } from './ExerciseProgress';
 import { motionFor } from './motions';
 import './exercise-guide.css';
@@ -20,11 +22,28 @@ export function ExerciseGuide({ exercise }: { exercise: Exercise }) {
   const rest = names(exercise.muscles, (w) => w < 1);
   const steps = exercise.steps ?? [];
   const animated = !!motionFor(exercise.code);
+  const hasMuscles = exercise.muscles.length > 0;
+  // Por defecto la silueta con los músculos; el muñeco que hace el movimiento queda en su pestaña.
+  const [view, setView] = useState<'muscles' | 'motion'>('muscles');
+  const showMotion = animated && (view === 'motion' || !hasMuscles);
 
   return (
     <div className="exguide">
-      <ExerciseAnimation code={exercise.code} primary={primary} name={exercise.name} />
-      {animated && main ? <span className="exguide__legend">En verde, lo que más trabaja</span> : null}
+      {hasMuscles && animated ? (
+        <Segmented
+          label="Qué ver"
+          small
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'muscles', label: 'Músculos' },
+            { value: 'motion', label: 'Movimiento' },
+          ]}
+        />
+      ) : null}
+      {hasMuscles && !showMotion ? <ExerciseMuscles code={exercise.code} muscles={exercise.muscles} name={exercise.name} /> : null}
+      {showMotion ? <ExerciseAnimation code={exercise.code} primary={primary} name={exercise.name} /> : null}
+      {showMotion && main ? <span className="exguide__legend">En verde, lo que más trabaja</span> : null}
 
       {exercise.description ? (
         <p className="exguide__desc">{exercise.description}</p>
