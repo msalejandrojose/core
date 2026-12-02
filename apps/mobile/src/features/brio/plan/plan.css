@@ -1285,3 +1285,125 @@
   background: var(--brio-surface);
   box-shadow: 0 0 0 2px var(--brio-tint);
 }
+
+/* «Lo que hiciste»: las series como en el entreno, de solo lectura y más limpias. */
+.actual__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--brio-space-s);
+}
+.actual__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+}
+.actual__stat strong {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.actual__stat span {
+  font-size: 12px;
+  color: var(--brio-ink-muted);
+}
+.actual__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--brio-space-s);
+}
+.actual__card {
+  padding: 12px 14px 6px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+}
+.actual__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.actual__name {
+  font-size: 16px;
+  font-weight: 700;
+}
+.actual__name {
+  min-width: 0;
+}
+.actual__meta {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--brio-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.actual__row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  text-align: center;
+  border-top: 1px solid var(--brio-separator);
+}
+.actual__row--head {
+  min-height: 24px;
+  border-top: 0;
+  color: var(--brio-ink-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.actual__row--head span:first-child {
+  text-align: left;
+}
+.actual__head .exguide__btn {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.actual__n {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.actual__row.is-warmup .actual__n {
+  background: var(--brio-gold-soft);
+  color: var(--brio-gold-ink);
+}
+.actual__row.is-warmup .actual__val {
+  color: var(--brio-ink-muted);
+  font-weight: 500;
+}
+.actual__val {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.actual__row.is-best .actual__val:nth-child(2) {
+  color: var(--brio-tint);
+  font-weight: 700;
+}
+.actual__tick {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  justify-self: end;
+  border-radius: 50%;
+  background: var(--brio-activity);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
