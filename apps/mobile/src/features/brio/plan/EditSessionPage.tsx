@@ -13,6 +13,7 @@ import { useRoutines, type Routine } from '../routines/routines.api';
 import { planApi, usePlanWeekData, type PlanFavorite, type PlanLoad, type PlanSession } from './plan.api';
 import { favoriteForm, favoriteMeta, hasDistance, isFavoriteSelected, selectionKey } from './session-pick';
 import { LOAD_CLASS, LOAD_LABEL, STATUS_TEXT, dayFull, dayNumber, fmtMinutes } from './plan-labels';
+import { ActualWorkout } from './ActualWorkout';
 import { usePlanTemplates } from './usePlanTemplates';
 import './plan.css';
 import '../performance/performance.css';
@@ -310,6 +311,8 @@ export default function EditSessionPage() {
               </Link>
             </div>
           ) : null}
+
+          {actual ? <ActualWorkout sessionId={actual.id} /> : null}
 
           {canCheck ? (
             <section className="rk-section" aria-labelledby="chk">
