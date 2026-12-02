@@ -1431,3 +1431,57 @@ body.kb-open .addfood__bar-sub {
 body.kb-open .addfood__bar-count {
   font-size: 15px;
 }
+
+/* Editar una comida entera */
+.mealeditor__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mealeditor__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px 10px 16px;
+  border-top: 1px solid var(--brio-separator);
+}
+.mealeditor__row:first-child {
+  border-top: 0;
+}
+.mealeditor__qty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.mealeditor__qty .workout__num {
+  width: 58px;
+}
+.mealeditor__qty .workout__num.is-invalid input {
+  color: var(--brio-danger);
+}
+.mealeditor__remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--brio-ink-muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.mealeditor__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 15px;
+  color: var(--brio-ink-muted);
+}
+.mealeditor__total strong {
+  color: var(--brio-ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
