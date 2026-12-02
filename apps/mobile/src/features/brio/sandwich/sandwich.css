@@ -1,41 +1,328 @@
-/* Creador de bocatas y tostadas (TASK-433). Reutiliza chips del plan y la bandeja de comida. */
+/* Configura tu tostada (TASK-433, lienzo «Brío · Añadir comida y tostada»). */
 .sandwich {
-  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)); /* sitio para la barra de abajo */
 }
-.sandwich .addfood__tray {
-  position: static;
-  max-height: none;
-  margin-top: var(--brio-space-l);
-  border-radius: var(--brio-radius-2xl);
-  box-shadow: none;
-  animation: none;
-}
-.sandwich__opts {
-  margin-top: var(--brio-space-m);
-}
-.sandwich__name {
-  gap: 12px;
-}
-.sandwich__label {
+
+/* Vista previa: el dibujo de la base y, encima, lo que lleva. */
+.sandwich__preview {
+  position: relative;
   flex: none;
-  font-weight: 600;
+  display: block;
 }
-.sandwich__name input {
+.sandwich__preview-top {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  display: flex;
+}
+
+/* Cabecera viva: dibujo, nombre, kcal y macros. */
+.sandwich__hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: var(--brio-radius-3xl);
+  background: var(--brio-surface);
+}
+.sandwich__hero-text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sandwich__hero-name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.sandwich__hero-kcal {
+  font-size: 15px;
+  color: var(--brio-ink-muted);
+}
+.sandwich__hero-kcal strong {
+  color: var(--brio-ink);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sandwich__macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sandwich__macros span {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: var(--brio-radius-m);
+  background: var(--brio-bg);
+  font-size: 12px;
+  color: var(--brio-ink-muted);
+}
+.sandwich__macros strong {
+  color: var(--brio-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Buscando: la cabecera queda en una línea. */
+.sandwich__mini {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+}
+.sandwich__mini-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sandwich__mini-kcal {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sandwich.is-searching .rk-search {
+  background: var(--brio-surface);
+  box-shadow: 0 0 0 2px var(--brio-tint);
+}
+
+/* La base: un dibujo por tipo y el pan en chips. */
+.sandwich__kinds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.sandwich__kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 8px;
   border: 0;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sandwich__kind[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--brio-tint);
+  color: var(--brio-tint);
+  font-weight: 600;
+}
+.sandwich__breads {
+  display: flex;
+  gap: 8px;
+  margin: 10px calc(-1 * var(--brio-space-xl)) 0;
+  padding: 0 var(--brio-space-xl);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sandwich__breads::-webkit-scrollbar {
+  display: none;
+}
+.sandwich__bread {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sandwich__bread[aria-checked='true'] {
+  background: var(--brio-ink);
+  color: var(--brio-surface);
+  font-weight: 600;
+}
+
+/* Lo que lleva: fichas con dibujo y gramos, por grupos. */
+.sandwich__group {
+  padding: 12px 6px;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+}
+.sandwich__group h3 {
+  margin: 0 8px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--brio-ink-muted);
+}
+.sandwich__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 4px;
+}
+.sandwich__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--brio-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.sandwich__tile:active {
+  transform: scale(0.96);
+}
+.sandwich__tile-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+.sandwich__tile[aria-pressed='true'] .sandwich__tile-name {
+  font-weight: 600;
+}
+.sandwich__tile-g {
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--brio-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sandwich__tile-g.is-on {
+  padding: 0 8px;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+  font-weight: 600;
+}
+
+/* Revisar: dibujo, nombre editable y la línea de macros. */
+.sandwich__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+.sandwich__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--brio-ink-muted);
+}
+.sandwich__name textarea {
+  min-width: 0;
+  width: 300px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
   background: transparent;
   color: var(--brio-ink);
-  font: 400 16px var(--brio-font-sans);
-  text-align: right;
-  outline: none;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
 }
-.sandwich .rk-search {
-  margin-top: 4px;
+.sandwich__summary-line {
+  font-size: 15px;
+  color: var(--brio-ink-muted);
 }
-.sandwich__results {
-  margin-top: var(--brio-space-s, 8px);
+.sandwich__summary-line strong {
+  color: var(--brio-ink);
+  font-weight: 600;
 }
-.sandwich__results .recipe__result[aria-pressed='true'] > svg {
-  color: var(--brio-activity);
+.sandwich__qty {
+  padding-right: 10px;
+  gap: 10px;
+}
+.sandwich__stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border-radius: var(--brio-radius-m);
+  background: var(--brio-bg);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sandwich__stepper button {
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brio-tint);
+  font: 600 18px/1 var(--brio-font-sans);
+  cursor: pointer;
+}
+.sandwich__stepper span {
+  min-width: 44px;
+  text-align: center;
+}
+.sandwich__remove-gap {
+  width: 30px;
+  flex: none;
+}
+.sandwich__save .rk-row__sub {
+  white-space: normal;
+}
+.sandwich__save {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--brio-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Botón final, abajo y a todo el ancho; con teclado (nombre) sube con él. */
+.sandwich__cta {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+}
+.sandwich__cta .rk-btn {
+  width: 100%;
+  min-height: 52px;
+  box-shadow: var(--brio-shadow-fab);
+}
+body.kb-open .sandwich__cta {
+  bottom: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sandwich__tile:active {
+    transform: none;
+  }
 }

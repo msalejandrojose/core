@@ -135,29 +135,6 @@ ion-modal.rk-modal-full ion-content {
   gap: var(--brio-space-m);
   padding-bottom: 120px; /* deja sitio a la barra fija de abajo */
 }
-.addfood__hint {
-  padding: 0 4px;
-  font-size: 13px;
-  color: var(--brio-ink-muted);
-}
-.addfood__combos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.addfood__combo {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--brio-space-s);
-  padding: 12px;
-  border-radius: var(--brio-radius-2xl);
-  background: var(--brio-surface);
-}
-.addfood__combo-icons {
-  display: flex;
-  padding-right: 36px;
-}
 .addfood__combo-name {
   font-size: 15px;
   font-weight: 600;
@@ -235,67 +212,6 @@ ion-modal.rk-modal-full ion-content {
   font-size: 11px;
   color: var(--brio-ink-muted);
   font-variant-numeric: tabular-nums;
-}
-.addfood__list {
-  padding-left: 12px;
-}
-.addfood__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-}
-.addfood__list > .addfood__item + .addfood__item {
-  border-top: 0;
-}
-.addfood__cell {
-  flex: 1;
-  min-width: 0;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 6px 6px 0;
-}
-.addfood__item + .addfood__item .addfood__cell {
-  border-top: 1px solid var(--brio-separator);
-}
-.addfood__kcal input {
-  width: 64px;
-  height: 36px;
-  box-sizing: border-box;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--brio-radius-m);
-  background: var(--brio-surface-fill);
-  font: inherit;
-  font-size: 15px;
-  text-align: right;
-  color: var(--brio-ink);
-}
-.addfood__bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 10;
-  box-sizing: border-box;
-  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  align-items: center;
-  gap: var(--brio-space-m);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid var(--brio-border);
-}
-.addfood__bar-count {
-  font-size: 15px;
-  font-weight: 600;
-}
-.addfood__bar .rk-btn {
-  flex: none;
-  padding: 0 26px;
 }
 
 /* ---- Registrar entreno ---- */
@@ -809,20 +725,6 @@ button.workout__set-n.is-warmup {
   font-size: 16px;
   cursor: pointer;
 }
-.addfood__create {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--brio-space-m);
-  min-height: 56px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brio-tint);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 
 /* Digestión: los 7 tipos de Bristol con su dibujo, 4 + 3. */
 .bristol__grid {
@@ -921,11 +823,6 @@ button.workout__set-n.is-warmup {
   font-weight: 600;
 }
 
-/* Escanear código de barras junto al buscador. */
-.addfood__scan {
-  flex: none;
-  color: var(--brio-tint);
-}
 
 /* Lo que añades: cada alimento con su multiplicador de ración. */
 
@@ -1065,21 +962,6 @@ button.workout__set-n.is-warmup {
   z-index: 9;
   background: rgba(0, 0, 0, 0.18);
 }
-.addfood__tray {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-  z-index: 10;
-  max-height: 55vh;
-  display: flex;
-  flex-direction: column;
-  padding: 14px 16px 10px;
-  border-radius: var(--brio-radius-2xl) var(--brio-radius-2xl) 0 0;
-  background: var(--brio-surface);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
-  animation: addfood-tray 0.28s var(--brio-spring) both;
-}
 @keyframes addfood-tray {
   from {
     transform: translateY(24px);
@@ -1141,9 +1023,411 @@ button.workout__set-n.is-warmup {
   }
 }
 
-/* Acceso al creador de bocatas y tostadas (TASK-433). */
-.rk-row.addfood__builder {
-  margin-top: var(--brio-space-m);
+
+/* ==== Añadir comida (lienzo «Brío · Añadir comida y tostada») ==== */
+
+/* Contexto: la comida en grande (abre la rueda del sistema), el día y lo que queda. */
+.addfood__ctx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+.addfood__meal {
+  position: relative;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--brio-control);
+  color: var(--brio-tint);
+}
+.addfood__meal-name {
+  color: var(--brio-ink);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+/* El <select>/<input type="date"> nativos, invisibles encima: el toque abre el selector del sistema. */
+.addfood__meal select,
+.addfood__day input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  font-size: 16px; /* < 16 px y iOS hace zoom */
+  cursor: pointer;
+}
+.addfood__ctx-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--brio-space-m);
+}
+.addfood__day {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink);
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+}
+.addfood__left {
+  font-size: 15px;
+  color: var(--brio-ink-muted);
+  text-align: right;
+}
+.addfood__left strong {
+  color: var(--brio-food-ink);
+  font-weight: 600;
+}
+
+/* Buscador: con el escáner al lado; buscando, «Cancelar» en su sitio. */
+.addfood__scan {
+  flex: none;
+  width: var(--brio-control);
+  height: var(--brio-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--brio-radius-l);
+  background: var(--brio-surface);
+  color: var(--brio-tint);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.addfood.is-searching .rk-search {
+  background: var(--brio-surface);
+  box-shadow: 0 0 0 2px var(--brio-tint);
+}
+.addfood__ctxline {
+  margin: -6px 4px 0;
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+}
+.addfood__ctxline strong {
+  color: var(--brio-ink);
+  font-weight: 600;
+}
+
+/* Tarjeta del creador de tostadas. */
+.addfood__builder {
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-m);
+  width: 100%;
+  padding: 12px 14px 12px 12px;
+  border: 0;
+  border-radius: var(--brio-radius-2xl);
   background: var(--brio-surface);
   color: var(--brio-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.addfood__builder .rk-row__title {
+  font-weight: 600;
+}
+.addfood__builder:active {
+  transform: scale(0.985);
+}
+
+/* Cabecera de bloque: título grande y un apunte a la derecha. */
+.addfood__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--brio-space-m);
+  padding: var(--brio-space-s) 4px var(--brio-space-s);
+}
+.addfood__head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.addfood__head span {
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+}
+/* Cabecera pequeña de grupo en los resultados («Tuyos», «Alimentos», «¿No está?»). */
+.addfood__group {
+  margin: var(--brio-space-s) 4px 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--brio-ink-muted);
+}
+
+/* «Lo de siempre»: tarjetas que se deslizan en horizontal. */
+.addfood__combos {
+  display: flex;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--brio-space-xl));
+  padding: 0 var(--brio-space-xl);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--brio-space-xl);
+  scrollbar-width: none;
+}
+.addfood__combos::-webkit-scrollbar {
+  display: none;
+}
+.addfood__combo {
+  position: relative;
+  flex: none;
+  width: 262px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--brio-space-s);
+  padding: 14px;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+  scroll-snap-align: start;
+}
+.addfood__combo-icons {
+  display: flex;
+  padding-right: 40px;
+}
+
+/* Filas de alimento (resultados, sección abierta, recientes). */
+.addfood__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+  overflow: hidden;
+}
+.addfood__row {
+  position: relative;
+}
+.addfood__row + .addfood__row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 66px;
+  right: 0;
+  height: 1px;
+  background: var(--brio-separator);
+}
+.addfood__row-line {
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-m);
+  min-height: 60px;
+  padding: 0 6px 0 14px;
+}
+.addfood__row.is-on,
+.addfood__row.is-active {
+  background: color-mix(in srgb, var(--brio-tint-soft) 55%, var(--brio-surface));
+}
+.addfood__row.is-on .rk-row__sub {
+  color: var(--brio-tint);
+  font-weight: 500;
+}
+.addfood__row-kcal {
+  flex: none;
+  font-size: 15px;
+  color: var(--brio-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.addfood__row-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brio-bg);
+  color: var(--brio-ink-2);
+}
+.addfood__row-icon--tint {
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+}
+.addfood__row:has(> .addfood__row-icon),
+.addfood__row.is-active {
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-m);
+  min-height: 64px;
+  padding: 0 12px 0 14px;
+}
+.addfood__create {
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-m);
+  width: 100%;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--brio-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.addfood__create .rk-row__title {
+  color: var(--brio-tint);
+}
+
+/* Raciones de un alimento elegido: ½ · 1 · 1½ · 2. */
+.addfood__portions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: -4px 12px 12px 66px;
+  padding: 3px;
+  border-radius: var(--brio-radius-m);
+  background: var(--brio-surface-fill);
+}
+.addfood__portions button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--brio-radius-s);
+  background: transparent;
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.addfood__portions button[aria-checked='true'] {
+  background: var(--brio-surface);
+  font-weight: 600;
+  box-shadow: var(--brio-shadow-thumb);
+}
+
+/* Kcal a mano: el campo se marca al escribir. */
+.addfood__kcal {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 96px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-radius: var(--brio-radius-m);
+  background: var(--brio-surface-fill);
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+}
+.addfood__kcal:focus-within {
+  background: var(--brio-surface);
+  box-shadow: 0 0 0 2px var(--brio-tint);
+}
+.addfood__kcal input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Barra de abajo: flota sobre la lista con cristal... */
+.addfood__bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  min-height: 68px;
+  box-sizing: border-box;
+  padding: 10px 10px 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-m);
+  border-radius: var(--brio-radius-3xl);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px) saturate(200%);
+  -webkit-backdrop-filter: blur(14px) saturate(200%);
+  box-shadow: var(--brio-shadow-float);
+}
+.addfood__bar-count {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.addfood__bar .rk-btn {
+  flex: none;
+  min-height: 48px;
+  padding: 0 22px;
+}
+/* ...y con el teclado abierto se pega a él como una franja (la web ya se encoge: resize native). */
+body.kb-open .addfood__bar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 52px;
+  padding: 6px 10px 6px 16px;
+  border-radius: 0;
+  background: rgba(249, 249, 249, 0.96);
+  box-shadow: none;
+  border-top: 0.5px solid var(--brio-border);
+}
+body.kb-open .addfood__bar .rk-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--brio-radius-m);
+  font-size: 16px;
+}
+body.kb-open .addfood__bar-sub {
+  display: none;
+}
+
+.addfood__tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  max-height: 55vh;
+  display: flex;
+  flex-direction: column;
+  margin: 0 12px;
+  padding: 14px 16px 10px;
+  border-radius: var(--brio-radius-3xl);
+  background: var(--brio-surface);
+  box-shadow: var(--brio-shadow-float);
+  animation: addfood-tray 0.28s var(--brio-spring) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .addfood__tray {
+    animation: none;
+  }
+  .addfood__builder:active {
+    transform: none;
+  }
+}
+
+/* La ración bajo un frecuente elegido: compacta, cabe en la celda. */
+.addfood__freq-cell .addfood__portion button {
+  min-width: 24px;
+  height: 28px;
+  font-size: 15px;
+}
+.addfood__freq-cell .addfood__portion .addfood__portion-value {
+  min-width: 30px;
+  font-size: 13px;
+}
+/* Con el teclado, la franja solo lleva lo esencial. */
+body.kb-open .addfood__bar-count {
+  font-size: 15px;
 }

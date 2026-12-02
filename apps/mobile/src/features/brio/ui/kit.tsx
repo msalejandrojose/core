@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { useHistory } from 'react-router-dom';
 import { PATHS } from './paths';
 import './kit.css';
@@ -219,33 +219,72 @@ export function Segmented<T extends string>({
   );
 }
 
+/**
+ * Buscador del DS. Sin autocorrector ni sugerencias del teclado (la barra de
+ * palabras de iOS solo resta sitio a los resultados) y, en cuanto hay texto,
+ * la ✕ para borrarlo de un toque sin cerrar el teclado.
+ */
 export function SearchField({
   label,
   placeholder,
   value,
   onChange,
   onFocus,
+  onBlur,
   autoFocus,
+  inputRef,
+  className,
 }: {
   label: string;
   placeholder: string;
   value?: string;
   onChange?: (value: string) => void;
   onFocus?: () => void;
+  onBlur?: () => void;
   autoFocus?: boolean;
+  /** Para enfocarlo o quitarle el foco desde fuera. */
+  inputRef?: RefObject<HTMLInputElement | null>;
+  className?: string;
 }) {
+  const local = useRef<HTMLInputElement | null>(null);
+  const ref = inputRef ?? local;
   return (
-    <label className="rk-search">
+    <label className={`rk-search${className ? ` ${className}` : ''}`}>
       <Icon d={PATHS.search} size={17} stroke={2.4} />
       <span className="rk-visually-hidden">{label}</span>
       <input
+        ref={ref}
         type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
         placeholder={placeholder}
         value={value}
         autoFocus={autoFocus}
         onFocus={onFocus}
+        onBlur={onBlur}
         onChange={(e) => onChange?.(e.target.value)}
       />
+      {value && onChange ? (
+        <button
+          type="button"
+          className="rk-search__clear"
+          aria-label="Borrar búsqueda"
+          // Sin quitar el foco: se borra y se sigue escribiendo.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onChange('');
+            ref.current?.focus();
+          }}
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" fill="currentColor" />
+            <path d="M9 9l6 6M15 9l-6 6" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+      ) : null}
     </label>
   );
 }

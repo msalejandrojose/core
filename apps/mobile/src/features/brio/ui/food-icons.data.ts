@@ -52,6 +52,11 @@ export const FOOD_ICONS = {
   taco: { bg: '#FFF8D6', paths: [['M6 29a14 14 0 0 1 28 0z', '#F2C14E', 'none'], ['M9 24c2-2 4-1 6-2s4 0 6-1 4 0 5 0 3 1 5 2', 'none', '#5BAE4A'], ['M10 27c4-2 16-2 20 0', 'none', '#C0392B'], ['M13 20l1 1M20 18l1 1M27 20l-1 1', 'none', '#E35D5B']] },
   kebab: { bg: '#FFF1E0', paths: [['M12 9h16l-5 25h-6z', '#E8C27A', 'none'], ['M12 9c2 4 14 4 16 0', 'none', '#5BAE4A'], ['M14 13h12', 'none', '#C0392B'], ['M15 16h10', 'none', '#E35D5B'], ['M17 20l6-1M17 24l5-1', 'none', '#D9A350']] },
   arepa: { bg: '#FFF4D6', paths: [['M7 20a13 9 0 1 0 26 0a13 9 0 1 0-26 0z', '#F2D49B', 'none'], ['M8 19c3 2 21 2 24 0', 'none', '#FFFFFF'], ['M10 18c4-3 16-3 20 0', 'none', '#5BAE4A'], ['M15 15l2 1M22 15l2 1', 'none', '#D9A350']] },
+  // Creador de tostadas: lo que más se pone encima.
+  tomato: { bg: '#FFE9E7', paths: [['M8 22a12 11 0 1 0 24 0a12 11 0 1 0-24 0z', '#FF3B30', 'none'], ['M14 18a3 2.5 0 0 1 4-2', 'none', '#FF8A80'], ['M14 11c2 1.5 4 1.5 6 0 2 1.5 4 1.5 6 0-1 3.5-4 4-6 2.5-2 1.5-5 1-6-2.5z', '#34C759', 'none']] },
+  ham: { bg: '#FFE9E7', paths: [['M8 24c0-8 7-14 15-14 6 0 10 4 10 9 0 7-8 12-16 12-6 0-9-3-9-7z', '#D9475A', 'none'], ['M12 25c3-6 9-10 16-10', 'none', '#F7C1C9'], ['M14 29c4-3 9-5 14-5', 'none', '#F7C1C9']] },
+  cheese: { bg: '#FFF8D6', paths: [['M7 27l20-15 6 4v11z', '#FFD23F', 'none'], ['M7 27h26v5H7z', '#F2B807', 'none'], ['M18 23a2 2 0 1 0 4 0a2 2 0 1 0-4 0zM26 21a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z', '#E3A800', 'none']] },
+  burrito: { bg: '#FFF4D6', paths: [['M9 26L24 11a6 6 0 0 1 8.5 8.5L17.5 34.5A6 6 0 0 1 9 26z', '#F2D49B', 'none'], ['M25.5 13.5a3.5 3.5 0 0 1 5 5', 'none', '#5BAE4A'], ['M27.5 16.5h.1', 'none', '#E35D5B'], ['M13 23l6 6M17 19l6 6', 'none', '#E0B979']] },
   plate: { bg: '#F2F2F7', paths: [['M6 20h28a14 12 0 0 1-28 0z', '#FFFFFF', '#D1D1D6'], ['M12 17a8 4 0 0 1 16 0z', '#E5E5EA', 'none']] },
 } satisfies Record<string, FoodIllustration>;
 
@@ -64,7 +69,8 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   [/^(pasta|espagu|macarr|fideu)/i, 'pasta'],
   // Cocinas del mundo (TASK-431): antes que las reglas generales.
   [/sushi|sashimi|maki|nigiri/i, 'sushi'],
-  [/taco|burrito|fajita|nacho|enchilada|totopo/i, 'taco'],
+  [/burrito/i, 'burrito'],
+  [/taco|fajita|nacho|enchilada|totopo/i, 'taco'],
   [/kebab|shawarma|d[uü]r[uü]m|falafel|kofta/i, 'kebab'],
   [/arepa|pupusa/i, 'arepa'],
   [/ramen|ph[oó] de|sopa de miso|harira/i, 'soup'],
@@ -88,6 +94,8 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   [/salm[oó]n|at[uú]n|merluza|pescado|dorada|lubina|bacalao|gamba|sardina|boquer|pulpo|calamar/i, 'salmon'],
   [/lentej|garbanz|alubia/i, 'lentils'],
   [/curry/i, 'curry'],
+  // «Jamón cocido» no es un guiso.
+  [/jam[oó]n|bacon|beicon/i, 'ham'],
   [/guiso|cocido|estofado/i, 'stew'],
   [/arroz|paella|risotto|poke/i, 'rice'],
   [/avena|cereal|muesli/i, 'oats'],
@@ -104,7 +112,10 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   [/kiwi/i, 'kiwi'],
   [/pl[aá]tano|banana/i, 'banana'],
   [/aguacate/i, 'avocado'],
-  [/caf[eé]|t[eé]\b/i, 'coffee'],
+  // Antes que el café: «tomate» acaba en «te».
+  [/tomate/i, 'tomato'],
+  // «té» suelto, no el final de «aceite» o «tomate».
+  [/caf[eé]|\bt[eé](?![a-záéíóúñ])/i, 'coffee'],
   [/nuez|nueces|almendra|cacahuete|fruto seco/i, 'nuts'],
   [/pasta|macarr|espagu|fideo/i, 'pasta'],
   [/leche/i, 'milk'],
@@ -113,6 +124,9 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   [/zanahoria/i, 'carrot'],
   [/cebolla/i, 'onion'],
   [/aceite/i, 'oil'],
+  // Lo que va encima de una tostada: al final, para que mande el plato
+  // («Tostada con tomate», «Huevos con jamón») cuando lo hay.
+  [/queso/i, 'cheese'],
 ];
 
 export function iconForFood(name: string): FoodIconKey {
