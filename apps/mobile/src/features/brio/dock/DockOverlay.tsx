@@ -13,7 +13,7 @@ import { useKeyboardLayout } from './keyboard';
 import './dock.css';
 
 /** Pantallas raíz de las pestañas: solo en ellas flota la píldora del momento. */
-const ROOTS = ['/tabs/today', '/tabs/entrenos', '/tabs/comida', '/tabs/social'];
+const ROOTS = ['/tabs/today', '/tabs/entrenos', '/tabs/comida', '/tabs/progress', '/tabs/social'];
 
 function useMoment(): Moment | null {
   const summary = useBrioStore((s) => s.summary);

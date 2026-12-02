@@ -25,14 +25,32 @@ const week = (from: string): PlanWeek => {
       workouts: trained ? [{ id: `w-${day}`, kind: 'STRENGTH', title: 'Gimnasio', durationSec: 3600, distanceM: null }] : [],
     } as PlanDay;
   });
-  return { from, to: days[6].day, isoWeek: 49, today: TODAY, days, summary: { planned: 0, done: 0, missed: 0, plannedMinutes: 0 }, plan: null, diet: null, baseKcal: null };
+  return {
+    from,
+    to: days[6].day,
+    isoWeek: 49,
+    today: TODAY,
+    days,
+    summary: { planned: 0, done: 0, missed: 0, plannedMinutes: 0 },
+    plan: null,
+    diet: null,
+    baseKcal: null,
+  };
 };
 
 beforeEach(() => {
   vi.restoreAllMocks();
   useBrioStore.setState({ profile: { timezone: 'Europe/Madrid' } as never, profileStatus: 'ready' } as never);
   vi.spyOn(planApi, 'week').mockImplementation(async (d) => week(d ?? '2026-11-30'));
-  vi.spyOn(brioApi, 'getProgressUntil').mockResolvedValue({ from: '', to: '', weights: [{ day: '2026-12-02', weightKg: 80 }, { day: '2026-12-09', weightKg: 79.4 }], days: [] } as never);
+  vi.spyOn(brioApi, 'getProgressUntil').mockResolvedValue({
+    from: '',
+    to: '',
+    weights: [
+      { day: '2026-12-02', weightKg: 80 },
+      { day: '2026-12-09', weightKg: 79.4 },
+    ],
+    days: [],
+  } as never);
 });
 
 const renderPage = () =>
@@ -62,7 +80,8 @@ describe('estadísticas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
     expect(await screen.findByText('Noviembre 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mes siguiente' })).not.toBeDisabled();
-    fireEvent.click(screen.getAllByRole('tab', { name: /oct/i })[0]);
+    // La tira va de los meses viejos (izquierda) al actual (derecha): el último «oct» es el de 2026.
+    fireEvent.click(screen.getAllByRole('tab', { name: /oct/i }).at(-1)!);
     expect(await screen.findByText('Octubre 2026')).toBeInTheDocument();
   });
 
@@ -71,5 +90,13 @@ describe('estadísticas', () => {
     await screen.findByText('El mes en cifras');
     fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }));
     expect(await screen.findByText(/No hay entrenos registrados en noviembre 2026/)).toBeInTheDocument();
+  });
+
+  it('la tira de meses va del más antiguo (izquierda) al actual (derecha)', async () => {
+    renderPage();
+    await screen.findByText('El mes en cifras');
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[tabs.length - 1]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'false');
   });
 });
