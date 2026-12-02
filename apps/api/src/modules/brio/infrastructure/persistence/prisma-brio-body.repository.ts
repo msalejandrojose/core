@@ -27,7 +27,13 @@ export class PrismaBrioBodyRepository implements BrioBodyRepositoryPort {
           measuredOn: toDateOnly(data.measuredOn),
         },
       },
-      update: values,
+      // Repesarse el mismo día sin apuntar grasa, cintura o notas no las borra.
+      update: {
+        weightKg: data.weightKg,
+        ...(data.bodyFatPct !== null ? { bodyFatPct: data.bodyFatPct } : {}),
+        ...(data.waistCm !== null ? { waistCm: data.waistCm } : {}),
+        ...(data.notes !== null ? { notes: data.notes } : {}),
+      },
       create: {
         userId: data.userId,
         measuredOn: toDateOnly(data.measuredOn),

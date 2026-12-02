@@ -428,6 +428,59 @@ ion-modal.rk-modal-full ion-content {
   color: var(--brio-ink-muted);
   letter-spacing: 0;
 }
+.weight__step--small {
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+.weight__fat-add {
+  padding: 12px;
+  border: 0;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weight__fat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+}
+.weight__fat-label {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+.weight__fat-value {
+  min-width: 72px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.weight__fat-value span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--brio-ink-muted);
+}
+.weight__fat-remove {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--brio-ink-muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
 .weight__note {
   padding: 0 4px;
   font-size: 13px;

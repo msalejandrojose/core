@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avgOf, dayBuckets, isoWeek, lastWeightIn, mondayOf, monthBuckets, weekBuckets, type ProgressDay } from './stats';
+import { avgOf, dayBuckets, isoWeek, lastBodyFatIn, lastWeightIn, mondayOf, monthBuckets, weekBuckets, type ProgressDay } from './stats';
 
 const day = (d: string, kcalIn: number, mealsLogged = 3): ProgressDay => ({
   day: d,
@@ -56,5 +56,13 @@ describe('medias', () => {
     ];
     expect(lastWeightIn(w, { label: 'x', from: '2026-11-01', to: '2026-11-07' })).toBe(80.5);
     expect(lastWeightIn(w, { label: 'x', from: '2026-11-08', to: '2026-11-14' })).toBeNull();
+  });
+  it('último % de grasa del tramo (ignora pesadas sin grasa)', () => {
+    const w = [
+      { day: '2026-11-01', weightKg: 81, bodyFatPct: 19.2 },
+      { day: '2026-11-05', weightKg: 80.5, bodyFatPct: null },
+    ];
+    expect(lastBodyFatIn(w, { label: 'x', from: '2026-11-01', to: '2026-11-07' })).toBe(19.2);
+    expect(lastBodyFatIn(w, { label: 'x', from: '2026-11-08', to: '2026-11-14' })).toBeNull();
   });
 });

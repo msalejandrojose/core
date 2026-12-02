@@ -6,7 +6,7 @@ import { useBrioStore } from '../brio.store';
 import { Chevron, ExampleTag, Icon, LargeTitle, Segmented } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { ErrorState, SkeletonList } from '@/components/ux';
-import { avgOf, dayBuckets, isoWeek, lastWeightIn, monthBuckets, weekBuckets, type Bucket } from './stats';
+import { avgOf, dayBuckets, isoWeek, lastBodyFatIn, lastWeightIn, monthBuckets, weekBuckets, type Bucket } from './stats';
 import { useProgress } from './useProgress';
 import { weightGoal } from './goals';
 import './progress.css';
@@ -72,6 +72,28 @@ export default function ProgressPage() {
   const points = weightSeries
     .map((w, i) =>
       w === null ? null : [Math.round(colW * i + colW / 2), Math.round(PAD + ((wMax - w) / (wMax - wMin || 1)) * (H - PAD * 2))],
+    )
+    .filter((p): p is number[] => p !== null);
+
+  // % de grasa: igual que el peso, arrastrando el último apuntado.
+  const fatSeries: (number | null)[] = [];
+  if (data) {
+    const before = year.data?.weights.filter((w) => w.day < buckets[0].from && w.bodyFatPct !== null && w.bodyFatPct !== undefined) ?? [];
+    let prevFat: number | null = before.length ? (before[before.length - 1].bodyFatPct as number) : null;
+    for (const b of buckets) {
+      const f: number | null = lastBodyFatIn(data.weights, b) ?? prevFat;
+      fatSeries.push(f);
+      prevFat = f;
+    }
+  }
+  const fatKnown = fatSeries.filter((f): f is number => f !== null);
+  const fatNow = fatKnown.length ? fatKnown[fatKnown.length - 1] : null;
+  const fatDelta = fatKnown.length > 1 ? fatKnown[fatKnown.length - 1] - fatKnown[0] : null;
+  const fMax = fatKnown.length ? Math.max(...fatKnown) + 0.3 : 0;
+  const fMin = fatKnown.length ? Math.min(...fatKnown) - 0.3 : 0;
+  const fatPoints = fatSeries
+    .map((f, i) =>
+      f === null ? null : [Math.round(colW * i + colW / 2), Math.round(PAD + ((fMax - f) / (fMax - fMin || 1)) * (H - PAD * 2))],
     )
     .filter((p): p is number[] => p !== null);
 
@@ -212,6 +234,66 @@ export default function ProgressPage() {
                     <span key={b.from}>{b.label}</span>
                   ))}
                 </div>
+              </section>
+
+              <section aria-label="Porcentaje de grasa" className="progress__card">
+                <div className="progress__card-head">
+                  <span className="progress__card-title progress__card-title--sleep">
+                    <Icon d={PATHS.scale} size={16} stroke={2.2} />
+                    % de grasa
+                  </span>
+                  <span className="progress__source">Tus pesadas</span>
+                </div>
+                <div className="progress__metric">
+                  <span className="brio-metric">{fatNow !== null ? formatNumber(fatNow, 1) : '—'}</span>
+                  <span className="progress__unit">%</span>
+                  {fatDelta !== null ? (
+                    <span className="progress__delta">
+                      {fatDelta > 0 ? '+' : ''}
+                      {formatNumber(fatDelta, 1)} % {cfg.period}
+                    </span>
+                  ) : null}
+                </div>
+                {fatPoints.length > 1 ? (
+                  <svg
+                    role="img"
+                    aria-label={`% de grasa de ${formatNumber(fatKnown[0], 1)} a ${formatNumber(fatKnown[fatKnown.length - 1], 1)} ${cfg.period}`}
+                    width="100%"
+                    height={H}
+                    viewBox={`0 0 ${W} ${H}`}
+                    preserveAspectRatio="none"
+                  >
+                    <path d={`M0 24H${W}M0 48H${W}M0 72H${W}`} stroke="var(--brio-bg)" strokeWidth="1" />
+                    <polyline
+                      points={fatPoints.map((p) => p.join(',')).join(' ')}
+                      fill="none"
+                      stroke="var(--brio-food)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <circle
+                      cx={fatPoints[fatPoints.length - 1][0]}
+                      cy={fatPoints[fatPoints.length - 1][1]}
+                      r="4.5"
+                      fill="var(--brio-food)"
+                      stroke="#FFFFFF"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                ) : (
+                  <p className="rk-note progress__empty">
+                    {fatKnown.length ? 'Apunta tu % de grasa otra vez para ver la tendencia.' : 'Apúntalo al registrar tu peso («+ Añadir % de grasa») y verás aquí su gráfica.'}
+                  </p>
+                )}
+                {fatPoints.length > 1 ? (
+                  <div className="progress__labels" style={grid}>
+                    {buckets.map((b) => (
+                      <span key={b.from}>{b.label}</span>
+                    ))}
+                  </div>
+                ) : null}
               </section>
 
               <section aria-label="Balance calórico" className="progress__card">
