@@ -32,6 +32,11 @@
   color: var(--brio-ink);
 }
 
+/* Hoja usada como pantalla (no como modal): deja sitio a la barra de estado. */
+.rk-sheet--page {
+  padding-top: calc(var(--brio-space-l) + env(safe-area-inset-top, 0px));
+}
+
 /* Volver / acciones de texto en tint. */
 .rk-back,
 .rk-textbtn {
@@ -535,6 +540,11 @@ a.rk-row {
   padding: 24px 0 calc(8px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(to top, var(--brio-bg) 62%, transparent);
   pointer-events: none;
+}
+/* En las pestañas, ion-content deja un hueco abajo para la barra: el pegado se mide desde
+   el borde del contenido, así que se compensa para que el botón quede en el borde de la pantalla. */
+ion-tabs ion-content .rk-floatsave {
+  bottom: calc(var(--brio-dock-space, 0px) * -1);
 }
 .rk-floatsave__btn {
   width: 100%;
