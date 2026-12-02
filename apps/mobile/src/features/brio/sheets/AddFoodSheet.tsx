@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IonContent, IonModal } from '@ionic/react';
 import { SWIPE_TO_CLOSE } from './swipe';
 import { brioApi, type Food, type FoodSection, type HabitItem, type MealType } from '../api';
@@ -12,15 +12,15 @@ import { FoodIcon } from '../ui/food-icons';
 import { FOOD_ICONS, type FoodIconKey } from '../ui/food-icons.data';
 import { CreateFoodSheet } from './CreateFoodSheet';
 import { scanFoodBarcode } from '../food/barcode';
-import { clampFactor, factorLabel, nextQuickFactor, scaleItem, stepFactor } from '../food/portion';
-import { Icon, SearchField, Segmented, SectionHeader, SheetBar } from '../ui/kit';
+import { QUICK_FACTORS, clampFactor, factorLabel, scaleItem, stepFactor } from '../food/portion';
+import { Icon, SearchField, SheetBar } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { snackbar } from '@/lib/snackbar';
 import { toast } from '@/lib/toast';
-import { DayPicker } from './DayPicker';
 import { FoodTray } from './FoodTray';
 import { SandwichBuilderSheet } from '../sandwich/SandwichBuilderSheet';
 import { dayChipLabel } from './day-pick';
+import { useDragDismissKeyboard } from './keyboard-dismiss';
 import './sheets.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -30,12 +30,6 @@ const MEAL_ARTICLE: Record<MealType, string> = {
   LUNCH: 'la comida',
   SNACK: 'la merienda',
   DINNER: 'la cena',
-};
-const MEAL_HINT: Record<MealType, string> = {
-  BREAKFAST: 'Lo que sueles desayunar',
-  LUNCH: 'Lo que sueles comer a mediodía',
-  SNACK: 'Lo que sueles merendar',
-  DINNER: 'Lo que sueles cenar',
 };
 const MEAL_LOGGED: Record<MealType, string> = {
   BREAKFAST: 'Desayuno registrado',
@@ -89,6 +83,12 @@ function whenLabel(day: string, today: string): string {
   return weekday.charAt(0).toUpperCase() + weekday.slice(1);
 }
 
+/** Cierra el teclado. */
+function dismissKeyboard() {
+  const el = document.activeElement;
+  if (el instanceof HTMLInputElement) el.blur();
+}
+
 interface AddFoodSheetProps {
   isOpen: boolean;
   initialMealType: MealType;
@@ -96,10 +96,12 @@ interface AddFoodSheetProps {
 }
 
 /**
- * Añadir alimento (lienzo "Añadir alimento"). Pensado para no buscar: lo de
- * siempre de esa comida, tus frecuentes con su dibujo y lo reciente, todo a un
- * toque. Se pueden marcar varios y añadirlos juntos; la barra de abajo dice
- * cuántas kcal suman y cuántas quedarán.
+ * Añadir comida (lienzo «Brío · Añadir comida y tostada»). Arriba, en grande,
+ * a qué comida y a qué día se apunta y cuánto te queda; debajo, lo de siempre,
+ * tus frecuentes y lo típico por tipo, todo a un toque. Al buscar, la cabecera
+ * se pliega y el buscador sube con «Cancelar» para que los resultados quepan
+ * sobre el teclado. La barra de abajo suma lo elegido y, con el teclado
+ * abierto, se pega a él como una franja (`body.kb-open`).
  */
 export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetProps) {
   const day = useBrioStore((s) => s.day);
@@ -115,7 +117,11 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   const [factors, setFactors] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Food[] | null>(null);
+  /** El buscador tiene el foco: la cabecera se pliega. */
+  const [focused, setFocused] = useState(false);
   const [quickKcal, setQuickKcal] = useState('');
+  /** Escribiendo las kcal a mano: el teclado numérico no tiene intro y se confirma en la barra. */
+  const [quickFocused, setQuickFocused] = useState(false);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -127,6 +133,9 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   const [trayOpen, setTrayOpen] = useState(false);
   /** Creador de bocatas y tostadas abierto (TASK-433). */
   const [building, setBuilding] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const contentRef = useRef<HTMLIonContentElement | null>(null);
+  const dragDismiss = useDragDismissKeyboard();
   const realToday = todayIn(timezone);
   /** Día en que se apunta: el que estás viendo, o el que elijas. */
   const [on, setOn] = useState(day);
@@ -138,6 +147,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     setFactors({});
     setQuery('');
     setResults(null);
+    setFocused(false);
     setQuickKcal('');
     setSection(null);
     setTrayOpen(false);
@@ -188,15 +198,10 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   // Lo que queda solo se sabe del día que está cargado.
   const remaining = on === day ? (summary?.totals.kcalRemaining ?? null) : null;
   /** Kcal de una fila: con su ración multiplicada si ya está elegida. */
-  const kcalOf = (it: { key: string; kcal: number } & Picked) =>
-    picked[it.key] ? scaleItem(it, factors[it.key] ?? 1).kcal : it.kcal;
-  /** Ración a la derecha del ✓: − / número (toca para 1 → 1½ → 2 → ½) / +. */
-  const portionFor = (it: { key: string; name: string }) => (
-    <PortionStepper
-      name={it.name}
-      factor={factors[it.key] ?? 1}
-      onChange={(f) => setFactor(it.key, f)}
-    />
+  const kcalOf = (it: Picked) => (picked[it.key] ? scaleItem(it, factors[it.key] ?? 1).kcal : it.kcal);
+  /** − ×1 + bajo un frecuente elegido y en la bandeja. */
+  const stepperFor = (it: { key: string; name: string }) => (
+    <PortionStepper name={it.name} factor={factors[it.key] ?? 1} onChange={(f) => setFactor(it.key, f)} />
   );
 
   const toggle = (item: Picked) =>
@@ -222,6 +227,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   const canQuick = query.trim().length > 1 && Number.isFinite(quickKcalNum) && quickKcalNum > 0;
 
   function addQuick() {
+    if (!canQuick) return;
     const name = query.trim();
     toggle({
       key: `text:${name.toLowerCase()}`,
@@ -235,6 +241,15 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     });
     setQuery('');
     setQuickKcal('');
+    dismissKeyboard();
+  }
+
+  /** «Cancelar» del buscador: fuera texto y teclado, vuelve la cabecera. */
+  function cancelSearch() {
+    setQuery('');
+    setQuickKcal('');
+    setFocused(false);
+    searchRef.current?.blur();
   }
 
   /** Escanea un envase: si lo conocemos (o está en Open Food Facts) se añade; si no, a crearlo. */
@@ -284,16 +299,17 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     }
   }
 
-  const today = day;
-  const searching = results !== null;
+  const searchMode = focused || query.trim().length > 0;
+  const dayLabel = dayChipLabel(on, realToday);
 
-  const countLabel = items.length
-    ? items.length === 1
-      ? '1 alimento'
-      : `${items.length} alimentos`
-    : 'Toca un dibujo para elegirlo';
-  const kcalLabel = items.length
-    ? `${formatKcal(total)} kcal${remaining !== null ? ` · quedarán ${formatKcal(remaining - total)}` : ''}`
+  const countLabel = items.length ? `${formatKcal(total)} kcal` : 'Elige lo que has tomado';
+  // Con algo elegido, sus dibujos ya dicen cuántos son: abajo, lo que quedará.
+  const subLabel = items.length
+    ? remaining !== null
+      ? `Quedarán ${formatKcal(remaining - total)} kcal`
+      : items.length === 1
+        ? '1 alimento'
+        : `${items.length} alimentos`
     : remaining !== null
       ? `Te quedan ${formatKcal(remaining)} kcal${on === realToday ? ' hoy' : ''}`
       : '';
@@ -315,7 +331,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
         onClick={() => setSection(sec.code)}
       >
         <span className="addfood__freq-bubble">
-          <FoodIcon icon={sectionIcon(sec.icon)} size={56} />
+          <FoodIcon icon={sectionIcon(sec.icon)} size={52} />
           {count ? <span className="addfood__sec-count">{count}</span> : null}
         </span>
         <span className="addfood__sec-label">{sec.label}</span>
@@ -323,104 +339,215 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     );
   };
 
+  /** Fila de un alimento del catálogo: al elegirlo se abre con sus raciones. */
+  const foodRow = (food: Food, sub: string) => {
+    const item = fromFood(food);
+    const isOn = !!picked[item.key];
+    const scaled = scaleItem(item, factors[item.key] ?? 1);
+    return (
+      <FoodRow
+        key={food.id}
+        icon={<FoodIcon name={food.name} size={40} shape={food.source === 'USER' ? 'square' : 'circle'} />}
+        name={food.name}
+        sub={isOn ? `${portion(scaled.quantityG, food.isLiquid)} · ${formatKcal(scaled.kcal)} kcal` : sub}
+        kcal={isOn ? null : `${formatKcal(item.kcal)} kcal`}
+        on={isOn}
+        onToggle={() => toggle(item)}
+        portion={
+          isOn ? (
+            <PortionPicker name={food.name} factor={factors[item.key] ?? 1} onChange={(f) => setFactor(item.key, f)} />
+          ) : null
+        }
+      />
+    );
+  };
+
+  const mine = results?.filter((f) => f.source === 'USER') ?? [];
+  const catalog = results?.filter((f) => f.source !== 'USER') ?? [];
+
   return (
     <IonModal isOpen={isOpen} onDidDismiss={onClose} className="rk-modal-full" {...SWIPE_TO_CLOSE}>
-      <IonContent>
-        <div className="rk-sheet addfood">
+      <IonContent ref={contentRef} {...dragDismiss}>
+        <div className={`rk-sheet addfood${searchMode ? ' is-searching' : ''}`}>
           <span className="rk-grab" aria-hidden="true" />
-          <SheetBar
-            title={`Añadir a ${mealLabel(mealType).toLowerCase()}`}
-            onCancel={onClose}
-            action={{ label: 'Listo', onClick: () => void save(), disabled: saving || items.length === 0 }}
-          />
 
-          <div className="rk-section">
-            <Segmented
-              label="Comida del día"
-              small
-              value={mealType}
-              onChange={setMealType}
-              options={MEAL_ORDER.map((t) => ({ value: t, label: mealLabel(t) }))}
-            />
-            <span className="addfood__hint">{MEAL_HINT[mealType]}</span>
-            <DayPicker value={on} today={realToday} onChange={setOn} label="Día de la comida" />
-          </div>
+          {searchMode ? null : (
+            <>
+              <SheetBar title="Añadir comida" onCancel={onClose} />
+              <header className="addfood__ctx">
+                <label className="addfood__meal">
+                  <span className="addfood__meal-name">{mealLabel(mealType)}</span>
+                  <Icon d={PATHS.down} size={20} stroke={2.6} />
+                  {/* El selector del sistema, invisible encima del título: el toque abre la rueda. */}
+                  <select
+                    aria-label="Comida del día"
+                    value={mealType}
+                    onChange={(e) => setMealType(e.target.value as MealType)}
+                  >
+                    {MEAL_ORDER.map((t) => (
+                      <option key={t} value={t}>
+                        {mealLabel(t)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="addfood__ctx-row">
+                  <label className="addfood__day">
+                    <Icon d={PATHS.calendar} size={16} stroke={2} />
+                    {dayLabel}
+                    <input
+                      type="date"
+                      aria-label="Día de la comida"
+                      max={realToday}
+                      value={on}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v && v <= realToday) setOn(v);
+                      }}
+                    />
+                  </label>
+                  {remaining !== null ? (
+                    <span className="addfood__left">
+                      Te quedan <strong>{formatKcal(remaining)} kcal</strong>
+                    </span>
+                  ) : null}
+                </div>
+              </header>
+            </>
+          )}
 
-          <div className="rk-search-row">
+          <div className="rk-search-row addfood__search">
             <SearchField
               label="Buscar alimento"
-              placeholder="Buscar o escribir lo que has comido"
+              placeholder="Busca lo que has tomado"
               value={query}
               onChange={setQuery}
+              inputRef={searchRef}
+              onFocus={() => {
+                setFocused(true);
+                // La cabecera se pliega: el buscador, arriba del todo.
+                void contentRef.current?.scrollToTop(0);
+              }}
+              onBlur={() => setFocused(false)}
             />
-            <button
-              type="button"
-              className="rk-iconbtn addfood__scan"
-              aria-label="Escanear código de barras"
-              disabled={scanning}
-              onClick={() => void scan()}
-            >
-              <Icon d={PATHS.barcode} size={24} />
-            </button>
+            {searchMode ? (
+              <button
+                type="button"
+                className="rk-textbtn"
+                // Sin soltar el foco antes del toque: si no, la cabecera vuelve y el botón se mueve.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={cancelSearch}
+              >
+                Cancelar
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="addfood__scan"
+                aria-label="Escanear código de barras"
+                disabled={scanning}
+                onClick={() => void scan()}
+              >
+                <Icon d={PATHS.barcode} size={22} />
+              </button>
+            )}
           </div>
 
-          {searching ? (
-            <section className="rk-section" aria-label="Resultados">
-              <ul className="rk-list addfood__list">
-                {results.map((food) => {
-                  const item = fromFood(food);
-                  const on = !!picked[item.key];
-                  return (
-                    <li key={food.id} className="addfood__item">
-                      <FoodIcon name={food.name} size={38} />
-                      <div className="addfood__cell">
-                        <div className="rk-row__main">
-                          <span className="rk-row__title">{food.name}</span>
-                          <span className="rk-row__sub">
-                            {on
-                              ? `${formatKcal(kcalOf(item))} kcal · ${formatKcal(scaleItem(item, factors[item.key] ?? 1).quantityG)} ${food.isLiquid ? 'ml' : 'g'}`
-                              : `${portion(item.quantityG, food.isLiquid)} · ${formatKcal(food.kcalPer100)} kcal/100`}
+          {searchMode ? (
+            <>
+              <p className="addfood__ctxline">
+                Añadiendo a <strong>{mealLabel(mealType)}</strong> · {dayLabel}
+              </p>
+
+              {results === null ? (
+                habits && habits.recent.length > 0 ? (
+                  <section aria-label="Recientes">
+                    <h2 className="addfood__group">Recientes</h2>
+                    <ul className="addfood__rows">
+                      {habits.recent.map((r) => (
+                        <FoodRow
+                          key={r.key}
+                          icon={<FoodIcon name={r.name} size={40} />}
+                          name={r.name}
+                          sub={`${whenLabel(r.lastOn, day)} · ${portion(r.quantityG)} · ${formatKcal(kcalOf(r))} kcal`}
+                          kcal={null}
+                          on={!!picked[r.key]}
+                          onToggle={() => toggle(fromHabit(r))}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ) : null
+              ) : (
+                <>
+                  {mine.length > 0 ? (
+                    <section aria-label="Tus recetas y alimentos">
+                      <h2 className="addfood__group">Tuyos</h2>
+                      <ul className="addfood__rows">
+                        {mine.map((f) => foodRow(f, `${f.brand ? `${f.brand} · ` : ''}${portion(fromFood(f).quantityG, f.isLiquid)}`))}
+                      </ul>
+                    </section>
+                  ) : null}
+                  {catalog.length > 0 ? (
+                    <section aria-label="Alimentos">
+                      <h2 className="addfood__group">Alimentos</h2>
+                      <ul className="addfood__rows">
+                        {catalog.map((f) => {
+                          const serving = f.servings.find((s) => s.isDefault) ?? f.servings[0];
+                          const amount = portion(fromFood(f).quantityG, f.isLiquid);
+                          return foodRow(f, `${f.brand ? `${f.brand} · ` : ''}${serving ? `${serving.label} · ${amount}` : amount}`);
+                        })}
+                      </ul>
+                    </section>
+                  ) : null}
+
+                  <section aria-label="Si no está">
+                    <h2 className="addfood__group">¿No está?</h2>
+                    <ul className="addfood__rows">
+                      <li className={`addfood__row${quickFocused ? ' is-active' : ''}`}>
+                        <span className="addfood__row-icon">
+                          <Icon d={PATHS.pencil} size={20} stroke={1.8} />
+                        </span>
+                        <span className="rk-row__main">
+                          <span className="rk-row__title">Apuntar a mano</span>
+                          <span className="rk-row__sub">«{query.trim()}», solo sus kcal</span>
+                        </span>
+                        <label className="addfood__kcal">
+                          <span className="rk-visually-hidden">Kilocalorías de {query.trim()}</span>
+                          <input
+                            inputMode="numeric"
+                            enterKeyHint="done"
+                            placeholder="0"
+                            value={quickKcal}
+                            onFocus={() => setQuickFocused(true)}
+                            onBlur={() => setQuickFocused(false)}
+                            onChange={(e) => setQuickKcal(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') addQuick();
+                            }}
+                          />
+                          <span aria-hidden="true">kcal</span>
+                        </label>
+                      </li>
+                      <li className="addfood__row">
+                        <button type="button" className="addfood__create" onClick={() => setCreating(true)}>
+                          <span className="addfood__row-icon addfood__row-icon--tint">
+                            <Icon d={PATHS.plus} size={20} stroke={2.4} />
                           </span>
-                        </div>
-                        {on ? null : <span className="rk-row__value">{formatKcal(kcalOf(item))} kcal</span>}
-                        <AddToggle on={on} name={food.name} onClick={() => toggle(item)} />
-                        {on ? portionFor(item) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-                <li className="addfood__item addfood__quick">
-                  <FoodIcon icon="plate" size={38} />
-                  <div className="addfood__cell">
-                    <div className="rk-row__main">
-                      <span className="rk-row__title">«{query.trim()}»</span>
-                      <span className="rk-row__sub">Sin buscar: escribe sus kcal</span>
-                    </div>
-                    <label className="addfood__kcal">
-                      <span className="rk-visually-hidden">Kilocalorías</span>
-                      <input
-                        inputMode="numeric"
-                        placeholder="kcal"
-                        value={quickKcal}
-                        onChange={(e) => setQuickKcal(e.target.value)}
-                      />
-                    </label>
-                    <AddToggle on={false} name={query.trim()} disabled={!canQuick} onClick={addQuick} />
-                  </div>
-                </li>
-                <li className="addfood__item">
-                  <button type="button" className="addfood__create" onClick={() => setCreating(true)}>
-                    <Icon d={PATHS.plusCircle} size={22} stroke={1.8} />
-                    <span className="rk-row__main">
-                      <span className="rk-row__title">Crear «{query.trim()}» como alimento</span>
-                      <span className="rk-row__sub">Con sus valores de la etiqueta, para usarlo siempre</span>
-                    </span>
-                  </button>
-                </li>
-              </ul>
-            </section>
+                          <span className="rk-row__main">
+                            <span className="rk-row__title">Crear «{query.trim()}» como alimento</span>
+                            <span className="rk-row__sub">Con los valores de la etiqueta, para siempre</span>
+                          </span>
+                          <Icon d={PATHS.forward} size={14} stroke={3} className="rk-chevron" />
+                        </button>
+                      </li>
+                    </ul>
+                  </section>
+                </>
+              )}
+            </>
           ) : openSection ? (
-            <section className="rk-section" aria-labelledby="seccion">
+            <section aria-labelledby="seccion">
               <div className="addfood__sec-head">
                 <button type="button" className="rk-textbtn addfood__sec-back" onClick={() => setSection(null)}>
                   <Icon d={PATHS.back} size={16} stroke={2.4} />
@@ -431,59 +558,32 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                   {openSection.label}
                 </span>
               </div>
-              <ul className="rk-list addfood__list">
+              <ul className="addfood__rows">
                 {openSection.foods.map((food) => {
-                  const item = fromFood(food);
-                  const on = !!picked[item.key];
                   const serving = food.servings.find((sv) => sv.isDefault) ?? food.servings[0];
-                  return (
-                    <li key={food.id} className="addfood__item">
-                      <FoodIcon name={food.name} size={38} />
-                      <div className="addfood__cell">
-                        <div className="rk-row__main">
-                          <span className="rk-row__title">{food.name}</span>
-                          <span className="rk-row__sub">
-                            {serving ? serving.label : portion(item.quantityG, food.isLiquid)}
-                            {on ? ` · ${formatKcal(kcalOf(item))} kcal` : ''}
-                          </span>
-                        </div>
-                        {on ? null : <span className="rk-row__value">{formatKcal(kcalOf(item))} kcal</span>}
-                        <AddToggle on={on} name={food.name} onClick={() => toggle(item)} />
-                        {on ? portionFor(item) : null}
-                      </div>
-                    </li>
-                  );
+                  return foodRow(food, serving ? serving.label : portion(fromFood(food).quantityG, food.isLiquid));
                 })}
               </ul>
             </section>
           ) : (
             <>
-              <button type="button" className="rk-list rk-row addfood__builder" onClick={() => setBuilding(true)}>
-                <FoodIcon icon="sandwich" size={44} />
-                <span className="rk-row__main">
-                  <span className="rk-row__title">Monta tu bocata, tostada o burrito</span>
-                  <span className="rk-row__sub">Elige la base y añade lo que quieras; calcula las kcal</span>
+              <button type="button" className="addfood__builder" onClick={() => setBuilding(true)}>
+                <span className="addfood__builder-icon">
+                  <FoodIcon icon="toast" size={52} shape="square" />
                 </span>
-                <Icon d={PATHS.forward} size={16} stroke={2.4} />
+                <span className="rk-row__main">
+                  <span className="rk-row__title">Monta tu tostada o bocata</span>
+                  <span className="rk-row__sub">Elige la base y lo que lleva</span>
+                </span>
+                <Icon d={PATHS.forward} size={14} stroke={3} className="rk-chevron" />
               </button>
 
-              {homeSections.length > 0 ? (
-                <section className="rk-section" aria-labelledby="secciones">
-                  <SectionHeader id="secciones">¿Qué has tomado?</SectionHeader>
-                  <div className="addfood__secs">{homeSections.map(sectionButton)}</div>
-                </section>
-              ) : null}
-
-              {worldSections.length > 0 ? (
-                <section className="rk-section" aria-labelledby="mundo">
-                  <SectionHeader id="mundo">Cocinas del mundo</SectionHeader>
-                  <div className="addfood__secs">{worldSections.map(sectionButton)}</div>
-                </section>
-              ) : null}
-
               {combos.length > 0 ? (
-                <section className="rk-section" aria-labelledby="siempre">
-                  <SectionHeader id="siempre">Lo de siempre en {MEAL_ARTICLE[mealType]}</SectionHeader>
+                <section aria-labelledby="siempre">
+                  <div className="addfood__head">
+                    <h2 id="siempre">Lo de siempre</h2>
+                    <span>en {MEAL_ARTICLE[mealType]}</span>
+                  </div>
                   <div className="addfood__combos">
                     {combos.map((combo) => {
                       const added = combo.items.every((i) => picked[i.key]);
@@ -510,7 +610,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                             aria-label={`${added ? 'Quitar' : 'Añadir'} ${name}`}
                             onClick={() => toggleCombo(combo.items)}
                           >
-                            <Icon d={added ? 'M6 12.5l4 4 8-9' : PATHS.plus} size={18} stroke={2.6} />
+                            <Icon d={added ? PATHS.check : PATHS.plus} size={18} stroke={2.6} />
                           </button>
                         </div>
                       );
@@ -520,36 +620,40 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
               ) : null}
 
               {habits && habits.frequent.length > 0 ? (
-                <section className="rk-section" aria-labelledby="frec">
-                  <SectionHeader id="frec">Tus frecuentes</SectionHeader>
+                <section aria-labelledby="frec">
+                  <div className="addfood__head">
+                    <h2 id="frec">Tus frecuentes</h2>
+                  </div>
                   <div className="addfood__freq">
                     {habits.frequent.map((f) => {
-                      const on = !!picked[f.key];
+                      const isOn = !!picked[f.key];
                       return (
                         <div key={f.key} className="addfood__freq-cell">
-                        <button
-                          type="button"
-                          className="addfood__freq-item"
-                          aria-pressed={on}
-                          aria-label={`${f.name}, ${portion(f.quantityG)}, ${formatKcal(f.kcal)} kcal`}
-                          onClick={() => toggle(fromHabit(f))}
-                        >
-                          <span className="addfood__freq-bubble">
-                            <FoodIcon
-                              name={f.name}
-                              size={58}
-                              style={on ? { boxShadow: '0 0 0 2.5px var(--brio-tint)' } : undefined}
-                            />
-                            {on ? (
-                              <span className="addfood__freq-check" aria-hidden="true">
-                                <Icon d="M6 12.5l4 4 8-9" size={12} stroke={3} />
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className="addfood__freq-name">{f.name.split(' ')[0]}</span>
-                          <span className="addfood__freq-kcal">{formatKcal(kcalOf(fromHabit(f)))} kcal</span>
-                        </button>
-                        {on ? portionFor(f) : null}
+                          <button
+                            type="button"
+                            className="addfood__freq-item"
+                            aria-pressed={isOn}
+                            aria-label={`${f.name}, ${portion(f.quantityG)}, ${formatKcal(f.kcal)} kcal`}
+                            onClick={() => toggle(fromHabit(f))}
+                          >
+                            <span className="addfood__freq-bubble">
+                              <FoodIcon
+                                name={f.name}
+                                size={56}
+                                style={isOn ? { boxShadow: '0 0 0 2.5px var(--brio-tint)' } : undefined}
+                              />
+                              {isOn ? (
+                                <span className="addfood__freq-check" aria-hidden="true">
+                                  <Icon d={PATHS.check} size={12} stroke={3} />
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="addfood__freq-name">{f.name.split(' ')[0]}</span>
+                            {isOn ? null : (
+                              <span className="addfood__freq-kcal">{formatKcal(kcalOf(fromHabit(f)))} kcal</span>
+                            )}
+                          </button>
+                          {isOn ? stepperFor(f) : null}
                         </div>
                       );
                     })}
@@ -557,37 +661,48 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                 </section>
               ) : null}
 
+              {homeSections.length > 0 ? (
+                <section aria-labelledby="secciones">
+                  <div className="addfood__head">
+                    <h2 id="secciones">Por tipo</h2>
+                  </div>
+                  <div className="addfood__secs">{homeSections.map(sectionButton)}</div>
+                </section>
+              ) : null}
+
+              {worldSections.length > 0 ? (
+                <section aria-labelledby="mundo">
+                  <div className="addfood__head">
+                    <h2 id="mundo">Cocinas del mundo</h2>
+                  </div>
+                  <div className="addfood__secs">{worldSections.map(sectionButton)}</div>
+                </section>
+              ) : null}
+
               {habits && habits.recent.length > 0 ? (
-                <section className="rk-section" aria-labelledby="rec">
-                  <SectionHeader id="rec">Recientes</SectionHeader>
-                  <ul className="rk-list addfood__list">
-                    {habits.recent.map((r) => {
-                      const on = !!picked[r.key];
-                      return (
-                        <li key={r.key} className="addfood__item">
-                          <FoodIcon name={r.name} size={38} />
-                          <div className="addfood__cell">
-                            <div className="rk-row__main">
-                              <span className="rk-row__title">{r.name}</span>
-                              <span className="rk-row__sub">
-                                {whenLabel(r.lastOn, today)} · {portion(r.quantityG)}
-                                {on ? ` · ${formatKcal(kcalOf(r))} kcal` : ''}
-                              </span>
-                            </div>
-                            {on ? null : <span className="rk-row__value">{formatKcal(kcalOf(r))} kcal</span>}
-                            <AddToggle on={on} name={r.name} onClick={() => toggle(fromHabit(r))} />
-                            {on ? portionFor(r) : null}
-                          </div>
-                        </li>
-                      );
-                    })}
+                <section aria-labelledby="rec">
+                  <div className="addfood__head">
+                    <h2 id="rec">Recientes</h2>
+                  </div>
+                  <ul className="addfood__rows">
+                    {habits.recent.map((r) => (
+                      <FoodRow
+                        key={r.key}
+                        icon={<FoodIcon name={r.name} size={40} />}
+                        name={r.name}
+                        sub={`${whenLabel(r.lastOn, day)} · ${portion(r.quantityG)}`}
+                        kcal={`${formatKcal(kcalOf(r))} kcal`}
+                        on={!!picked[r.key]}
+                        onToggle={() => toggle(fromHabit(r))}
+                      />
+                    ))}
                   </ul>
                 </section>
               ) : null}
 
               {habits && habits.frequent.length === 0 ? (
                 <p className="rk-note">
-                  Lo que apuntes para {MEAL_ARTICLE[mealType]} irá apareciendo arriba, en tus frecuentes.
+                  Lo que apuntes para {MEAL_ARTICLE[mealType]} irá apareciendo aquí, en tus frecuentes.
                 </p>
               ) : null}
             </>
@@ -601,7 +716,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
           <FoodTray
             title={`Vas a añadir a ${MEAL_ARTICLE[mealType]}`}
             items={items}
-            portionFor={portionFor}
+            portionFor={stepperFor}
             onRemove={(key) => toggle(picked[key])}
             onClear={() => {
               setPicked({});
@@ -612,37 +727,61 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
       ) : null}
 
       <div className="addfood__bar">
-        <button
-          type="button"
-          className="addfood__bar-summary"
-          aria-expanded={trayOpen}
-          aria-label={items.length ? `${countLabel}, ${kcalLabel}. ${trayOpen ? 'Ocultar' : 'Ver'} la lista` : countLabel}
-          disabled={items.length === 0}
-          onClick={() => setTrayOpen((v) => !v)}
-        >
-          {items.length ? (
-            <span className="addfood__bar-icons" aria-hidden="true">
-              {items.slice(0, 3).map((it, idx) => (
-                <FoodIcon key={it.key} name={it.name} size={30} style={{ marginLeft: idx ? -10 : 0, border: '2px solid #FFFFFF' }} />
-              ))}
+        {quickFocused ? (
+          <>
+            <span className="rk-row__main">
+              <span className="addfood__bar-count">
+                {query.trim()}
+                {canQuick ? ` · ${formatKcal(quickKcalNum)} kcal` : ''}
+              </span>
+              <span className="rk-row__sub">Sin macros: solo cuentan las kcal</span>
             </span>
-          ) : null}
-          <span className="rk-row__main">
-            <span className="addfood__bar-count">{countLabel}</span>
-            <span className="rk-row__sub">{kcalLabel}</span>
-          </span>
-          {items.length ? (
-            <span className={`addfood__bar-chevron${trayOpen ? ' is-open' : ''}`} aria-hidden="true">
-              <Icon d="M6 15l6-6 6 6" size={16} stroke={2.4} />
-            </span>
-          ) : null}
-        </button>
-        <button type="button" className="rk-btn" disabled={saving || items.length === 0} onClick={() => void save()}>
-          Añadir
-        </button>
+            <button
+              type="button"
+              className="rk-btn"
+              disabled={!canQuick}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={addQuick}
+            >
+              Apuntar
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="addfood__bar-summary"
+              aria-expanded={trayOpen}
+              aria-label={items.length ? `${items.length === 1 ? '1 alimento' : `${items.length} alimentos`}, ${countLabel}. ${trayOpen ? 'Ocultar' : 'Ver'} la lista` : countLabel}
+              disabled={items.length === 0}
+              onClick={() => setTrayOpen((v) => !v)}
+            >
+              {items.length ? (
+                <span className="addfood__bar-icons" aria-hidden="true">
+                  {items.slice(0, 2).map((it, idx) => (
+                    <FoodIcon key={it.key} name={it.name} size={30} style={{ marginLeft: idx ? -10 : 0, border: '2px solid #FFFFFF' }} />
+                  ))}
+                </span>
+              ) : null}
+              <span className="rk-row__main">
+                <span className="addfood__bar-count">{countLabel}</span>
+                {subLabel ? <span className="rk-row__sub addfood__bar-sub">{subLabel}</span> : null}
+              </span>
+              {items.length ? (
+                <span className={`addfood__bar-chevron${trayOpen ? ' is-open' : ''}`} aria-hidden="true">
+                  <Icon d={PATHS.up} size={16} stroke={2.4} />
+                </span>
+              ) : null}
+            </button>
+            <button type="button" className="rk-btn" disabled={saving || items.length === 0} onClick={() => void save()}>
+              Añadir
+            </button>
+          </>
+        )}
       </div>
       <SandwichBuilderSheet
         isOpen={building}
+        mealLabel={MEAL_ARTICLE[mealType]}
         onClose={() => setBuilding(false)}
         onAdd={(r) => {
           setBuilding(false);
@@ -671,30 +810,58 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   );
 }
 
-function AddToggle({
-  on,
+/**
+ * Fila de alimento: dibujo, nombre, ración y el ⊕ / ✓. Elegida, se tiñe y
+ * enseña debajo cómo ajustar la ración.
+ */
+function FoodRow({
+  icon,
   name,
-  disabled,
-  onClick,
+  sub,
+  kcal,
+  on,
+  onToggle,
+  portion,
 }: {
-  on: boolean;
+  icon: ReactNode;
   name: string;
-  disabled?: boolean;
-  onClick: () => void;
+  sub: string;
+  kcal: string | null;
+  on: boolean;
+  onToggle: () => void;
+  portion?: ReactNode;
 }) {
+  return (
+    <li className={`addfood__row${on ? ' is-on' : ''}`}>
+      <div className="addfood__row-line">
+        {icon}
+        <span className="rk-row__main">
+          <span className="rk-row__title">{name}</span>
+          <span className="rk-row__sub">{sub}</span>
+        </span>
+        {kcal ? <span className="addfood__row-kcal">{kcal}</span> : null}
+        <AddToggle on={on} name={name} onClick={onToggle} />
+      </div>
+      {portion}
+    </li>
+  );
+}
+
+function AddToggle({ on, name, onClick }: { on: boolean; name: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      className="rk-iconbtn"
+      className="rk-iconbtn addfood__toggle"
       aria-pressed={on}
       aria-label={`${on ? 'Quitar' : 'Añadir'} ${name}`}
-      disabled={disabled}
+      // El toque no cierra el teclado: se puede seguir buscando.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
     >
       {on ? (
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="11" fill="currentColor" />
-          <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={PATHS.check} fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ) : (
         <Icon d={PATHS.plusCircle} size={26} stroke={1.8} />
@@ -703,20 +870,36 @@ function AddToggle({
   );
 }
 
+/** Raciones típicas de un alimento elegido: ½ · 1 · 1½ · 2. Un valor afinado a mano no marca ninguna. */
+function PortionPicker({ name, factor, onChange }: { name: string; factor: number; onChange: (f: number) => void }) {
+  return (
+    <div className="addfood__portions" role="radiogroup" aria-label={`Ración de ${name}`}>
+      {QUICK_FACTORS.map((f) => (
+        <button
+          key={f}
+          type="button"
+          role="radio"
+          aria-checked={factor === f}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onChange(f)}
+        >
+          {f === 1 ? '1' : f === 2 ? '2' : factorLabel(f)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** − ×1 + bajo un frecuente elegido y en la bandeja: pasos de 0,1. */
 function PortionStepper({ name, factor, onChange }: { name: string; factor: number; onChange: (f: number) => void }) {
   return (
     <span className="addfood__portion" role="group" aria-label={`Ración de ${name}`}>
       <button type="button" aria-label="Un poco menos" onClick={() => onChange(stepFactor(factor, -1))}>
         −
       </button>
-      <button
-        type="button"
-        className="addfood__portion-value"
-        aria-label={`Ración ${factorLabel(factor)}: toca para cambiar`}
-        onClick={() => onChange(nextQuickFactor(factor))}
-      >
+      <span className="addfood__portion-value" aria-live="polite">
         {factor === 1 ? '×1' : factorLabel(factor)}
-      </button>
+      </span>
       <button type="button" aria-label="Un poco más" onClick={() => onChange(stepFactor(factor, 1))}>
         +
       </button>

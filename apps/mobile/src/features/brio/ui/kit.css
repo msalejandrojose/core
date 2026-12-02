@@ -368,6 +368,26 @@ a.rk-row {
 .rk-search input::placeholder {
   color: var(--brio-ink-muted);
 }
+/* La ✕ es nuestra: fuera la del navegador para que no salgan dos. */
+.rk-search input::-webkit-search-cancel-button,
+.rk-search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rk-search__clear {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  /* El gris de la ✕ de iOS: más oscuro que el chevron para que se vea. */
+  color: #8e8e93;
+  cursor: pointer;
+}
 
 /* Interruptor. */
 .rk-switch {

@@ -113,8 +113,8 @@ export default function TabsShell() {
   const refreshUnread = useUnreadStore((s) => s.refresh);
   const dockMode = useDockStore((s) => s.mode);
   // La barra se esconde donde la pantalla tiene su propio campo abajo (chat del
-  // coach) o en el entreno en directo.
-  const barHidden = /^\/tabs\/today\/(coach|entreno)$/.test(pathname);
+  // coach), en el entreno en directo y al poner algo en el menú (su botón va abajo).
+  const barHidden = /^\/tabs\/(today\/(coach|entreno)|comida\/menu\/[^/]+\/[^/]+)$/.test(pathname);
 
   // Push nativas: registra el dispositivo y engancha recepción/tap (no-op en
   // web/PWA). Vive aquí para arrancar una vez al entrar al área autenticada.

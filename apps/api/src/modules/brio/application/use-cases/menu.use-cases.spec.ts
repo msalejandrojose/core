@@ -70,6 +70,12 @@ function setup(withDiet = true) {
       planned.push(p);
       return p;
     },
+    addPlannedMany: async (_u: string, data: Omit<PlannedMeal, 'id'>[]) =>
+      data.map((d) => {
+        const p = { ...d, id: `p${++seq}` };
+        planned.push(p);
+        return p;
+      }),
     deletePlanned: async (_u: string, id: string) => {
       const before = planned.length;
       planned = planned.filter((p) => p.id !== id);
@@ -254,6 +260,48 @@ describe('comidas planificadas a mano', () => {
     expect(dinner.name).toBe('Pan + Tortilla del bar');
     expect(dinner.kcal).toBe(200 + 350);
     expect(dinner.items.map((i) => i.amount)).toEqual(['80 g', '0 g']);
+  });
+
+  it('varias de una vez: entran juntas y en orden', async () => {
+    const { add, menuWeek } = setup();
+    const added = await add.executeMany(USER, FRI, 'BREAKFAST', [
+      { foodId: PAN, quantity: 60 },
+      { foodId: LENTEJAS, servingId: 's-racion', quantity: 0.5 },
+      { customName: 'Café con leche', kcal: 90 },
+    ]);
+    expect(added).toHaveLength(3);
+    const breakfast = (await menuWeek.execute(USER)).days![4].meals[0];
+    expect(breakfast.source).toBe('PLANNED');
+    expect(breakfast.items.map((i) => i.name)).toEqual([
+      'Pan',
+      'Lentejas de mi madre',
+      'Café con leche',
+    ]);
+    expect(breakfast.kcal).toBe(150 + 300 + 90);
+  });
+
+  it('varias de una vez: si una no vale, no se guarda ninguna', async () => {
+    const { add, menuWeek } = setup();
+    await expect(
+      add.executeMany(USER, FRI, 'BREAKFAST', [
+        { foodId: PAN, quantity: 60 },
+        { customName: 'Sin kcal' },
+      ]),
+    ).rejects.toThrow('BRIO_MENU_ITEM_INVALID');
+    expect((await menuWeek.execute(USER)).days![4].meals[0].source).toBe(
+      'SUGGESTED',
+    );
+    await expect(
+      add.executeMany(
+        USER,
+        FRI,
+        'BREAKFAST',
+        Array.from({ length: 13 }, () => ({ customName: 'Algo', kcal: 10 })),
+      ),
+    ).rejects.toThrow('BRIO_MENU_MEAL_FULL');
+    await expect(add.executeMany(USER, FRI, 'BREAKFAST', [])).rejects.toThrow(
+      'BRIO_MENU_ITEM_INVALID',
+    );
   });
 
   it('valida comida, día, cantidad y alimento', async () => {

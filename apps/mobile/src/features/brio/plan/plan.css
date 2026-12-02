@@ -1035,37 +1035,6 @@
 }
 
 /* Añadir al menú */
-.planmeal__food {
-  width: 100%;
-  gap: 12px;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.planmeal__add {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--brio-tint);
-  color: var(--brio-on-tint);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  font-weight: 600;
-}
-.planmeal__picked {
-  display: grid;
-  gap: 12px;
-}
-.planmeal__picked-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 
 /* Editar sesión: rutina del día */
 .plan__routine-sub {
@@ -1198,4 +1167,121 @@
   .diet__day-dot {
     animation: none;
   }
+}
+
+/* ==== Añadir al menú (lienzo «Menú · Añadir al menú»): mismo lenguaje que Añadir comida ==== */
+/* Es una página, no una hoja: deja sitio a la isla dinámica y, abajo, a la barra. */
+.planmeal {
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+}
+.planmeal .rk-search.is-active {
+  background: var(--brio-surface);
+  box-shadow: 0 0 0 2px var(--brio-tint);
+}
+.planmeal__ctxline {
+  margin: -10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+}
+.planmeal__ctxline--left {
+  margin: -6px 4px 0;
+  text-align: left;
+}
+.planmeal__info {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--brio-ink-muted);
+}
+.planmeal__info svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+
+/* La ración de un elegido, dentro de su fila: ½ · 1 · 1½ · 2 · g, la medida y los gramos. */
+.planmeal__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -4px 12px 12px 66px;
+}
+.planmeal__edit .planmeal__field {
+  min-height: 44px;
+  padding: 0 0 0 4px;
+  font-size: 15px;
+}
+.planmeal__manual-add {
+  min-height: 44px;
+  font-size: 16px;
+}
+/* Tarjeta de «Ponlo a mano». */
+.planmeal__qty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--brio-radius-2xl);
+  background: var(--brio-surface);
+}
+.planmeal__portions {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+}
+.planmeal__portions button {
+  min-height: 36px;
+}
+.planmeal__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 4px 0 6px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.planmeal__field > span:first-child {
+  flex: 1;
+}
+.planmeal__field select {
+  max-width: 60%;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--brio-radius-m);
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.addfood__kcal.planmeal__grams {
+  width: 120px;
+  height: 44px;
+  font-size: 15px;
+}
+.addfood__kcal.planmeal__grams input {
+  font-size: 20px;
+}
+.planmeal__text {
+  flex: 2;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--brio-radius-m);
+  outline: none;
+  background: var(--brio-surface-fill);
+  color: var(--brio-ink);
+  font: inherit;
+  font-size: 17px;
+  text-align: right;
+}
+.planmeal__text:focus {
+  background: var(--brio-surface);
+  box-shadow: 0 0 0 2px var(--brio-tint);
 }
