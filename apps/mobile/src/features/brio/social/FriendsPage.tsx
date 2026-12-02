@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
 import { toast } from '@/lib/toast';
-import { EmptyCard, LargeTitle, NavRow, SearchField, SectionHeader, Segmented } from '../ui/kit';
+import { BackLink, EmptyCard, LargeTitle, NavRow, SearchField, SectionHeader, Segmented } from '../ui/kit';
 import { Avatar, Heart } from './Avatar';
 import { colorOf, firstName, invite, personMeta, socialApi, socialErrorText, timeAgo, type FeedItem, type Me, type People, type Person } from './social.api';
 import './social.css';
@@ -119,6 +119,7 @@ export default function FriendsPage() {
       <IonContent>
         <div className="rk-screen social">
           <NavRow
+            back={<BackLink label="Progreso" fallback="/tabs/progress" />}
             actions={
               <>
                 <Link to="/tabs/social/retos" className="rk-textbtn rk-textbtn--strong social__navbtn">

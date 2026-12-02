@@ -1,6 +1,8 @@
 /* Estadísticas: el mes por semanas, cifras y compartir. */
 
 .stats__months {
+  position: relative;
+  scroll-behavior: smooth;
   display: flex;
   gap: 6px;
   margin: 4px -16px 8px;
