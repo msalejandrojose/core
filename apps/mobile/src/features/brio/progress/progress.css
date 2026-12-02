@@ -1,11 +1,4 @@
 /* Sección Progreso (lienzo "Progreso" y sus pantallas). */
-.progress__top {
-  display: flex;
-  justify-content: flex-end;
-}
-.progress__top .rk-textbtn {
-  gap: 6px;
-}
 .progress__h2 {
   margin: 6px 0 -8px;
   padding: 0 16px;
