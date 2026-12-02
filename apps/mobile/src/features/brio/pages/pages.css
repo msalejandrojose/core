@@ -508,3 +508,8 @@
 .alerts__permission {
   margin-bottom: var(--brio-space-l);
 }
+
+.foodday__edit {
+  flex: none;
+  font-size: 15px;
+}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IonContent, IonPage } from '@ionic/react';
-import type { MealEntry } from '../api';
+import type { MealEntry, MealType } from '../api';
 import { deleteMealOptimistic } from '../optimistic';
 import { EditMealSheet } from '../sheets/EditMealSheet';
+import { MealEditorSheet } from '../sheets/MealEditorSheet';
 import { MEAL_ORDER, dayLabel, formatKcal, joinNames, mealLabel, ratio, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
 import { useRegisterStore } from '../register.store';
@@ -36,6 +37,7 @@ export default function FoodDayPage() {
   const invalidateHabits = useHabitsStore((s) => s.invalidate);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<MealEntry | null>(null);
+  const [editingMeal, setEditingMeal] = useState<MealType | null>(null);
 
   // Se puede entrar directamente (enlace, recarga): el perfil trae los
   // objetivos de macros y la zona horaria, así que se carga si falta.
@@ -201,6 +203,14 @@ export default function FoodDayPage() {
                             <span className="rk-row__value">{formatKcal(kcal)} kcal</span>
                             <button
                               type="button"
+                              className="rk-textbtn foodday__edit"
+                              aria-label={`Editar ${mealLabel(type).toLowerCase()}`}
+                              onClick={() => setEditingMeal(type)}
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
                               className="rk-iconbtn"
                               aria-label={`Añadir a ${mealLabel(type).toLowerCase()}`}
                               onClick={() => openRegister('meal', type)}
@@ -246,6 +256,7 @@ export default function FoodDayPage() {
             </>
           )}
         </div>
+        <MealEditorSheet meal={editingMeal} onClose={() => setEditingMeal(null)} />
         <EditMealSheet
           entry={editing}
           onClose={() => setEditing(null)}
