@@ -1285,3 +1285,31 @@
   background: var(--brio-surface);
   box-shadow: 0 0 0 2px var(--brio-tint);
 }
+
+/* «Lo que hiciste»: las series como en el entreno en directo, pero de solo lectura. */
+.actual__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--brio-space-s);
+}
+.actual__cards .live__exercise {
+  margin-bottom: 0;
+  overflow: hidden;
+}
+.actual__val {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.actual__n,
+.actual__check {
+  display: grid;
+  place-items: center;
+}
+.actual__check {
+  justify-self: end;
+}
