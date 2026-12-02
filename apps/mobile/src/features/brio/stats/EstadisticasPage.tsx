@@ -159,6 +159,7 @@ export function MonthStatsView() {
               role="tab"
               aria-selected={m === month}
               className={`stats__month${m === month ? ' is-on' : ''}`}
+              style={{ ['--i' as string]: months.length - 1 - i }}
               onClick={() => setMonth(m)}
             >
               <span>{MONTH_SHORT[Number(m.slice(5, 7)) - 1]}</span>
@@ -219,13 +220,14 @@ export function MonthStatsView() {
                 ))}
               </div>
               <div className="stats__calendar" role="group" aria-label={monthTitle(month)}>
-                {rows.flatMap((r) => {
+                {rows.flatMap((r, ri) => {
                   const dots = dotsOf(r.days);
                   return r.days.map((d, i) =>
                     d.inMonth ? (
                       <span
                         key={d.day}
                         className={`wpick__cell stats__day${dots[i].isToday ? ' is-today' : ''}`}
+                        style={{ ['--c' as string]: ri * 7 + i }}
                         aria-label={`${Number(d.day.slice(8))}, ${dots[i].label}`}
                       >
                         <span className="wpick__n">{Number(d.day.slice(8))}</span>

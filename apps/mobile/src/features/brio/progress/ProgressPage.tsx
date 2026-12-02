@@ -7,6 +7,7 @@ import { Chevron, ExampleTag, Icon, LargeTitle, Segmented } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { ErrorState, SkeletonList } from '@/components/ux';
 import { avgOf, dayBuckets, isoWeek, lastBodyFatIn, lastWeightIn, monthBuckets, weekBuckets, type Bucket } from './stats';
+import { CountUp } from '../ui/CountUp';
 import { MonthStatsView } from '../stats/EstadisticasPage';
 import { useProgress } from './useProgress';
 import { weightGoal } from './goals';
@@ -125,9 +126,13 @@ export default function ProgressPage() {
 
           <Segmented label="Vista" value={view} onChange={setView} options={VIEWS} />
 
-          {view === 'mes' ? <MonthStatsView /> : null}
+          {view === 'mes' ? (
+            <div key="mes" className="progress__view progress__view--right">
+              <MonthStatsView />
+            </div>
+          ) : null}
           {view === 'evolucion' ? (
-            <>
+            <div key="evolucion" className="progress__view progress__view--left">
               <h2 className="progress__h2">Tus metas</h2>
               <div className="progress__list">
                 <Link to="/tabs/progress/objetivos" className="progress__link">
@@ -193,7 +198,7 @@ export default function ProgressPage() {
                       <span className="progress__source">Tus pesadas</span>
                     </div>
                     <div className="progress__metric">
-                      <span className="brio-metric">{wNow !== null ? formatNumber(wNow, 1) : '—'}</span>
+                      <span className="brio-metric">{wNow !== null ? <CountUp value={wNow} decimals={1} /> : '—'}</span>
                       <span className="progress__unit">kg</span>
                       {wDelta !== null ? (
                         <span className="progress__delta">
@@ -248,7 +253,7 @@ export default function ProgressPage() {
                       <span className="progress__source">Tus pesadas</span>
                     </div>
                     <div className="progress__metric">
-                      <span className="brio-metric">{fatNow !== null ? formatNumber(fatNow, 1) : '—'}</span>
+                      <span className="brio-metric">{fatNow !== null ? <CountUp value={fatNow} decimals={1} /> : '—'}</span>
                       <span className="progress__unit">%</span>
                       {fatDelta !== null ? (
                         <span className="progress__delta">
@@ -440,7 +445,7 @@ export default function ProgressPage() {
               ) : (
                 <p className="rk-note">Lo gastado es tu gasto diario estimado ({formatKcal(tdee)} kcal) más lo que entrenas.</p>
               )}
-            </>
+            </div>
           ) : null}
         </div>
       </IonContent>
