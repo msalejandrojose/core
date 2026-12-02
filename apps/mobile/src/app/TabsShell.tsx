@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { IonIcon, IonLabel, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react';
 import { Route, useLocation } from 'react-router-dom';
 import { RedirectPage } from './RedirectPage';
-import { barbell, barbellOutline, restaurant, restaurantOutline, home, homeOutline, people, peopleOutline } from 'ionicons/icons';
+import { barbell, barbellOutline, restaurant, restaurantOutline, home, homeOutline, statsChart, statsChartOutline } from 'ionicons/icons';
 import TodayPage from '@/features/brio/TodayPage';
 import ProgressPage from '@/features/brio/progress/ProgressPage';
 import GoalsPage from '@/features/brio/progress/GoalsPage';
@@ -72,10 +72,11 @@ import { useWidgetDeepLinks } from '@/features/brio/widgets/useWidgetDeepLinks';
  * ajustes se abren desde Hoy.
  */
 const TABS = [
-  { tab: 'today', href: '/tabs/today', label: 'Hoy', icon: homeOutline, active: home, also: ['/tabs/progress', '/tabs/notifications', '/tabs/settings'] },
+  { tab: 'today', href: '/tabs/today', label: 'Hoy', icon: homeOutline, active: home, also: ['/tabs/notifications', '/tabs/settings'] },
   { tab: 'training', href: '/tabs/entrenos', label: 'Entrenos', icon: barbellOutline, active: barbell, also: [] },
   { tab: 'food', href: '/tabs/comida', label: 'Alimentación', icon: restaurantOutline, active: restaurant, also: [] },
-  { tab: 'social', href: '/tabs/social', label: 'Social', icon: peopleOutline, active: people, also: [] },
+  // Estadísticas y progreso van juntas; Social ya no es pestaña: se entra desde Progreso.
+  { tab: 'progress', href: '/tabs/progress', label: 'Progreso', icon: statsChartOutline, active: statsChart, also: ['/tabs/social'] },
 ] as const;
 
 /** Rutas que cambiaron de sitio con la pestaña Entrenos: siguen valiendo en enlaces y avisos. */
@@ -87,7 +88,7 @@ const MOVED: [from: string, to: string][] = [
 
 /**
  * Shell del área autenticada de Brío con la barra flotante de cristal:
- * Hoy · Comida · orbe del coach · Progreso · Social. El orbe no es una pestaña:
+ * Hoy · Entrenos · orbe del coach · Comida · Progreso (con las estadísticas del mes; Social se abre desde ahí). El orbe no es una pestaña:
  * un toque abre el campo del coach (con + para registrar a mano y cámara) y
  * mantenerlo pulsado escucha lo que dices. Encima flota la píldora del momento.
  *
