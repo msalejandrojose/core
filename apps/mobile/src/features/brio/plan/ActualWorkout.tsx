@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { ActivitySession } from '../api';
 import { formatNumber } from '../format';
+import { GuideButton } from '../exercise-guide/GuideButton';
+import { useExerciseGuide } from '../exercise-guide/use-exercise-guide';
 import { perfApi } from '../performance/perf.api';
 import { draftsFromSets, type DraftExercise } from '../sheets/workout-draft';
 import './plan.css';
@@ -10,6 +12,8 @@ import './plan.css';
  * series y pesos. Sale dentro de la sesión del plan, sin tener que abrir el entreno.
  */
 export function ActualWorkout({ sessionId }: { sessionId: string }) {
+  // La ficha de cada ejercicio (animación, músculos y cómo se hace) se abre encima, sin salir.
+  const guide = useExerciseGuide();
   const [state, setState] = useState<{ session: ActivitySession; drafts: DraftExercise[] } | 'error' | null>(null);
 
   useEffect(() => {
@@ -69,6 +73,7 @@ export function ActualWorkout({ sessionId }: { sessionId: string }) {
             <section key={`${d.exerciseId}-${i}`} className="actual__card" aria-label={d.name}>
               <header className="actual__head">
                 <span className="actual__name">{d.name}</span>
+                <GuideButton name={d.name} onClick={() => guide.open(d.exerciseId)} />
                 <span className="actual__meta">
                   {work.length} {work.length === 1 ? 'serie' : 'series'}
                   {vol > 0 ? ` · ${formatNumber(Math.round(vol), 0)} kg` : ''}
@@ -100,6 +105,7 @@ export function ActualWorkout({ sessionId }: { sessionId: string }) {
           );
         })}
       </div>
+      {guide.sheet}
     </section>
   );
 }
