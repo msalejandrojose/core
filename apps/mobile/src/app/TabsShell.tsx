@@ -79,6 +79,16 @@ const TABS = [
   { tab: 'progress', href: '/tabs/progress', label: 'Progreso', icon: statsChartOutline, active: statsChart, also: ['/tabs/social'] },
 ] as const;
 
+/** Pantallas de edición con el botón «Guardar» flotante: sin la barra de pestañas. */
+const EDITING = [
+  /^\/tabs\/entrenos\/plan\/sesion\/[^/]+$/,
+  /^\/tabs\/plan\/sesion\/[^/]+$/,
+  /^\/tabs\/entrenos\/rutinas\/[^/]+$/,
+  /^\/tabs\/entrenos\/rendimiento\/entrenos\/(?!repetidos$)[^/]+$/,
+  /^\/tabs\/today\/entreno\/[^/]+$/,
+  /^\/tabs\/comida\/recetas\/nueva$/,
+];
+
 /** Rutas que cambiaron de sitio con la pestaña Entrenos: siguen valiendo en enlaces y avisos. */
 const MOVED: [from: string, to: string][] = [
   ['/tabs/today/plan', '/tabs/entrenos/plan'],
@@ -113,8 +123,9 @@ export default function TabsShell() {
   const refreshUnread = useUnreadStore((s) => s.refresh);
   const dockMode = useDockStore((s) => s.mode);
   // La barra se esconde donde la pantalla tiene su propio campo abajo (chat del
-  // coach), en el entreno en directo y al poner algo en el menú (su botón va abajo).
-  const barHidden = /^\/tabs\/(today\/(coach|entreno)|comida\/menu\/[^/]+\/[^/]+)$/.test(pathname);
+  // coach), en el entreno en directo, al poner algo en el menú (su botón va abajo) y en las
+  // pantallas de edición con «Guardar» flotante: así el botón queda pegado abajo, sin la barra encima.
+  const barHidden = /^\/tabs\/(today\/(coach|entreno)|comida\/menu\/[^/]+\/[^/]+)$/.test(pathname) || EDITING.some((re) => re.test(pathname));
 
   // Push nativas: registra el dispositivo y engancha recepción/tap (no-op en
   // web/PWA). Vive aquí para arrancar una vez al entrar al área autenticada.
