@@ -116,13 +116,15 @@ export default function ProgressPage() {
     <IonPage>
       <IonContent>
         <div className="rk-screen progress">
-          <div className="progress__top">
-            <Link to="/tabs/settings" className="rk-textbtn">
-              <Icon d={PATHS.sync} size={18} />
-              Conexiones
-            </Link>
-          </div>
-          <LargeTitle sub="Tus registros en Brío">Progreso</LargeTitle>
+          <LargeTitle
+            action={
+              <Link to="/tabs/settings" aria-label="Conexiones" className="rk-iconbtn">
+                <Icon d={PATHS.sync} size={22} />
+              </Link>
+            }
+          >
+            Progreso
+          </LargeTitle>
 
           <Segmented label="Vista" value={view} onChange={setView} options={VIEWS} />
 
