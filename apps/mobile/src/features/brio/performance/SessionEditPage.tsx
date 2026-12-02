@@ -113,7 +113,7 @@ export default function SessionEditPage() {
   return (
     <IonPage>
       <IonContent>
-        <div className="rk-sheet workout">
+        <div className="rk-sheet rk-sheet--page workout">
           <div className="rk-sheetbar">
             <button type="button" className="rk-textbtn" onClick={back}>
               Cancelar
