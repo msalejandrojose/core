@@ -18,7 +18,11 @@ import {
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsNumber,
   IsOptional,
@@ -28,6 +32,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
@@ -40,6 +45,7 @@ import {
   GetMenuWeekUseCase,
   GetShoppingListUseCase,
   LogPlannedMealUseCase,
+  MAX_PLANNED_PER_MEAL,
   RemovePlannedMealUseCase,
   SwapMenuDishUseCase,
   type MenuWeek,
@@ -123,6 +129,17 @@ export class AddPlannedMealDto {
   fatG?: number;
 }
 
+/** Varias cosas de una vez en la misma comida: se guardan todas o ninguna. */
+export class AddPlannedMealsDto {
+  @ApiProperty({ type: [AddPlannedMealDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_PLANNED_PER_MEAL)
+  @ValidateNested({ each: true })
+  @Type(() => AddPlannedMealDto)
+  items!: AddPlannedMealDto[];
+}
+
 export class LoggedPlannedMealDto {
   @ApiProperty({ type: [MealEntryResponseDto] })
   entries!: MealEntryResponseDto[];
@@ -192,6 +209,27 @@ export class BrioMenuController {
       day,
       meal: parseDayMeal(day, meal),
     });
+    return this.menuWeek.execute(current.sub, day);
+  }
+
+  @Post('menu/:day/:meal/items/batch')
+  @ApiOperation({
+    summary:
+      'Poner varias cosas a la vez en una comida de un día (todas o ninguna; sustituyen al plato sugerido).',
+  })
+  @ApiOkResponse({ description: 'Menú de la semana con lo añadido.' })
+  async postItems(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('day') day: string,
+    @Param('meal') meal: string,
+    @Body() dto: AddPlannedMealsDto,
+  ): Promise<MenuWeek> {
+    await this.addPlanned.executeMany(
+      current.sub,
+      day,
+      parseDayMeal(day, meal),
+      dto.items,
+    );
     return this.menuWeek.execute(current.sub, day);
   }
 

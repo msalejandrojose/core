@@ -230,6 +230,39 @@ export class AddPlannedMealUseCase {
     return this.menus.addPlanned(userId, data);
   }
 
+  /**
+   * Varias cosas de una vez en la misma comida (lo que eliges en «Añadir al
+   * menú»). Se validan todas antes de guardar y se guardan juntas: o entran
+   * todas o ninguna, sin desayunos a medias.
+   */
+  async executeMany(
+    userId: string,
+    day: string,
+    mealIn: string,
+    items: Omit<AddPlannedMealInput, 'day' | 'meal'>[],
+  ): Promise<PlannedMeal[]> {
+    assertDay(day);
+    assertMeal(mealIn);
+    const meal = mealIn;
+    if (items.length === 0)
+      throw new BadRequestException('BRIO_MENU_ITEM_INVALID');
+    const already = (await this.menus.plannedBetween(userId, day, day)).filter(
+      (p) => p.meal === meal,
+    );
+    if (already.length + items.length > MAX_PLANNED_PER_MEAL)
+      throw new BadRequestException('BRIO_MENU_MEAL_FULL');
+    const data: NewPlannedMeal[] = [];
+    for (const item of items) {
+      const input = { ...item, day, meal };
+      data.push(
+        input.foodId
+          ? await this.fromCatalog(userId, input, meal, input.foodId)
+          : this.fromFreeText(input, meal),
+      );
+    }
+    return this.menus.addPlannedMany(userId, data);
+  }
+
   private async fromCatalog(
     userId: string,
     input: AddPlannedMealInput,

@@ -758,7 +758,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
             >
               {items.length ? (
                 <span className="addfood__bar-icons" aria-hidden="true">
-                  {items.slice(0, 3).map((it, idx) => (
+                  {items.slice(0, 2).map((it, idx) => (
                     <FoodIcon key={it.key} name={it.name} size={30} style={{ marginLeft: idx ? -10 : 0, border: '2px solid #FFFFFF' }} />
                   ))}
                 </span>

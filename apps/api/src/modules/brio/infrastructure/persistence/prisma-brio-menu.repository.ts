@@ -78,23 +78,22 @@ export class PrismaBrioMenuRepository implements BrioMenuRepositoryPort {
 
   async addPlanned(userId: string, data: NewPlannedMeal): Promise<PlannedMeal> {
     const row = await this.prisma.brioPlannedMeal.create({
-      data: {
-        userId,
-        day: toDateOnly(data.day),
-        meal: data.meal,
-        foodId: data.foodId,
-        servingId: data.servingId,
-        servingLabel: data.servingLabel,
-        name: data.name.slice(0, 200),
-        quantity: data.quantity,
-        quantityG: data.quantityG,
-        kcal: data.kcal,
-        proteinG: data.proteinG,
-        carbsG: data.carbsG,
-        fatG: data.fatG,
-      },
+      data: plannedRow(userId, data),
     });
     return toPlanned(row);
+  }
+
+  async addPlannedMany(
+    userId: string,
+    data: NewPlannedMeal[],
+  ): Promise<PlannedMeal[]> {
+    // Una a una dentro de la transacción: así conservan el orden de `createdAt`.
+    const rows = await this.prisma.$transaction(
+      data.map((d) =>
+        this.prisma.brioPlannedMeal.create({ data: plannedRow(userId, d) }),
+      ),
+    );
+    return rows.map(toPlanned);
   }
 
   async deletePlanned(userId: string, id: string): Promise<boolean> {
@@ -141,5 +140,24 @@ function toPlanned(r: {
     proteinG: numReq(r.proteinG),
     carbsG: numReq(r.carbsG),
     fatG: numReq(r.fatG),
+  };
+}
+
+/** Fila de `brio_planned_meal` para una comida planificada nueva. */
+function plannedRow(userId: string, data: NewPlannedMeal) {
+  return {
+    userId,
+    day: toDateOnly(data.day),
+    meal: data.meal,
+    foodId: data.foodId,
+    servingId: data.servingId,
+    servingLabel: data.servingLabel,
+    name: data.name.slice(0, 200),
+    quantity: data.quantity,
+    quantityG: data.quantityG,
+    kcal: data.kcal,
+    proteinG: data.proteinG,
+    carbsG: data.carbsG,
+    fatG: data.fatG,
   };
 }

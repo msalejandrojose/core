@@ -76,6 +76,9 @@ export const menuApi = {
   swap: (day: string, meal: Meal) => call<MenuWeek>('POST', `/brio/plan/menu/${day}/${meal}/swap`),
   /** Pone algo en una comida de un día; esa comida deja de usar el plato sugerido. */
   addItem: (day: string, meal: Meal, body: AddPlannedBody) => call<MenuWeek>('POST', `/brio/plan/menu/${day}/${meal}/items`, { body }),
+  /** Varias cosas de una vez: el servidor las guarda todas o ninguna. */
+  addItems: (day: string, meal: Meal, items: AddPlannedBody[]) =>
+    call<MenuWeek>('POST', `/brio/plan/menu/${day}/${meal}/items/batch`, { body: { items } }),
   removeItem: (id: string, day: string) =>
     call<MenuWeek>('DELETE', `/brio/plan/menu/items/${id}`, { params: { query: { day } } }),
   /** Vacía la comida: vuelve el plato sugerido. */

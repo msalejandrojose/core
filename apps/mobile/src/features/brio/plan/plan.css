@@ -1170,12 +1170,10 @@
 }
 
 /* ==== Añadir al menú (lienzo «Menú · Añadir al menú»): mismo lenguaje que Añadir comida ==== */
-/* Es una página, no una hoja: deja sitio a la isla dinámica y el botón va abajo del todo. */
+/* Es una página, no una hoja: deja sitio a la isla dinámica y, abajo, a la barra. */
 .planmeal {
   padding-top: calc(8px + env(safe-area-inset-top, 0px));
-}
-.planmeal .rk-floatsave {
-  margin-top: auto;
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
 }
 .planmeal .rk-search.is-active {
   background: var(--brio-surface);
@@ -1203,75 +1201,25 @@
   flex: none;
   margin-top: 1px;
 }
-/* Filas de la lista: todo el ancho es el toque; el título, en tinta (no en tint). */
-.planmeal__pick .rk-row__title {
-  color: var(--brio-ink);
-}
 
-/* Paso 2: el plato con sus kcal y macros. */
-.planmeal__dish {
+
+/* La ración de un elegido, dentro de su fila: ½ · 1 · 1½ · 2 · g, la medida y los gramos. */
+.planmeal__edit {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 18px 16px 16px;
-  border-radius: var(--brio-radius-3xl);
-  background: var(--brio-surface);
-  text-align: center;
+  gap: 4px;
+  margin: -4px 12px 12px 66px;
 }
-.planmeal__dish-name {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.planmeal__dish-kcal {
+.planmeal__edit .planmeal__field {
+  min-height: 44px;
+  padding: 0 0 0 4px;
   font-size: 15px;
-  color: var(--brio-ink-muted);
 }
-.planmeal__dish-kcal strong {
-  color: var(--brio-ink);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  font-variant-numeric: tabular-nums;
+.planmeal__manual-add {
+  min-height: 44px;
+  font-size: 16px;
 }
-.planmeal__macros {
-  width: 100%;
-  margin-top: 4px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.planmeal__macros span {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 8px;
-  border-radius: var(--brio-radius-m);
-  background: var(--brio-bg);
-  font-size: 12px;
-  color: var(--brio-ink-muted);
-}
-.planmeal__macros strong {
-  color: var(--brio-ink);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-/* Cantidad: ½ · 1 · 1½ · 2 · g y, si hace falta, la medida y los gramos. */
-.planmeal__group {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 4px 6px;
-  font-size: 13px;
-  color: var(--brio-ink-muted);
-}
-.planmeal__group h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 400;
-}
+/* Tarjeta de «Ponlo a mano». */
 .planmeal__qty {
   display: flex;
   flex-direction: column;
@@ -1336,9 +1284,4 @@
 .planmeal__text:focus {
   background: var(--brio-surface);
   box-shadow: 0 0 0 2px var(--brio-tint);
-}
-.planmeal__hint {
-  margin: 8px 4px 0;
-  font-size: 13px;
-  color: var(--brio-ink-muted);
 }

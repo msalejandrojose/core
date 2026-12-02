@@ -32,6 +32,11 @@ export interface BrioMenuRepositoryPort {
     to: string,
   ): Promise<PlannedMeal[]>;
   addPlanned(userId: string, data: NewPlannedMeal): Promise<PlannedMeal>;
+  /** Varias a la vez, en ese orden y en una transacción: todas o ninguna. */
+  addPlannedMany(
+    userId: string,
+    data: NewPlannedMeal[],
+  ): Promise<PlannedMeal[]>;
   /** Borra una; false si no existe o no es suya. */
   deletePlanned(userId: string, id: string): Promise<boolean>;
   /** Vacía una comida de un día (vuelve el plato sugerido). Devuelve cuántas quitó. */
