@@ -3,7 +3,6 @@ import type { ActivitySession } from '../api';
 import { formatNumber } from '../format';
 import { perfApi } from '../performance/perf.api';
 import { draftsFromSets, type DraftExercise } from '../sheets/workout-draft';
-import '../live/live.css';
 import './plan.css';
 
 /**
@@ -37,49 +36,63 @@ export function ActualWorkout({ sessionId }: { sessionId: string }) {
     return facts.length ? <p className="rk-note">{facts.join(' · ')}</p> : null;
   }
 
+  const kgOf = (d: DraftExercise) => d.sets.filter((s) => !s.warmup).reduce((t, s) => t + Number(s.weight || 0) * Number(s.reps || 0), 0);
   const workSets = drafts.reduce((n, d) => n + d.sets.filter((s) => !s.warmup).length, 0);
-  const volume = drafts.reduce((v, d) => v + d.sets.filter((s) => !s.warmup).reduce((t, s) => t + Number(s.weight || 0) * Number(s.reps || 0), 0), 0);
+  const volume = drafts.reduce((v, d) => v + kgOf(d), 0);
+  const stats: { n: string; label: string }[] = [
+    { n: String(drafts.length), label: drafts.length === 1 ? 'ejercicio' : 'ejercicios' },
+    { n: String(workSets), label: 'series' },
+    ...(volume > 0 ? [{ n: formatNumber(Math.round(volume), 0), label: 'kg movidos' }] : []),
+  ];
   return (
     <section className="rk-section actual" aria-label="Lo que hiciste">
       <div className="rk-sechead">
         <h2>Lo que hiciste</h2>
-        <span className="rk-row__sub">
-          {drafts.length} {drafts.length === 1 ? 'ejercicio' : 'ejercicios'} · {workSets} series
-          {volume > 0 ? ` · ${formatNumber(Math.round(volume), 0)} kg` : ''}
-        </span>
+      </div>
+      <div className="actual__stats">
+        {stats.map((x) => (
+          <div key={x.label} className="actual__stat">
+            <strong>{x.n}</strong>
+            <span>{x.label}</span>
+          </div>
+        ))}
       </div>
       <div className="actual__cards">
         {drafts.map((d, i) => {
-          const grid = { gridTemplateColumns: '32px minmax(0, 1.35fr) minmax(0, 1fr) 42px' };
+          const work = d.sets.filter((s) => !s.warmup);
+          const top = work.length > 1 ? work.reduce((b, s) => (Number(s.weight) > Number(b.weight) ? s : b), work[0]) : null;
+          // Solo se marca la más pesada si de verdad destaca (no si todas pesan lo mismo).
+          const best = top && Number(top.weight) > 0 && work.some((s) => Number(s.weight) < Number(top.weight)) ? top : null;
+          const vol = kgOf(d);
           let n = 0;
           return (
-            <section key={`${d.exerciseId}-${i}`} className="rk-list live__exercise" aria-label={d.name}>
-              <div className="rk-row live__ex-head">
-                <span className="rk-row__main">
-                  <span className="rk-row__title">{d.name}</span>
+            <section key={`${d.exerciseId}-${i}`} className="actual__card" aria-label={d.name}>
+              <header className="actual__head">
+                <span className="actual__name">{d.name}</span>
+                <span className="actual__meta">
+                  {work.length} {work.length === 1 ? 'serie' : 'series'}
+                  {vol > 0 ? ` · ${formatNumber(Math.round(vol), 0)} kg` : ''}
                 </span>
-              </div>
-              <div className="live__sets-head" style={grid}>
-                <span aria-hidden="true">Serie</span>
-                <span aria-hidden="true">{d.bodyweight ? 'Lastre' : 'kg'}</span>
-                <span aria-hidden="true">Reps</span>
-                <span aria-hidden="true" />
+              </header>
+              <div className="actual__row actual__row--head" aria-hidden="true">
+                <span>Serie</span>
+                <span>{d.bodyweight ? 'Lastre' : 'kg'}</span>
+                <span>Reps</span>
+                <span />
               </div>
               {d.sets.map((set, k) => {
                 if (!set.warmup) n += 1;
                 const kg = Number(set.weight);
                 return (
-                  <div key={k} className="live__set-wrap">
-                    <div className={`live__set is-done${set.warmup ? ' is-warmup' : ''}`} style={grid}>
-                      <span className="live__set-n actual__n" aria-label={set.warmup ? 'Calentamiento' : `Serie ${n}`}>
-                        {set.warmup ? 'C' : n}
-                      </span>
-                      <span className="live__num actual__val">{kg > 0 ? formatNumber(kg, Number.isInteger(kg) ? 0 : 1) : '—'}</span>
-                      <span className="live__num actual__val">{set.reps}</span>
-                      <span className="live__check actual__check" aria-pressed="true" aria-label="Hecha">
-                        ✓
-                      </span>
-                    </div>
+                  <div key={k} className={`actual__row${set.warmup ? ' is-warmup' : ''}${set === best ? ' is-best' : ''}`}>
+                    <span className="actual__n" aria-label={set.warmup ? 'Calentamiento' : `Serie ${n}`}>
+                      {set.warmup ? 'C' : n}
+                    </span>
+                    <span className="actual__val">{kg > 0 ? formatNumber(kg, Number.isInteger(kg) ? 0 : 1) : '—'}</span>
+                    <span className="actual__val">{set.reps}</span>
+                    <span className="actual__tick" aria-label="Hecha">
+                      ✓
+                    </span>
                   </div>
                 );
               })}
