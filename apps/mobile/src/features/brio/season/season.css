@@ -1,0 +1,204 @@
+/* ============================================================================
+ * Temporadas: partículas (nieve, confeti, hojas…) y el aviso de Comida.
+ * Solo `transform` y `opacity`, para que vaya fino también en móviles viejos.
+ * ========================================================================== */
+
+.sfx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+/* La ráfaga va por encima de la pantalla, sin tapar los toques. */
+.sfx--burst {
+  position: fixed;
+  z-index: 50;
+}
+
+/* Cada partícula es una columna a toda la altura: moverla un 100 % es cruzar el contenedor. */
+.sfx__p {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: block;
+  animation: sfx-fall var(--sfx-d) linear var(--sfx-delay) infinite;
+  will-change: transform;
+}
+.sfx__p--rise {
+  animation-name: sfx-rise;
+}
+.sfx--burst .sfx__p {
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
+.sfx__i {
+  display: block;
+  animation: sfx-sway calc(var(--sfx-d) / 2.5) ease-in-out var(--sfx-delay) infinite alternate;
+}
+.sfx__i svg {
+  display: block;
+}
+.sfx__i.is-spin svg {
+  animation: sfx-spin calc(var(--sfx-d) / 1.6) linear infinite;
+}
+.sfx__i.is-glow svg {
+  filter: drop-shadow(0 0 3px currentColor) blur(0.3px);
+}
+
+@keyframes sfx-fall {
+  from {
+    transform: translateY(-12%);
+  }
+  to {
+    transform: translateY(108%);
+  }
+}
+@keyframes sfx-rise {
+  0% {
+    transform: translateY(105%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-15%);
+    opacity: 0;
+  }
+}
+@keyframes sfx-sway {
+  from {
+    transform: translateX(calc(var(--sfx-sway) * -1));
+  }
+  to {
+    transform: translateX(var(--sfx-sway));
+  }
+}
+@keyframes sfx-spin {
+  from {
+    transform: rotate(0deg) rotateX(0deg);
+  }
+  to {
+    transform: rotate(360deg) rotateX(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfx {
+    display: none;
+  }
+}
+
+/* ── Aviso de temporada en Comida ─────────────────────────────────────── */
+
+.season-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--brio-radius-2xl, 22px);
+  background: var(--season-bg);
+  color: var(--season-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--brio-spring, ease);
+}
+.season-banner:active {
+  transform: scale(0.98);
+}
+.season-banner > :not(.sfx) {
+  position: relative;
+  z-index: 1;
+}
+.season-banner__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.season-banner__when {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--season-accent);
+}
+.season-banner__title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.season-banner__blurb {
+  font-size: 14px;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+.season-banner__foods {
+  display: flex;
+  margin-top: 8px;
+}
+.season-banner__foods > span + span {
+  margin-left: -8px;
+}
+.season-banner__foods > span {
+  border: 2px solid var(--season-bg);
+}
+.season-banner__go {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: var(--brio-radius-pill, 999px);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--season-ink);
+  align-self: flex-end;
+}
+/* Las estaciones (verano, otoño…) más discretas que las fiestas. */
+.season-banner.is-season {
+  padding: 12px 14px;
+}
+.season-banner.is-season .season-banner__title {
+  font-size: 16px;
+}
+
+/* ── Bloque «De temporada» en Añadir comida ─────────────────────────── */
+
+.addfood__season {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--brio-radius-xl, 18px);
+  background: var(--season-bg);
+  color: var(--season-ink);
+  padding: 12px 14px 6px;
+}
+.addfood__season > :not(.sfx) {
+  position: relative;
+  z-index: 1;
+}
+.addfood__season .addfood__head h2 {
+  color: var(--season-ink);
+}
+.addfood__season .addfood__head span {
+  color: var(--season-accent);
+}
+.addfood__season-more {
+  display: block;
+  margin: 2px 0 6px;
+  color: var(--season-ink);
+  font-weight: 600;
+}
+/* Los platos, con su color de siempre: el de la temporada es solo para el marco. */
+.addfood__season .addfood__rows {
+  color: var(--brio-ink);
+}

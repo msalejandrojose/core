@@ -57,6 +57,14 @@ export const FOOD_ICONS = {
   ham: { bg: '#FFE9E7', paths: [['M8 24c0-8 7-14 15-14 6 0 10 4 10 9 0 7-8 12-16 12-6 0-9-3-9-7z', '#D9475A', 'none'], ['M12 25c3-6 9-10 16-10', 'none', '#F7C1C9'], ['M14 29c4-3 9-5 14-5', 'none', '#F7C1C9']] },
   cheese: { bg: '#FFF8D6', paths: [['M7 27l20-15 6 4v11z', '#FFD23F', 'none'], ['M7 27h26v5H7z', '#F2B807', 'none'], ['M18 23a2 2 0 1 0 4 0a2 2 0 1 0-4 0zM26 21a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z', '#E3A800', 'none']] },
   burrito: { bg: '#FFF4D6', paths: [['M9 26L24 11a6 6 0 0 1 8.5 8.5L17.5 34.5A6 6 0 0 1 9 26z', '#F2D49B', 'none'], ['M25.5 13.5a3.5 3.5 0 0 1 5 5', 'none', '#5BAE4A'], ['M27.5 16.5h.1', 'none', '#E35D5B'], ['M13 23l6 6M17 19l6 6', 'none', '#E0B979']] },
+  // Temporadas (Navidad, Carnaval, Semana Santa, Halloween, verano, otoño…).
+  turron: { bg: '#FFF4D6', paths: [['M7 17h26v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z', '#D9A350', 'none'], ['M7 17l4-5h24l-2 5z', '#F3DDB0', 'none'], ['M12 22a2 1.4 0 1 0 4 0a2 1.4 0 1 0-4 0zM19 25a2 1.4 0 1 0 4 0a2 1.4 0 1 0-4 0zM25 21a2 1.4 0 1 0 4 0a2 1.4 0 1 0-4 0z', '#8B5A2B', 'none']] },
+  heart: { bg: '#FFE9E7', paths: [['M20 32s-11-7-11-15a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z', '#E5484D', 'none'], ['M13.5 15.5a3.5 3.5 0 0 1 3.5-2.5', 'none', '#FF9A9E']] },
+  mask: { bg: '#F3EAF5', paths: [['M6 16c4-2 10-2 14 1 4-3 10-3 14-1 0 7-4 12-9 12-3 0-4-3-5-3s-2 3-5 3c-5 0-9-5-9-12z', '#8E44AD', 'none'], ['M10 19a3 2 0 1 0 6 0a3 2 0 1 0-6 0zM24 19a3 2 0 1 0 6 0a3 2 0 1 0-6 0z', '#F3EAF5', 'none'], ['M31 14c1-3 3-6 5-7M28 13c0-3 1-6 3-8', 'none', '#FFC21A']] },
+  torrija: { bg: '#FFF1E0', paths: [['M9 17a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v13H9z', '#C9853F', 'none'], ['M12 18a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9H12z', '#F2C27A', 'none'], ['M16 19h.1M22 18.5h.1M19 23h.1M24 24h.1M15 25h.1', 'none', '#FFFFFF']] },
+  pumpkin: { bg: '#FFF1E0', paths: [['M20 12c-8 0-13 4-13 10s5 10 13 10 13-4 13-10-5-10-13-10z', '#FF8A1F', 'none'], ['M20 13c-3 4-3 14 0 18M20 13c3 4 3 14 0 18', 'none', '#E06A00'], ['M19 12c0-3 1-5 3-6', 'none', '#4E8B3A']] },
+  icecream: { bg: '#FFEDE6', paths: [['M13 20h14l-7 14z', '#E0A050', 'none'], ['M16 23l6 5M23 22l-6 6', 'none', '#B9772E'], ['M12 20a8 8 0 0 1 16 0z', '#FF8FA3', 'none'], ['M16 15a3 3 0 0 1 3-2', 'none', '#FFD1DA']] },
+  chestnut: { bg: '#F5EBDD', paths: [['M20 9c6 0 12 6 12 13 0 6-5 10-12 10S8 28 8 22c0-7 6-13 12-13z', '#8B4A22', 'none'], ['M9 25c3 4 19 4 22 0 0 4-5 7-11 7S9 29 9 25z', '#D9A066', 'none'], ['M15 15c1-2 3-3 5-3', 'none', '#B86B3C']] },
   plate: { bg: '#F2F2F7', paths: [['M6 20h28a14 12 0 0 1-28 0z', '#FFFFFF', '#D1D1D6'], ['M12 17a8 4 0 0 1 16 0z', '#E5E5EA', 'none']] },
 } satisfies Record<string, FoodIllustration>;
 
@@ -64,7 +72,30 @@ export type FoodIconKey = keyof typeof FOOD_ICONS;
 
 /** Palabras del nombre → dibujo. El orden importa: lo más específico arriba. */
 const KEYWORDS: [RegExp, FoodIconKey][] = [
-  [/arroz con leche|flan|natillas|postre|helado/i, 'flan'],
+  // Temporadas: antes que las reglas generales («Torrijas» no es una tostada,
+  // «Polo de hielo» no es pollo, «Sopa de marisco» sigue siendo sopa).
+  [/turr[oó]n|polvor[oó]n|mantecado|mazap[aá]n|peladilla/i, 'turron'],
+  [/bomb[oó]n/i, 'heart'],
+  [/chocolate a la taza|cacao soluble/i, 'coffee'],
+  [/torrija/i, 'torrija'],
+  [/calabaza asada/i, 'pumpkin'],
+  [/casta[nñ]a/i, 'chestnut'],
+  [/helado|polo de hielo/i, 'icecream'],
+  [/granizado/i, 'drink'],
+  [/tortillitas|soldadito|espeto|langostino|besugo/i, 'salmon'],
+  [/consom|caldo|ajoblanco/i, 'soup'],
+  [/potaje/i, 'lentils'],
+  [/escudella/i, 'stew'],
+  [/canelon/i, 'pasta'],
+  [/lac[oó]n|chicharr|cochinillo/i, 'ham'],
+  [/botillo/i, 'chorizo'],
+  [/hornazo/i, 'sandwich'],
+  [/boniato/i, 'potato'],
+  [/n[ií]spero/i, 'peach'],
+  [/leche frita|tarta|coulant/i, 'flan'],
+  [/rosc[oó]n|coca de|mona de pascua|orejas de|flores de carnaval|bartolillo|pesti[nñ]o|bu[nñ]uelo|rosquilla|filloa|huesos de santo|panellet/i, 'croissant'],
+  [/ensaladilla|pipirrana|esqueixada|lombarda|cardo|menestra|alcachofa|\bhabas\b|guisante|cal[cç]ot|setas a la/i, 'salad'],
+  [/arroz con leche|flan|natillas|postre/i, 'flan'],
   // Pasta con atún, fideuá…: manda la pasta, no lo que lleva.
   [/^(pasta|espagu|macarr|fideu)/i, 'pasta'],
   // Cocinas del mundo (TASK-431): antes que las reglas generales.

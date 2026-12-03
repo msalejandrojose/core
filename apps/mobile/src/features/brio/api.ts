@@ -63,9 +63,17 @@ export interface FoodSection {
   /** Clave de la ilustración (ui/food-icons.data.ts). */
   icon: string;
   foods: Food[];
-  /** `world`: «Cocinas del mundo», que se pintan en su propio bloque. */
-  group?: 'world' | null;
+  /**
+   * `world`: «Cocinas del mundo», que se pintan en su propio bloque.
+   * `season`: lo típico de la temporada del día (Navidad, verano…), arriba del todo.
+   */
+  group?: 'world' | 'season' | null;
 }
+
+/** `GET /brio/foods/season`: la temporada de un día (Navidad, verano…) con algunos de sus platos. */
+export type Season = Schemas['SeasonResponseDto'];
+/** Claves de temporada: también eligen el tema y la animación (`season/season-themes.ts`). */
+export type SeasonCode = Season['code'];
 
 /** Error de la API con su código del catálogo, para distinguir casos. */
 export interface BrioApiError {
@@ -158,7 +166,9 @@ export const brioApi = {
   /** Borrado definitivo de la cuenta y de todos sus datos. */
   deleteAccount: () => typed(apiClient.DELETE('/brio/account')),
   /** Comidas típicas de un momento del día, para apuntar sin buscar. */
-  typicalFoods: (mealType: MealType) =>
-    call<FoodSection[]>('GET', '/brio/foods/typical', { params: { query: { mealType } } }),
+  /** Con `day`, su temporada (Navidad, verano…) sale la primera. */
+  typicalFoods: (mealType: MealType, day?: string) =>
+    call<FoodSection[]>('GET', '/brio/foods/typical', { params: { query: { mealType, day } } }),
+  season: (day?: string) => call<Season | null>('GET', '/brio/foods/season', { params: { query: { day } } }),
   mealHabits: (mealType: MealType) => typed(apiClient.GET('/brio/meals/habits', { params: { query: { mealType } } })),
 };

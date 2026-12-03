@@ -21,9 +21,13 @@ import { FoodTray } from './FoodTray';
 import { SandwichBuilderSheet } from '../sandwich/SandwichBuilderSheet';
 import { dayChipLabel } from './day-pick';
 import { useDragDismissKeyboard } from './keyboard-dismiss';
+import { seasonStyle, useSeason } from '../season/season';
+import { SeasonFx } from '../season/SeasonFx';
 import './sheets.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
+/** Platos de temporada a la vista; el resto, en su sección. */
+const SEASON_PREVIEW = 4;
 
 const MEAL_ARTICLE: Record<MealType, string> = {
   BREAKFAST: 'el desayuno',
@@ -70,6 +74,12 @@ function sectionIcon(icon: string): FoodIconKey {
 
 function portion(grams: number, isLiquid = false): string {
   return `${formatKcal(grams)} ${isLiquid ? 'ml' : 'g'}`;
+}
+
+/** La ración que se apunta de un alimento del catálogo: «1 porción», o sus gramos. */
+function portionLabel(food: Food): string {
+  const serving = food.servings.find((sv) => sv.isDefault) ?? food.servings[0];
+  return serving ? serving.label : portion(fromFood(food).quantityG, food.isLiquid);
 }
 
 /** "Hoy", "Ayer" o el día de la semana. */
@@ -127,7 +137,8 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
   const [scanning, setScanning] = useState(false);
   /** Código escaneado que no conocíamos: se pasa al crear el alimento. */
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
-  const [typical, setTypical] = useState<Partial<Record<MealType, FoodSection[]>>>({});
+  /** Lo típico por `momento|día`: el día decide la temporada (Navidad, verano…). */
+  const [typical, setTypical] = useState<Record<string, FoodSection[]>>({});
   const [section, setSection] = useState<string | null>(null);
   /** Bandeja abierta: la lista de lo que vas a añadir, para revisarla (TASK-432). */
   const [trayOpen, setTrayOpen] = useState(false);
@@ -163,14 +174,15 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     if (isOpen) void loadHabits(mealType);
   }, [isOpen, mealType, loadHabits]);
 
-  // Lo típico de cada momento del día (no cambia: se pide una vez por momento).
+  // Lo típico de cada momento del día y su temporada: se pide una vez por momento y día.
+  const typicalKey = `${mealType}|${on}`;
   useEffect(() => {
-    if (!isOpen || typical[mealType]) return;
+    if (!isOpen || typical[typicalKey]) return;
     brioApi
-      .typicalFoods(mealType)
-      .then((foods) => setTypical((t) => ({ ...t, [mealType]: foods })))
+      .typicalFoods(mealType, on)
+      .then((foods) => setTypical((t) => ({ ...t, [typicalKey]: foods })))
       .catch(() => undefined);
-  }, [isOpen, mealType, typical]);
+  }, [isOpen, mealType, on, typicalKey, typical]);
 
   useEffect(() => {
     const q = query.trim();
@@ -315,11 +327,16 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
       : '';
 
   const combos = useMemo(() => habits?.combos ?? [], [habits]);
-  const sections = typical[mealType] ?? [];
+  // Mientras llega el de otro día, se sigue enseñando lo del momento que ya había.
+  const sections =
+    typical[typicalKey] ?? Object.entries(typical).find(([k]) => k.startsWith(`${mealType}|`))?.[1] ?? [];
   const openSection = sections.find((sec) => sec.code === section) ?? null;
   // Lo de aquí arriba; las cocinas del mundo, en su propio bloque (TASK-431).
-  const homeSections = sections.filter((sec) => sec.group !== 'world');
+  const homeSections = sections.filter((sec) => !sec.group);
   const worldSections = sections.filter((sec) => sec.group === 'world');
+  // Lo de temporada (Navidad, Semana Santa, verano…), lo primero.
+  const seasonSection = sections.find((sec) => sec.group === 'season') ?? null;
+  const season = useSeason(on);
   const sectionButton = (sec: FoodSection) => {
     const count = sec.foods.filter((f) => picked[f.id]).length;
     return (
@@ -559,10 +576,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                 </span>
               </div>
               <ul className="addfood__rows">
-                {openSection.foods.map((food) => {
-                  const serving = food.servings.find((sv) => sv.isDefault) ?? food.servings[0];
-                  return foodRow(food, serving ? serving.label : portion(fromFood(food).quantityG, food.isLiquid));
-                })}
+                {openSection.foods.map((food) => foodRow(food, portionLabel(food)))}
               </ul>
             </section>
           ) : (
@@ -577,6 +591,28 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                 </span>
                 <Icon d={PATHS.forward} size={14} stroke={3} className="rk-chevron" />
               </button>
+
+              {seasonSection ? (
+                <section
+                  aria-labelledby="temporada"
+                  className="addfood__season"
+                  style={season ? seasonStyle(season) : undefined}
+                >
+                  {season ? <SeasonFx code={season.code} /> : null}
+                  <div className="addfood__head">
+                    <h2 id="temporada">De temporada</h2>
+                    <span>{seasonSection.label}</span>
+                  </div>
+                  <ul className="addfood__rows">
+                    {seasonSection.foods.slice(0, SEASON_PREVIEW).map((food) => foodRow(food, portionLabel(food)))}
+                  </ul>
+                  {seasonSection.foods.length > SEASON_PREVIEW ? (
+                    <button type="button" className="rk-textbtn addfood__season-more" onClick={() => setSection(seasonSection.code)}>
+                      Ver los {seasonSection.foods.length} de {seasonSection.label}
+                    </button>
+                  ) : null}
+                </section>
+              ) : null}
 
               {combos.length > 0 ? (
                 <section aria-labelledby="siempre">

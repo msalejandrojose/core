@@ -4,7 +4,10 @@ import { IonContent, IonPage, useIonViewDidEnter, useIonViewWillEnter } from '@i
 import { toast } from '@/lib/toast';
 import { isApiError, type BrioProfile } from '../api';
 import { useBrioStore } from '../brio.store';
-import { formatNumber } from '../format';
+import { formatNumber, todayIn } from '../format';
+import { SeasonBanner } from '../season/SeasonBanner';
+import { SeasonBurst } from '../season/SeasonFx';
+import { useSeason } from '../season/season';
 import { dailyDeltaKcal, etaLabel, goalSummary } from '../progress/weight-goal';
 import { Chevron, Icon, LargeTitle } from '../ui/kit';
 import { PATHS } from '../ui/paths';
@@ -144,6 +147,7 @@ export default function DietPage() {
             <header className="rk-title">
               <h1>Comida</h1>
             </header>
+            <SeasonCorner />
             <FoodShortcuts />
           </div>
         </IonContent>
@@ -229,6 +233,8 @@ export default function DietPage() {
           >
             Comida
           </LargeTitle>
+
+          <SeasonCorner />
 
           {data ? <WeekNav from={data.from} to={data.to} today={data.today} isoWeek={data.isoWeek} onChange={changeWeek} /> : null}
 
@@ -395,6 +401,25 @@ export default function DietPage() {
         </div>
       </IonContent>
     </IonPage>
+  );
+}
+
+/**
+ * Lo de temporada (Navidad, Semana Santa, verano…): su aviso con animación y,
+ * la primera vez que entras en Comida estos días, una ráfaga a pantalla completa.
+ * Tocar el aviso abre «Añadir comida», que empieza por los platos típicos.
+ */
+function SeasonCorner() {
+  const timezone = useBrioStore((s) => s.profile?.timezone ?? 'Europe/Madrid');
+  const open = useRegisterStore((s) => s.open);
+  const today = todayIn(timezone);
+  const season = useSeason(today);
+  if (!season) return null;
+  return (
+    <>
+      <SeasonBurst code={season.code} />
+      <SeasonBanner season={season} today={today} onOpen={() => open('meal')} />
+    </>
   );
 }
 

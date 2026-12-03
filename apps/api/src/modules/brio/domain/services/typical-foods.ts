@@ -11,8 +11,11 @@ export interface FoodSection {
   label: string;
   icon: string;
   foods: readonly string[];
-  /** `world`: «Cocinas del mundo», que la app pinta aparte (TASK-431). */
-  group?: 'world';
+  /**
+   * `world`: «Cocinas del mundo», que la app pinta aparte (TASK-431).
+   * `season`: lo típico de la temporada del día (ver `seasons.ts`), arriba del todo.
+   */
+  group?: 'world' | 'season';
 }
 
 const CAFE: FoodSection = {
@@ -235,7 +238,6 @@ const BEBIDA: FoodSection = {
     'Zumo de naranja natural',
   ],
 };
-
 
 /** Cocinas del mundo (TASK-431): platos de fuera, por origen, para comida y cena. */
 export const WORLD_SECTIONS: readonly FoodSection[] = [
