@@ -46,4 +46,5 @@ export const PATHS = {
   up: 'M6 15l6-6 6 6',
   calendar: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M9 3v4M15 3v4',
   pencil: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 } as const;

@@ -4,17 +4,18 @@ import { IonContent, IonPage } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { isApiError } from '../api';
 import { formatNumber } from '../format';
-import { CheckCircle, Chevron, FloatingSave, Segmented } from '../ui/kit';
+import { Chevron, FloatingSave, SectionHeader, Segmented } from '../ui/kit';
 import { ActivityIcon } from '../ui/activity-icons';
 import { hevyApi, hevyErrorText, useHevyStatus } from '../profile/hevy.api';
 import { exerciseSetsLine, routineSummary } from '../routines/routine-draft';
 import { newRoutineForDayPath, routinesForKind, sessionFromRoutine, useRoutinePick } from '../routines/routine-pick';
 import { useRoutines, type Routine } from '../routines/routines.api';
 import { planApi, usePlanWeekData, type PlanFavorite, type PlanLoad, type PlanSession } from './plan.api';
-import { favoriteForm, favoriteMeta, hasDistance, isFavoriteSelected, selectionKey } from './session-pick';
+import { favoriteForm, hasDistance } from './session-pick';
 import { LOAD_CLASS, LOAD_LABEL, STATUS_TEXT, dayFull, dayNumber, fmtMinutes } from './plan-labels';
 import { ActualWorkout } from './ActualWorkout';
 import { usePlanTemplates } from './usePlanTemplates';
+import { RestIcon, SessionPickSheet } from './SessionPickSheet';
 import './plan.css';
 import '../performance/performance.css';
 
@@ -37,6 +38,22 @@ const numOrNull = (v: string) => {
   return v.trim() && Number.isFinite(n) && n > 0 ? n : null;
 };
 
+/** Lo que se edita de una sesión, tal como sale de la planificada (o vacío si es nueva). */
+function formFrom(p: PlanSession | null) {
+  return {
+    kind: p?.kind ?? 'OTHER',
+    title: p?.title ?? '',
+    load: p?.load ?? ('MEDIUM' as PlanLoad),
+    time: p?.startTime ?? '',
+    minutes: p?.plannedDurationMin ? String(p.plannedDurationMin) : '',
+    km: p?.plannedDistanceM ? formatNumber(p.plannedDistanceM / 1000, 1) : '',
+    reps: typeof p?.structure?.reps === 'number' ? p.structure.reps : null,
+    notes: p?.notes ?? '',
+    templateCode: p?.templateCode ?? null,
+    routineId: typeof p?.structure?.routineId === 'string' ? p.structure.routineId : null,
+  };
+}
+
 /** Sesión de un día (lienzo "Editar sesión"): lo planificado, y debajo cómo fue de verdad. */
 export default function EditSessionPage() {
   const history = useHistory();
@@ -56,7 +73,10 @@ export default function EditSessionPage() {
 
   const [kind, setKind] = useState<string>('OTHER');
   const [favorites, setFavorites] = useState<PlanFavorite[]>([]);
-  const [showAll, setShowAll] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  /** Cómo estaba el formulario al cargarlo, para saber si hay algo que guardar. */
+  const [initial, setInitial] = useState('');
   const [title, setTitle] = useState('');
   const [load, setLoad] = useState<PlanLoad>('MEDIUM');
   const [time, setTime] = useState('');
@@ -88,18 +108,20 @@ export default function EditSessionPage() {
   useEffect(() => {
     if (!entry || !formKey || loadedFor === formKey) return;
     setLoadedFor(formKey);
-    const p = current;
-    setKind(p?.kind ?? 'OTHER');
-    setTitle(p?.title ?? '');
-    setLoad(p?.load ?? 'MEDIUM');
-    setTime(p?.startTime ?? '');
-    setMinutes(p?.plannedDurationMin ? String(p.plannedDurationMin) : '');
-    setKm(p?.plannedDistanceM ? formatNumber(p.plannedDistanceM / 1000, 1) : '');
-    setReps(typeof p?.structure?.reps === 'number' ? p.structure.reps : null);
-    setNotes(p?.notes ?? '');
-    setActualNotes(p?.actualNotes ?? '');
-    setTemplateCode(p?.templateCode ?? null);
-    setRoutineId(typeof p?.structure?.routineId === 'string' ? p.structure.routineId : null);
+    const f = formFrom(current);
+    setKind(f.kind);
+    setTitle(f.title);
+    setLoad(f.load);
+    setTime(f.time);
+    setMinutes(f.minutes);
+    setKm(f.km);
+    setReps(f.reps);
+    setNotes(f.notes);
+    setTemplateCode(f.templateCode);
+    setRoutineId(f.routineId);
+    setInitial(JSON.stringify(f));
+    setActualNotes(current?.actualNotes ?? '');
+    setNoteOpen(false);
   }, [entry, formKey, loadedFor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -241,10 +263,15 @@ export default function EditSessionPage() {
   const structure = routineId ? { ...(withReps ?? planned?.structure ?? {}), routineId } : withoutRoutine(withReps);
   const routine = routines?.find((r) => r.id === routineId) ?? null;
   const routineList = routinesForKind(routines ?? [], kind);
-  // «Otra actividad» se abre sola si lo elegido no está entre lo que más repites.
-  const chosen = selectionKey(routineId, templateCode) ?? (title.trim() ? 'n' : null);
-  const inFavorites = favorites.some((f) => isFavoriteSelected(f, { routineId, templateCode, title }));
-  const showMore = showAll || !favorites.length || (load !== 'REST' && !!chosen && !inFavorites);
+  const rest = load === 'REST';
+  const hasChoice = rest || title.trim().length > 0;
+  const dirty = loadedFor === formKey && JSON.stringify({ kind, title, load, time, minutes, km, reps, notes, templateCode, routineId }) !== initial;
+  const heroMeta = rest
+    ? 'Recuperar también es entrenar'
+    : [time || null, numOrNull(minutes) ? fmtMinutes(Math.round(numOrNull(minutes)!)) : null, isCardio && numOrNull(km) ? `${km} km` : null, `Carga ${LOAD_LABEL[load].toLowerCase()}`]
+        .filter(Boolean)
+        .join(' · ');
+  const notesVisible = noteOpen || actualNotes.trim().length > 0;
 
   const save = () => {
     const body = {
@@ -266,11 +293,11 @@ export default function EditSessionPage() {
   return (
     <IonPage>
       <IonContent>
-        <div className="rk-sheet plan-sheet">
+        <div className="rk-sheet plan-sheet session">
           <span className="rk-grab" aria-hidden="true" />
           <div className="rk-sheetbar">
             <button type="button" className="rk-textbtn" onClick={back}>
-              Cancelar
+              {dirty ? 'Cancelar' : 'Cerrar'}
             </button>
             <span className="rk-sheetbar__title">{heading}</span>
             <span />
@@ -292,10 +319,38 @@ export default function EditSessionPage() {
                 </button>
               ))}
               <button type="button" aria-pressed={!current} className={`plan__chip plan__chip--new${!current ? ' is-on' : ''}`} onClick={() => history.replace(`${sessionPath}?s=new`)}>
-                + Otro entreno
+                + Otro
               </button>
             </div>
           ) : null}
+
+          {/* Lo que toca: una tarjeta con lo elegido; «Cambiar» abre la hoja con todo lo demás. */}
+          <section className={`session-hero${hasChoice ? '' : ' is-empty'}`} aria-label="Qué toca">
+            <button type="button" className="session-hero__main" onClick={() => setPicking(true)}>
+              {rest ? <RestIcon size={48} /> : <ActivityIcon code={templateCode} kind={kind} name={title} tone="soft" size={48} />}
+              <span className="rk-row__main">
+                <span className="session-hero__title">{rest ? 'Descanso' : title.trim() || 'Elige qué toca'}</span>
+                <span className="session-hero__meta">{hasChoice ? heroMeta : 'Una rutina, un deporte o descanso'}</span>
+              </span>
+              <span className="session-hero__change">{hasChoice ? 'Cambiar' : 'Elegir'}</span>
+            </button>
+            {routine && !rest ? (
+              routine.kind === 'STRENGTH' && routine.exercises.length ? (
+                <ul className="session-hero__list" aria-label={`Ejercicios de ${routine.name}`}>
+                  {routine.exercises.map((e) => (
+                    <li key={e.exerciseId}>
+                      <span className="plan__routine-ex">{e.name}</span>
+                      <span className="plan__routine-sets">{exerciseSetsLine(e)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="session-hero__note">{routineSummary(routine) || 'Rutina guardada'}</p>
+              )
+            ) : routineId && routines !== null && !routine && !rest ? (
+              <p className="session-hero__note">La rutina que tenía este día ya no existe.</p>
+            ) : null}
+          </section>
 
           {actual ? (
             <div className="rk-list">
@@ -315,195 +370,137 @@ export default function EditSessionPage() {
           {actual ? <ActualWorkout sessionId={actual.id} /> : null}
 
           {canCheck ? (
-            <section className="rk-section" aria-labelledby="chk">
-              <div className="rk-sechead">
-                <h2 id="chk">Cómo fue · {STATUS_TEXT[status].toLowerCase()}</h2>
-              </div>
-              <textarea
-                className="perf__notes"
-                rows={2}
-                maxLength={500}
-                placeholder="Notas de cómo salió (opcional)"
-                aria-label="Notas de cómo salió"
-                value={actualNotes}
-                onChange={(e) => setActualNotes(e.target.value)}
-              />
-              <div className="plan__check">
+            <section className="rk-section session-check" aria-labelledby="chk">
+              <SectionHeader
+                id="chk"
+                action={done || status === 'SKIPPED' ? <span className={`session-check__status${done ? ' is-done' : ''}`}>{STATUS_TEXT[status]}</span> : undefined}
+              >
+                Cómo fue
+              </SectionHeader>
+              {!done ? (
+                <button
+                  type="button"
+                  className="plan__btn plan__btn--primary"
+                  disabled={saving}
+                  onClick={() => void run(() => check({ done: true, sessionId: actual?.id ?? null, actualNotes }), 'Sesión hecha')}
+                >
+                  Marcar como hecha
+                </button>
+              ) : null}
+              {notesVisible ? (
+                <textarea
+                  className="perf__notes"
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Cómo salió (opcional)"
+                  aria-label="Notas de cómo salió"
+                  value={actualNotes}
+                  onChange={(e) => setActualNotes(e.target.value)}
+                />
+              ) : null}
+              <div className="session-check__more">
                 {done && !autoCompleted ? (
-                  <button type="button" className="plan__btn" disabled={saving} onClick={() => void run(() => check({ done: false, actualNotes }), 'Sesión desmarcada')}>
+                  <button type="button" className="rk-textbtn" disabled={saving} onClick={() => void run(() => check({ done: false, actualNotes }), 'Sesión desmarcada')}>
                     Desmarcar
                   </button>
                 ) : null}
                 {!done ? (
                   <button
                     type="button"
-                    className="plan__btn"
+                    className="rk-textbtn"
                     disabled={saving}
                     onClick={() => void run(() => check({ done: false, skipped: status !== 'SKIPPED', actualNotes }), status === 'SKIPPED' ? 'Sesión recuperada' : 'Sesión saltada')}
                   >
                     {status === 'SKIPPED' ? 'No saltar' : 'Saltar'}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className="plan__btn plan__btn--primary"
-                  disabled={saving}
-                  onClick={() => void run(() => check({ done: true, sessionId: actual?.id ?? null, actualNotes }), done ? 'Notas guardadas' : 'Sesión hecha')}
-                >
-                  {done ? 'Guardar notas' : 'Marcar como hecha'}
-                </button>
+                {!notesVisible ? (
+                  <button type="button" className="rk-textbtn" onClick={() => setNoteOpen(true)}>
+                    Añadir nota
+                  </button>
+                ) : done ? (
+                  <button
+                    type="button"
+                    className="rk-textbtn rk-textbtn--strong"
+                    disabled={saving}
+                    onClick={() => void run(() => check({ done: true, sessionId: actual?.id ?? null, actualNotes }), 'Notas guardadas')}
+                  >
+                    Guardar nota
+                  </button>
+                ) : null}
               </div>
               {autoCompleted ? <p className="rk-note">Se ha marcado sola porque registraste un entreno de este tipo ese día.</p> : null}
             </section>
           ) : null}
 
-          <section className="rk-section" aria-labelledby="plan-s">
-            <div className="rk-sechead">
-              <h2 id="plan-s">{favorites.length ? 'Lo que más repites' : '¿Qué toca?'}</h2>
-            </div>
-            {favorites.length ? (
-              <ul className="rk-list" aria-label="Lo que más repites">
-                {favorites.map((f) => {
-                  const on = load !== 'REST' && isFavoriteSelected(f, { routineId, templateCode, title });
-                  return (
-                    <li key={f.key}>
-                      <button type="button" className={`rk-row session__opt${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => chooseFavorite(f)}>
-                        <ActivityIcon code={f.templateCode} kind={f.kind} name={f.title} tone="soft" size={36} />
-                        <span className="rk-row__main">
-                          <span className="rk-row__title">{f.title}</span>
-                          <span className="rk-row__sub">{favoriteMeta(f)}</span>
-                        </span>
-                        <CheckCircle on={on} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            <div className="plan__chips session__quick">
-              <button type="button" aria-pressed={load === 'REST'} className={`plan__chip${load === 'REST' ? ' is-on' : ''}`} onClick={() => chooseTemplate('rest')}>
-                Descanso
-              </button>
-              {favorites.length ? (
-                <button type="button" aria-expanded={showMore} className={`plan__chip${showMore ? ' is-open' : ''}`} onClick={() => setShowAll((v) => !v)}>
-                  {showMore ? 'Ocultar otras' : 'Otra actividad…'}
-                </button>
-              ) : null}
-            </div>
-            {showMore ? (
-              <div className="session__more">
-                <span className="session__label">Tus rutinas</span>
-                <div className="plan__chips" role="group" aria-label="Tus rutinas">
-                  {routineList.map((r) => (
-                    <button key={r.id} type="button" aria-pressed={routineId === r.id} className={`plan__chip${routineId === r.id ? ' is-on' : ''}`} onClick={() => pickRoutine(r)}>
-                      {r.name}
-                    </button>
-                  ))}
-                  <Link to={newRoutineForDayPath(entry.day, kind)} className="plan__chip plan__chip--new">
-                    + Nueva rutina
-                  </Link>
-                </div>
-                <span className="session__label">Sesiones tipo</span>
-                <div className="plan__chips" role="group" aria-label="Sesiones tipo">
-                  {templates
-                    .filter((t) => t.code !== 'rest')
-                    .map((t) => {
-                      const on = !routineId && templateCode === t.code;
-                      return (
-                        <button key={t.code} type="button" aria-pressed={on} className={`plan__chip${on ? ' is-on' : ''}`} onClick={() => chooseTemplate(t.code)}>
-                          {t.short}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ) : null}
-            {routine && load !== 'REST' ? (
-              <>
-                <p className="rk-note plan__routine-sub">
-                  {routine.name}: {routineSummary(routine) || 'rutina guardada'}
-                </p>
-                {routine.kind === 'STRENGTH' && routine.exercises.length ? (
-                  <ul className="plan__routine-list" aria-label={`Ejercicios de ${routine.name}`}>
-                    {routine.exercises.map((e) => (
-                      <li key={e.exerciseId}>
-                        <span className="plan__routine-ex">{e.name}</span>
-                        <span className="plan__routine-sets">{exerciseSetsLine(e)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </>
-            ) : routineId && routines !== null && !routine ? (
-              <p className="rk-note plan__routine-sub">La rutina que tenía este día ya no existe.</p>
-            ) : null}
-          </section>
-
-          {load !== 'REST' ? (
-            <>
-              <div className="rk-list">
-                <label className="rk-row perf__field">
-                  <span className="rk-row__main rk-row__title">Nombre</span>
-                  <input type="text" className="perf__text" value={title} maxLength={120} placeholder="Qué vas a hacer" onChange={(e) => setTitle(e.target.value)} />
-                </label>
-                <label className="rk-row perf__field">
-                  <span className="rk-row__main rk-row__title">Hora</span>
-                  <input type="time" className="perf__date" value={time} onChange={(e) => setTime(e.target.value)} />
-                </label>
-                <label className="rk-row perf__field">
-                  <span className="rk-row__main rk-row__title">Duración (min)</span>
-                  <input type="text" inputMode="numeric" value={minutes} placeholder="—" onChange={(e) => setMinutes(e.target.value)} />
-                </label>
-                {isCardio ? (
+          {hasChoice ? (
+            <section className="rk-section" aria-labelledby="det">
+              <SectionHeader id="det">Detalles</SectionHeader>
+              {!rest ? (
+                <div className="rk-list">
                   <label className="rk-row perf__field">
-                    <span className="rk-row__main rk-row__title">Distancia (km)</span>
-                    <input type="text" inputMode="decimal" value={km} placeholder="—" onChange={(e) => setKm(e.target.value)} />
+                    <span className="rk-row__main rk-row__title">Nombre</span>
+                    <input type="text" className="perf__text session__input" value={title} maxLength={120} placeholder="Qué vas a hacer" onChange={(e) => setTitle(e.target.value)} />
                   </label>
-                ) : null}
-                {reps != null ? (
-                  <div className="rk-row perf__field">
-                    <span className="rk-row__main">
-                      <span className="rk-row__title">Series</span>
-                      <span className="rk-row__sub">{reps} repeticiones</span>
-                    </span>
-                    <div className="plan__pm">
-                      <button type="button" aria-label="Una serie menos" onClick={() => changeReps(-1)}>
-                        −
-                      </button>
-                      <button type="button" aria-label="Una serie más" onClick={() => changeReps(1)}>
-                        +
-                      </button>
+                  <label className="rk-row perf__field">
+                    <span className="rk-row__main rk-row__title">Hora</span>
+                    <input type="time" className="perf__date" value={time} onChange={(e) => setTime(e.target.value)} />
+                  </label>
+                  <label className="rk-row perf__field">
+                    <span className="rk-row__main rk-row__title">Duración (min)</span>
+                    <input type="text" inputMode="numeric" className="session__input" value={minutes} placeholder="—" onChange={(e) => setMinutes(e.target.value)} />
+                  </label>
+                  {isCardio ? (
+                    <label className="rk-row perf__field">
+                      <span className="rk-row__main rk-row__title">Distancia (km)</span>
+                      <input type="text" inputMode="decimal" className="session__input" value={km} placeholder="—" onChange={(e) => setKm(e.target.value)} />
+                    </label>
+                  ) : null}
+                  {reps != null ? (
+                    <div className="rk-row perf__field">
+                      <span className="rk-row__main">
+                        <span className="rk-row__title">Series</span>
+                        <span className="rk-row__sub">{reps} repeticiones</span>
+                      </span>
+                      <div className="plan__pm">
+                        <button type="button" aria-label="Una serie menos" onClick={() => changeReps(-1)}>
+                          −
+                        </button>
+                        <button type="button" aria-label="Una serie más" onClick={() => changeReps(1)}>
+                          +
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ) : null}
-              </div>
+                  ) : null}
+                </div>
+              ) : null}
 
-              <div className="session__load">
-                <span className="session__label">Intensidad · mueve las kcal del día</span>
-                <Segmented label="Intensidad" options={LOADS} value={load} onChange={setLoad} small />
-              </div>
-            </>
-          ) : (
-            <p className="rk-note">Día de descanso: ese día comes algo menos, porque gastas menos.</p>
-          )}
+              {!rest ? (
+                <div className="session__load">
+                  <span className="session__label">Intensidad · mueve las kcal del día</span>
+                  <Segmented label="Intensidad" options={LOADS} value={load} onChange={setLoad} small />
+                </div>
+              ) : null}
 
-          <textarea
-            className="perf__notes"
-            rows={2}
-            maxLength={500}
-            placeholder="Notas del plan (opcional)"
-            aria-label="Notas del plan"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
+              <textarea
+                className="perf__notes"
+                rows={2}
+                maxLength={500}
+                placeholder="Notas del plan (opcional)"
+                aria-label="Notas del plan"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
 
-          {diet ? (
-            <div className="plan__diet-hint">
-              <span className={`plan__load ${LOAD_CLASS[diet.load]}`}>Carga {LOAD_LABEL[diet.load].toLowerCase()}</span>
-              <span>
-                Dieta del {full}: {formatNumber(diet.kcalTarget)} kcal
-              </span>
-            </div>
+              {diet ? (
+                <div className="plan__diet-hint">
+                  <span className={`plan__load ${LOAD_CLASS[diet.load]}`}>Carga {LOAD_LABEL[diet.load].toLowerCase()}</span>
+                  <span>
+                    Dieta del {full}: {formatNumber(diet.kcalTarget)} kcal
+                  </span>
+                </div>
+              ) : null}
+            </section>
           ) : null}
 
           {planned?.kind === 'STRENGTH' && hevy?.connected ? (
@@ -536,7 +533,20 @@ export default function EditSessionPage() {
             </button>
           ) : null}
 
-          <FloatingSave disabled={title.trim().length < 2} busy={saving} onClick={() => void save()} />
+          {dirty ? <FloatingSave disabled={!rest && title.trim().length < 2} busy={saving} onClick={() => void save()} /> : null}
+
+          <SessionPickSheet
+            isOpen={picking}
+            onClose={() => setPicking(false)}
+            selection={{ routineId, templateCode, title, load }}
+            favorites={favorites}
+            routines={routineList}
+            templates={templates}
+            newRoutinePath={newRoutineForDayPath(entry.day, kind)}
+            onFavorite={chooseFavorite}
+            onRoutine={pickRoutine}
+            onTemplate={chooseTemplate}
+          />
         </div>
       </IonContent>
     </IonPage>
