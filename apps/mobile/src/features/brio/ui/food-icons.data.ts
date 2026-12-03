@@ -65,6 +65,11 @@ export const FOOD_ICONS = {
   pumpkin: { bg: '#FFF1E0', paths: [['M20 12c-8 0-13 4-13 10s5 10 13 10 13-4 13-10-5-10-13-10z', '#FF8A1F', 'none'], ['M20 13c-3 4-3 14 0 18M20 13c3 4 3 14 0 18', 'none', '#E06A00'], ['M19 12c0-3 1-5 3-6', 'none', '#4E8B3A']] },
   icecream: { bg: '#FFEDE6', paths: [['M13 20h14l-7 14z', '#E0A050', 'none'], ['M16 23l6 5M23 22l-6 6', 'none', '#B9772E'], ['M12 20a8 8 0 0 1 16 0z', '#FF8FA3', 'none'], ['M16 15a3 3 0 0 1 3-2', 'none', '#FFD1DA']] },
   chestnut: { bg: '#F5EBDD', paths: [['M20 9c6 0 12 6 12 13 0 6-5 10-12 10S8 28 8 22c0-7 6-13 12-13z', '#8B4A22', 'none'], ['M9 25c3 4 19 4 22 0 0 4-5 7-11 7S9 29 9 25z', '#D9A066', 'none'], ['M15 15c1-2 3-3 5-3', 'none', '#B86B3C']] },
+  // Salsas, especias y hierbas.
+  sauce: { bg: '#FFE9E7', paths: [['M17 9h6v5h-6z', '#F2E6E3', 'none'], ['M18 5h4v4h-4z', '#C0392B', 'none'], ['M14 16a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a3 3 0 0 1-3 3h-6a3 3 0 0 1-3-3z', '#E35D5B', 'none'], ['M14 20h12v5H14z', '#FFF1E0', 'none']] },
+  spice: { bg: '#FFF1E0', paths: [['M12 15h16v15a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z', '#FFFFFF', '#E5D5CC'], ['M12 22h16v8a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z', '#D9542B', 'none'], ['M11 9h18v6H11z', '#8B5A2B', 'none'], ['M15 12h.1M20 12h.1M25 12h.1', 'none', '#F5EBDD']] },
+  herb: { bg: '#E8F8EC', paths: [['M20 33V13', 'none', '#4E8B3A'], ['M20 24c-6 0-9-4-9-8 5 0 9 3 9 8z', '#34C759', 'none'], ['M20 19c6 0 9-4 9-8-5 0-9 3-9 8z', '#5BAE4A', 'none'], ['M20 13c-3-2-3-5-1-7 2 2 3 5 1 7z', '#34C759', 'none']] },
+  garlic: { bg: '#F5EBDD', paths: [['M20 9c2 4 10 7 10 14a10 9 0 0 1-20 0c0-7 8-10 10-14z', '#FFFFFF', '#D9C6AE'], ['M20 14c-2 4-2 12 0 17M15.5 18c-1.5 4-1.5 8 0 12M24.5 18c1.5 4 1.5 8 0 12', 'none', '#E8DCCB'], ['M20 9V5', 'none', '#C9B79C']] },
   plate: { bg: '#F2F2F7', paths: [['M6 20h28a14 12 0 0 1-28 0z', '#FFFFFF', '#D1D1D6'], ['M12 17a8 4 0 0 1 16 0z', '#E5E5EA', 'none']] },
 } satisfies Record<string, FoodIllustration>;
 
@@ -72,6 +77,13 @@ export type FoodIconKey = keyof typeof FOOD_ICONS;
 
 /** Palabras del nombre → dibujo. El orden importa: lo más específico arriba. */
 const KEYWORDS: [RegExp, FoodIconKey][] = [
+  // Lo que se le echa al plato: salsas, especias y hierbas («Salsa de…» al principio,
+  // para que «Albóndigas en salsa» siga siendo carne y «Boquerones en vinagre», pescado).
+  [/^salsa|^tomate frito|ketchup|mostaza|alioli|mayonesa|^nata para|^vinagre/i, 'sauce'],
+  [/^(sal|az[uú]car)$|pimienta|piment[oó]n|or[eé]gano|comino|canela|curry en polvo|c[uú]rcuma|ajo en polvo|hierbas provenzales|guindilla|pastilla de caldo/i, 'spice'],
+  [/perejil|albahaca|jengibre/i, 'herb'],
+  [/^ajo$/i, 'garlic'],
+  [/fettuccine|penne|tortellini/i, 'pasta'],
   // Temporadas: antes que las reglas generales («Torrijas» no es una tostada,
   // «Polo de hielo» no es pollo, «Sopa de marisco» sigue siendo sopa).
   [/turr[oó]n|polvor[oó]n|mantecado|mazap[aá]n|peladilla/i, 'turron'],

@@ -81,6 +81,22 @@ export const INGREDIENT_GROUPS: readonly IngredientGroup[] = [
     foods: ['Tomate en rodajas', 'Lechuga', 'Rúcula', 'Cebolla', 'Pimiento asado', 'Pepino', 'Plátano'],
   },
   {
+    code: 'salsas',
+    label: 'Salsas',
+    foods: [
+      'Mayonesa',
+      'Ketchup',
+      'Mostaza',
+      'Alioli',
+      'Salsa barbacoa',
+      'Salsa brava',
+      'Salsa César',
+      'Salsa de yogur',
+      'Salsa picante (sriracha)',
+      'Orégano seco',
+    ],
+  },
+  {
     code: 'burrito',
     label: 'Para burrito o wrap',
     foods: ['Arroz basmati', 'Guacamole'],

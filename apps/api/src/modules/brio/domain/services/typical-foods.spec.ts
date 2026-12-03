@@ -18,6 +18,7 @@ const BASIC = [
   'Arroz blanco cocido',
   'Patata cocida',
   'Atún al natural',
+  'Aceite de oliva virgen extra',
 ];
 // Dibujos que existen en la app (ui/food-icons.data.ts).
 const ICONS = [
@@ -48,6 +49,8 @@ const ICONS = [
   'pasta',
   'taco',
   'arepa',
+  // Salsas y especias.
+  'sauce',
   // Temporadas (seasons.ts).
   'turron',
   'heart',
