@@ -20,12 +20,13 @@ import {
   previousSetAt,
   previousSetLabel,
   removeLastSet,
+  removeExercise,
   toggleWarmup,
   workNumber,
   editSet,
   previousLine,
   progress,
-  routineWithTodayWeights,
+  routineFromWorkout,
   skipRest,
   startFromRoutine,
   toLogBody,
@@ -187,7 +188,7 @@ describe('live-workout', () => {
     let w = startFromRoutine(routine, [], (m) => m, T0);
     w = editSet(w, 0, 0, { weight: '75' });
     w = toggleSet(w, 0, 0, T0);
-    const body = routineWithTodayWeights(routine, w);
+    const body = routineFromWorkout(routine, w)!;
     expect(body.exercises?.map((e) => e.weightKg)).toEqual([75, 50]);
   });
 
@@ -198,7 +199,7 @@ describe('live-workout', () => {
       w = editSet(w, 0, k, { weight: String(60 + k * 5) });
       w = toggleSet(w, 0, k, T0);
     }
-    const body = routineWithTodayWeights(routine, w);
+    const body = routineFromWorkout(routine, w)!;
     expect(body.exercises?.[0].setPlan?.map((p) => p.weightKg)).toEqual(Array.from({ length: sets }, (_, k) => 60 + k * 5));
     expect(body.exercises?.[0].weightKg).toBe(60 + (sets - 1) * 5);
   });
@@ -209,7 +210,68 @@ describe('live-workout', () => {
       w = editSet(w, 0, k, { weight: '80' });
       w = toggleSet(w, 0, k, T0);
     }
-    expect(routineWithTodayWeights(routine, w).exercises?.[0].setPlan).toBeUndefined();
+    expect(routineFromWorkout(routine, w)!.exercises?.[0].setPlan).toBeUndefined();
+  });
+
+  it('guarda la rutina como la dejaste: ejercicios añadidos y quitados, series, repeticiones, orden y superseries', () => {
+    let w = startFromRoutine(routine, previous, (m) => m, T0);
+    // Press: una serie más, la primera de calentamiento (no cuenta) y 6 repeticiones en todas.
+    w = addSet(w, 0);
+    w = toggleWarmup(w, 0, 0);
+    for (let k = 1; k < 4; k += 1) w = editSet(w, 0, k, { weight: '75', reps: '6' });
+    // Fuera el remo; entra un ejercicio nuevo con 2 series y va primero, en superserie con el press.
+    w = removeExercise(w, 1);
+    w = addExercise(w, { exerciseId: 'dips', name: 'Fondos', bodyweight: true, measure: 'REPS', muscles: '', restSec: 60 }, null);
+    w = removeLastSet(w, 1);
+    w = moveExercise(w, 1, 0);
+    w = linkWithNext(w, 0);
+    w = setRest(w, 1, 90);
+    const body = routineFromWorkout(routine, w)!;
+    expect(body).toMatchObject({ name: 'Torso A', kind: 'STRENGTH', plannedDurationMin: 60 });
+    expect(body.exercises).toEqual([
+      { exerciseId: 'dips', sets: 2, reps: 10, weightKg: null, restSec: 60, supersetGroup: 1, distanceM: null, durationSec: null, calories: null },
+      { exerciseId: 'bench', sets: 3, reps: 6, weightKg: 75, restSec: 90, supersetGroup: 1, distanceM: null, durationSec: null, calories: null },
+    ]);
+  });
+
+  it('sin ejercicios no hay rutina que guardar', () => {
+    let w = startFromRoutine(routine, [], (m) => m, T0);
+    w = removeExercise(removeExercise(w, 1), 0);
+    expect(routineFromWorkout(routine, w)).toBeNull();
+  });
+
+  it('al cambiar el peso de una serie, las siguientes pendientes con el mismo peso toman el nuevo', () => {
+    const base: LiveWorkout = {
+      ...startFromRoutine(routine, [], (m) => m, T0),
+    };
+    const ex = base.exercises[0];
+    const set = (weight: string, extra: Partial<LiveExercise['sets'][number]> = {}) => ({ ...ex.sets[0], weight, done: false, ...extra });
+    let w: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('60'), set(''), set('60')] }, ...base.exercises.slice(1)] };
+    // Se va escribiendo: «» → «6» → «65»; las de detrás siguen el mismo valor.
+    w = editSet(w, 0, 0, { weight: '' });
+    w = editSet(w, 0, 0, { weight: '6' });
+    w = editSet(w, 0, 0, { weight: '65' });
+    expect(w.exercises[0].sets.map((s) => s.weight)).toEqual(['65', '65', '65', '65']);
+    // Las repeticiones no arrastran nada.
+    w = editSet(w, 0, 1, { reps: '6' });
+    expect(w.exercises[0].sets.map((s) => s.reps)).toEqual(['8', '6', '8', '8']);
+  });
+
+  it('el peso no pisa series hechas, calentamientos ni una pirámide', () => {
+    const base = startFromRoutine(routine, [], (m) => m, T0);
+    const ex = base.exercises[0];
+    const set = (weight: string, extra: Partial<LiveExercise['sets'][number]> = {}) => ({ ...ex.sets[0], weight, done: false, ...extra });
+    const pyramid: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('70'), set('60')] }] };
+    expect(editSet(pyramid, 0, 0, { weight: '62,5' }).exercises[0].sets.map((s) => s.weight)).toEqual(['62,5', '70', '60']);
+
+    const mixed: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('40', { warmup: true }), set('60'), set('60', { warmup: true }), set('60')] }] };
+    // Cambiar el calentamiento no toca las de trabajo.
+    expect(editSet(mixed, 0, 0, { weight: '45' }).exercises[0].sets.map((s) => s.weight)).toEqual(['45', '60', '60', '60']);
+    // Cambiar una de trabajo salta el calentamiento de en medio.
+    expect(editSet(mixed, 0, 1, { weight: '65' }).exercises[0].sets.map((s) => s.weight)).toEqual(['40', '65', '60', '65']);
+
+    const withDone: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('60', { done: true }), set('60')] }] };
+    expect(editSet(withDone, 0, 0, { weight: '65' }).exercises[0].sets.map((s) => s.weight)).toEqual(['65', '60', '60']);
   });
 
   it('añade ejercicios sueltos con lo de la última vez', () => {
@@ -388,7 +450,7 @@ describe('live-workout', () => {
       { weightKg: 40, reps: 10, isWarmup: true },
       { weightKg: 70, reps: 8, rir: 2, restSec: 120 },
     ]);
-    expect(routineWithTodayWeights(routine, w).exercises?.[0]?.weightKg).toBe(70);
+    expect(routineFromWorkout(routine, w)!.exercises?.[0]?.weightKg).toBe(70);
     expect(doneSummary({ ...w.exercises[0], sets: w.exercises[0].sets.slice(0, 2) })).toBe('1 serie · mejor 70 kg × 8');
   });
 
@@ -428,7 +490,7 @@ describe('live-workout', () => {
     w = editSet(w, 0, 1, { weight: '82,5' });
     w = toggleSet(w, 0, 0, T0);
     w = toggleSet(w, 0, 1, T0);
-    expect(routineWithTodayWeights(r, w).exercises?.[0].setPlan).toEqual([
+    expect(routineFromWorkout(r, w)!.exercises?.[0].setPlan).toEqual([
       { reps: 10, weightKg: 70 },
       { reps: 6, weightKg: 82.5 },
     ]);

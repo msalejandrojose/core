@@ -3,6 +3,7 @@ import {
   EMPTY_ROUTINE,
   addRow,
   draftFrom,
+  exerciseSetsLine,
   newRows,
   resizeRows,
   rowsPlan,
@@ -161,5 +162,29 @@ describe('routine-draft', () => {
     expect(resizeRows(rows, 3)).toHaveLength(3);
     expect(resizeRows(resizeRows(rows, 3), 0)).toHaveLength(1);
     expect(rowsPlan([{ reps: '', weight: '0' }])).toEqual([{ reps: 10, weightKg: null }]);
+  });
+});
+
+describe('exerciseSetsLine', () => {
+  const ex = { sets: 4, reps: 8, weightKg: 100, setPlan: null, measure: 'REPS' as const };
+  it('series iguales: «4 × 8 · 100 kg»', () => {
+    expect(exerciseSetsLine(ex)).toBe('4 × 8 · 100 kg');
+    expect(exerciseSetsLine({ ...ex, weightKg: 22.5 })).toBe('4 × 8 · 22,5 kg');
+    expect(exerciseSetsLine({ ...ex, weightKg: null })).toBe('4 × 8');
+  });
+  it('repeticiones distintas con el mismo peso', () => {
+    const setPlan = [10, 8, 6].map((reps) => ({ reps, weightKg: null }));
+    expect(exerciseSetsLine({ ...ex, weightKg: 60, setPlan })).toBe('3 × 10/8/6 · 60 kg');
+  });
+  it('pirámide: cada serie con su peso', () => {
+    const setPlan = [
+      { reps: 10, weightKg: 60 },
+      { reps: 8, weightKg: 70 },
+      { reps: 6, weightKg: 80 },
+    ];
+    expect(exerciseSetsLine({ ...ex, setPlan })).toBe('10×60, 8×70, 6×80 kg');
+  });
+  it('lo que no va por repeticiones: solo las series', () => {
+    expect(exerciseSetsLine({ ...ex, sets: 1, measure: 'DISTANCE' })).toBe('1 serie');
   });
 });

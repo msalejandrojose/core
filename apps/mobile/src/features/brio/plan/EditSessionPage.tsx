@@ -7,7 +7,7 @@ import { formatNumber } from '../format';
 import { CheckCircle, Chevron, FloatingSave, Segmented } from '../ui/kit';
 import { ActivityIcon } from '../ui/activity-icons';
 import { hevyApi, hevyErrorText, useHevyStatus } from '../profile/hevy.api';
-import { routineSummary } from '../routines/routine-draft';
+import { exerciseSetsLine, routineSummary } from '../routines/routine-draft';
 import { newRoutineForDayPath, routinesForKind, sessionFromRoutine, useRoutinePick } from '../routines/routine-pick';
 import { useRoutines, type Routine } from '../routines/routines.api';
 import { planApi, usePlanWeekData, type PlanFavorite, type PlanLoad, type PlanSession } from './plan.api';
@@ -419,15 +419,21 @@ export default function EditSessionPage() {
               </div>
             ) : null}
             {routine && load !== 'REST' ? (
-              <p className="rk-note plan__routine-sub">
-                {routine.name}: {routineSummary(routine) || 'rutina guardada'}
-                {routine.kind === 'STRENGTH' && routine.exercises.length
-                  ? ` · ${routine.exercises
-                      .slice(0, 3)
-                      .map((e) => e.name)
-                      .join(', ')}${routine.exercises.length > 3 ? '…' : ''}`
-                  : ''}
-              </p>
+              <>
+                <p className="rk-note plan__routine-sub">
+                  {routine.name}: {routineSummary(routine) || 'rutina guardada'}
+                </p>
+                {routine.kind === 'STRENGTH' && routine.exercises.length ? (
+                  <ul className="plan__routine-list" aria-label={`Ejercicios de ${routine.name}`}>
+                    {routine.exercises.map((e) => (
+                      <li key={e.exerciseId}>
+                        <span className="plan__routine-ex">{e.name}</span>
+                        <span className="plan__routine-sets">{exerciseSetsLine(e)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
             ) : routineId && routines !== null && !routine ? (
               <p className="rk-note plan__routine-sub">La rutina que tenía este día ya no existe.</p>
             ) : null}

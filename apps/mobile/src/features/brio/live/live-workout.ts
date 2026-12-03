@@ -138,11 +138,30 @@ export const EMPTY_LIVE_SET: LiveSet = {
   done: false,
 };
 
+/**
+ * Cambia una serie. Si cambia el peso de una serie de trabajo, las siguientes
+ * pendientes que llevaban ese mismo peso (o ninguno) pasan al nuevo: el peso
+ * por defecto es el último que has usado. Las que tienen otro peso (pirámide,
+ * o que ya cambiaste a mano) y los calentamientos se quedan como están.
+ */
 export function editSet(w: LiveWorkout, i: number, k: number, changes: Partial<Omit<LiveSet, 'done'>>): LiveWorkout {
-  return mapExercise(w, i, (e) => ({
-    ...e,
-    sets: e.sets.map((s, y) => (y === k ? { ...s, ...changes } : s)),
-  }));
+  return mapExercise(w, i, (e) => {
+    const edited = e.sets[k];
+    const from = edited?.weight ?? '';
+    const cascade = changes.weight !== undefined && changes.weight !== from && !!edited && !edited.warmup;
+    let following = true;
+    return {
+      ...e,
+      sets: e.sets.map((s, y) => {
+        if (y === k) return { ...s, ...changes };
+        if (!cascade || y < k || s.warmup) return s;
+        // Solo la racha seguida de series iguales: una distinta corta (pirámide).
+        if (following && !s.done && (s.weight === from || !s.weight.trim())) return { ...s, weight: changes.weight! };
+        following = false;
+        return s;
+      }),
+    };
+  });
 }
 
 /**
@@ -376,46 +395,55 @@ export function toLogBody(w: LiveWorkout, activityTypeId: string, effort: NonNul
 }
 
 /**
- * La rutina con los pesos de hoy: para cada ejercicio de la rutina, el mayor
- * peso de las series hechas (si se hizo). El resto se queda igual.
+ * La rutina tal como la has dejado hoy, para guardarla al terminar: los
+ * ejercicios en el orden de hoy (con los que añadiste y sin los que quitaste),
+ * sus series de trabajo con repeticiones y peso, el descanso y las superseries.
+ * Los calentamientos no entran. Si cada serie va distinta (pirámide), se
+ * guarda serie a serie. Sin ningún ejercicio no hay nada que guardar (null).
  */
-export function routineWithTodayWeights(r: Routine, w: LiveWorkout): SaveRoutineBody {
+export function routineFromWorkout(r: Routine, w: LiveWorkout): SaveRoutineBody | null {
+  const exercises = w.exercises.slice(0, 30).flatMap((e) => {
+    const work = e.sets.filter((s) => !s.warmup);
+    const sets = work.length ? work : e.sets;
+    if (!sets.length) return [];
+    const before = r.exercises.find((x) => x.exerciseId === e.exerciseId);
+    const plan = sets.map((s) => {
+      const reps = num(s.reps);
+      const kg = num(s.weight);
+      return {
+        reps: reps !== null && reps >= 1 ? Math.round(reps) : (before?.reps ?? 10),
+        weightKg: kg !== null && kg > 0 ? Math.round(kg * 100) / 100 : null,
+      };
+    });
+    const same = plan.every((p) => p.reps === plan[0].reps && p.weightKg === plan[0].weightKg);
+    const weights = plan.map((p) => p.weightKg).filter((x): x is number => x !== null);
+    // Lo que no va por repeticiones (metros, tiempo, calorías) sale de la primera serie.
+    const first = sets[0];
+    const distance = num(first.distance);
+    const time = parseTime(first.time);
+    const cal = num(first.cal);
+    return [
+      {
+        exerciseId: e.exerciseId,
+        sets: plan.length,
+        reps: plan[0].reps,
+        weightKg: weights.length ? Math.max(...weights) : null,
+        ...(same ? {} : { setPlan: plan }),
+        restSec: e.restSec,
+        supersetGroup: e.group,
+        distanceM: distance !== null && distance > 0 ? Math.round(distance) : (before?.distanceM ?? null),
+        durationSec: time || (before?.durationSec ?? null),
+        calories: cal !== null && cal > 0 ? Math.round(cal) : (before?.calories ?? null),
+      },
+    ];
+  });
+  if (!exercises.length) return null;
   return {
     name: r.name,
     kind: r.kind,
     notes: r.notes,
     plannedDurationMin: r.plannedDurationMin,
-    exercises: r.exercises.map((e) => {
-      const live = w.exercises.find((x) => x.exerciseId === e.exerciseId);
-      const sets = live ? doneSets(live).filter((s) => !s.isWarmup) : [];
-      const top = sets.length ? Math.max(...sets.map((s) => s.weightKg)) : null;
-      // Con series distintas, cada una se queda con el peso que moviste en ella.
-      const weights = sets.map((s) => s.weightKg);
-      // Si hoy hiciste una pirámide (series con pesos distintos) y la rutina aún no la tenía,
-      // la rutina se la queda: cada serie con el peso que moviste, no todas con el mayor.
-      const pyramid = !e.setPlan?.length && sets.length === e.sets && sets.length > 1 && weights.some((x) => x !== weights[0]);
-      const setPlan = e.setPlan?.length
-        ? e.setPlan.map((p, k) => ({
-            reps: p.reps,
-            weightKg: sets[k] && sets[k].weightKg > 0 ? sets[k].weightKg : p.weightKg,
-          }))
-        : pyramid
-          ? sets.map((s) => ({ reps: e.reps, weightKg: s.weightKg > 0 ? s.weightKg : null }))
-          : null;
-      return {
-        exerciseId: e.exerciseId,
-        sets: e.sets,
-        reps: e.reps,
-        weightKg: top && top > 0 ? top : e.weightKg,
-        ...(setPlan ? { setPlan } : {}),
-        // Si cambiaste el descanso entrenando, se queda el de hoy.
-        restSec: live ? live.restSec : e.restSec,
-        supersetGroup: e.supersetGroup,
-        distanceM: e.distanceM,
-        durationSec: e.durationSec,
-        calories: e.calories,
-      };
-    }),
+    exercises,
   };
 }
 
