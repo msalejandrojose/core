@@ -48,6 +48,17 @@ beforeEach(() => {
 });
 
 describe('entreno planificado', () => {
+  it('se pinta en body, fuera del contenido que hace scroll, para salir centrada', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <PlannedWorkoutDialog session={session('s1', 'Rodaje', { kind: 'RUN' as never })} isToday onClose={() => undefined} />
+      </MemoryRouter>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement).toBe(document.body);
+  });
+
   it('enseña la rutina y se puede cancelar sin empezar nada', async () => {
     vi.spyOn(routinesApi, 'get').mockResolvedValue(routine);
     const onClose = vi.fn();

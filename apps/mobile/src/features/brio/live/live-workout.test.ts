@@ -212,6 +212,40 @@ describe('live-workout', () => {
     expect(routineWithTodayWeights(routine, w).exercises?.[0].setPlan).toBeUndefined();
   });
 
+  it('al cambiar el peso de una serie, las siguientes pendientes con el mismo peso toman el nuevo', () => {
+    const base: LiveWorkout = {
+      ...startFromRoutine(routine, [], (m) => m, T0),
+    };
+    const ex = base.exercises[0];
+    const set = (weight: string, extra: Partial<LiveExercise['sets'][number]> = {}) => ({ ...ex.sets[0], weight, done: false, ...extra });
+    let w: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('60'), set(''), set('60')] }, ...base.exercises.slice(1)] };
+    // Se va escribiendo: «» → «6» → «65»; las de detrás siguen el mismo valor.
+    w = editSet(w, 0, 0, { weight: '' });
+    w = editSet(w, 0, 0, { weight: '6' });
+    w = editSet(w, 0, 0, { weight: '65' });
+    expect(w.exercises[0].sets.map((s) => s.weight)).toEqual(['65', '65', '65', '65']);
+    // Las repeticiones no arrastran nada.
+    w = editSet(w, 0, 1, { reps: '6' });
+    expect(w.exercises[0].sets.map((s) => s.reps)).toEqual(['8', '6', '8', '8']);
+  });
+
+  it('el peso no pisa series hechas, calentamientos ni una pirámide', () => {
+    const base = startFromRoutine(routine, [], (m) => m, T0);
+    const ex = base.exercises[0];
+    const set = (weight: string, extra: Partial<LiveExercise['sets'][number]> = {}) => ({ ...ex.sets[0], weight, done: false, ...extra });
+    const pyramid: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('70'), set('60')] }] };
+    expect(editSet(pyramid, 0, 0, { weight: '62,5' }).exercises[0].sets.map((s) => s.weight)).toEqual(['62,5', '70', '60']);
+
+    const mixed: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('40', { warmup: true }), set('60'), set('60', { warmup: true }), set('60')] }] };
+    // Cambiar el calentamiento no toca las de trabajo.
+    expect(editSet(mixed, 0, 0, { weight: '45' }).exercises[0].sets.map((s) => s.weight)).toEqual(['45', '60', '60', '60']);
+    // Cambiar una de trabajo salta el calentamiento de en medio.
+    expect(editSet(mixed, 0, 1, { weight: '65' }).exercises[0].sets.map((s) => s.weight)).toEqual(['40', '65', '60', '65']);
+
+    const withDone: LiveWorkout = { ...base, exercises: [{ ...ex, sets: [set('60'), set('60', { done: true }), set('60')] }] };
+    expect(editSet(withDone, 0, 0, { weight: '65' }).exercises[0].sets.map((s) => s.weight)).toEqual(['65', '60', '60']);
+  });
+
   it('añade ejercicios sueltos con lo de la última vez', () => {
     const w = addExercise(
       startFromRoutine(routine, [], (m) => m, T0),

@@ -1040,6 +1040,38 @@
 .plan__routine-sub {
   margin: -4px 4px 0;
 }
+/* Ejercicios de la rutina de gimnasio con sus series: «Sentadilla · 4 × 8 · 100 kg». */
+.plan__routine-list {
+  display: grid;
+  margin: 0;
+  padding: 2px 14px;
+  border-radius: var(--brio-radius-l);
+  background: var(--brio-surface);
+  list-style: none;
+}
+.plan__routine-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.plan__routine-list li + li {
+  border-top: 1px solid var(--brio-separator);
+}
+.plan__routine-ex {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plan__routine-sets {
+  flex: none;
+  color: var(--brio-ink-2);
+  font-variant-numeric: tabular-nums;
+}
 .plan__chip--new {
   display: inline-flex;
   align-items: center;

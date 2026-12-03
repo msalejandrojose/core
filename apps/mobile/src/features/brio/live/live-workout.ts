@@ -138,11 +138,30 @@ export const EMPTY_LIVE_SET: LiveSet = {
   done: false,
 };
 
+/**
+ * Cambia una serie. Si cambia el peso de una serie de trabajo, las siguientes
+ * pendientes que llevaban ese mismo peso (o ninguno) pasan al nuevo: el peso
+ * por defecto es el último que has usado. Las que tienen otro peso (pirámide,
+ * o que ya cambiaste a mano) y los calentamientos se quedan como están.
+ */
 export function editSet(w: LiveWorkout, i: number, k: number, changes: Partial<Omit<LiveSet, 'done'>>): LiveWorkout {
-  return mapExercise(w, i, (e) => ({
-    ...e,
-    sets: e.sets.map((s, y) => (y === k ? { ...s, ...changes } : s)),
-  }));
+  return mapExercise(w, i, (e) => {
+    const edited = e.sets[k];
+    const from = edited?.weight ?? '';
+    const cascade = changes.weight !== undefined && changes.weight !== from && !!edited && !edited.warmup;
+    let following = true;
+    return {
+      ...e,
+      sets: e.sets.map((s, y) => {
+        if (y === k) return { ...s, ...changes };
+        if (!cascade || y < k || s.warmup) return s;
+        // Solo la racha seguida de series iguales: una distinta corta (pirámide).
+        if (following && !s.done && (s.weight === from || !s.weight.trim())) return { ...s, weight: changes.weight! };
+        following = false;
+        return s;
+      }),
+    };
+  });
 }
 
 /**

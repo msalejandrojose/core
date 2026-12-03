@@ -85,6 +85,21 @@ export function setsOf(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | '
   return Array.from({ length: e.sets }, () => ({ reps: e.reps, weightKg: e.weightKg }));
 }
 
+/**
+ * Las series de un ejercicio de rutina en una línea: «4 × 8 · 100 kg», «3 × 10/8/6 · 60 kg»
+ * o, si cada serie lleva su peso (pirámide), «10×60, 8×70, 6×80 kg».
+ */
+export function exerciseSetsLine(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | 'setPlan' | 'measure'>): string {
+  const sets = setsOf(e);
+  if (e.measure !== 'REPS' || !sets.length) return `${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`;
+  const weights = sets.map((s) => s.weightKg ?? e.weightKg ?? null);
+  if (weights.some((w) => w !== weights[0])) {
+    return `${sets.map((s, k) => (weights[k] ? `${s.reps}×${kgText(weights[k])}` : String(s.reps))).join(', ')} kg`;
+  }
+  const reps = sets.every((s) => s.reps === sets[0].reps) ? String(sets[0].reps) : sets.map((s) => s.reps).join('/');
+  return `${sets.length} × ${reps}${weights[0] ? ` · ${kgText(weights[0])} kg` : ''}`;
+}
+
 /** Series iniciales de un ejercicio recién añadido. */
 export const newRows = (count: number, reps = 10): DraftSetRow[] =>
   Array.from({ length: count }, () => ({ reps: String(reps), weight: '' }));
