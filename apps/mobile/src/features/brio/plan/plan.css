@@ -1439,3 +1439,136 @@
   font-size: 11px;
   font-weight: 700;
 }
+
+/* ---- Sesión de un día (EditSessionPage) ---- */
+
+/* Los entrenos del día en una sola fila que se desliza, sin saltar de línea. */
+.plan__sessions {
+  flex-wrap: nowrap;
+  margin: 0 calc(var(--brio-space-xl) * -1);
+  padding: 0 var(--brio-space-xl);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.plan__sessions::-webkit-scrollbar {
+  display: none;
+}
+.plan__sessions .plan__chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Lo que toca: tarjeta con lo elegido y «Cambiar». */
+.session-hero {
+  overflow: hidden;
+  border-radius: var(--brio-radius-xl);
+  background: var(--brio-surface);
+}
+.session-hero__main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.session-hero__title {
+  display: block;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.session-hero__meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--brio-ink-muted);
+  font-size: 14px;
+}
+.session-hero__change {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-bg);
+  color: var(--brio-tint);
+  font-size: 14px;
+  font-weight: 600;
+}
+.session-hero.is-empty .session-hero__title {
+  color: var(--brio-ink-2);
+}
+.session-hero.is-empty .session-hero__change {
+  background: var(--brio-tint);
+  color: var(--brio-on-tint);
+}
+.session-hero__list {
+  display: grid;
+  margin: 0 16px;
+  padding: 0;
+  border-top: 1px solid var(--brio-separator);
+  list-style: none;
+}
+.session-hero__list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.session-hero__list li + li {
+  border-top: 1px solid var(--brio-separator);
+}
+.session-hero__note {
+  margin: 0;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--brio-separator);
+  color: var(--brio-ink-2);
+  font-size: 14px;
+}
+
+/* Cómo fue: un botón principal y el resto como texto. */
+.session-check__more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+}
+.session-check__status {
+  padding: 2px 10px;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-surface);
+  color: var(--brio-ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.session-check__status.is-done {
+  background: color-mix(in srgb, var(--brio-tint) 14%, transparent);
+  color: var(--brio-tint);
+}
+
+/* Campos de «Detalles»: el valor a la derecha, sin caja gris. */
+.session .perf__field input.session__input,
+.session .perf__field input.perf__date {
+  background: transparent;
+  color: var(--brio-ink-2);
+  text-align: right;
+}
+.session .perf__field input.session__input:focus,
+.session .perf__field input.perf__date:focus {
+  background: var(--brio-bg);
+  color: var(--brio-ink);
+  outline: none;
+}
+
+/* Icono del descanso (luna) en gris suave. */
+.session__rest-icon {
+  background: var(--brio-bg);
+  color: var(--brio-ink-muted);
+}
