@@ -2722,22 +2722,6 @@ export const TYPICAL_FOODS: readonly SeedFood[] = [
     servings: r('1 puñado', 20),
   },
   {
-    name: 'Roscón de Reyes',
-    kcal: 340,
-    protein: 7,
-    carbs: 52,
-    fat: 11,
-    servings: r('1 porción', 90),
-  },
-  {
-    name: 'Roscón de Reyes con nata',
-    kcal: 360,
-    protein: 6,
-    carbs: 42,
-    fat: 18,
-    servings: r('1 porción', 120),
-  },
-  {
     name: 'Uvas de la suerte',
     kcal: 70,
     protein: 0.7,

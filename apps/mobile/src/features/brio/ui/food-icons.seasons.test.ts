@@ -10,8 +10,9 @@ const SEASON_FOODS = [
   "Mantecado",
   "Mazapán",
   "Peladillas",
-  "Roscón de Reyes",
-  "Roscón de Reyes con nata",
+  "Roscón de Reyes (sin relleno)",
+  "Roscón de Reyes relleno de crema pastelera",
+  "Roscón de Reyes relleno de nata",
   "Uvas de la suerte",
   "Cochinillo asado",
   "Pavo relleno",
@@ -88,7 +89,7 @@ describe('dibujos de los platos de temporada', () => {
     expect(iconForFood('Turrón de Jijona')).toBe('turron');
     expect(iconForFood('Polvorón')).toBe('turron');
     expect(iconForFood('Torrijas')).toBe('torrija');
-    expect(iconForFood('Roscón de Reyes con nata')).toBe('croissant');
+    expect(iconForFood('Roscón de Reyes relleno de nata')).toBe('croissant');
     expect(iconForFood('Castañas asadas')).toBe('chestnut');
     expect(iconForFood('Calabaza asada')).toBe('pumpkin');
     expect(iconForFood('Polo de hielo')).toBe('icecream');

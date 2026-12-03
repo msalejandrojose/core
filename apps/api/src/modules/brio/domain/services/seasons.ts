@@ -66,8 +66,9 @@ const NAVIDAD_DULCES = [
   'Mantecado',
   'Mazapán',
   'Peladillas',
-  'Roscón de Reyes',
-  'Roscón de Reyes con nata',
+  'Roscón de Reyes (sin relleno)',
+  'Roscón de Reyes relleno de crema pastelera',
+  'Roscón de Reyes relleno de nata',
 ];
 const NAVIDAD_PLATOS = [
   'Cordero asado',
@@ -221,8 +222,9 @@ export const SEASONS: readonly Season[] = [
     window: { kind: 'fixed', from: '12-01', to: '01-06' },
     meals: {
       BREAKFAST: [
-        'Roscón de Reyes',
-        'Roscón de Reyes con nata',
+        'Roscón de Reyes (sin relleno)',
+        'Roscón de Reyes relleno de nata',
+        'Roscón de Reyes relleno de crema pastelera',
         'Chocolate a la taza',
         'Churros',
         'Polvorón',
