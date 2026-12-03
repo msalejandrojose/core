@@ -36,7 +36,7 @@ import {
   progress,
   removeExercise,
   removeLastSet,
-  routineWithTodayWeights,
+  routineFromWorkout,
   skipRest,
   toLogBody,
   toggleSet,
@@ -262,9 +262,10 @@ export default function LiveWorkoutPage() {
       if (updateRoutine && workout.routineId) {
         try {
           const r = await routinesApi.get(workout.routineId);
-          await routinesApi.update(r.id, routineWithTodayWeights(r, workout));
+          const body = routineFromWorkout(r, workout);
+          if (body) await routinesApi.update(r.id, body);
         } catch {
-          toast.warning('Entreno guardado', 'No se pudieron actualizar los pesos de la rutina.');
+          toast.warning('Entreno guardado', 'No se pudieron guardar los cambios en la rutina.');
         }
       }
       const bests = new Map(workout.exercises.map((e, i) => [e.exerciseId, bestsList[i]] as const));
@@ -857,8 +858,8 @@ export default function LiveWorkoutPage() {
               {workout.routineId ? (
                 <button type="button" className="rk-row conn__toggle live__toggle" aria-pressed={updateRoutine} onClick={() => setUpdateRoutine((x) => !x)}>
                   <span className="rk-row__main">
-                    <span className="rk-row__title">Guardar estos pesos en la rutina</span>
-                    <span className="rk-row__sub">La próxima vez empezarás con lo de hoy</span>
+                    <span className="rk-row__title">Guardar los cambios en la rutina</span>
+                    <span className="rk-row__sub">Ejercicios, series, repeticiones y pesos: la próxima vez empezará como hoy</span>
                   </span>
                   <span className={`live__tick${updateRoutine ? ' is-on' : ''}`} aria-hidden="true">
                     ✓

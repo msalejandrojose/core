@@ -20,12 +20,13 @@ import {
   previousSetAt,
   previousSetLabel,
   removeLastSet,
+  removeExercise,
   toggleWarmup,
   workNumber,
   editSet,
   previousLine,
   progress,
-  routineWithTodayWeights,
+  routineFromWorkout,
   skipRest,
   startFromRoutine,
   toLogBody,
@@ -187,7 +188,7 @@ describe('live-workout', () => {
     let w = startFromRoutine(routine, [], (m) => m, T0);
     w = editSet(w, 0, 0, { weight: '75' });
     w = toggleSet(w, 0, 0, T0);
-    const body = routineWithTodayWeights(routine, w);
+    const body = routineFromWorkout(routine, w)!;
     expect(body.exercises?.map((e) => e.weightKg)).toEqual([75, 50]);
   });
 
@@ -198,7 +199,7 @@ describe('live-workout', () => {
       w = editSet(w, 0, k, { weight: String(60 + k * 5) });
       w = toggleSet(w, 0, k, T0);
     }
-    const body = routineWithTodayWeights(routine, w);
+    const body = routineFromWorkout(routine, w)!;
     expect(body.exercises?.[0].setPlan?.map((p) => p.weightKg)).toEqual(Array.from({ length: sets }, (_, k) => 60 + k * 5));
     expect(body.exercises?.[0].weightKg).toBe(60 + (sets - 1) * 5);
   });
@@ -209,7 +210,34 @@ describe('live-workout', () => {
       w = editSet(w, 0, k, { weight: '80' });
       w = toggleSet(w, 0, k, T0);
     }
-    expect(routineWithTodayWeights(routine, w).exercises?.[0].setPlan).toBeUndefined();
+    expect(routineFromWorkout(routine, w)!.exercises?.[0].setPlan).toBeUndefined();
+  });
+
+  it('guarda la rutina como la dejaste: ejercicios añadidos y quitados, series, repeticiones, orden y superseries', () => {
+    let w = startFromRoutine(routine, previous, (m) => m, T0);
+    // Press: una serie más, la primera de calentamiento (no cuenta) y 6 repeticiones en todas.
+    w = addSet(w, 0);
+    w = toggleWarmup(w, 0, 0);
+    for (let k = 1; k < 4; k += 1) w = editSet(w, 0, k, { weight: '75', reps: '6' });
+    // Fuera el remo; entra un ejercicio nuevo con 2 series y va primero, en superserie con el press.
+    w = removeExercise(w, 1);
+    w = addExercise(w, { exerciseId: 'dips', name: 'Fondos', bodyweight: true, measure: 'REPS', muscles: '', restSec: 60 }, null);
+    w = removeLastSet(w, 1);
+    w = moveExercise(w, 1, 0);
+    w = linkWithNext(w, 0);
+    w = setRest(w, 1, 90);
+    const body = routineFromWorkout(routine, w)!;
+    expect(body).toMatchObject({ name: 'Torso A', kind: 'STRENGTH', plannedDurationMin: 60 });
+    expect(body.exercises).toEqual([
+      { exerciseId: 'dips', sets: 2, reps: 10, weightKg: null, restSec: 60, supersetGroup: 1, distanceM: null, durationSec: null, calories: null },
+      { exerciseId: 'bench', sets: 3, reps: 6, weightKg: 75, restSec: 90, supersetGroup: 1, distanceM: null, durationSec: null, calories: null },
+    ]);
+  });
+
+  it('sin ejercicios no hay rutina que guardar', () => {
+    let w = startFromRoutine(routine, [], (m) => m, T0);
+    w = removeExercise(removeExercise(w, 1), 0);
+    expect(routineFromWorkout(routine, w)).toBeNull();
   });
 
   it('al cambiar el peso de una serie, las siguientes pendientes con el mismo peso toman el nuevo', () => {
@@ -422,7 +450,7 @@ describe('live-workout', () => {
       { weightKg: 40, reps: 10, isWarmup: true },
       { weightKg: 70, reps: 8, rir: 2, restSec: 120 },
     ]);
-    expect(routineWithTodayWeights(routine, w).exercises?.[0]?.weightKg).toBe(70);
+    expect(routineFromWorkout(routine, w)!.exercises?.[0]?.weightKg).toBe(70);
     expect(doneSummary({ ...w.exercises[0], sets: w.exercises[0].sets.slice(0, 2) })).toBe('1 serie · mejor 70 kg × 8');
   });
 
@@ -462,7 +490,7 @@ describe('live-workout', () => {
     w = editSet(w, 0, 1, { weight: '82,5' });
     w = toggleSet(w, 0, 0, T0);
     w = toggleSet(w, 0, 1, T0);
-    expect(routineWithTodayWeights(r, w).exercises?.[0].setPlan).toEqual([
+    expect(routineFromWorkout(r, w)!.exercises?.[0].setPlan).toEqual([
       { reps: 10, weightKg: 70 },
       { reps: 6, weightKg: 82.5 },
     ]);
