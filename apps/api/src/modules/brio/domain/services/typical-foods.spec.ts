@@ -1,4 +1,5 @@
 import { TYPICAL_FOODS } from '../../../../seeds/brio-foods.data';
+import { SEASONS } from './seasons';
 import { MEAL_SECTIONS } from './typical-foods';
 
 // Los del catálogo básico de seed-brio.ts que también se ofrecen.
@@ -47,6 +48,16 @@ const ICONS = [
   'pasta',
   'taco',
   'arepa',
+  // Temporadas (seasons.ts).
+  'turron',
+  'heart',
+  'mask',
+  'torrija',
+  'pumpkin',
+  'icecream',
+  'chestnut',
+  'stew',
+  'berries',
 ];
 
 describe('secciones de comidas típicas', () => {
@@ -63,6 +74,10 @@ describe('secciones de comidas típicas', () => {
       expect(ICONS).toContain(s.icon);
       expect(s.foods.length).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it('cada temporada tiene un dibujo conocido', () => {
+    for (const s of SEASONS) expect(ICONS).toContain(s.icon);
   });
 
   it('comida y cena ofrecen las siete cocinas del mundo', () => {

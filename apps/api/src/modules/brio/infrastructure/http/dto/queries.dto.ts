@@ -63,3 +63,14 @@ export class MealHabitsQueryDto {
   @IsIn(['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'])
   mealType!: 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 }
+
+export class TypicalFoodsQueryDto extends MealHabitsQueryDto {
+  @ApiPropertyOptional({
+    example: DAY_EXAMPLE,
+    description:
+      'Día para el que se sugiere: decide la temporada (Navidad, verano…). Por defecto, hoy.',
+  })
+  @IsOptional()
+  @Matches(DAY_PATTERN, { message: 'day debe tener formato YYYY-MM-DD.' })
+  day?: string;
+}

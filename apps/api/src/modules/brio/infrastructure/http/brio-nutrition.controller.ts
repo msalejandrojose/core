@@ -39,7 +39,13 @@ import { FoodResponseDto } from './dto/food.response.dto';
 import { LogMealDto } from './dto/log-meal.dto';
 import { UpdateMealDto } from './dto/update-meal.dto';
 import { MealEntryResponseDto } from './dto/meal-entry.response.dto';
-import { MealHabitsQueryDto, SearchFoodsQueryDto } from './dto/queries.dto';
+import { SeasonResponseDto } from './dto/season.response.dto';
+import {
+  DayQueryDto,
+  MealHabitsQueryDto,
+  SearchFoodsQueryDto,
+  TypicalFoodsQueryDto,
+} from './dto/queries.dto';
 
 @ApiTags('brio')
 @Auth()
@@ -87,7 +93,10 @@ export class BrioNutritionController {
   }> {
     const view = await this.sandwichBuilderUseCase.execute();
     return {
-      bases: view.bases.map((b) => ({ ...b, food: FoodResponseDto.from(b.food) })),
+      bases: view.bases.map((b) => ({
+        ...b,
+        food: FoodResponseDto.from(b.food),
+      })),
       groups: view.groups.map((g) => ({
         ...g,
         foods: g.foods.map((f) => FoodResponseDto.from(f)),
@@ -98,26 +107,36 @@ export class BrioNutritionController {
   @Get('foods/typical')
   @ApiOperation({
     summary:
-      'Secciones de lo típico de un momento del día (café, tostadas, bollería…) con sus platos.',
+      'Secciones de lo típico de un momento del día (café, tostadas, bollería…) con sus platos. Si el día cae en una temporada (Navidad, Semana Santa, verano…), su sección va la primera.',
   })
-  async typical(
-    @Query() query: MealHabitsQueryDto,
-  ): Promise<
+  async typical(@Query() query: TypicalFoodsQueryDto): Promise<
     {
       code: string;
       label: string;
       icon: string;
-      group: 'world' | null;
+      group: 'world' | 'season' | null;
       foods: FoodResponseDto[];
     }[]
   > {
     const sections: FoodSectionView[] = await this.typicalFoods.execute(
       query.mealType,
+      query.day,
     );
     return sections.map((s) => ({
       ...s,
       foods: s.foods.map((f) => FoodResponseDto.from(f)),
     }));
+  }
+
+  @Get('foods/season')
+  @ApiOperation({
+    summary:
+      'La temporada de un día (Navidad, Carnaval, Semana Santa, verano, Halloween…) con algunos de sus platos típicos.',
+  })
+  @ApiOkResponse({ type: SeasonResponseDto })
+  async season(@Query() query: DayQueryDto): Promise<SeasonResponseDto | null> {
+    const view = await this.typicalFoods.season(query.day);
+    return view ? SeasonResponseDto.from(view) : null;
   }
 
   @Get('foods')
