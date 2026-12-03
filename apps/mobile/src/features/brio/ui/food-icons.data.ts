@@ -79,7 +79,7 @@ export type FoodIconKey = keyof typeof FOOD_ICONS;
 const KEYWORDS: [RegExp, FoodIconKey][] = [
   // Lo que se le echa al plato: salsas, especias y hierbas («Salsa de…» al principio,
   // para que «Albóndigas en salsa» siga siendo carne y «Boquerones en vinagre», pescado).
-  [/^salsa|^tomate frito|ketchup|mostaza|alioli|mayonesa|^nata para|^vinagre/i, 'sauce'],
+  [/^salsa|^tomate frito|ketchup|mostaza|^alioli|mayonesa|^nata para|^vinagre/i, 'sauce'],
   [/^(sal|az[uú]car)$|pimienta|piment[oó]n|or[eé]gano|comino|canela|curry en polvo|c[uú]rcuma|ajo en polvo|hierbas provenzales|guindilla|pastilla de caldo/i, 'spice'],
   [/perejil|albahaca|jengibre/i, 'herb'],
   [/^ajo$/i, 'garlic'],
@@ -110,6 +110,33 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   [/arroz con leche|flan|natillas|postre/i, 'flan'],
   // Pasta con atún, fideuá…: manda la pasta, no lo que lleva.
   [/^(pasta|espagu|macarr|fideu)/i, 'pasta'],
+  // Catálogo ampliado: carnes, pescados, verduras, súper y picoteo que las
+  // reglas generales leían mal («Espinacas» no es piña, «Ternera en salsa» no es pollo).
+  [/^patatas/i, 'potato'],
+  [/^(lentejas|garbanzos|alubias|fabada)/i, 'lentils'],
+  [/^(arroz(?! con leche)|paella)|^quinoa|cusc[uú]s cocido/i, 'rice'],
+  [/^caf[eé]|capuchino/i, 'coffee'],
+  [/^agua\b|smoothie|^cava$|sangr[ií]a|tinto de verano|vermut|sidra|gin-tonic|cubata|mojito|chupito|pachar[aá]n|t[oó]nica|kombucha|horchata|mosto/i, 'drink'],
+  [/^(cereales|copos de ma[ií]z)|granola/i, 'oats'],
+  [/tortitas de (arroz|ma[ií]z)|biscote|galletitas saladas|^migas$|^pan de/i, 'bread'],
+  [/sorbete/i, 'icecream'],
+  [/^chocolate|gominola/i, 'heart'],
+  [/palomitas|snacks de|pistacho|avellana|^pi[nñ]ones|pipas|semillas|mix de frutos|d[aá]tiles|^coco$/i, 'nuts'],
+  [/^pasas$/i, 'grapes'],
+  [/^(lim[oó]n|pomelo)$/i, 'orange'],
+  [/papaya|maracuy[aá]|chirimoya/i, 'peach'],
+  [/serranito|pepito|calzone|perrito caliente/i, 'sandwich'],
+  [/almeja|berberecho|mejill[oó]n|chipir|sepia|caballa|emperador|lenguado|trucha|^rape\b|caz[oó]n|pescadit|palitos de merluza|marmitako|salpic[oó]n|surimi/i, 'salmon'],
+  [/secreto ib|presa ib|carrillada|rabo de toro|conejo|h[ií]gado|codillo|flamenqu|san jacobo|filete ruso|pinchitos|^ternera en|^chuletas|cerdo agridulce/i, 'steak'],
+  [/callos|puchero|feijoada|ajiaco|pabell[oó]n/i, 'stew'],
+  [/morcilla|butifarra|fuet|mortadela|sobrasada|salchich[oó]n/i, 'chorizo'],
+  [/cecina|^pat[eé]$/i, 'ham'],
+  [/cuajada|reques[oó]n|petit suisse/i, 'yogurt'],
+  [/mozzarella|tofu|paneer|teque[nñ]o|^mantequilla$/i, 'cheese'],
+  [/crema catalana|mousse|profiterol|nata montada|^miel$|^mermelada$/i, 'flan'],
+  [/crepe|gofre|donut|berlina|^bollo|sobao/i, 'croissant'],
+  [/berenjena|calabac[ií]n|coliflor|coles de|escalivada|pimiento|remolacha|ma[ií]z dulce|^espinacas|pepin|r[uú]cula|judías verdes|croquetas de setas|^pisto$|tabul[eé]|baba ganoush|aceitunas|rollito de primavera/i, 'salad'],
+  [/gyoza|bibimbap/i, 'sushi'],
   // Cocinas del mundo (TASK-431): antes que las reglas generales.
   [/sushi|sashimi|maki|nigiri/i, 'sushi'],
   [/burrito/i, 'burrito'],
