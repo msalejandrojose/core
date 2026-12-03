@@ -76,6 +76,7 @@ const KEYWORDS: [RegExp, FoodIconKey][] = [
   // «Polo de hielo» no es pollo, «Sopa de marisco» sigue siendo sopa).
   [/turr[oó]n|polvor[oó]n|mantecado|mazap[aá]n|peladilla/i, 'turron'],
   [/bomb[oó]n/i, 'heart'],
+  [/chocolate a la taza|cacao soluble/i, 'coffee'],
   [/torrija/i, 'torrija'],
   [/calabaza asada/i, 'pumpkin'],
   [/casta[nñ]a/i, 'chestnut'],

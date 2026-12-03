@@ -601,7 +601,7 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
                   {season ? <SeasonFx code={season.code} /> : null}
                   <div className="addfood__head">
                     <h2 id="temporada">De temporada</h2>
-                    <span>{season?.blurb ?? seasonSection.label}</span>
+                    <span>{seasonSection.label}</span>
                   </div>
                   <ul className="addfood__rows">
                     {seasonSection.foods.slice(0, SEASON_PREVIEW).map((food) => foodRow(food, portionLabel(food)))}

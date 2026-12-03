@@ -198,3 +198,7 @@
   color: var(--season-ink);
   font-weight: 600;
 }
+/* Los platos, con su color de siempre: el de la temporada es solo para el marco. */
+.addfood__season .addfood__rows {
+  color: var(--brio-ink);
+}

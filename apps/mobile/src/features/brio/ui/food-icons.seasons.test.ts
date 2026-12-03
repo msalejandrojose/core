@@ -96,5 +96,6 @@ describe('dibujos de los platos de temporada', () => {
     expect(iconForFood('Sopa de marisco')).toBe('soup');
     expect(iconForFood('Bombones de chocolate')).toBe('heart');
     expect(iconForFood('Uvas de la suerte')).toBe('grapes');
+    expect(iconForFood('Chocolate a la taza')).toBe('coffee');
   });
 });
