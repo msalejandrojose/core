@@ -346,7 +346,7 @@ export default function DietPage() {
                         <span className="rk-row__sub">{eaten.length ? 'Toca para planificar otra vez' : 'Toca para elegir plato o receta'}</span>
                         {eaten.length ? (
                           <span className="diet__logged">
-                            ✓ Apuntado: {eaten.map((e) => e.name).join(', ')} · {kcal(eatenKcal)} kcal
+                            ✓ Ya apuntado · {kcal(eatenKcal)} kcal
                           </span>
                         ) : null}
                       </span>
@@ -381,7 +381,7 @@ export default function DietPage() {
                     </span>
                     {eaten.length ? (
                       <span className="diet__logged">
-                        ✓ Apuntado: {eaten.map((e) => e.name).join(', ')} · {kcal(eatenKcal)} kcal
+                        ✓ Ya apuntado · {kcal(eatenKcal)} kcal
                       </span>
                     ) : null}
                     <span className="diet__meal-actions">
