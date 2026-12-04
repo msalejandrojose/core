@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, isApiError } from '../api';
+import { useBrioStore } from '../brio.store';
 
 /** Contrato de `/brio/garmin` y `/brio/health`. La clave solo viaja al conectar y nunca vuelve. */
 
@@ -123,6 +124,8 @@ export function useGarminAutoSync() {
         if (s.connected && stale) return garminApi.sync();
         return undefined;
       })
+      // Lo importado sale en Hoy, Entrenos y Comida sin tener que tirar para refrescar.
+      .then((r) => r && useBrioStore.getState().refreshDay())
       .catch(() => undefined);
   }, []);
 }

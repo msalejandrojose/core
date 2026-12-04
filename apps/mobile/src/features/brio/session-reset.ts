@@ -20,6 +20,7 @@ export function installSessionReset(): () => void {
         needsOnboarding: false,
         summary: null,
         dayStatus: 'idle',
+        followsToday: true,
       });
       clearSnapshot();
       // Los widgets de la pantalla de inicio no siguen enseñando sus datos.

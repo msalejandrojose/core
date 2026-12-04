@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useBrioStore } from '../brio.store';
 import { menuApi, type MenuMeal } from './menu.api';
 import { isPlanned } from './plan-meal';
 
@@ -9,6 +10,8 @@ import { isPlanned } from './plan-meal';
 export function useDayMenu(day: string) {
   const [meals, setMeals] = useState<MenuMeal[]>([]);
   const [tick, setTick] = useState(0);
+  // Al apuntar algo en otra pantalla, el menú se vuelve a pedir.
+  const version = useBrioStore((s) => s.version);
   useEffect(() => {
     let alive = true;
     menuApi
@@ -18,7 +21,7 @@ export function useDayMenu(day: string) {
     return () => {
       alive = false;
     };
-  }, [day, tick]);
+  }, [day, tick, version]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { meals, reload };
 }

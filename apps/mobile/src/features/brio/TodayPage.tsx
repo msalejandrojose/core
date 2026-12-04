@@ -119,7 +119,6 @@ export default function TodayPage() {
   const dayStatus = useBrioStore((s) => s.dayStatus);
   const loadProfile = useBrioStore((s) => s.loadProfile);
   const loadDay = useBrioStore((s) => s.loadDay);
-  const refreshDay = useBrioStore((s) => s.refreshDay);
   const goToToday = useBrioStore((s) => s.goToToday);
   const stepDay = useBrioStore((s) => s.stepDay);
   const openRegister = useRegisterStore((s) => s.open);
@@ -138,8 +137,13 @@ export default function TodayPage() {
   const isToday = day === today;
   const { data: week, reload: reloadWeek } = usePlanWeekData(day);
   // Lo que planificaste en Comida para este día: aparece en «Tu día» hasta que lo apuntas.
-  const { meals: menuMeals, reload: reloadMenu } = useDayMenu(day);
-  useIonViewWillEnter(reloadMenu);
+  const { meals: menuMeals } = useDayMenu(day);
+  // Al volver a Hoy desde otra pestaña: lo que se apuntó o importó mientras
+  // tanto (Garmin, Salud, el coach…) sale aquí, y la semana y el menú con ello.
+  useIonViewWillEnter(() => {
+    const s = useBrioStore.getState();
+    if (s.profileStatus === 'ready' && s.dayStatus === 'ready') void s.sync();
+  });
   const menuByMeal = useMemo(
     () =>
       Object.fromEntries(
@@ -330,7 +334,8 @@ export default function TodayPage() {
           slot="fixed"
           onIonRefresh={async (e) => {
             invalidateHabits();
-            await Promise.all([loadProfile(), refreshDay()]);
+            await loadProfile();
+            await useBrioStore.getState().sync();
             e.detail.complete();
           }}
         >

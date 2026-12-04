@@ -11,7 +11,12 @@ interface RegisterState {
   mealType: MealType;
   /** Rutina ya elegida al abrir «Registrar entreno» (la del plan de hoy). */
   routineId: string | null;
-  open: (sheet: RegisterSheet, mealType?: MealType, opts?: { routineId?: string | null }) => void;
+  /**
+   * Día en el que se apunta, si lo fija la pantalla que abre la hoja (el día
+   * elegido en Comida o en Entrenos). Sin él, el que se ve en Hoy.
+   */
+  day: string | null;
+  open: (sheet: RegisterSheet, mealType?: MealType, opts?: { routineId?: string | null; day?: string | null }) => void;
   close: () => void;
 }
 
@@ -24,11 +29,13 @@ export const useRegisterStore = create<RegisterState>((set) => ({
   sheet: null,
   mealType: 'LUNCH',
   routineId: null,
+  day: null,
   open: (sheet, mealType, opts) =>
     set({
       sheet,
       mealType: mealType ?? mealForHour(new Date().getHours()),
       routineId: opts?.routineId ?? null,
+      day: opts?.day ?? null,
     }),
   close: () => set({ sheet: null }),
 }));

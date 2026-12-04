@@ -9,12 +9,13 @@ import { SeasonBanner } from '../season/SeasonBanner';
 import { SeasonBurst } from '../season/SeasonFx';
 import { useSeason } from '../season/season';
 import { dailyDeltaKcal, etaLabel, goalSummary } from '../progress/weight-goal';
-import { Chevron, Icon, LargeTitle } from '../ui/kit';
+import { Chevron, Icon, LargeTitle, SectionHeader } from '../ui/kit';
 import { PATHS } from '../ui/paths';
 import { useRegisterStore } from '../register.store';
 import { MEAL_LABEL, menuApi, type MenuMeal, type MenuWeek } from './menu.api';
 import { isPlanned } from './plan-meal';
 import { useLoggedMeals } from './use-logged-meals';
+import { EatenCard } from './EatenCard';
 import { usePlanWeekData, type PlanLoad } from './plan.api';
 import { WeekNav } from './WeekNav';
 import { LOAD_CLASS, LOAD_LABEL, dayFull, dayLetter, dayNumber, fmtMinutes } from './plan-labels';
@@ -128,8 +129,9 @@ export default function DietPage() {
       .catch(() => undefined);
   }, [anchor]);
   // Lo ya apuntado en el diario de ese día: se marca en el menú para que las dos listas cuadren.
-  const { meals: logged, remaining: remainingKcal, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
+  const { summary: loggedDay, meals: logged, reload: reloadLogged } = useLoggedMeals(selDay ?? data?.today ?? null);
   useIonViewWillEnter(reloadLogged, [reloadLogged]);
+  const openRegister = useRegisterStore((s) => s.open);
   const prot = profile?.proteinTargetG ?? 150;
   const days = (data?.days ?? []).map((d, i) => {
     const diet = data?.diet?.[i];
@@ -159,9 +161,14 @@ export default function DietPage() {
     0,
     days.findIndex((d) => d.date === (selDay ?? data?.today)),
   );
-  const cur = days[sel];
+  // El objetivo del día elegido, en cuanto llega su diario, es el mismo que en Hoy
+  // (objetivo + la parte del entreno que cuenta); los demás días, la estimación de la semana.
+  const loggedTotals = loggedDay?.day === days[sel].date ? loggedDay.totals : null;
+  const cur =
+    loggedTotals && loggedTotals.kcalTarget !== null
+      ? { ...days[sel], k: loggedTotals.kcalTarget + loggedTotals.kcalBurnedCounted }
+      : days[sel];
   const loggedOf = (meal: string) => logged.filter((e) => e.mealType === meal);
-  const loggedKcal = logged.reduce((t, e) => t + e.kcal, 0);
   const max = Math.max(...days.map((d) => d.k));
   // Margen corto por debajo: así los días con más carga (más kcal) se ven claramente más altos.
   const min = Math.min(...days.map((d) => d.k)) - 150;
@@ -187,7 +194,8 @@ export default function DietPage() {
     act(
       async () => {
         await menuApi.logMeal(cur.date, m.meal);
-        if (cur.date === data?.today) await refreshDay();
+        // Refresca Hoy (si mira ese día) y avisa a las demás pantallas, aunque no sea hoy.
+        await refreshDay();
         reloadLogged();
       },
       'No se pudo apuntar',
@@ -199,8 +207,9 @@ export default function DietPage() {
   const t = cur.k;
   const diff = total - t;
   const fits = Math.abs(diff) <= t * 0.05;
-  const fat = Math.round((t * 0.25) / 9);
-  const carbs = Math.round((t - prot * 4 - fat * 9) / 4);
+  // Los objetivos de macros de tu perfil, los mismos que en Hoy; sin ellos, un reparto aproximado.
+  const fat = profile?.fatTargetG ?? Math.round((t * 0.25) / 9);
+  const carbs = profile?.carbsTargetG ?? Math.round((t - prot * 4 - fat * 9) / 4);
   const session = cur.planned
     ? cur.planned.plannedDurationMin
       ? `${cur.planned.title} · ${fmtMinutes(cur.planned.plannedDurationMin)}`
@@ -309,17 +318,17 @@ export default function DietPage() {
             <span className="rk-row__sub">
               Proteína {prot} g · hidratos {carbs} g · grasas {fat} g
             </span>
-            {canLog && (loggedKcal > 0 || remainingKcal !== null) ? (
-              <span className="diet__logged">
-                ✓ En tu diario: {kcal(loggedKcal)} kcal apuntadas
-                {remainingKcal !== null ? ` · te quedan ${kcal(Math.max(0, remainingKcal))} kcal` : ''}
-              </span>
-            ) : null}
             <span className="rk-row__sub">
-              «Al menú le faltan» compara lo que has planificado con el objetivo del día; «te quedan» es lo mismo que ves en Hoy: objetivo menos lo que has
-              apuntado.
+              «Al menú le faltan» compara lo que has planificado con el objetivo del día. Lo que has comido de verdad va aparte, con los mismos números que en
+              Hoy.
             </span>
           </section>
+
+          {canLog && loggedTotals && loggedDay ? (
+            <EatenCard summary={loggedDay} profile={profile} onAdd={(meal) => openRegister('meal', meal, { day: cur.date })} />
+          ) : null}
+
+          <SectionHeader>Tu menú</SectionHeader>
 
           <ul aria-label="Lo que vas a comer" className="rk-list diet__meals">
             {meals.map((m) => {
@@ -418,7 +427,7 @@ function SeasonCorner() {
   return (
     <>
       <SeasonBurst code={season.code} />
-      <SeasonBanner season={season} today={today} onOpen={() => open('meal')} />
+      <SeasonBanner season={season} today={today} onOpen={() => open('meal', undefined, { day: today })} />
     </>
   );
 }
@@ -428,11 +437,14 @@ function SeasonCorner() {
  */
 function FoodShortcuts({ shoppingPath = '/tabs/comida/compra' }: { shoppingPath?: string }) {
   const summary = useBrioStore((s) => s.summary);
+  const timezone = useBrioStore((s) => s.profile?.timezone ?? 'Europe/Madrid');
   const open = useRegisterStore((s) => s.open);
-  const left = summary?.totals.kcalRemaining;
+  const today = todayIn(timezone);
+  // «Hoy te quedan» solo si lo que hay en el store es de hoy (Hoy puede estar mirando otro día).
+  const left = summary?.day === today ? summary.totals.kcalRemaining : null;
   return (
     <div className="rk-list food-hub">
-      <button type="button" className="rk-row" onClick={() => open('meal')}>
+      <button type="button" className="rk-row" onClick={() => open('meal', undefined, { day: today })}>
         <span className="food-hub__icon is-tint" aria-hidden="true">
           <Icon d={PATHS.plus} size={20} stroke={2.4} />
         </span>

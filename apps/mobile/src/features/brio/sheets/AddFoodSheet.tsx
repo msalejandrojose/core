@@ -4,6 +4,7 @@ import { SWIPE_TO_CLOSE } from './swipe';
 import { brioApi, type Food, type FoodSection, type HabitItem, type MealType } from '../api';
 import { MEAL_ORDER, formatKcal, joinNames, mealLabel, todayIn } from '../format';
 import { useBrioStore } from '../brio.store';
+import { useRegisterStore } from '../register.store';
 import { useHabitsStore } from '../habits.store';
 import { logMealsOptimistic, undoMealsOptimistic } from '../optimistic';
 import type { RelogItem } from '../relog';
@@ -164,9 +165,12 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     setTrayOpen(false);
   }, [isOpen, initialMealType]);
 
+  // Empieza en el día que fija quien abre la hoja (el elegido en Comida) o, si no, el de Hoy.
+  const askedDay = useRegisterStore((s) => s.day);
   useEffect(() => {
-    if (isOpen) setOn(day > realToday ? realToday : day);
-  }, [isOpen, day, realToday]);
+    const start = askedDay ?? day;
+    if (isOpen) setOn(start > realToday ? realToday : start);
+  }, [isOpen, askedDay, day, realToday]);
 
   useEffect(() => setSection(null), [mealType]);
 

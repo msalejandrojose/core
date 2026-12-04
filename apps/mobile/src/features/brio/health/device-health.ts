@@ -3,6 +3,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Health, type HealthDataType } from '@capgo/capacitor-health';
 import { call } from '../api';
+import { useBrioStore } from '../brio.store';
 import { buildDays, toWorkouts, type DeviceDay, type DeviceWorkout, type RawSample } from './device-health.aggregate';
 
 /**
@@ -155,6 +156,8 @@ async function autoSync() {
     if (!s.connected || s.platform !== platform) return;
     if (s.lastSyncAt && Date.now() - Date.parse(s.lastSyncAt) < AUTO_SYNC_EVERY_MS) return;
     await syncDeviceHealth(s.lastSyncAt);
+    // Lo importado sale en Hoy, Entrenos y Comida sin tener que tirar para refrescar.
+    await useBrioStore.getState().refreshDay();
   } catch {
     // En segundo plano: si falla, se reintenta la próxima vez que se abra la app.
   } finally {

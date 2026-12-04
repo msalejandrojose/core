@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../api';
+import { useBrioStore } from '../brio.store';
 
 /** Contrato de `/brio/plan/*`. Tipos a mano, como el resto de la capa de API. */
 
@@ -166,6 +167,8 @@ export function usePlanWeekData(day?: string) {
   const [data, setData] = useState<PlanWeek | null>(null);
   const [error, setError] = useState(false);
   const [tick, setTick] = useState(0);
+  // Se recarga también cuando cambia algo del diario en otra pantalla.
+  const version = useBrioStore((s) => s.version);
   useEffect(() => {
     let alive = true;
     setError(false);
@@ -176,7 +179,7 @@ export function usePlanWeekData(day?: string) {
     return () => {
       alive = false;
     };
-  }, [day, tick]);
+  }, [day, tick, version]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { data, error, reload };
 }

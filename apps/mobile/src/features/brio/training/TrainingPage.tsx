@@ -1,7 +1,8 @@
-import { IonContent, IonPage, IonRefresher, IonRefresherContent } from '@ionic/react';
+import { IonContent, IonPage, IonRefresher, IonRefresherContent, useIonViewWillEnter } from '@ionic/react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useRegisterStore } from '../register.store';
+import { useBrioStore } from '../brio.store';
 import { usePlanWeekData } from '../plan/plan.api';
 import { WeekTrainingChart } from './WeekTrainingChart';
 import { Chevron, Icon, LargeTitle, SectionHeader } from '../ui/kit';
@@ -30,6 +31,9 @@ export default function TrainingPage() {
   const open = useRegisterStore((s) => s.open);
   const [anchor, setAnchor] = useState<string | undefined>();
   const { data: week, reload } = usePlanWeekData(anchor);
+  // Al entrar, la semana se pide de nuevo: así cuenta lo mismo que Hoy (lo
+  // importado de Garmin o Salud, lo apuntado con el coach…).
+  useIonViewWillEnter(reload);
 
   return (
     <IonPage>
@@ -37,7 +41,10 @@ export default function TrainingPage() {
         <IonRefresher
           slot="fixed"
           onIonRefresh={async (e) => {
-            reload();
+            // Refresca Hoy y Comida a la vez (y, con ellas, esta semana).
+            const brio = useBrioStore.getState();
+            if (brio.profile) await brio.sync();
+            else reload();
             e.detail.complete();
           }}
         >
@@ -50,7 +57,7 @@ export default function TrainingPage() {
 
           <section aria-label="Acciones" className="tr-actions">
             <div className="tr-actions__main">
-              <button type="button" className="tr-big tr-big--tint" onClick={() => open('activity')}>
+              <button type="button" className="tr-big tr-big--tint" onClick={() => open('activity', undefined, { day: week?.today ?? null })}>
                 <span className="tr-big__icon" aria-hidden="true">
                   <Icon d={PATHS.plus} size={30} stroke={2.6} />
                 </span>

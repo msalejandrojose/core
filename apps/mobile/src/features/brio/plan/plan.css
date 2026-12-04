@@ -1572,3 +1572,133 @@
   background: var(--brio-bg);
   color: var(--brio-ink-muted);
 }
+
+/* Lo que has comido de verdad el día elegido (los mismos números que Hoy). */
+.eaten__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eaten__left {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brio-food-ink);
+}
+.eaten__left.is-over {
+  color: var(--brio-danger);
+}
+.eaten__bar,
+.eaten__macro-bar {
+  height: 6px;
+  border-radius: var(--brio-radius-pill);
+  background: var(--brio-bg);
+  overflow: hidden;
+}
+.eaten__bar > div {
+  height: 100%;
+  background: var(--brio-food);
+  transition: width 0.4s ease;
+}
+.eaten__macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--brio-separator);
+}
+.eaten__macro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.eaten__macro-name {
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+}
+.eaten__macro-bar {
+  height: 4px;
+}
+.eaten__macro-bar > div {
+  height: 100%;
+  background: var(--brio-ink);
+}
+.eaten__macro-value {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.eaten__macro-value span {
+  font-weight: 400;
+  color: var(--brio-ink-muted);
+}
+.eaten__meals {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--brio-separator);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.eaten__meal-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.eaten__meal-name {
+  font-weight: 600;
+}
+.eaten__meal-kcal {
+  flex: 1;
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.eaten__meal-plus {
+  align-self: center;
+  color: var(--brio-food-ink);
+}
+.eaten__items {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eaten__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.eaten__item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eaten__item-sub {
+  flex: none;
+  color: var(--brio-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.eaten__add {
+  align-self: flex-start;
+}
+/* Un macro que se pasa del objetivo (más de un 5 %) se ve de otro color. */
+.eaten__macro.is-over .eaten__macro-bar > div {
+  background: var(--brio-food);
+}
+.eaten__macro.is-over .eaten__macro-value {
+  color: var(--brio-food-ink);
+}

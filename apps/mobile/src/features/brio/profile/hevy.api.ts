@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, isApiError } from '../api';
+import { useBrioStore } from '../brio.store';
 
 /** Contrato de `/brio/hevy`. La clave solo viaja al conectar y nunca vuelve. */
 
@@ -105,6 +106,8 @@ export function useHevyAutoSync() {
         if (s.connected && stale) return hevyApi.sync();
         return undefined;
       })
+      // Lo importado sale en Hoy, Entrenos y Comida sin tener que tirar para refrescar.
+      .then((r) => r && useBrioStore.getState().refreshDay())
       .catch(() => undefined);
   }, []);
 }

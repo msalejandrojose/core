@@ -58,6 +58,7 @@ import RoutineEditorPage from '@/features/brio/routines/RoutineEditorPage';
 import GarminConnectPage from '@/features/brio/profile/GarminConnectPage';
 import { useGarminAutoSync } from '@/features/brio/profile/garmin.api';
 import { useDeviceHealthAutoSync } from '@/features/brio/health/device-health';
+import { useResumeSync } from '@/features/brio/app-resume-sync';
 import { useReminders } from '@/features/brio/reminders/useReminders';
 import DeleteAccountPage from '@/features/brio/profile/DeleteAccountPage';
 import ProfilePage from '@/features/profile/ProfilePage';
@@ -116,6 +117,8 @@ export default function TabsShell() {
   useLiveIsland();
   useGarminAutoSync();
   useDeviceHealthAutoSync();
+  // Al volver a la app, Hoy, Entrenos y Comida se ponen al día a la vez.
+  useResumeSync();
   useReminders();
   // Los widgets de la pantalla de inicio abren la app con brio://…
   useWidgetDeepLinks();

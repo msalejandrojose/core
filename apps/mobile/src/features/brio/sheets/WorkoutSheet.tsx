@@ -87,6 +87,7 @@ export function WorkoutSheet({ isOpen, onClose }: WorkoutSheetProps) {
   }, [isOpen, types]);
 
   const presetRoutine = useRegisterStore((s) => s.routineId);
+  const askedDay = useRegisterStore((s) => s.day);
   useEffect(() => {
     if (isOpen) {
       setTypeId(null);
@@ -148,8 +149,10 @@ export function WorkoutSheet({ isOpen, onClose }: WorkoutSheetProps) {
   const today = todayIn(timezone);
   const isToday = on === today;
   useEffect(() => {
-    if (isOpen) setOn(day > today ? today : day);
-  }, [isOpen, day, today]);
+    // El día que fija quien abre la hoja (el elegido en Entrenos) o, si no, el de Hoy.
+    const start = askedDay ?? day;
+    if (isOpen) setOn(start > today ? today : start);
+  }, [isOpen, askedDay, day, today]);
   /** Hora de inicio: la que pongas; si no, ahora (hoy) o las 18:00 (otro día). */
   const startTime = at || (isToday ? nowIn(timezone).padStart(5, '0') : '18:00');
 

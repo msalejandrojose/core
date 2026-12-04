@@ -64,7 +64,8 @@ export default function FoodDayPage() {
   }
 
   const t = summary?.totals;
-  const available = t && t.kcalTarget !== null ? t.kcalTarget + t.kcalBurned : null;
+  // Lo mismo que el anillo de Hoy: objetivo + la parte del entreno que cuenta (Ajustes → conexiones).
+  const available = t && t.kcalTarget !== null ? t.kcalTarget + t.kcalBurnedCounted : null;
   const macros = summary && profile
     ? [
         { name: 'Proteína', value: t!.proteinG, target: profile.proteinTargetG },
@@ -126,8 +127,8 @@ export default function FoodDayPage() {
                 <div className="foodday__bar" aria-hidden="true">
                   <div style={{ width: `${ratio(t.kcalIn, available) * 100}%` }} />
                 </div>
-                {t.kcalBurned > 0 ? (
-                  <span className="rk-row__sub">Incluye {formatKcal(t.kcalBurned)} kcal de entreno registrado</span>
+                {t.kcalBurnedCounted > 0 ? (
+                  <span className="rk-row__sub">Incluye {formatKcal(t.kcalBurnedCounted)} kcal de entreno registrado</span>
                 ) : null}
                 <div className="foodday__macros">
                   {macros.map((mc) => (
