@@ -5,6 +5,7 @@ import { NotFoundPage } from '@/components/NotFoundPage';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { AppLayout } from '@/layouts/AppLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
+import { BodasLayout } from '@/features/bodas/layout/BodasLayout';
 
 // Rutas lazy: cada página se carga en su propio chunk para reducir el bundle
 // inicial. El shell (layouts, ProtectedRoute, 404) se mantiene eager.
@@ -78,7 +79,9 @@ const CategoriesPage = lazy(() =>
   })),
 );
 const TagsPage = lazy(() =>
-  import('@/features/blog/tags/TagsPage').then((m) => ({ default: m.TagsPage })),
+  import('@/features/blog/tags/TagsPage').then((m) => ({
+    default: m.TagsPage,
+  })),
 );
 const FilesPage = lazy(() =>
   import('@/features/files/FilesPage').then((m) => ({ default: m.FilesPage })),
@@ -159,22 +162,34 @@ const TerrainPage = lazy(() =>
   })),
 );
 const AiAgentsPage = lazy(() =>
-  import('@/features/ai/AiAgentsPage').then((m) => ({ default: m.AiAgentsPage })),
+  import('@/features/ai/AiAgentsPage').then((m) => ({
+    default: m.AiAgentsPage,
+  })),
 );
 const AiAgentEditorPage = lazy(() =>
-  import('@/features/ai/AiAgentEditorPage').then((m) => ({ default: m.AiAgentEditorPage })),
+  import('@/features/ai/AiAgentEditorPage').then((m) => ({
+    default: m.AiAgentEditorPage,
+  })),
 );
 const AiSkillsPage = lazy(() =>
-  import('@/features/ai/AiSkillsPage').then((m) => ({ default: m.AiSkillsPage })),
+  import('@/features/ai/AiSkillsPage').then((m) => ({
+    default: m.AiSkillsPage,
+  })),
 );
 const AiModelsPage = lazy(() =>
-  import('@/features/ai/AiModelsPage').then((m) => ({ default: m.AiModelsPage })),
+  import('@/features/ai/AiModelsPage').then((m) => ({
+    default: m.AiModelsPage,
+  })),
 );
 const OtaBundlesPage = lazy(() =>
-  import('@/features/ota/OtaBundlesPage').then((m) => ({ default: m.OtaBundlesPage })),
+  import('@/features/ota/OtaBundlesPage').then((m) => ({
+    default: m.OtaBundlesPage,
+  })),
 );
 const MobileBuildsPage = lazy(() =>
-  import('@/features/mobile-builds/MobileBuildsPage').then((m) => ({ default: m.MobileBuildsPage })),
+  import('@/features/mobile-builds/MobileBuildsPage').then((m) => ({
+    default: m.MobileBuildsPage,
+  })),
 );
 const AiUsagePage = lazy(() =>
   import('@/features/ai/AiUsagePage').then((m) => ({ default: m.AiUsagePage })),
@@ -185,9 +200,11 @@ const CoinRewardsPage = lazy(() =>
   })),
 );
 const MatchmakingConfigPage = lazy(() =>
-  import('@/features/racing/matchmaking-config/MatchmakingConfigPage').then((m) => ({
-    default: m.MatchmakingConfigPage,
-  })),
+  import('@/features/racing/matchmaking-config/MatchmakingConfigPage').then(
+    (m) => ({
+      default: m.MatchmakingConfigPage,
+    }),
+  ),
 );
 const LapTimesPage = lazy(() =>
   import('@/features/racing/lap-times/LapTimesPage').then((m) => ({
@@ -195,9 +212,11 @@ const LapTimesPage = lazy(() =>
   })),
 );
 const TrackPopularityPage = lazy(() =>
-  import('@/features/racing/track-popularity/TrackPopularityPage').then((m) => ({
-    default: m.TrackPopularityPage,
-  })),
+  import('@/features/racing/track-popularity/TrackPopularityPage').then(
+    (m) => ({
+      default: m.TrackPopularityPage,
+    }),
+  ),
 );
 const GrandPrixPage = lazy(() =>
   import('@/features/racing/grand-prix/GrandPrixPage').then((m) => ({
@@ -277,6 +296,46 @@ const WorkflowEventsPage = lazy(() =>
     default: m.WorkflowEventsPage,
   })),
 );
+const MagicLinkPage = lazy(() =>
+  import('@/features/auth/MagicLinkPage').then((m) => ({
+    default: m.MagicLinkPage,
+  })),
+);
+const BodasHome = lazy(() =>
+  import('@/features/bodas/pages/WeddingsPage').then((m) => ({
+    default: m.BodasHome,
+  })),
+);
+const WeddingsPage = lazy(() =>
+  import('@/features/bodas/pages/WeddingsPage').then((m) => ({
+    default: m.WeddingsPage,
+  })),
+);
+const NewWeddingPage = lazy(() =>
+  import('@/features/bodas/pages/NewWeddingPage').then((m) => ({
+    default: m.NewWeddingPage,
+  })),
+);
+const WeddingDetailPage = lazy(() =>
+  import('@/features/bodas/pages/WeddingDetailPage').then((m) => ({
+    default: m.WeddingDetailPage,
+  })),
+);
+const VenuePanelPage = lazy(() =>
+  import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
+    default: m.VenuePanelPage,
+  })),
+);
+const VenuesPage = lazy(() =>
+  import('@/features/bodas/venues/VenuesPage').then((m) => ({
+    default: m.VenuesPage,
+  })),
+);
+const VenueDetailPage = lazy(() =>
+  import('@/features/bodas/venues/VenueDetailPage').then((m) => ({
+    default: m.VenueDetailPage,
+  })),
+);
 function PageFallback() {
   return (
     <div className="flex min-h-svh items-center justify-center">
@@ -296,19 +355,33 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/acceso" element={<MagicLinkPage />} />
           </Route>
 
           {/* Rutas protegidas */}
           <Route element={<ProtectedRoute />}>
+            {/* Bodas: organizador y fincas, con su propio menú */}
+            <Route element={<BodasLayout />}>
+              <Route index element={<BodasHome />} />
+              <Route path="/bodas" element={<WeddingsPage />} />
+              <Route path="/bodas/nueva" element={<NewWeddingPage />} />
+              <Route path="/bodas/:id" element={<WeddingDetailPage />} />
+              <Route path="/fincas" element={<VenuesPage />} />
+              <Route path="/fincas/:id" element={<VenueDetailPage />} />
+              <Route path="/finca" element={<VenuePanelPage />} />
+            </Route>
+            {/* Plataforma (usuarios, roles, notificaciones…) */}
             <Route element={<AppLayout />}>
-              <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/users" element={<UsersPage />} />
               <Route path="/users/:id" element={<UserDetailPage />} />
               <Route path="/roles" element={<RolesPage />} />
               <Route path="/roles/:id" element={<RoleDetailPage />} />
               <Route path="/sections" element={<ApiSectionsPage />} />
-              <Route path="/sections/nuevo" element={<ApiSectionDetailPage />} />
+              <Route
+                path="/sections/nuevo"
+                element={<ApiSectionDetailPage />}
+              />
               <Route path="/sections/:id" element={<ApiSectionDetailPage />} />
               <Route path="/blog/posts" element={<PostsPage />} />
               <Route path="/blog/posts/new" element={<PostEditorPage />} />
@@ -321,9 +394,7 @@ export default function App() {
               <Route path="/whatsapp" element={<WhatsappPage />} />
               <Route
                 path="/notifications"
-                element={
-                  <Navigate to="/notifications/accounts" replace />
-                }
+                element={<Navigate to="/notifications/accounts" replace />}
               />
               <Route
                 path="/notifications/accounts"
@@ -365,14 +436,26 @@ export default function App() {
               <Route path="/ota/bundles" element={<OtaBundlesPage />} />
               <Route path="/ota/builds" element={<MobileBuildsPage />} />
               <Route path="/racing/circuits" element={<CircuitsPage />} />
-              <Route path="/racing/circuits/:id" element={<CircuitEditorPage />} />
+              <Route
+                path="/racing/circuits/:id"
+                element={<CircuitEditorPage />}
+              />
               <Route path="/racing/tracks" element={<TracksPage />} />
               <Route path="/racing/cars" element={<CarsPage />} />
               <Route path="/racing/terrain" element={<TerrainPage />} />
-              <Route path="/racing/coin-rewards" element={<CoinRewardsPage />} />
-              <Route path="/racing/matchmaking-config" element={<MatchmakingConfigPage />} />
+              <Route
+                path="/racing/coin-rewards"
+                element={<CoinRewardsPage />}
+              />
+              <Route
+                path="/racing/matchmaking-config"
+                element={<MatchmakingConfigPage />}
+              />
               <Route path="/racing/lap-times" element={<LapTimesPage />} />
-              <Route path="/racing/track-popularity" element={<TrackPopularityPage />} />
+              <Route
+                path="/racing/track-popularity"
+                element={<TrackPopularityPage />}
+              />
               <Route path="/racing/grand-prix" element={<GrandPrixPage />} />
               <Route
                 path="/racing/grand-prix/new"
@@ -385,7 +468,10 @@ export default function App() {
               <Route path="/geo/countries" element={<CountriesPage />} />
               <Route path="/geo/regions" element={<RegionsPage />} />
               <Route path="/geo/provinces" element={<ProvincesPage />} />
-              <Route path="/geo/municipalities" element={<MunicipalitiesPage />} />
+              <Route
+                path="/geo/municipalities"
+                element={<MunicipalitiesPage />}
+              />
               <Route path="/geo/postal-codes" element={<PostalCodesPage />} />
               <Route path="/forms" element={<FormsListPage />} />
               <Route path="/forms/nuevo" element={<FormDetailPage />} />
@@ -404,7 +490,10 @@ export default function App() {
                 path="/workflows/runs/:id"
                 element={<WorkflowRunDetailPage />}
               />
-              <Route path="/workflows/events" element={<WorkflowEventsPage />} />
+              <Route
+                path="/workflows/events"
+                element={<WorkflowEventsPage />}
+              />
               <Route path="/workflows/:key" element={<WorkflowDetailPage />} />
               <Route
                 path="/workflows/:key/editar"
