@@ -677,6 +677,26 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'Ese email ya tiene una cuenta de otro tipo.',
   },
+  WEDDING_GUEST_GROUP_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'warn',
+    defaultMessage: 'No existe ese grupo de invitados.',
+  },
+  WEDDING_GUEST_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'warn',
+    defaultMessage: 'No existe ese invitado.',
+  },
+  WEDDING_RSVP_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'warn',
+    defaultMessage: 'Este enlace de invitación no es válido.',
+  },
+  WEDDING_RSVP_CLOSED: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'El plazo para confirmar ya ha terminado.',
+  },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;
