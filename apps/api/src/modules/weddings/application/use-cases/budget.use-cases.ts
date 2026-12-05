@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
   WeddingForbiddenError,
   WeddingInvalidError,
@@ -137,6 +138,7 @@ export class BudgetUseCases {
     private readonly weddings: WeddingRepositoryPort,
     @Inject(WEDDING_PLANNING_REPOSITORY)
     private readonly planning: WeddingPlanningRepositoryPort,
+    private readonly viewTokens: FileViewTokenService,
   ) {}
 
   // ── Proveedores ────────────────────────────────────────────────────────
@@ -423,6 +425,14 @@ export class BudgetUseCases {
       clean(comment)?.slice(0, 500) ?? null,
     );
     return this.budget(actor, quote.weddingId);
+  }
+
+  /** URL temporal para ver el PDF del presupuesto (quien ve el presupuesto). */
+  async quoteFileUrl(actor: WeddingActor, quoteId: string): Promise<string> {
+    const quote = await this.quote(actor, quoteId);
+    if (!quote.file)
+      throw new WeddingInvalidError('Este presupuesto no tiene fichero.');
+    return `/files/view?token=${this.viewTokens.issue(quote.file.id, 600)}`;
   }
 
   async unvote(actor: WeddingActor, quoteId: string) {

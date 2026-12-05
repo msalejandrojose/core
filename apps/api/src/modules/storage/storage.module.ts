@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import { IamModule } from '../iam/iam.module';
 import { StorageDriver } from './application/config/storage-driver';
 import { STORAGE_PORT } from './application/ports/storage.port';
 import { STORED_FILE_REPOSITORY } from './application/ports/stored-file-repository.port';
@@ -20,7 +21,7 @@ import { FilesController } from './infrastructure/http/files.controller';
 import { FileViewTokenService } from './infrastructure/http/file-view-token.service';
 
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtModule.register({}), IamModule],
   controllers: [FilesController],
   providers: [
     // LocalDiskStorageAdapter y GcsStorageAdapter no validan env en su

@@ -282,12 +282,10 @@ export async function uploadFile(file: File): Promise<string> {
   return ((await res.json()) as { id: string }).id;
 }
 
-/** Abre un fichero en otra pestaña con su URL temporal de visualización. */
-export async function openFile(fileId: string) {
+/** Abre en otra pestaña la URL temporal que devuelve la API. */
+async function openViewUrl(fetchUrl: () => Promise<{ data?: unknown }>) {
   const win = window.open('', '_blank');
-  const res = await apiClient.GET('/files/{id}/view-url', {
-    params: { path: { id: fileId } },
-  });
+  const res = await fetchUrl();
   const url = (res.data as { url?: string } | undefined)?.url;
   if (!url) {
     win?.close();
@@ -295,6 +293,24 @@ export async function openFile(fileId: string) {
     return;
   }
   if (win) win.location.href = `${import.meta.env.VITE_API_URL}/v1${url}`;
+}
+
+/** Abre el PDF de un presupuesto. */
+export function openQuoteFile(quoteId: string) {
+  return openViewUrl(() =>
+    apiClient.GET('/wedding-quotes/{quoteId}/file-url', {
+      params: { path: { quoteId } },
+    }),
+  );
+}
+
+/** Abre el adjunto de un mensaje. */
+export function openMessageFile(threadId: string, messageId: string) {
+  return openViewUrl(() =>
+    apiClient.GET('/wedding-threads/{threadId}/messages/{messageId}/file-url', {
+      params: { path: { threadId, messageId } },
+    }),
+  );
 }
 
 // ── Packs y facturas ─────────────────────────────────────────────────────

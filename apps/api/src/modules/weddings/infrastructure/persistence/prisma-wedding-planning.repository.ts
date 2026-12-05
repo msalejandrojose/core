@@ -399,9 +399,14 @@ export class PrismaWeddingPlanningRepository implements WeddingPlanningRepositor
     });
   }
 
-  async fileExists(fileId: string) {
+  async fileExists(fileId: string, ownerUserId?: string) {
     const n = await this.prisma.storedFile.count({
-      where: { id: fileId, deletedAt: null, status: 'READY' },
+      where: {
+        id: fileId,
+        deletedAt: null,
+        status: 'READY',
+        ...(ownerUserId ? { ownerUserId } : {}),
+      },
     });
     return n > 0;
   }

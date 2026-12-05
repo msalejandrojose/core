@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+import type { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
   canEditOperations,
   canSeeOperations,
@@ -195,7 +196,9 @@ function setup() {
   return {
     ops,
     uc: new OperationsUseCases(ops, weddings, venues),
-    msg: new MessagesUseCases(ops, weddings),
+    msg: new MessagesUseCases(ops, weddings, {
+      issue: () => 'tok',
+    } as unknown as FileViewTokenService),
   };
 }
 

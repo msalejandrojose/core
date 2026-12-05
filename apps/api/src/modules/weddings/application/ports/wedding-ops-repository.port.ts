@@ -215,5 +215,6 @@ export interface WeddingOpsRepositoryPort {
   ): Promise<string>;
   markRead(threadId: string, userId: string, at: Date): Promise<void>;
   unreadThreads(userId: string, filter: ThreadFilter): Promise<number>;
-  fileExists(fileId: string): Promise<boolean>;
+  /** El fichero existe; con `ownerUserId`, además lo subió esa persona. */
+  fileExists(fileId: string, ownerUserId?: string): Promise<boolean>;
 }

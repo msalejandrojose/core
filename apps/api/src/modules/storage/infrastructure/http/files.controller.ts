@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -33,6 +34,9 @@ import { CreateSignedUploadUseCase } from '../../application/use-cases/create-si
 import { ConfirmUploadUseCase } from '../../application/use-cases/confirm-upload.use-case';
 import { LocalDiskStorageAdapter } from '../adapters/local-disk-storage.adapter';
 import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
+import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
+import { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
+import type { AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { StoredFileResponseDto } from './dto/stored-file-response.dto';
 import { ListFilesQueryDto } from './dto/list-files-query.dto';
 import { CreateSignedUploadDto } from './dto/create-signed-upload.dto';
@@ -53,7 +57,34 @@ export class FilesController {
     private readonly confirmUpload: ConfirmUploadUseCase,
     private readonly localDiskAdapter: LocalDiskStorageAdapter,
     private readonly viewTokens: FileViewTokenService,
+    private readonly permissions: ResolvePermissionUseCase,
   ) {}
+
+  /** Sección de IAM que da acceso a los ficheros de todo el mundo. */
+  static readonly SECTION = 'files';
+
+  /**
+   * Cada fichero es de quien lo subió. Los demás solo lo ven (o borran) con
+   * permiso sobre la sección de archivos; si no, respondemos como si no
+   * existiera para no revelar ids ajenos.
+   */
+  private async assertAccess(
+    user: AccessTokenPayload,
+    id: string,
+    level: 'READ' | 'WRITE',
+  ): Promise<StoredFile> {
+    const file = await this.getFile.execute(id);
+    if (file.ownerUserId === user.sub) return file;
+    if (await this.canManageAll(user, level)) return file;
+    throw new NotFoundException(`File ${id} not found`);
+  }
+
+  private canManageAll(
+    user: AccessTokenPayload,
+    level: 'READ' | 'WRITE',
+  ): Promise<boolean> {
+    return this.permissions.isAllowed(user.sub, FilesController.SECTION, level);
+  }
 
   @Post()
   @ApiConsumes('multipart/form-data')
@@ -61,6 +92,7 @@ export class FilesController {
   @ApiOkResponse({ type: StoredFileResponseDto })
   @UseInterceptors(FileInterceptor('file'))
   async upload(
+    @CurrentUser() user: AccessTokenPayload,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<StoredFileResponseDto> {
     if (!file) {
@@ -70,6 +102,7 @@ export class FilesController {
       originalName: file.originalname,
       mimeType: file.mimetype,
       buffer: file.buffer,
+      ownerUserId: user.sub,
     });
     return StoredFileResponseDto.fromDomain(stored);
   }
@@ -79,8 +112,16 @@ export class FilesController {
     summary:
       'Crea una URL firmada para subir el binario directamente al storage.',
   })
-  async createUploadUrl(@Body() dto: CreateSignedUploadDto) {
-    return this.createSignedUpload.execute(dto);
+  async createUploadUrl(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() dto: CreateSignedUploadDto,
+  ) {
+    // Solo quien gestiona todos los ficheros puede subir a nombre de otro.
+    const ownerUserId =
+      dto.ownerUserId && (await this.canManageAll(user, 'WRITE'))
+        ? dto.ownerUserId
+        : user.sub;
+    return this.createSignedUpload.execute({ ...dto, ownerUserId });
   }
 
   @Post(':id/confirm')
@@ -89,15 +130,26 @@ export class FilesController {
       'Confirma que un fichero subido vía signed upload URL llegó al storage.',
   })
   @ApiOkResponse({ type: StoredFileResponseDto })
-  async confirm(@Param('id') id: string): Promise<StoredFileResponseDto> {
+  async confirm(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<StoredFileResponseDto> {
+    await this.assertAccess(user, id, 'WRITE');
     const file = await this.confirmUpload.execute(id);
     return StoredFileResponseDto.fromDomain(file);
   }
 
   @Get()
   @ApiOperation({ summary: 'Lista ficheros (paginado).' })
-  async list(@Query() query: ListFilesQueryDto) {
-    const result = await this.listFiles.execute(query);
+  async list(
+    @CurrentUser() user: AccessTokenPayload,
+    @Query() query: ListFilesQueryDto,
+  ) {
+    // Sin permiso sobre la sección, cada uno lista solo lo suyo.
+    const all = await this.canManageAll(user, 'READ');
+    const result = await this.listFiles.execute(
+      all ? query : { ...query, ownerUserId: user.sub },
+    );
     return {
       items: result.items.map((file) => StoredFileResponseDto.fromDomain(file)),
       total: result.total,
@@ -146,8 +198,11 @@ export class FilesController {
   @Get(':id')
   @ApiOperation({ summary: 'Devuelve la metadata de un fichero.' })
   @ApiOkResponse({ type: StoredFileResponseDto })
-  async get(@Param('id') id: string): Promise<StoredFileResponseDto> {
-    const file = await this.getFile.execute(id);
+  async get(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<StoredFileResponseDto> {
+    const file = await this.assertAccess(user, id, 'READ');
     return StoredFileResponseDto.fromDomain(file);
   }
 
@@ -155,7 +210,12 @@ export class FilesController {
   @ApiOperation({
     summary: 'Descarga el binario de un fichero a través de la API.',
   })
-  async download(@Param('id') id: string, @Res() res: Response): Promise<void> {
+  async download(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.assertAccess(user, id, 'READ');
     const { file, buffer } = await this.downloadFile.execute(id);
     res.set({
       'Content-Type': file.mimeType,
@@ -169,7 +229,11 @@ export class FilesController {
     summary:
       'Devuelve una URL firmada de corta duración para acceder al fichero.',
   })
-  async signedUrl(@Param('id') id: string): Promise<{ url: string }> {
+  async signedUrl(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<{ url: string }> {
+    await this.assertAccess(user, id, 'READ');
     const url = await this.getFileSignedUrl.execute(id);
     return { url };
   }
@@ -196,14 +260,22 @@ export class FilesController {
       'Devuelve una URL opaca de corta duración (`/files/view?token=...`) para ' +
       'visualizar el fichero sin auth, embebible en <img>/<video>.',
   })
-  viewUrl(@Param('id') id: string): { url: string } {
+  async viewUrl(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<{ url: string }> {
+    await this.assertAccess(user, id, 'READ');
     return { url: `/files/view?token=${this.viewTokens.issue(id)}` };
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Borra (lógicamente) un fichero.' })
-  async remove(@Param('id') id: string): Promise<void> {
+  async remove(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.assertAccess(user, id, 'WRITE');
     await this.deleteFile.execute(id);
   }
 
@@ -234,7 +306,8 @@ export class FilesController {
 
     const parsed = parseSingleRange(rangeHeader, total);
     if (!parsed) {
-      res.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+      res
+        .status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
         .set('Content-Range', `bytes */${total}`)
         .end();
       return;

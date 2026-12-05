@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+import type { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
   budgetTotals,
   canSeeInvoice,
@@ -199,6 +200,7 @@ describe('BudgetUseCases', () => {
         finance,
         weddings,
         {} as WeddingPlanningRepositoryPort,
+        { issue: () => 'tok' } as unknown as FileViewTokenService,
       ),
       finance,
     };

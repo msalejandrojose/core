@@ -218,5 +218,9 @@ export interface WeddingPlanningRepositoryPort {
       documentHash: string | null;
     },
   ): Promise<void>;
-  fileExists(fileId: string): Promise<boolean>;
+  /**
+   * El fichero existe y está listo. Con `ownerUserId`, además tiene que
+   * haberlo subido esa persona.
+   */
+  fileExists(fileId: string, ownerUserId?: string): Promise<boolean>;
 }

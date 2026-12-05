@@ -60,6 +60,14 @@ const SECTIONS: ReadonlyArray<{
     parent: 'root',
     description: 'Formularios dinámicos.',
   },
+  // Ficheros subidos: cada uno es de quien lo subió; con permiso aquí se
+  // ven y gestionan los de todos (pantalla Archivos del backoffice).
+  {
+    code: 'files',
+    name: 'Archivos',
+    parent: 'root',
+    description: 'Ficheros subidos por cualquier usuario.',
+  },
   // Localización / geografía. Cuelgan de `root` para que el rol admin herede
   // el permiso ADMIN sin registros explícitos por sección.
   {

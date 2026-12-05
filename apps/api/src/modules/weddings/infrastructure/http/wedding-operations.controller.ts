@@ -25,6 +25,7 @@ import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current
 import { MessagesUseCases } from '../../application/use-cases/messages.use-cases';
 import { OperationsUseCases } from '../../application/use-cases/operations.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
+import { ViewUrlDto } from './dto/planning.dto';
 import {
   CalendarRangeQueryDto,
   MessageInputDto,
@@ -241,6 +242,23 @@ export class WeddingOperationsController {
     return ThreadDetailDto.from(
       await this.messages.open(await this.actor(user), threadId),
     );
+  }
+
+  @Get('wedding-threads/:threadId/messages/:messageId/file-url')
+  @ApiOperation({ summary: 'URL temporal para abrir el adjunto de un mensaje' })
+  @ApiOkResponse({ type: ViewUrlDto })
+  async messageFileUrl(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('threadId', ParseUUIDPipe) threadId: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ): Promise<ViewUrlDto> {
+    return {
+      url: await this.messages.fileUrl(
+        await this.actor(user),
+        threadId,
+        messageId,
+      ),
+    };
   }
 
   @Post('wedding-threads/:threadId/messages')
