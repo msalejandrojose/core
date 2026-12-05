@@ -49,9 +49,18 @@ import { formatDateTime, formatDay, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
 import { CartaTab } from '../catering/CartaTab';
+import { AvailabilityTab } from '../operations/AvailabilityTab';
+import { StaffTab } from '../operations/StaffTab';
 import { VenueFormDialog } from './VenueFormDialog';
 
-type Tab = 'ficha' | 'espacios' | 'carta' | 'equipo' | 'bodas';
+type Tab =
+  | 'ficha'
+  | 'espacios'
+  | 'disponibilidad'
+  | 'carta'
+  | 'personal'
+  | 'equipo'
+  | 'bodas';
 
 export function VenueDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -111,7 +120,9 @@ export function VenueDetailPage() {
         options={[
           { value: 'ficha', label: 'Ficha' },
           { value: 'espacios', label: 'Espacios', count: venue.spacesCount },
+          { value: 'disponibilidad', label: 'Disponibilidad' },
           { value: 'carta', label: 'Carta' },
+          { value: 'personal', label: 'Personal' },
           ...(canEdit
             ? [
                 {
@@ -134,7 +145,9 @@ export function VenueDetailPage() {
       {tab === 'espacios' && (
         <VenueSpaces venueId={venue.id} canEdit={canEdit} />
       )}
+      {tab === 'disponibilidad' && <AvailabilityTab venueId={venue.id} />}
       {tab === 'carta' && <CartaTab venueId={venue.id} canEdit={canEdit} />}
+      {tab === 'personal' && <StaffTab venueId={venue.id} canEdit={canEdit} />}
       {tab === 'equipo' && canEdit && <VenueTeam venue={venue} />}
       {tab === 'bodas' && <VenueWeddings venueId={venue.id} />}
     </>

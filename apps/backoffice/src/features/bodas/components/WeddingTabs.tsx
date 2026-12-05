@@ -14,6 +14,8 @@ export function WeddingTabs({ id }: { id: string }) {
     { to: `/bodas/${id}/tareas`, label: 'Tareas' },
     { to: `/bodas/${id}/cronograma`, label: 'Cronograma' },
     { to: `/bodas/${id}/documentos`, label: 'Documentos' },
+    { to: `/bodas/${id}/operativa`, label: 'Operativa' },
+    { to: `/bodas/${id}/mensajes`, label: 'Mensajes' },
     // La finca no ve importes de la pareja.
     ...(view === 'PLANNER'
       ? [{ to: `/bodas/${id}/presupuesto`, label: 'Presupuesto' }]
