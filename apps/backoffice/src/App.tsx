@@ -341,6 +341,26 @@ const SeatingPage = lazy(() =>
     default: m.SeatingPage,
   })),
 );
+const TasksPage = lazy(() =>
+  import('@/features/bodas/planning/TasksPage').then((m) => ({
+    default: m.TasksPage,
+  })),
+);
+const TimelinePage = lazy(() =>
+  import('@/features/bodas/planning/TimelinePage').then((m) => ({
+    default: m.TimelinePage,
+  })),
+);
+const DocumentsPage = lazy(() =>
+  import('@/features/bodas/planning/DocumentsPage').then((m) => ({
+    default: m.DocumentsPage,
+  })),
+);
+const CalendarPage = lazy(() =>
+  import('@/features/bodas/planning/CalendarPage').then((m) => ({
+    default: m.CalendarPage,
+  })),
+);
 const VenuePanelPage = lazy(() =>
   import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
     default: m.VenuePanelPage,
@@ -393,6 +413,10 @@ export default function App() {
               />
               <Route path="/bodas/:id/menus" element={<MenusPage />} />
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
+              <Route path="/bodas/:id/tareas" element={<TasksPage />} />
+              <Route path="/bodas/:id/cronograma" element={<TimelinePage />} />
+              <Route path="/bodas/:id/documentos" element={<DocumentsPage />} />
+              <Route path="/calendario" element={<CalendarPage />} />
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />
