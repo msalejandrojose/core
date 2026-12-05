@@ -376,6 +376,21 @@ const BillingPage = lazy(() =>
     default: m.BillingPage,
   })),
 );
+const OperationsPage = lazy(() =>
+  import('@/features/bodas/operations/OperationsPage').then((m) => ({
+    default: m.OperationsPage,
+  })),
+);
+const MessagesPage = lazy(() =>
+  import('@/features/bodas/operations/MessagesPage').then((m) => ({
+    default: m.MessagesPage,
+  })),
+);
+const WeddingMessagesPage = lazy(() =>
+  import('@/features/bodas/operations/MessagesPage').then((m) => ({
+    default: m.WeddingMessagesPage,
+  })),
+);
 const VenuePanelPage = lazy(() =>
   import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
     default: m.VenuePanelPage,
@@ -432,6 +447,12 @@ export default function App() {
               <Route path="/bodas/:id/cronograma" element={<TimelinePage />} />
               <Route path="/bodas/:id/documentos" element={<DocumentsPage />} />
               <Route path="/bodas/:id/presupuesto" element={<BudgetPage />} />
+              <Route path="/bodas/:id/operativa" element={<OperationsPage />} />
+              <Route
+                path="/bodas/:id/mensajes"
+                element={<WeddingMessagesPage />}
+              />
+              <Route path="/mensajes" element={<MessagesPage />} />
               <Route path="/calendario" element={<CalendarPage />} />
               <Route path="/proveedores" element={<SuppliersPage />} />
               <Route path="/facturacion" element={<BillingPage />} />
