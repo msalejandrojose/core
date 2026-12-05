@@ -1,4 +1,6 @@
 import {
+  IonBackButton,
+  IonButtons,
   IonButton,
   IonContent,
   IonHeader,
@@ -38,6 +40,9 @@ export default function SettingsPage() {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/tabs/home" text="" />
+          </IonButtons>
           <IonTitle>Ajustes</IonTitle>
         </IonToolbar>
       </IonHeader>

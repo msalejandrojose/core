@@ -1,0 +1,168 @@
+/* ============================================================================
+ * Tema de la app de los novios (rama bodas-dev)
+ * ----------------------------------------------------------------------------
+ * Sobrescribe los tokens del shell común con el estilo aprobado del prototipo:
+ * Plus Jakarta Sans en todo (sin serif), fondo #F7F5F2 y ciruela #8C3B55.
+ * Se carga después de tokens.css y components.css.
+ * ========================================================================== */
+
+:root {
+  --ion-background-color: #f7f5f2;
+  --ion-background-color-rgb: 247, 245, 242;
+  --ion-text-color: #1f1b1a;
+  --ion-text-color-rgb: 31, 27, 26;
+  --ion-border-color: #ebe6e1;
+  --ion-toolbar-background: #f7f5f2;
+  --ion-item-background: #ffffff;
+  --ion-card-background: #ffffff;
+  --ion-tab-bar-background: #ffffff;
+
+  --ion-color-primary: #8c3b55;
+  --ion-color-primary-rgb: 140, 59, 85;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #7b344b;
+  --ion-color-primary-tint: #984f66;
+
+  --ion-color-success: #2f6b4f;
+  --ion-color-success-rgb: 47, 107, 79;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #295e46;
+  --ion-color-success-tint: #447a61;
+
+  --ion-color-warning: #9a5b12;
+  --ion-color-warning-rgb: 154, 91, 18;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #885010;
+  --ion-color-warning-tint: #a46b2a;
+
+  --core-surface: #ffffff;
+  --core-surface-inset: #f1eeea;
+  --core-surface-row: #f1eeea;
+  --core-muted: #6b635e;
+  --core-border: #ebe6e1;
+  --core-clay: #8c3b55;
+  --core-clay-pressed: #7b344b;
+  --core-tint-clay: #f4e9ed;
+
+  --bodas-plum-soft: #f4e9ed;
+  --bodas-green: #2f6b4f;
+  --bodas-green-soft: #e8f1ec;
+  --bodas-amber: #9a5b12;
+  --bodas-amber-soft: #f6ecdf;
+  --bodas-blue: #2f5a8c;
+  --bodas-blue-soft: #e6edf5;
+
+  --core-font-sans:
+    'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+  --core-font-serif: var(--core-font-sans);
+  --ion-font-family: var(--core-font-sans);
+}
+
+/* Títulos: sin serif, peso 800 y tracking negativo, como el prototipo. */
+.core-display,
+.core-title {
+  font-family: var(--core-font-sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* ---- Piezas propias de la app de los novios ---- */
+
+.bodas-card {
+  background: var(--core-surface);
+  border-radius: 18px;
+  border: 1px solid var(--core-border);
+  padding: 16px;
+}
+
+.bodas-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--core-surface-inset);
+  color: var(--ion-text-color);
+}
+.bodas-pill--plum {
+  background: var(--bodas-plum-soft);
+  color: var(--ion-color-primary);
+}
+.bodas-pill--green {
+  background: var(--bodas-green-soft);
+  color: var(--bodas-green);
+}
+.bodas-pill--amber {
+  background: var(--bodas-amber-soft);
+  color: var(--bodas-amber);
+}
+.bodas-pill--blue {
+  background: var(--bodas-blue-soft);
+  color: var(--bodas-blue);
+}
+
+.bodas-big {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.bodas-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--core-surface-inset);
+  overflow: hidden;
+}
+.bodas-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--ion-color-primary);
+  border-radius: 999px;
+}
+
+/* Los tonos oscuros del shell siguen valiendo; solo cambia el acento. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not([data-theme='light']) {
+    --ion-color-primary: #c77b93;
+    --ion-color-primary-rgb: 199, 123, 147;
+    --ion-color-primary-contrast: #1c1b19;
+    --ion-color-primary-shade: #af6c81;
+    --ion-color-primary-tint: #cd889e;
+    --core-surface: #262421;
+    --core-surface-inset: #2f2c29;
+    --core-border: #3a3632;
+    --core-muted: #a29a94;
+    --bodas-plum-soft: rgba(199, 123, 147, 0.16);
+    --bodas-green-soft: rgba(111, 170, 140, 0.16);
+    --bodas-amber-soft: rgba(214, 160, 90, 0.16);
+    --bodas-blue-soft: rgba(120, 160, 210, 0.16);
+    --bodas-green: #7fbf9c;
+    --bodas-amber: #d6a05a;
+    --bodas-blue: #8fb3dc;
+  }
+}
+:root.dark,
+:root[data-theme='dark'] {
+  --ion-color-primary: #c77b93;
+  --ion-color-primary-rgb: 199, 123, 147;
+  --ion-color-primary-contrast: #1c1b19;
+  --ion-color-primary-shade: #af6c81;
+  --ion-color-primary-tint: #cd889e;
+  --core-surface: #262421;
+  --core-surface-inset: #2f2c29;
+  --core-border: #3a3632;
+  --core-muted: #a29a94;
+  --bodas-plum-soft: rgba(199, 123, 147, 0.16);
+  --bodas-green-soft: rgba(111, 170, 140, 0.16);
+  --bodas-amber-soft: rgba(214, 160, 90, 0.16);
+  --bodas-blue-soft: rgba(120, 160, 210, 0.16);
+  --bodas-green: #7fbf9c;
+  --bodas-amber: #d6a05a;
+  --bodas-blue: #8fb3dc;
+}

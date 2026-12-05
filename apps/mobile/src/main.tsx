@@ -21,6 +21,8 @@ import '@ionic/react/css/flex-utils.css';
 /* Tema de Core: mapea el design system (greige + clay) a las variables Ionic. */
 import './theme/tokens.css';
 import './theme/components.css';
+import '@fontsource-variable/plus-jakarta-sans';
+import './theme/bodas.css';
 
 // `mode: 'ios'` fija el look iOS en todas las plataformas (coherente con el
 // norte estético de las capturas). Quitar para transiciones material en Android.
