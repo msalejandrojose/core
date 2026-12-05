@@ -9,14 +9,24 @@ import {
   IonTabs,
 } from '@ionic/react';
 import { Redirect, Route } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
+  chatbubblesOutline,
+  checkboxOutline,
   homeOutline,
-  notificationsOutline,
-  settingsOutline,
+  peopleOutline,
+  walletOutline,
 } from 'ionicons/icons';
-import HomePage from '@/features/home/HomePage';
+import CoupleHomePage from '@/features/wedding/CoupleHomePage';
 import GuestsPage from '@/features/wedding/GuestsPage';
+import TasksPage from '@/features/wedding/TasksPage';
+import PaymentsPage from '@/features/wedding/PaymentsPage';
+import BudgetPage from '@/features/wedding/BudgetPage';
+import SeatingPage from '@/features/wedding/SeatingPage';
+import DocumentsPage from '@/features/wedding/DocumentsPage';
+import TimelinePage from '@/features/wedding/TimelinePage';
+import MessagesPage from '@/features/wedding/MessagesPage';
+import ThreadPage from '@/features/wedding/ThreadPage';
+import { useUnreadMessages } from '@/features/wedding/messages';
 import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
 import SettingsPage from '@/features/settings/SettingsPage';
@@ -27,32 +37,45 @@ import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
 
 /**
- * Shell del área autenticada: tab bar inferior (Inicio / Notificaciones /
- * Ajustes) sobre un `IonRouterOutlet`, cada tab con su propio stack de
- * navegación. La ruta base `/tabs/home` y un fallback cubren cualquier ruta no
- * reconocida (p. ej. venir de `/login` tras autenticarse).
+ * Shell de la app de los novios: pestañas Inicio / Tareas / Invitados / Pagos /
+ * Mensajes, cada una con su stack. Notificaciones y ajustes se abren desde la
+ * cabecera de Inicio. La ruta base `/tabs/home` y un fallback cubren cualquier
+ * ruta no reconocida (p. ej. venir de `/login` tras autenticarse).
  */
 export default function TabsShell() {
-  const { t } = useTranslation();
-  const unread = useUnreadStore((s) => s.unread);
   const refreshUnread = useUnreadStore((s) => s.refresh);
+  const messages = useUnreadMessages((s) => s.count);
+  const refreshMessages = useUnreadMessages((s) => s.refresh);
 
   // Push nativas: registra el dispositivo y engancha recepción/tap (no-op en
   // web/PWA). Vive aquí para arrancar una vez al entrar al área autenticada.
   usePushNotifications();
 
-  // Contador del badge al entrar en el área autenticada; el inbox lo mantiene
-  // en sync a partir de aquí (marcar leídas actualiza el store compartido).
+  // Contadores al entrar y, los mensajes, cada minuto mientras la app está abierta.
   useEffect(() => {
     void refreshUnread();
-  }, [refreshUnread]);
+    void refreshMessages();
+    const timer = window.setInterval(() => void refreshMessages(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [refreshUnread, refreshMessages]);
 
   return (
     <IonTabs>
       <IonRouterOutlet>
-        <Route exact path="/tabs/home" component={HomePage} />
+        <Route exact path="/tabs/home" component={CoupleHomePage} />
         <Route exact path="/tabs/home/s/:code" component={SectionScreen} />
-        <Route exact path="/tabs/home/invitados" component={GuestsPage} />
+        <Route exact path="/tabs/home/mesas" component={SeatingPage} />
+        <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
+        <Route exact path="/tabs/home/cronograma" component={TimelinePage} />
+        <Route exact path="/tabs/tareas" component={TasksPage} />
+        <Route exact path="/tabs/invitados" component={GuestsPage} />
+        <Route exact path="/tabs/home/invitados">
+          <Redirect to="/tabs/invitados" />
+        </Route>
+        <Route exact path="/tabs/pagos" component={PaymentsPage} />
+        <Route exact path="/tabs/pagos/presupuesto" component={BudgetPage} />
+        <Route exact path="/tabs/mensajes" component={MessagesPage} />
+        <Route exact path="/tabs/mensajes/:id" component={ThreadPage} />
         <Route exact path="/tabs/notifications" component={NotificationsPage} />
         <Route exact path="/tabs/settings" component={SettingsPage} />
         <Route
@@ -75,18 +98,26 @@ export default function TabsShell() {
       <IonTabBar slot="bottom">
         <IonTabButton tab="home" href="/tabs/home">
           <IonIcon icon={homeOutline} aria-hidden="true" />
-          <IonLabel>{t('tabs.home')}</IonLabel>
+          <IonLabel>Inicio</IonLabel>
         </IonTabButton>
-        <IonTabButton tab="notifications" href="/tabs/notifications">
-          <IonIcon icon={notificationsOutline} aria-hidden="true" />
-          <IonLabel>{t('tabs.notifications')}</IonLabel>
-          {unread > 0 ? (
-            <IonBadge color="primary">{unread > 99 ? '99+' : unread}</IonBadge>
+        <IonTabButton tab="tareas" href="/tabs/tareas">
+          <IonIcon icon={checkboxOutline} aria-hidden="true" />
+          <IonLabel>Tareas</IonLabel>
+        </IonTabButton>
+        <IonTabButton tab="invitados" href="/tabs/invitados">
+          <IonIcon icon={peopleOutline} aria-hidden="true" />
+          <IonLabel>Invitados</IonLabel>
+        </IonTabButton>
+        <IonTabButton tab="pagos" href="/tabs/pagos">
+          <IonIcon icon={walletOutline} aria-hidden="true" />
+          <IonLabel>Pagos</IonLabel>
+        </IonTabButton>
+        <IonTabButton tab="mensajes" href="/tabs/mensajes">
+          <IonIcon icon={chatbubblesOutline} aria-hidden="true" />
+          <IonLabel>Mensajes</IonLabel>
+          {messages > 0 ? (
+            <IonBadge color="primary">{messages}</IonBadge>
           ) : null}
-        </IonTabButton>
-        <IonTabButton tab="settings" href="/tabs/settings">
-          <IonIcon icon={settingsOutline} aria-hidden="true" />
-          <IonLabel>{t('tabs.settings')}</IonLabel>
         </IonTabButton>
       </IonTabBar>
     </IonTabs>

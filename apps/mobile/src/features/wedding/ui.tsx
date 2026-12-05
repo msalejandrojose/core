@@ -1,0 +1,148 @@
+import type { ReactNode } from 'react';
+import {
+  IonBackButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonPage,
+  IonRefresher,
+  IonRefresherContent,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/react';
+
+export type Tone = 'plum' | 'green' | 'amber' | 'blue' | 'neutral';
+
+export function Pill({
+  tone = 'neutral',
+  children,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`bodas-pill${tone === 'neutral' ? '' : ` bodas-pill--${tone}`}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Pantalla de la app de los novios: cabecera, tirar para recargar y contenido. */
+export function Screen({
+  title,
+  back,
+  end,
+  onRefresh,
+  children,
+}: {
+  title: string;
+  /** Ruta a la que vuelve la flecha; sin ella es raíz de pestaña. */
+  back?: string;
+  end?: ReactNode;
+  onRefresh?: () => Promise<unknown>;
+  children: ReactNode;
+}) {
+  return (
+    <IonPage>
+      <IonHeader>
+        <IonToolbar>
+          {back && (
+            <IonButtons slot="start">
+              <IonBackButton defaultHref={back} text="" />
+            </IonButtons>
+          )}
+          <IonTitle>{title}</IonTitle>
+          {end && <IonButtons slot="end">{end}</IonButtons>}
+        </IonToolbar>
+      </IonHeader>
+      <IonContent>
+        {onRefresh && (
+          <IonRefresher
+            slot="fixed"
+            onIonRefresh={(e) =>
+              void onRefresh().finally(() => e.detail.complete())
+            }
+          >
+            <IonRefresherContent />
+          </IonRefresher>
+        )}
+        <div style={{ padding: '12px 16px 32px', display: 'grid', gap: 16 }}>
+          {children}
+        </div>
+      </IonContent>
+    </IonPage>
+  );
+}
+
+export function Card({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <div
+      className="bodas-card"
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
+      style={onClick ? { cursor: 'pointer' } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({
+  children,
+  action,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'baseline',
+        gap: 8,
+        margin: '8px 4px -6px',
+      }}
+    >
+      <h3
+        style={{
+          margin: 0,
+          fontSize: 17,
+          fontWeight: 800,
+          letterSpacing: '-0.01em',
+          flex: 1,
+        }}
+      >
+        {children}
+      </h3>
+      {action}
+    </div>
+  );
+}
+
+export function Muted({ children }: { children: ReactNode }) {
+  return (
+    <span style={{ color: 'var(--core-muted)', fontSize: 13 }}>{children}</span>
+  );
+}
+
+export function Progress({ value }: { value: number }) {
+  return (
+    <div
+      className="bodas-progress"
+      role="progressbar"
+      aria-valuenow={Math.round(value * 100)}
+    >
+      <span style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
+    </div>
+  );
+}

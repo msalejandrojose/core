@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  IonBackButton,
   IonButton,
   IonButtons,
   IonContent,
@@ -130,9 +129,6 @@ export default function GuestsPage() {
     <IonPage>
       <IonHeader>
         <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" />
-          </IonButtons>
           <IonTitle>Invitados</IonTitle>
         </IonToolbar>
       </IonHeader>

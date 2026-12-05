@@ -1,16 +1,6 @@
 import { IonButton, IonSpinner } from '@ionic/react';
+import { daysUntil, parseDay } from './format';
 import { useMyWedding } from './use-my-wedding';
-
-function parseDay(value: string): Date {
-  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function daysUntil(value: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((parseDay(value).getTime() - today.getTime()) / 86_400_000);
-}
 
 const longDate = new Intl.DateTimeFormat('es-ES', {
   weekday: 'long',
@@ -23,7 +13,12 @@ const longDate = new Intl.DateTimeFormat('es-ES', {
  * Tarjeta de inicio de los novios: cuenta atrás, fecha, finca y su
  * coordinadora. Si el usuario no es pareja de ninguna boda, no pinta nada.
  */
-export function MyWeddingCard() {
+export function MyWeddingCard({
+  progress,
+}: {
+  /** Tareas hechas y totales, para la barra de preparación. */
+  progress?: { done: number; total: number };
+}) {
   const state = useMyWedding();
 
   if (state.status === 'loading') {
@@ -46,7 +41,7 @@ export function MyWeddingCard() {
         color: 'var(--ion-color-primary-contrast)',
         borderRadius: 22,
         padding: '22px 20px',
-        margin: '12px 4px 20px',
+        margin: 0,
         display: 'grid',
         gap: 6,
       }}
@@ -76,8 +71,32 @@ export function MyWeddingCard() {
             .join(' ') || w.coordinator.email}
         </span>
       )}
+      {progress && progress.total > 0 && (
+        <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.85 }}>
+            Preparación al {Math.round((progress.done / progress.total) * 100)}{' '}
+            %
+          </span>
+          <div
+            style={{
+              height: 6,
+              borderRadius: 999,
+              background: 'rgba(255,255,255,.25)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${(progress.done / progress.total) * 100}%`,
+                height: '100%',
+                background: '#fff',
+              }}
+            />
+          </div>
+        </div>
+      )}
       <IonButton
-        routerLink="/tabs/home/invitados"
+        routerLink="/tabs/invitados"
         color="light"
         style={{ marginTop: 10, alignSelf: 'start' }}
       >

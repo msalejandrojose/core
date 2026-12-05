@@ -1,4 +1,5 @@
 import {
+  IonBackButton,
   IonButton,
   IonButtons,
   IonContent,
@@ -96,8 +97,16 @@ function NotificationRow({
  * Es una raíz de tab, así que no lleva botón de volver.
  */
 export default function NotificationsPage() {
-  const { items, status, unread, hasMore, reload, loadMore, markRead, markAllRead } =
-    useNotifications();
+  const {
+    items,
+    status,
+    unread,
+    hasMore,
+    reload,
+    loadMore,
+    markRead,
+    markAllRead,
+  } = useNotifications();
   const refreshUnread = useUnreadStore((s) => s.refresh);
 
   // Al volver a la pestaña, reconcilia el badge sin forzar un skeleton en la
@@ -120,6 +129,9 @@ export default function NotificationsPage() {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/tabs/home" text="" />
+          </IonButtons>
           <IonTitle>Notificaciones</IonTitle>
           <IonButtons slot="end">
             {unread > 0 ? (
@@ -140,7 +152,9 @@ export default function NotificationsPage() {
           emptyIcon={notificationsOffOutline}
           emptyTitle="No tienes notificaciones."
           errorMessage="No se pudieron cargar las notificaciones."
-          renderItem={(n) => <NotificationRow notification={n} onRead={markRead} />}
+          renderItem={(n) => (
+            <NotificationRow notification={n} onRead={markRead} />
+          )}
         />
       </IonContent>
     </IonPage>

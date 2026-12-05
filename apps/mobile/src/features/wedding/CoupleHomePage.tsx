@@ -1,0 +1,291 @@
+import {
+  IonBadge,
+  IonButton,
+  IonCheckbox,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  useIonViewWillEnter,
+} from '@ionic/react';
+import {
+  calendarClearOutline,
+  documentTextOutline,
+  gridOutline,
+  notificationsOutline,
+  settingsOutline,
+  walletOutline,
+} from 'ionicons/icons';
+import type { CSSProperties, ReactNode } from 'react';
+import type { components } from '@core/api-client';
+import { apiClient } from '@/api/client';
+import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
+import { useAuthStore } from '@/store/auth.store';
+import { useUnreadStore } from '@/features/notifications/notifications.store';
+import { pendingVotes, useBudget } from './budget';
+import { dueLabel, euros, personName } from './format';
+import { MyWeddingCard } from './MyWeddingCard';
+import type { Thread } from './messages';
+import { useDocuments, useTasks } from './data';
+import { Muted, Screen, SectionTitle } from './ui';
+import { useLoad } from './use-load';
+import { useMyWedding, useWeddingStore } from './use-my-wedding';
+
+type Seating = components['schemas']['SeatingDto'];
+
+/** Inicio de la app de los novios: cuenta atrás, accesos y lo que os toca. */
+export default function CoupleHomePage() {
+  const wedding = useMyWedding();
+  const reloadWedding = useWeddingStore((s) => s.load);
+  const user = useAuthStore((s) => s.user);
+  const unreadNotifications = useUnreadStore((s) => s.unread);
+  const weddingId = wedding.status === 'ok' ? wedding.wedding.id : undefined;
+
+  const tasks = useTasks(weddingId);
+  const budget = useBudget(weddingId);
+  const docs = useDocuments(weddingId);
+  const seating = useLoad<Seating>(weddingId, () =>
+    apiClient.GET('/weddings/{id}/seating', {
+      params: { path: { id: weddingId! } },
+    }),
+  );
+  const threads = useLoad<Thread[]>(weddingId, () =>
+    apiClient.GET('/wedding-threads', { params: { query: { weddingId } } }),
+  );
+
+  const reloadAll = () =>
+    Promise.all([
+      reloadWedding(true),
+      tasks.reload(),
+      budget.reload(),
+      docs.reload(),
+      seating.reload(),
+      threads.reload(),
+    ]);
+
+  useIonViewWillEnter(() => {
+    if (weddingId)
+      void Promise.all([tasks.reload(), budget.reload(), threads.reload()]);
+  });
+
+  const end = (
+    <>
+      <IonButton routerLink="/tabs/notifications" aria-label="Notificaciones">
+        <IonIcon slot="icon-only" icon={notificationsOutline} />
+        {unreadNotifications > 0 && (
+          <IonBadge
+            color="primary"
+            style={{ position: 'absolute', top: 2, right: 0, fontSize: 10 }}
+          >
+            {unreadNotifications}
+          </IonBadge>
+        )}
+      </IonButton>
+      <IonButton routerLink="/tabs/settings" aria-label="Ajustes">
+        <IonIcon slot="icon-only" icon={settingsOutline} />
+      </IonButton>
+    </>
+  );
+
+  if (wedding.status === 'none') {
+    return (
+      <Screen title="Inicio" end={end}>
+        <EmptyState
+          title="Aún no tenéis una boda enlazada"
+          description="Entrad con el enlace que os llegó por email desde la organización."
+        />
+      </Screen>
+    );
+  }
+  if (wedding.status === 'error') {
+    return (
+      <Screen title="Inicio" end={end}>
+        <ErrorState onRetry={() => void reloadWedding(true)} />
+      </Screen>
+    );
+  }
+
+  const myTasks = (tasks.data?.tasks ?? [])
+    .filter((t) => t.responsible === 'COUPLE' && t.status !== 'DONE')
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+  const votes = pendingVotes(budget.data);
+  const nextPayment = [...(budget.data?.payments ?? [])]
+    .filter((p) => p.status === 'PENDING' || p.status === 'OVERDUE')
+    .sort((a, b) =>
+      (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'),
+    )[0];
+  const toSign = (docs.data?.documents ?? []).filter(
+    (d) => d.mySignature === 'PENDING',
+  ).length;
+  const unseated = (seating.data?.guests ?? []).filter(
+    (g) => g.rsvpStatus !== 'DECLINED' && !g.tableId,
+  ).length;
+  const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
+
+  async function done(taskId: string) {
+    await apiClient.PATCH('/wedding-tasks/{taskId}', {
+      params: { path: { taskId } },
+      body: { status: 'DONE' },
+    });
+    void tasks.reload();
+  }
+
+  return (
+    <Screen title="Inicio" end={end} onRefresh={reloadAll}>
+      <div>
+        <h2 className="core-title" style={{ margin: '4px 4px 0' }}>
+          Hola, {user?.firstName?.trim() || 'pareja'}
+        </h2>
+      </div>
+      <MyWeddingCard progress={tasks.data?.progress} />
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Tile
+          to="/tabs/pagos/presupuesto"
+          icon={walletOutline}
+          title="Presupuesto"
+          hint={
+            votes.length
+              ? `${votes.length} por decidir`
+              : nextPayment
+                ? `Próximo pago ${euros(nextPayment.amountCents)}`
+                : 'Al día'
+          }
+          hot={votes.length > 0}
+        />
+        <Tile
+          to="/tabs/home/mesas"
+          icon={gridOutline}
+          title="Mesas"
+          hint={
+            seating.data
+              ? unseated
+                ? `${unseated} sin sitio`
+                : 'Todos sentados'
+              : '…'
+          }
+          hot={unseated > 0}
+        />
+        <Tile
+          to="/tabs/home/documentos"
+          icon={documentTextOutline}
+          title="Documentos"
+          hint={toSign ? `${toSign} por firmar` : 'Nada pendiente'}
+          hot={toSign > 0}
+        />
+        <Tile
+          to="/tabs/home/cronograma"
+          icon={calendarClearOutline}
+          title="Cronograma"
+          hint="El día, hora a hora"
+        />
+      </div>
+
+      <SectionTitle
+        action={
+          <IonButton size="small" fill="clear" routerLink="/tabs/tareas">
+            Ver todas
+          </IonButton>
+        }
+      >
+        Os toca a vosotros
+      </SectionTitle>
+      {!tasks.data ? (
+        <SkeletonList rows={3} />
+      ) : myTasks.length === 0 ? (
+        <Muted>Nada pendiente por vuestra parte. ¡Disfrutad!</Muted>
+      ) : (
+        <IonList inset style={{ margin: 0 }}>
+          {myTasks.slice(0, 3).map((t) => (
+            <IonItem key={t.id} lines="inset">
+              <IonCheckbox
+                slot="start"
+                aria-label={t.title}
+                disabled={!t.canUpdateStatus}
+                onIonChange={() => void done(t.id)}
+              />
+              <IonLabel className="ion-text-wrap">{t.title}</IonLabel>
+              <IonNote slot="end" style={{ fontSize: 12 }}>
+                {dueLabel(t.dueDate)}
+              </IonNote>
+            </IonItem>
+          ))}
+        </IonList>
+      )}
+
+      {lastThread?.lastMessage && (
+        <>
+          <SectionTitle>Último mensaje</SectionTitle>
+          <IonList inset style={{ margin: 0 }}>
+            <IonItem
+              button
+              routerLink={`/tabs/mensajes/${lastThread.id}`}
+              detail={false}
+            >
+              <IonLabel className="ion-text-wrap">
+                <div style={{ fontWeight: 700 }}>
+                  {lastThread.lastMessage.author
+                    ? personName(lastThread.lastMessage.author)
+                    : 'Organización'}
+                </div>
+                <p>{lastThread.lastMessage.body}</p>
+              </IonLabel>
+              {lastThread.unread > 0 && (
+                <IonBadge slot="end" color="primary">
+                  {lastThread.unread}
+                </IonBadge>
+              )}
+            </IonItem>
+          </IonList>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Tile({
+  to,
+  icon,
+  title,
+  hint,
+  hot,
+}: {
+  to: string;
+  icon: string;
+  title: string;
+  hint: ReactNode;
+  hot?: boolean;
+}) {
+  return (
+    <IonItem
+      routerLink={to}
+      detail={false}
+      lines="none"
+      className="bodas-card"
+      style={
+        {
+          '--padding-start': '0',
+          '--inner-padding-end': '0',
+          '--background': 'transparent',
+        } as CSSProperties
+      }
+    >
+      <div style={{ display: 'grid', gap: 6, padding: '2px 0' }}>
+        <span className="core-tint-icon">
+          <IonIcon icon={icon} />
+        </span>
+        <strong style={{ fontSize: 15 }}>{title}</strong>
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: hot ? 700 : 500,
+            color: hot ? 'var(--ion-color-primary)' : 'var(--core-muted)',
+          }}
+        >
+          {hint}
+        </span>
+      </div>
+    </IonItem>
+  );
+}
