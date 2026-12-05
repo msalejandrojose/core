@@ -1,4 +1,4 @@
-import { IonSpinner } from '@ionic/react';
+import { IonButton, IonSpinner } from '@ionic/react';
 import { useMyWedding } from './use-my-wedding';
 
 function parseDay(value: string): Date {
@@ -76,6 +76,14 @@ export function MyWeddingCard() {
             .join(' ') || w.coordinator.email}
         </span>
       )}
+      <IonButton
+        routerLink="/tabs/home/invitados"
+        color="light"
+        style={{ marginTop: 10, alignSelf: 'start' }}
+      >
+        Invitados
+        {w.guestsTotal ? ` · ${w.guestsAttending} de ${w.guestsTotal}` : ''}
+      </IonButton>
     </section>
   );
 }

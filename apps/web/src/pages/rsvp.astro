@@ -1,0 +1,26 @@
+---
+import '@fontsource-variable/plus-jakarta-sans';
+import Seo from '../components/Seo.astro';
+import RsvpForm from '../components/islands/RsvpForm';
+import '../styles/globals.css';
+---
+
+<!--
+  Confirmación de asistencia a una boda: /rsvp?t=<token>. Página propia, sin
+  cabecera ni pie del sitio y siempre en claro, con la paleta de las bodas.
+  La isla es client:only porque todo depende del token del enlace.
+-->
+<!doctype html>
+<html lang="es" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#8C3B55" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title="Confirmación de asistencia" description="Confirma tu asistencia a la boda." />
+  </head>
+  <body style="margin:0;background:#F7F5F2">
+    <RsvpForm client:only="react" />
+  </body>
+</html>

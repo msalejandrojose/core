@@ -1,0 +1,35 @@
+import { NavLink } from 'react-router-dom';
+import { cn } from '@/lib/utils';
+
+/** Pestañas de la boda (como en el prototipo). Se irán sumando por fases. */
+export function WeddingTabs({ id }: { id: string }) {
+  const tabs = [
+    { to: `/bodas/${id}`, label: 'Resumen', end: true },
+    { to: `/bodas/${id}/invitados`, label: 'Invitados' },
+    { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
+  ];
+  return (
+    <nav
+      aria-label="Secciones de la boda"
+      className="flex gap-1 overflow-x-auto border-b"
+    >
+      {tabs.map((t) => (
+        <NavLink
+          key={t.to}
+          to={t.to}
+          end={t.end}
+          className={({ isActive }) =>
+            cn(
+              '-mb-px border-b-2 px-3.5 py-3 text-sm whitespace-nowrap',
+              isActive
+                ? 'border-primary text-primary font-semibold'
+                : 'text-body hover:text-foreground border-transparent font-medium',
+            )
+          }
+        >
+          {t.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
