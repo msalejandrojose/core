@@ -1,152 +1,993 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import '@fontsource-variable/plus-jakarta-sans';
+import Seo from '../components/Seo.astro';
 
-const templates = [
+/*
+  Landing pública de la herramienta de bodas. Página propia (sin cabecera ni pie
+  del sitio de plantillas), siempre en claro y con la paleta de las bodas.
+  El nombre de la marca aún no está decidido: se usa el marcador [MARCA].
+  Los precios y condiciones de prueba están sin definir: [PRECIO] / [CONFIRMAR].
+*/
+const BRAND = '[MARCA]';
+
+const features = {
+  novios: [
+    {
+      title: 'Invitados y confirmaciones',
+      text: 'Lista por grupos, invitación por WhatsApp o email y confirmación en un enlace, con menú y alergias.',
+    },
+    {
+      title: 'Plano de mesas',
+      text: 'Sentad a cada invitado tocando la mesa. Veis quién falta por sentar y quién tiene alguna restricción.',
+    },
+    {
+      title: 'Tareas por fases',
+      text: 'Un plan desde el primer mes hasta el gran día, con lo que os toca a vosotros y lo que lleva vuestro organizador.',
+    },
+    {
+      title: 'Presupuesto y pagos',
+      text: 'Comparad presupuestos lado a lado, votad el que os guste y no se os pase ningún pago.',
+    },
+    {
+      title: 'Cronograma del día',
+      text: 'Ceremonia, banquete, fiesta y autobuses, hora a hora, compartido con todos los proveedores.',
+    },
+    {
+      title: 'Documentos y mensajes',
+      text: 'Contratos para firmar desde el móvil y un único hilo con vuestro organizador y la finca.',
+    },
+  ],
+  fincas: [
+    {
+      title: 'Disponibilidad',
+      text: 'Calendario con pre-reservas que caducan solas y bloqueos, para no dar dos veces la misma fecha.',
+    },
+    {
+      title: 'Espacios por franjas',
+      text: 'Jardín, salón, terraza o capilla asignados por horas, sin solapes entre eventos.',
+    },
+    {
+      title: 'Menús y cocina',
+      text: 'Vuestra carta con alérgenos. La hoja de cocina llega sola con los menús especiales de cada mesa.',
+    },
+    {
+      title: 'Personal y turnos',
+      text: 'Equipo por boda con sus turnos, a la vista de quien coordina el evento.',
+    },
+    {
+      title: 'Ficha de cada evento',
+      text: 'Horarios, número de invitados y espacios de cada boda, sin importes ni datos personales de los invitados.',
+    },
+    {
+      title: 'Mensajes y comisiones',
+      text: 'Habla con el organizador en el hilo de cada boda y consulta tus comisiones en un sitio.',
+    },
+  ],
+};
+
+const steps = [
   {
-    id: 'maria',
-    href: '/templates/maria',
-    name: 'María',
-    tagline: 'Landing premium de fruta — «La fruta que aún sabe a fruta»',
-    palette: ['#FBF8F1', '#2E4726', '#6D7B4C', '#EDAE39', '#BF3B22'],
-    sections: ['Hero vídeo', 'Imagen protagonista', 'Filosofía', 'Segunda imagen', 'Diferencia', 'Footer'],
-    font: 'Hanken Grotesk + Caveat',
-    mood: 'Editorial · Natural · Emotivo',
+    title: 'Dais de alta la boda',
+    text: 'Fecha, finca e invitados previstos. Os llega un enlace por email para entrar, sin contraseñas.',
   },
   {
-    id: 'sazon',
-    href: '/templates/sazon',
-    name: 'Sazón',
-    tagline: 'Landing de validación para producto de consumo local',
-    palette: ['#2A3924', '#FAF6EC', '#E8D58A', '#5A6B3B', '#ECE6D6'],
-    sections: ['Hero estacional', 'Cómo funciona', 'Beneficios', 'Audiencia', 'Galería', 'FAQ', 'CTA Final'],
-    font: 'Geist + Inter',
-    mood: 'Orgánico · Editorial · Cálido',
+    title: 'Organizáis juntos',
+    text: 'Novios, organizador y finca trabajan sobre los mismos datos, cada uno con lo que le toca ver.',
   },
   {
-    id: 'marketing',
-    href: '/templates/marketing',
-    name: 'Marketing',
-    tagline: 'Plantilla genérica para producto o servicio digital',
-    palette: ['oklch(0.58 0.12 40)', 'oklch(0.98 0.008 80)', 'oklch(0.18 0.02 60)', 'oklch(0.94 0.012 80)', 'oklch(0.86 0.014 80)'],
-    sections: ['Hero con CTA doble'],
-    font: 'Fraunces + Inter',
-    mood: 'Limpio · Greige · Editorial',
+    title: 'Llega el día',
+    text: 'Cronograma, mesas y cocina cerrados. Solo queda disfrutar.',
+  },
+];
+
+const plans = [
+  {
+    name: 'Novios',
+    price: '[PRECIO]',
+    note: 'por boda',
+    items: ['Invitados y confirmaciones', 'Plano de mesas', 'Tareas, presupuesto y pagos', 'App para los dos'],
+    cta: 'Empezar',
+    featured: false,
   },
   {
-    id: 'huerto',
-    href: '/templates/huerto',
-    name: 'Huerto',
-    tagline: 'Landing de lista de espera para fruta directa del agricultor',
-    palette: ['#2C3D1E', '#FAFAF7', '#F0EBE0', '#4A5E30', '#C4551A'],
-    sections: ['Hero', 'Problema', 'Solución', 'Beneficios', 'Cómo funciona', 'Frutas', 'Comparativa', 'Confianza', 'FAQ', 'CTA Final'],
-    font: 'Manrope + System Mono',
-    mood: 'Natural · Editorial · Premium',
+    name: 'Boda organizada',
+    price: '[PRECIO]',
+    note: 'pack con organizador',
+    items: ['Todo lo de Novios', 'Coordinador asignado', 'Proveedores y comparador', 'Cronograma del día'],
+    cta: 'Pedir información',
+    featured: true,
   },
   {
-    id: 'cosecha',
-    href: '/templates/cosecha',
-    name: 'Cosecha',
-    tagline: 'Landing sensorial de lista de espera — fruta directa del agricultor',
-    palette: ['#F7F3EE', '#EDE7DE', '#1C1C1C', '#E67A3A', '#5E6B4F'],
-    sections: ['Hero', 'Problema', 'Momento Sensorial', 'Comparativa', 'Solución', 'Beneficios', 'Cómo funciona', 'Agricultores', 'Frutas', 'FAQ', 'CTA Final'],
-    font: 'Fraunces + DM Sans',
-    mood: 'Sensorial · Orgánico · Editorial',
+    name: 'Fincas',
+    price: '[CONFIRMAR]',
+    note: 'comisión por boda',
+    items: ['Disponibilidad y pre-reservas', 'Espacios, menús y cocina', 'Personal y turnos', 'Mensajes con el organizador'],
+    cta: 'Hablar con nosotros',
+    featured: false,
+  },
+];
+
+const faqs = [
+  {
+    q: '¿Necesitamos instalar algo?',
+    a: 'No hace falta. Entráis con el enlace que os llega por email, desde el móvil o el ordenador.',
   },
   {
-    id: 'orchard',
-    href: '/templates/orchard',
-    name: 'Orchard',
-    tagline: 'Landing vibrante para servicio de fruta fresca a domicilio',
-    palette: ['#FFF8E1', '#2E7D32', '#FF8F00', '#FFC107', '#E53935'],
-    sections: ['Hero', 'Beneficios', 'Catálogo de frutas', 'Historia del huerto', 'CTA Final'],
-    font: 'Poppins + Inter',
-    mood: 'Vibrante · Natural · Fresco',
+    q: '¿Los invitados tienen que registrarse?',
+    a: 'No. Cada grupo recibe su enlace y confirma en un minuto, con menú y alergias.',
   },
   {
-    id: 'brasa',
-    href: '/templates/brasa',
-    name: 'Brasa',
-    tagline: 'Landing de restaurante — carta por categorías, historia y reservas',
-    palette: ['#1B1512', '#F7F1E6', '#C1441E', '#C9A34E', '#EFE7D8'],
-    sections: ['Hero', 'Carta con categorías', 'Reservas', 'Historia', 'FAQ', 'CTA Final'],
-    font: 'Cormorant Garamond + Inter',
-    mood: 'Cálido · Editorial · Ascua',
+    q: '¿La finca ve nuestro presupuesto?',
+    a: 'No. La finca solo ve lo que necesita para el día: horarios, espacios, número de invitados y menús.',
   },
   {
-    id: 'plazza',
-    href: '/templates/plazza',
-    name: 'Plazza',
-    tagline: 'Marketplace de plazas de parking privadas, por horas o días',
-    palette: ['#14161A', '#F4F3EF', '#F5A623', '#1F9D6C', '#8A8F99'],
-    sections: ['Hero + buscador', 'Resultados', 'Ficha de plaza', 'Cómo funciona', 'Beneficios', 'FAQ', 'CTA Final'],
-    font: 'Space Grotesk + Inter',
-    mood: 'Urbano · Confiable · Directo',
+    q: '¿Hay periodo de prueba?',
+    a: '[CONFIRMAR] Estamos cerrando las condiciones. Déjanos tu email y te avisamos.',
   },
 ];
 ---
 
-<BaseLayout title="Selector de plantillas — Core Web" description="Elige una plantilla para previsualizar.">
-  <div class="min-h-dvh bg-[oklch(0.12_0.01_60)] text-white px-6 py-16 lg:py-24">
-    <div class="mx-auto max-w-5xl">
+<!doctype html>
+<html lang="es" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#8C3B55" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo
+      title="Toda la boda, en un solo sitio"
+      description="Invitados, mesas, tareas, presupuesto y finca en una sola herramienta para novios, organizadores y fincas."
+    />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap top__in">
+        <a href="/" class="brand"><span class="brand__dot"></span>{BRAND}</a>
+        <nav class="top__nav" aria-label="Principal">
+          <a href="#novios">Para novios</a>
+          <a href="#fincas">Para fincas</a>
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#precios">Precios</a>
+        </nav>
+        <div class="top__cta">
+          <a href="#empezar" class="btn btn--ghost">Entrar</a>
+          <a href="#empezar" class="btn">Empezar</a>
+        </div>
+      </div>
+    </header>
 
-      <header class="mb-14">
-        <p class="text-xs font-medium tracking-widest text-[oklch(0.55_0.02_60)] uppercase mb-3">Core Web</p>
-        <h1 class="text-4xl lg:text-5xl font-display font-semibold tracking-tight text-white leading-[1.1]">
-          Selector de plantillas
-        </h1>
-        <p class="mt-3 text-[oklch(0.6_0.02_60)] text-base max-w-md">
-          Elige una plantilla para abrirla. Solo visible en desarrollo.
-        </p>
-      </header>
+    <main>
+      <section class="hero wrap">
+        <div>
+          <span class="eyebrow">Para novios, organizadores y fincas</span>
+          <h1>Toda la boda, en un solo sitio.</h1>
+          <p class="lead">
+            Invitados, mesas, tareas, presupuesto y finca, conectados. Cada uno ve lo suyo y nadie
+            pregunta dos veces lo mismo.
+          </p>
+          <div class="hero__cta">
+            <a href="#empezar" class="btn btn--lg">Empezar gratis</a>
+            <a href="#como-funciona" class="btn btn--ghost btn--lg">Ver cómo funciona</a>
+          </div>
+        </div>
 
-      <ul class="grid gap-5 sm:grid-cols-2" role="list">
-        {templates.map((t) => (
-          <li>
-            <a
-              href={t.href}
-              class="group relative flex flex-col justify-between gap-8 rounded-xl border border-white/8 bg-white/4 p-7 transition-all duration-200 hover:border-white/16 hover:bg-white/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            >
+        <div class="mock" aria-hidden="true">
+          <div class="mock__card">
+            <div class="mock__head">
               <div>
-                <div class="flex items-start justify-between gap-4 mb-5">
-                  <div>
-                    <p class="text-xs text-[oklch(0.5_0.02_60)] mb-1">{t.mood}</p>
-                    <h2 class="text-2xl font-display font-semibold text-white tracking-tight">{t.name}</h2>
-                    <p class="mt-1 text-sm text-[oklch(0.58_0.02_60)] leading-snug">{t.tagline}</p>
-                  </div>
-                  <span class="mt-1 shrink-0 text-[oklch(0.4_0.02_60)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                      <path d="M4.5 13.5 13.5 4.5M13.5 4.5H7M13.5 4.5V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                  </span>
-                </div>
+                <strong>Lucía &amp; Marcos</strong>
+                <small>12 dic · Finca El Olivar</small>
+              </div>
+              <span class="pill pill--green">Faltan 7 días</span>
+            </div>
+            <div class="mock__stat">
+              <span>Confirmados</span><strong>172 / 186</strong>
+            </div>
+            <div class="bar"><span style="width:92%"></span></div>
+            <div class="mock__grid">
+              <div><b>3</b><small>vegetarianos</small></div>
+              <div><b>4</b><small>sin gluten</small></div>
+              <div><b>6</b><small>infantil</small></div>
+            </div>
+          </div>
+          <div class="mock__card mock__card--small">
+            <small class="muted">Hoy</small>
+            <ul class="mock__list">
+              <li><span class="pill pill--plum">12:30</span> Ceremonia · Capilla</li>
+              <li><span class="pill pill--blue">15:00</span> Banquete · Salón principal</li>
+              <li><span class="pill pill--amber">18:30</span> Fiesta · Carpa exterior</li>
+            </ul>
+            <small class="muted">Coordina Laura Méndez</small>
+          </div>
+        </div>
+      </section>
 
-                <div class="flex gap-1.5 mb-6" aria-label="Paleta de color">
-                  {t.palette.map((color) => (
-                    <span
-                      class="size-4 rounded-full border border-white/10"
-                      style={`background:${color}`}
-                    />
-                  ))}
-                </div>
+      <section class="section wrap" id="novios">
+        <div class="switch" role="tablist" aria-label="Para quién">
+          <button role="tab" aria-selected="true" data-audience="novios">Para novios</button>
+          <button role="tab" aria-selected="false" data-audience="fincas" id="fincas">
+            Para fincas
+          </button>
+        </div>
+        {
+          (['novios', 'fincas'] as const).map((key) => (
+            <div class="features" data-panel={key} hidden={key !== 'novios'}>
+              {features[key].map((f) => (
+                <article class="card">
+                  <span class="card__icon" />
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </article>
+              ))}
+            </div>
+          ))
+        }
+      </section>
 
-                <ul class="flex flex-wrap gap-1.5" role="list" aria-label="Secciones">
-                  {t.sections.map((s) => (
-                    <li class="rounded-full border border-white/8 bg-white/4 px-2.5 py-0.5 text-[11px] text-[oklch(0.55_0.02_60)]">
-                      {s}
-                    </li>
+      <section class="section wrap split">
+        <div>
+          <span class="eyebrow">Plano de mesas</span>
+          <h2>Sentar a 186 personas sin hojas de cálculo.</h2>
+          <p class="lead">
+            Mesas redondas o imperiales, invitados por grupos y avisos de alergias en cada silla. El
+            plano llega a la finca y a la cocina tal cual lo dejáis.
+          </p>
+        </div>
+        <div class="plan card" aria-hidden="true">
+          <svg viewBox="0 0 360 240" role="img">
+            <rect x="8" y="8" width="344" height="224" rx="16" fill="#F7F5F2" stroke="#E7E1DA"></rect>
+            <rect x="120" y="24" width="120" height="26" rx="8" fill="#8C3B55"></rect>
+            <text x="180" y="42" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">
+              Presidencial
+            </text>
+            {
+              [
+                [70, 100],
+                [180, 100],
+                [290, 100],
+                [70, 185],
+                [180, 185],
+                [290, 185],
+              ].map(([cx, cy], i) => (
+                <g>
+                  <circle cx={cx} cy={cy} r="26" fill="#fff" stroke="#D9CFC6" />
+                  {Array.from({ length: 8 }).map((_, s) => {
+                    const a = (s / 8) * Math.PI * 2;
+                    const full = s < (i === 4 ? 5 : 8);
+                    return (
+                      <circle
+                        cx={cx + Math.cos(a) * 36}
+                        cy={cy + Math.sin(a) * 36}
+                        r="6"
+                        fill={full ? (s === 2 && i === 1 ? '#9A5B12' : '#8C3B55') : '#fff'}
+                        stroke={full ? 'none' : '#C9BEB4'}
+                        stroke-dasharray={full ? undefined : '2 2'}
+                      />
+                    );
+                  })}
+                  <text x={cx} y={cy + 4} text-anchor="middle" font-size="11" fill="#3D3530" font-weight="600">
+                    {i + 1}
+                  </text>
+                </g>
+              ))
+            }
+          </svg>
+          <div class="plan__legend">
+            <span><i style="background:#8C3B55"></i>Sentado</span>
+            <span><i style="background:#9A5B12"></i>Con alergia</span>
+            <span><i class="empty"></i>Libre</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section wrap" id="como-funciona">
+        <span class="eyebrow">Así funciona</span>
+        <h2>Tres pasos y a disfrutar.</h2>
+        <ol class="steps">
+          {
+            steps.map((s, i) => (
+              <li class="card">
+                <span class="steps__n">{i + 1}</span>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="band">
+        <div class="wrap band__in">
+          <div>
+            <h2>¿Tienes una finca?</h2>
+            <p>
+              Recibe bodas ya organizadas, con horarios, espacios y menús cerrados. Sin llamadas
+              para saber cuántos invitados vienen.
+            </p>
+          </div>
+          <a href="#empezar" class="btn btn--light btn--lg" data-pick="finca">Hablar con nosotros</a>
+        </div>
+      </section>
+
+      <section class="section wrap" id="precios">
+        <span class="eyebrow">Precios</span>
+        <h2>Claros desde el principio.</h2>
+        <div class="plans">
+          {
+            plans.map((p) => (
+              <article class:list={['card', 'plans__item', { 'plans__item--featured': p.featured }]}>
+                <h3>{p.name}</h3>
+                <p class="plans__price">{p.price}</p>
+                <small class="muted">{p.note}</small>
+                <ul>
+                  {p.items.map((it) => (
+                    <li>{it}</li>
                   ))}
                 </ul>
-              </div>
+                <a href="#empezar" class:list={['btn', { 'btn--ghost': !p.featured }]}>
+                  {p.cta}
+                </a>
+              </article>
+            ))
+          }
+        </div>
+      </section>
 
-              <div class="flex items-center justify-between text-xs text-[oklch(0.45_0.02_60)]">
-                <span>{t.font}</span>
-                <span class="text-[oklch(0.35_0.02_60)]">/templates/{t.id}</span>
-              </div>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <section class="section wrap faq">
+        <span class="eyebrow">Preguntas frecuentes</span>
+        <h2>Lo que más nos preguntan.</h2>
+        {
+          faqs.map((f) => (
+            <details class="card">
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))
+        }
+      </section>
 
-    </div>
-  </div>
-</BaseLayout>
+      <section class="section wrap" id="empezar">
+        <div class="cta card">
+          <h2>Empezad hoy.</h2>
+          <p class="lead">Déjanos tu email y te escribimos con el acceso.</p>
+          <form id="lead-form" class="cta__form" novalidate>
+            <div class="cta__who" role="radiogroup" aria-label="Quién eres">
+              <label><input type="radio" name="audience" value="novios" checked /> Somos novios</label>
+              <label><input type="radio" name="audience" value="finca" /> Tengo una finca</label>
+            </div>
+            <div class="cta__row">
+              <input type="email" name="email" placeholder="tu@email.com" required aria-label="Email" />
+              <button type="submit" class="btn btn--lg">Quiero acceso</button>
+            </div>
+            <label class="cta__consent">
+              <input type="checkbox" name="consent" required /> Acepto que me contactéis por email.
+            </label>
+            <p class="cta__msg" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot__in">
+        <span class="brand"><span class="brand__dot"></span>{BRAND}</span>
+        <small class="muted">© {new Date().getFullYear()} {BRAND}. Hecho para bodas sin sobresaltos.</small>
+      </div>
+    </footer>
+
+    <script>
+      import { captureLead, readUtmParams } from '../lib/forms';
+
+      // Selector Novios / Fincas.
+      const tabs = document.querySelectorAll<HTMLButtonElement>('[data-audience]');
+      const show = (key: string) => {
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.audience === key)));
+        document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => {
+          p.hidden = p.dataset.panel !== key;
+        });
+      };
+      tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.audience!)));
+      const fromHash = () => {
+        if (location.hash === '#fincas') show('fincas');
+        if (location.hash === '#novios') show('novios');
+      };
+      fromHash();
+      window.addEventListener('hashchange', fromHash);
+
+      // Los botones de la banda de fincas preseleccionan "Tengo una finca".
+      document.querySelectorAll('[data-pick="finca"]').forEach((a) =>
+        a.addEventListener('click', () => {
+          const r = document.querySelector<HTMLInputElement>('input[name="audience"][value="finca"]');
+          if (r) r.checked = true;
+        }),
+      );
+
+      // Formulario de acceso → lead.
+      const form = document.getElementById('lead-form') as HTMLFormElement | null;
+      const msg = form?.querySelector<HTMLElement>('.cta__msg');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!msg) return;
+        const data = new FormData(form);
+        const email = String(data.get('email') ?? '').trim();
+        if (!/.+@.+\..+/.test(email)) {
+          msg.textContent = 'Revisa el email.';
+          return;
+        }
+        if (!data.get('consent')) {
+          msg.textContent = 'Necesitamos tu permiso para escribirte.';
+          return;
+        }
+        const button = form.querySelector('button');
+        button?.setAttribute('disabled', '');
+        msg.textContent = 'Enviando…';
+        try {
+          await captureLead({
+            email,
+            consentGiven: true,
+            customFields: { audience: String(data.get('audience') ?? 'novios'), product: 'bodas' },
+            ...readUtmParams(),
+          });
+          form.reset();
+          msg.textContent = '¡Gracias! Te escribimos muy pronto.';
+        } catch {
+          msg.textContent = 'No hemos podido enviarlo. Inténtalo de nuevo en un momento.';
+        } finally {
+          button?.removeAttribute('disabled');
+        }
+      });
+    </script>
+
+    <style is:global>
+      :root {
+        --plum: #8c3b55;
+        --plum-soft: #f3e7eb;
+        --bg: #f7f5f2;
+        --ink: #2b2522;
+        --muted: #776c65;
+        --line: #e7e1da;
+        --green: #2f6b4f;
+        --amber: #9a5b12;
+        --blue: #2f5a8c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        margin: 0 0 0.5rem;
+      }
+      h1 {
+        font-size: clamp(2.4rem, 5vw, 3.6rem);
+        font-weight: 750;
+      }
+      h2 {
+        font-size: clamp(1.7rem, 3vw, 2.3rem);
+        font-weight: 700;
+      }
+      h3 {
+        font-size: 1.05rem;
+        font-weight: 650;
+      }
+      p {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .eyebrow {
+        display: inline-block;
+        color: var(--plum);
+        font-weight: 650;
+        font-size: 0.85rem;
+        margin-bottom: 0.6rem;
+      }
+      .lead {
+        color: var(--muted);
+        font-size: 1.08rem;
+        max-width: 34rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.55rem 1rem;
+        border-radius: 999px;
+        background: var(--plum);
+        color: #fff;
+        border: 1px solid var(--plum);
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.92rem;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          transform 0.15s ease,
+          background 0.15s ease;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .btn--ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .btn--light {
+        background: #fff;
+        color: var(--plum);
+        border-color: #fff;
+      }
+      .btn--lg {
+        padding: 0.8rem 1.4rem;
+        font-size: 1rem;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.4rem;
+      }
+      .pill {
+        display: inline-block;
+        padding: 0.15rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      .pill--green {
+        background: #e6f0ea;
+        color: var(--green);
+      }
+      .pill--plum {
+        background: var(--plum-soft);
+        color: var(--plum);
+      }
+      .pill--blue {
+        background: #e5ecf5;
+        color: var(--blue);
+      }
+      .pill--amber {
+        background: #f6ecdf;
+        color: var(--amber);
+      }
+
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgb(247 245 242 / 0.88);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .top__in {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        height: 64px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 750;
+        text-decoration: none;
+      }
+      .brand__dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--plum);
+      }
+      .top__nav {
+        display: flex;
+        gap: 1.4rem;
+        margin-left: auto;
+        font-size: 0.92rem;
+      }
+      .top__nav a {
+        text-decoration: none;
+        color: var(--muted);
+      }
+      .top__nav a:hover {
+        color: var(--ink);
+      }
+      .top__cta {
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 3rem;
+        align-items: center;
+        padding-top: 5rem;
+        padding-bottom: 4rem;
+      }
+      .hero__cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 2rem;
+      }
+      .mock {
+        position: relative;
+        display: grid;
+        gap: 1rem;
+      }
+      .mock__card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 1.3rem;
+        box-shadow: 0 20px 50px -30px rgb(80 40 50 / 0.35);
+      }
+      .mock__card--small {
+        margin-left: 3rem;
+        display: grid;
+        gap: 0.6rem;
+      }
+      .mock__head {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 1.2rem;
+      }
+      .mock__head small {
+        display: block;
+        color: var(--muted);
+      }
+      .mock__stat {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.9rem;
+        margin-bottom: 0.4rem;
+      }
+      .bar {
+        height: 8px;
+        border-radius: 99px;
+        background: var(--plum-soft);
+        overflow: hidden;
+      }
+      .bar span {
+        display: block;
+        height: 100%;
+        background: var(--plum);
+        border-radius: inherit;
+      }
+      .mock__grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.6rem;
+        margin-top: 1.1rem;
+      }
+      .mock__grid div {
+        background: var(--bg);
+        border-radius: 14px;
+        padding: 0.7rem;
+      }
+      .mock__grid b {
+        display: block;
+        font-size: 1.2rem;
+      }
+      .mock__grid small {
+        color: var(--muted);
+      }
+      .mock__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.5rem;
+        font-size: 0.9rem;
+      }
+
+      .section {
+        padding-top: 4.5rem;
+        padding-bottom: 1rem;
+        scroll-margin-top: 64px;
+      }
+      .switch {
+        display: inline-flex;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px;
+        margin-bottom: 1.6rem;
+        scroll-margin-top: 80px;
+      }
+      .switch button {
+        border: 0;
+        background: transparent;
+        font: inherit;
+        font-weight: 600;
+        padding: 0.5rem 1.1rem;
+        border-radius: 999px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .switch button[aria-selected='true'] {
+        background: var(--plum);
+        color: #fff;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+      }
+      .features[hidden] {
+        display: none;
+      }
+      .features p,
+      .steps p {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .card__icon {
+        display: block;
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: var(--plum-soft);
+        margin-bottom: 1rem;
+        position: relative;
+      }
+      .card__icon::after {
+        content: '';
+        position: absolute;
+        inset: 12px;
+        border-radius: 50%;
+        background: var(--plum);
+      }
+
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+        gap: 3rem;
+        align-items: center;
+      }
+      .plan svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .plan__legend {
+        display: flex;
+        gap: 1.2rem;
+        margin-top: 0.8rem;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+      .plan__legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 0.35rem;
+        vertical-align: -1px;
+      }
+      .plan__legend i.empty {
+        border: 1px dashed #c9beb4;
+      }
+
+      .steps {
+        list-style: none;
+        padding: 0;
+        margin: 1.6rem 0 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+      }
+      .steps__n {
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--plum);
+        color: #fff;
+        font-weight: 700;
+        margin-bottom: 0.9rem;
+      }
+
+      .band {
+        background: var(--plum);
+        color: #fff;
+        margin-top: 4.5rem;
+      }
+      .band__in {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 2rem;
+        padding-top: 3rem;
+        padding-bottom: 3rem;
+      }
+      .band p {
+        opacity: 0.85;
+        max-width: 36rem;
+      }
+
+      .plans {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin-top: 1.6rem;
+      }
+      .plans__item {
+        display: flex;
+        flex-direction: column;
+      }
+      .plans__item--featured {
+        border-color: var(--plum);
+        box-shadow: 0 20px 50px -30px rgb(140 59 85 / 0.5);
+      }
+      .plans__price {
+        font-size: 1.8rem;
+        font-weight: 750;
+        margin-top: 0.4rem;
+      }
+      .plans__item ul {
+        padding: 0;
+        margin: 1.2rem 0 1.5rem;
+        list-style: none;
+        display: grid;
+        gap: 0.45rem;
+        font-size: 0.93rem;
+        flex: 1;
+      }
+      .plans__item li::before {
+        content: '✓';
+        color: var(--plum);
+        font-weight: 700;
+        margin-right: 0.5rem;
+      }
+
+      .faq details {
+        margin-top: 0.75rem;
+        padding: 1rem 1.3rem;
+      }
+      .faq summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .faq details p {
+        color: var(--muted);
+        margin-top: 0.6rem;
+      }
+
+      .cta {
+        text-align: center;
+        padding: 3rem 1.5rem;
+      }
+      .cta .lead {
+        margin: 0 auto;
+      }
+      .cta__form {
+        max-width: 30rem;
+        margin: 1.8rem auto 0;
+        display: grid;
+        gap: 0.9rem;
+      }
+      .cta__who {
+        display: flex;
+        justify-content: center;
+        gap: 1.2rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+      .cta__who input,
+      .cta__consent input {
+        accent-color: var(--plum);
+      }
+      .cta__row {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .cta__row input {
+        flex: 1;
+        min-width: 0;
+        padding: 0.8rem 1.1rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        font: inherit;
+        background: var(--bg);
+      }
+      .cta__row input:focus {
+        outline: 2px solid var(--plum);
+        outline-offset: 1px;
+      }
+      .cta__consent {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .cta__msg {
+        min-height: 1.4em;
+        font-size: 0.9rem;
+        color: var(--plum);
+        font-weight: 600;
+      }
+
+      .foot {
+        border-top: 1px solid var(--line);
+        margin-top: 4.5rem;
+      }
+      .foot__in {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding-top: 1.8rem;
+        padding-bottom: 1.8rem;
+      }
+
+      @media (max-width: 860px) {
+        .top__nav {
+          display: none;
+        }
+        .top__cta {
+          margin-left: auto;
+        }
+        .hero,
+        .split {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding-top: 3rem;
+        }
+        .features,
+        .steps,
+        .plans {
+          grid-template-columns: 1fr;
+        }
+        .band__in,
+        .foot__in {
+          flex-direction: column;
+          align-items: start;
+        }
+        .cta__row {
+          flex-direction: column;
+        }
+        .mock__card--small {
+          margin-left: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .btn {
+          transition: none;
+        }
+      }
+    </style>
+  </body>
+</html>
