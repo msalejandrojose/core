@@ -18,6 +18,7 @@ import { RegisterUserUseCase } from './application/use-cases/register-user.use-c
 import { SendVerificationEmailUseCase } from './application/use-cases/send-verification-email.use-case';
 import { VerifyEmailUseCase } from './application/use-cases/verify-email.use-case';
 import { RequestPasswordResetUseCase } from './application/use-cases/request-password-reset.use-case';
+import { MagicLinkUseCase } from './application/use-cases/magic-link.use-case';
 import { ResetPasswordUseCase } from './application/use-cases/reset-password.use-case';
 import { ChangePasswordUseCase } from './application/use-cases/change-password.use-case';
 import { StartGoogleAuthSessionUseCase } from './application/use-cases/start-google-auth-session.use-case';
@@ -151,6 +152,7 @@ import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma
     SendVerificationEmailUseCase,
     VerifyEmailUseCase,
     RequestPasswordResetUseCase,
+    MagicLinkUseCase,
     ResetPasswordUseCase,
     ChangePasswordUseCase,
     StartGoogleAuthSessionUseCase,
@@ -248,6 +250,8 @@ import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma
     ROLE_REPOSITORY,
     // Consumido por el resolver de target `users` de WorkflowsModule.
     USER_REPOSITORY,
+    // Lo usan los módulos que invitan usuarios por email (p. ej. bodas).
+    MagicLinkUseCase,
   ],
 })
 export class IamModule {}

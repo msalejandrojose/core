@@ -1,0 +1,432 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { MagicLinkUseCase } from '../../../iam/application/use-cases/magic-link.use-case';
+import {
+  WeddingDateTakenError,
+  WeddingForbiddenError,
+  WeddingInvalidError,
+  WeddingNotFoundError,
+  WeddingVenueNotFoundError,
+} from '../../domain/errors/wedding.errors';
+import {
+  canSeeWedding,
+  canSeeWeddingAmounts,
+  primaryProfile,
+  profilesOf,
+  weddingScopeOf,
+  weddingTitle,
+  type WeddingActor,
+  type WeddingProfile,
+  type WeddingStatus,
+} from '../../domain/services/wedding-actor';
+import {
+  WEDDING_REPOSITORY,
+  type WeddingDetail,
+  type WeddingListFilter,
+  type WeddingListItem,
+  type WeddingPack,
+  type WeddingPerson,
+  type WeddingRepositoryPort,
+  type WeddingUpdateData,
+} from '../ports/wedding-repository.port';
+import {
+  WEDDING_VENUE_REPOSITORY,
+  type WeddingVenueRepositoryPort,
+} from '../ports/wedding-venue-repository.port';
+import { WeddingActorResolver } from './wedding-actor.resolver';
+
+/** Días que la finca guarda una pre-reserva antes de liberarla. */
+export const HOLD_DAYS = 14;
+
+/** Datos de los 4 pasos del alta: pareja, fecha y finca, paquete, equipo. */
+export interface CreateWeddingInput {
+  partnerAName: string;
+  partnerBName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  leadSource: string | null;
+  date: Date | null;
+  estimatedGuests: number | null;
+  venueId: string | null;
+  packId: string | null;
+  budgetTargetCents: number | null;
+  coordinatorId: string | null;
+  notes: string | null;
+  /** Crea la cuenta de los novios y les manda el enlace a su app. */
+  inviteCouple: boolean;
+  /** Pide la fecha a la finca como reserva provisional. */
+  requestVenueHold: boolean;
+}
+
+export interface UpdateWeddingInput {
+  title?: string;
+  partnerAName?: string;
+  partnerBName?: string;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  leadSource?: string | null;
+  date?: Date | null;
+  status?: WeddingStatus;
+  venueId?: string | null;
+  packId?: string | null;
+  coordinatorId?: string | null;
+  estimatedGuests?: number | null;
+  budgetTargetCents?: number | null;
+  rsvpDeadline?: Date | null;
+  notes?: string | null;
+}
+
+export interface WeddingContext {
+  user: WeddingPerson;
+  profiles: WeddingProfile[];
+  primaryProfile: WeddingProfile | null;
+  canManage: boolean;
+  venues: { id: string; name: string; role: 'MANAGER' | 'STAFF' }[];
+  weddings: { id: string; title: string; date: Date | null }[];
+}
+
+/** Estados en los que la boda ocupa la fecha de la finca. */
+const OCCUPYING: WeddingStatus[] = [
+  'INQUIRY',
+  'BOOKED',
+  'CELEBRATED',
+  'CLOSED',
+];
+
+@Injectable()
+export class WeddingsUseCases {
+  constructor(
+    @Inject(WEDDING_REPOSITORY)
+    private readonly weddings: WeddingRepositoryPort,
+    @Inject(WEDDING_VENUE_REPOSITORY)
+    private readonly venues: WeddingVenueRepositoryPort,
+    private readonly actors: WeddingActorResolver,
+    private readonly magicLink: MagicLinkUseCase,
+  ) {}
+
+  /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
+  async context(actor: WeddingActor): Promise<WeddingContext> {
+    const user = await this.actors.findUser(actor.userId);
+    if (!user) throw new WeddingForbiddenError('context');
+    const [venues, weddings] = await Promise.all([
+      actor.venues.length
+        ? this.venues.list({ venueIds: actor.venues.map((v) => v.venueId) })
+        : Promise.resolve([]),
+      Promise.all(
+        actor.coupleWeddingIds.map((id) => this.weddings.findById(id)),
+      ),
+    ]);
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+      },
+      profiles: profilesOf(actor),
+      primaryProfile: primaryProfile(actor),
+      canManage: actor.planner.write,
+      venues: venues.map((v) => ({
+        id: v.id,
+        name: v.name,
+        role: actor.venues.find((m) => m.venueId === v.id)!.role,
+      })),
+      weddings: weddings
+        .filter((w): w is WeddingDetail => w !== null)
+        .map((w) => ({ id: w.id, title: w.title, date: w.date })),
+    };
+  }
+
+  async list(
+    actor: WeddingActor,
+    filter: WeddingListFilter,
+  ): Promise<{ items: WeddingListItem[]; total: number }> {
+    const scope = weddingScopeOf(actor);
+    if (!scope.all && !scope.venueIds.length && !scope.weddingIds.length) {
+      return { items: [], total: 0 };
+    }
+    const page = await this.weddings.list(scope, filter);
+    return { ...page, items: page.items.map((w) => this.redact(actor, w)) };
+  }
+
+  async countByStatus(
+    actor: WeddingActor,
+  ): Promise<Record<WeddingStatus, number>> {
+    return this.weddings.countByStatus(weddingScopeOf(actor));
+  }
+
+  async get(actor: WeddingActor, id: string): Promise<WeddingDetail> {
+    const wedding = await this.weddings.findById(id);
+    if (
+      !wedding ||
+      !canSeeWedding(actor, { id, venueId: wedding.venue?.id ?? null })
+    ) {
+      throw new WeddingNotFoundError(id);
+    }
+    return this.redact(actor, wedding);
+  }
+
+  async create(
+    actor: WeddingActor,
+    input: CreateWeddingInput,
+  ): Promise<WeddingDetail> {
+    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.create');
+    const partnerAName = input.partnerAName.trim();
+    const partnerBName = input.partnerBName.trim();
+    if (!partnerAName || !partnerBName) {
+      throw new WeddingInvalidError('Escribe los nombres de los dos novios.');
+    }
+    if (input.inviteCouple && !input.contactEmail?.trim()) {
+      throw new WeddingInvalidError(
+        'Para invitar a la pareja a su app hace falta su email.',
+      );
+    }
+    if (input.requestVenueHold && (!input.venueId || !input.date)) {
+      throw new WeddingInvalidError(
+        'Para pedir la fecha a la finca elige la finca y la fecha.',
+      );
+    }
+    await this.assertRefs(input);
+    if (input.venueId && input.date) {
+      await this.assertDateFree(input.venueId, input.date);
+    }
+
+    // La cuenta de los novios se resuelve antes de crear la boda: si el email
+    // está cogido por un usuario del backoffice, no queda nada a medias.
+    const couple = input.inviteCouple
+      ? await this.actors.findOrCreateUser({
+          email: input.contactEmail!,
+          userType: 'APP',
+          firstName: partnerAName,
+          lastName: null,
+        })
+      : null;
+
+    const id = await this.weddings.create(
+      {
+        title: weddingTitle(partnerAName, partnerBName),
+        partnerAName,
+        partnerBName,
+        contactEmail: input.contactEmail?.trim().toLowerCase() || null,
+        contactPhone: input.contactPhone?.trim() || null,
+        leadSource: input.leadSource?.trim() || null,
+        date: input.date,
+        status: 'INQUIRY',
+        venueId: input.venueId,
+        coordinatorId: input.coordinatorId,
+        packId: input.packId,
+        estimatedGuests: input.estimatedGuests,
+        budgetTargetCents: input.budgetTargetCents,
+        notes: input.notes?.trim() || null,
+      },
+      {
+        hold: input.requestVenueHold
+          ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
+          : null,
+        coupleUserIds: couple ? [couple.id] : [],
+      },
+    );
+
+    if (couple)
+      await this.sendCoupleInvite(couple.id, partnerAName, partnerBName);
+    return (await this.weddings.findById(id))!;
+  }
+
+  async update(
+    actor: WeddingActor,
+    id: string,
+    input: UpdateWeddingInput,
+  ): Promise<WeddingDetail> {
+    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.update');
+    const current = await this.weddings.findById(id);
+    if (!current) throw new WeddingNotFoundError(id);
+
+    const patch: WeddingUpdateData = {};
+    const text = (v: string | null | undefined) =>
+      v === undefined ? undefined : v?.trim() ? v.trim() : null;
+
+    if (input.partnerAName !== undefined || input.partnerBName !== undefined) {
+      const a = (input.partnerAName ?? current.partnerAName).trim();
+      const b = (input.partnerBName ?? current.partnerBName).trim();
+      if (!a || !b)
+        throw new WeddingInvalidError('Escribe los nombres de los dos novios.');
+      patch.partnerAName = a;
+      patch.partnerBName = b;
+      if (
+        input.title === undefined &&
+        current.title ===
+          weddingTitle(current.partnerAName, current.partnerBName)
+      ) {
+        patch.title = weddingTitle(a, b);
+      }
+    }
+    if (input.title !== undefined) {
+      const t = input.title.trim();
+      if (!t) throw new WeddingInvalidError('La boda necesita un nombre.');
+      patch.title = t;
+    }
+    const email = text(input.contactEmail);
+    patch.contactEmail = email ? email.toLowerCase() : email;
+    patch.contactPhone = text(input.contactPhone);
+    patch.leadSource = text(input.leadSource);
+    patch.notes = text(input.notes);
+    if (input.date !== undefined) patch.date = input.date;
+    if (input.status !== undefined) patch.status = input.status;
+    if (input.venueId !== undefined) patch.venueId = input.venueId;
+    if (input.packId !== undefined) patch.packId = input.packId;
+    if (input.coordinatorId !== undefined)
+      patch.coordinatorId = input.coordinatorId;
+    if (input.estimatedGuests !== undefined)
+      patch.estimatedGuests = input.estimatedGuests;
+    if (input.budgetTargetCents !== undefined)
+      patch.budgetTargetCents = input.budgetTargetCents;
+    if (input.rsvpDeadline !== undefined)
+      patch.rsvpDeadline = input.rsvpDeadline;
+
+    await this.assertRefs({
+      venueId: input.venueId ?? null,
+      packId: input.packId ?? null,
+      coordinatorId: input.coordinatorId ?? null,
+    });
+
+    const venueId =
+      patch.venueId !== undefined ? patch.venueId : (current.venue?.id ?? null);
+    const date = patch.date !== undefined ? patch.date : current.date;
+    const status = patch.status ?? current.status;
+    const occupies = OCCUPYING.includes(status);
+    if (venueId && date && occupies)
+      await this.assertDateFree(venueId, date, id);
+
+    await this.weddings.update(id, patch);
+
+    // La reserva de la fecha sigue a la boda: confirmar la boda la confirma,
+    // cancelarla o quitarle finca/fecha la libera, y moverla la traslada.
+    const hadHold = current.venueHold;
+    const holdStatus: 'HOLD' | 'BOOKED' | null =
+      !venueId || !date || !occupies
+        ? null
+        : status === 'INQUIRY'
+          ? hadHold
+            ? hadHold.status
+            : null
+          : 'BOOKED';
+    if (holdStatus && venueId && date) {
+      await this.weddings.setVenueHold(id, {
+        venueId,
+        date,
+        status: holdStatus,
+        holdUntil:
+          holdStatus === 'HOLD'
+            ? (hadHold?.holdUntil ?? addDays(new Date(), HOLD_DAYS))
+            : null,
+      });
+    } else if (hadHold) {
+      await this.weddings.setVenueHold(id, null);
+    }
+
+    return (await this.weddings.findById(id))!;
+  }
+
+  /** Crea (si hace falta) la cuenta de los novios y les reenvía el enlace a su app. */
+  async inviteCouple(
+    actor: WeddingActor,
+    id: string,
+    email: string | null,
+  ): Promise<WeddingDetail> {
+    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.invite');
+    const wedding = await this.weddings.findById(id);
+    if (!wedding) throw new WeddingNotFoundError(id);
+    const target = email?.trim() || wedding.contactEmail;
+    if (!target) {
+      throw new WeddingInvalidError(
+        'La boda no tiene email de contacto de la pareja.',
+      );
+    }
+    const user = await this.actors.findOrCreateUser({
+      email: target,
+      userType: 'APP',
+      firstName: wedding.couple.length ? null : wedding.partnerAName,
+      lastName: null,
+    });
+    await this.weddings.addCouple(id, user.id);
+    if (!wedding.contactEmail) {
+      await this.weddings.update(id, { contactEmail: user.email });
+    }
+    await this.sendCoupleInvite(
+      user.id,
+      wedding.partnerAName,
+      wedding.partnerBName,
+    );
+    return (await this.weddings.findById(id))!;
+  }
+
+  async packs(actor: WeddingActor): Promise<WeddingPack[]> {
+    if (!actor.planner.read) throw new WeddingForbiddenError('packs');
+    return this.weddings.listPacks();
+  }
+
+  async planners(actor: WeddingActor): Promise<WeddingPerson[]> {
+    if (!actor.planner.read) throw new WeddingForbiddenError('planners');
+    return this.weddings.listPlanners();
+  }
+
+  // ── Ayudas ─────────────────────────────────────────────────────────────
+
+  private async sendCoupleInvite(userId: string, a: string, b: string) {
+    const user = await this.actors.findUser(userId);
+    if (!user) return;
+    await this.magicLink.send(user, {
+      subject: `${a} y ${b}: vuestra boda ya está en marcha`,
+      title: 'Vuestra boda, en vuestro móvil',
+      intro: `Hola, ${a} y ${b}. Ya podéis entrar en la app de vuestra boda para preparar la lista de invitados y seguir cada paso con nosotros. No hace falta contraseña: entrad con este enlace y la app os recordará.`,
+      cta: 'Entrar en nuestra boda',
+    });
+  }
+
+  private async assertRefs(input: {
+    venueId: string | null;
+    packId: string | null;
+    coordinatorId: string | null;
+  }) {
+    if (input.venueId) {
+      const venue = await this.venues.findById(input.venueId);
+      if (!venue || !venue.isActive)
+        throw new WeddingVenueNotFoundError(input.venueId);
+    }
+    if (input.packId && !(await this.weddings.packExists(input.packId))) {
+      throw new WeddingInvalidError('Ese paquete no existe.');
+    }
+    if (
+      input.coordinatorId &&
+      !(await this.weddings.isPlanner(input.coordinatorId))
+    ) {
+      throw new WeddingInvalidError(
+        'El coordinador tiene que ser del equipo organizador.',
+      );
+    }
+  }
+
+  private async assertDateFree(
+    venueId: string,
+    date: Date,
+    exceptWeddingId?: string,
+  ) {
+    const status = (
+      await this.venues.availabilityOn(date, exceptWeddingId)
+    ).get(venueId);
+    if (status && status !== 'FREE') {
+      throw new WeddingDateTakenError(venueId, date.toISOString().slice(0, 10));
+    }
+  }
+
+  /** La finca no ve los importes de la pareja. */
+  private redact<T extends WeddingListItem>(actor: WeddingActor, w: T): T {
+    if (canSeeWeddingAmounts(actor, w.id)) return w;
+    return 'pack' in w
+      ? { ...w, budgetTargetCents: null, pack: null }
+      : { ...w, budgetTargetCents: null };
+  }
+}
+
+function addDays(d: Date, days: number): Date {
+  return new Date(d.getTime() + days * 24 * 60 * 60 * 1000);
+}

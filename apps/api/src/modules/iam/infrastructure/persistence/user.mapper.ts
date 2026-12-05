@@ -28,6 +28,7 @@ export class UserMapper {
       row.playGamesId ?? null,
       row.gameCenterId ?? null,
       row.appleId ?? null,
+      row.magicLinkExpiresAt ?? null,
     );
   }
 

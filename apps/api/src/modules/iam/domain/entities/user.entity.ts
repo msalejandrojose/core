@@ -32,6 +32,8 @@ export class User {
     public readonly gameCenterId: string | null = null,
     // Sign in with Apple
     public readonly appleId: string | null = null,
+    // Acceso con enlace por email
+    public readonly magicLinkExpiresAt: Date | null = null,
   ) {}
 
   isDeactivated(): boolean {

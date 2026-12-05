@@ -636,6 +636,47 @@ export const ERROR_CATALOG = {
     level: 'error',
     defaultMessage: 'GitHub no respondió bien.',
   },
+  // Bodas
+  WEDDING_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa boda o no tienes acceso.',
+  },
+  WEDDING_VENUE_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa finca o no tienes acceso.',
+  },
+  WEDDING_VENUE_SPACE_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe ese espacio.',
+  },
+  WEDDING_VENUE_SLUG_TAKEN: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'Ya hay una finca con ese nombre.',
+  },
+  WEDDING_DATE_TAKEN: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'La finca ya tiene esa fecha reservada.',
+  },
+  WEDDING_FORBIDDEN: {
+    httpStatus: 403,
+    level: 'warn',
+    defaultMessage: 'No tienes permiso para hacer esto.',
+  },
+  WEDDING_INVALID: {
+    httpStatus: 400,
+    level: 'warn',
+    defaultMessage: 'Los datos de la boda no son válidos.',
+  },
+  WEDDING_USER_TYPE_CONFLICT: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'Ese email ya tiene una cuenta de otro tipo.',
+  },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;

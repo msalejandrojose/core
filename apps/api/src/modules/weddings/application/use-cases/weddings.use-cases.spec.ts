@@ -1,0 +1,270 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument -- dobles de prueba con jest.fn */
+import type { MagicLinkUseCase } from '../../../iam/application/use-cases/magic-link.use-case';
+import { User } from '../../../iam/domain/entities/user.entity';
+import type { WeddingActor } from '../../domain/services/wedding-actor';
+import type {
+  WeddingCreateData,
+  WeddingDetail,
+  WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+import type {
+  DayAvailability,
+  WeddingVenueRepositoryPort,
+} from '../ports/wedding-venue-repository.port';
+import type { WeddingActorResolver } from './wedding-actor.resolver';
+import {
+  WeddingsUseCases,
+  type CreateWeddingInput,
+} from './weddings.use-cases';
+
+const VENUE = '11111111-1111-4111-8111-111111111111';
+const OTHER_VENUE = '22222222-2222-4222-8222-222222222222';
+const DATE = new Date('2027-05-08T00:00:00.000Z');
+
+const planner: WeddingActor = {
+  userId: 'admin',
+  planner: { read: true, write: true },
+  venues: [],
+  coupleWeddingIds: [],
+};
+
+function user(id: string, email: string, type: 'APP' | 'BACKOFFICE' = 'APP') {
+  const now = new Date();
+  return new User(id, email, null, null, null, type, true, null, now, now);
+}
+
+/** Repositorio en memoria con lo justo para las reglas de los casos de uso. */
+function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
+  const rows = new Map<string, WeddingDetail>();
+  const holds = new Map<
+    string,
+    { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null }
+  >();
+  let n = 0;
+  const detail = (
+    id: string,
+    d: WeddingCreateData,
+    couple: string[],
+  ): WeddingDetail => ({
+    id,
+    title: d.title,
+    partnerAName: d.partnerAName,
+    partnerBName: d.partnerBName,
+    date: d.date,
+    status: d.status,
+    venue: d.venueId ? { id: d.venueId, name: 'Finca', city: null } : null,
+    coordinator: null,
+    estimatedGuests: d.estimatedGuests,
+    guestsTotal: 0,
+    guestsAttending: 0,
+    budgetTargetCents: d.budgetTargetCents,
+    tasksTotal: 0,
+    tasksDone: 0,
+    createdAt: new Date(),
+    contactEmail: d.contactEmail,
+    contactPhone: d.contactPhone,
+    leadSource: d.leadSource,
+    notes: d.notes,
+    rsvpDeadline: null,
+    publicSlug: null,
+    pack: d.packId
+      ? { id: d.packId, name: 'Premium', priceCents: 550000 }
+      : null,
+    couple: couple.map((c) => ({
+      id: c,
+      email: `${c}@x.es`,
+      firstName: null,
+      lastName: null,
+      lastLoginAt: null,
+    })),
+    guestsDeclined: 0,
+    guestsPending: 0,
+    spaceBookings: [],
+    venueHold: null,
+    updatedAt: new Date(),
+  });
+  const weddings = {
+    create: jest.fn(async (d: WeddingCreateData, extra) => {
+      const id = `w${++n}`;
+      rows.set(id, detail(id, d, extra.coupleUserIds));
+      if (extra.hold) holds.set(id, extra.hold);
+      return id;
+    }),
+    findById: jest.fn(async (id: string) => {
+      const row = rows.get(id);
+      return row ? { ...row, venueHold: holds.get(id) ?? null } : null;
+    }),
+    update: jest.fn(async (id: string, patch: Partial<WeddingCreateData>) => {
+      const row = rows.get(id)!;
+      rows.set(id, {
+        ...row,
+        ...patch,
+        venue:
+          patch.venueId !== undefined
+            ? patch.venueId
+              ? { id: patch.venueId, name: 'Finca', city: null }
+              : null
+            : row.venue,
+      });
+    }),
+    setVenueHold: jest.fn(async (id: string, hold) => {
+      if (hold)
+        holds.set(id, { status: hold.status, holdUntil: hold.holdUntil });
+      else holds.delete(id);
+    }),
+    addCouple: jest.fn(),
+    packExists: jest.fn(async () => true),
+    isPlanner: jest.fn(async () => true),
+    coupleWeddingIdsOf: jest.fn(async () => []),
+  } as unknown as WeddingRepositoryPort;
+  const venues = {
+    findById: jest.fn(async (id: string) => ({ id, isActive: true })),
+    availabilityOn: jest.fn(async () => opts.taken ?? new Map()),
+  } as unknown as WeddingVenueRepositoryPort;
+  const created: User[] = [];
+  const actors = {
+    findOrCreateUser: jest.fn(async (i: { email: string }) => {
+      const u = user(`u${created.length + 1}`, i.email);
+      created.push(u);
+      return u;
+    }),
+    findUser: jest.fn(
+      async (id: string) => created.find((u) => u.id === id) ?? null,
+    ),
+  } as unknown as WeddingActorResolver;
+  const magicLink = { send: jest.fn(async () => 'https://app/acceso?token=x') };
+  const uc = new WeddingsUseCases(
+    weddings,
+    venues,
+    actors,
+    magicLink as unknown as MagicLinkUseCase,
+  );
+  return { uc, weddings, venues, actors, magicLink, holds };
+}
+
+const base: CreateWeddingInput = {
+  partnerAName: ' Lucía ',
+  partnerBName: 'Marcos',
+  contactEmail: 'Lucia@Correo.es',
+  contactPhone: null,
+  leadSource: 'Instagram',
+  date: DATE,
+  estimatedGuests: 180,
+  venueId: VENUE,
+  packId: null,
+  budgetTargetCents: 4_850_000,
+  coordinatorId: null,
+  notes: null,
+  inviteCouple: false,
+  requestVenueHold: false,
+};
+
+describe('WeddingsUseCases', () => {
+  it('crea la boda con título "A & B" y en estado INQUIRY', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, base);
+    expect(w.title).toBe('Lucía & Marcos');
+    expect(w.status).toBe('INQUIRY');
+    expect(w.contactEmail).toBe('lucia@correo.es');
+  });
+
+  it('pide la fecha a la finca como pre-reserva de 14 días', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, { ...base, requestVenueHold: true });
+    expect(w.venueHold?.status).toBe('HOLD');
+    const days = (w.venueHold!.holdUntil!.getTime() - Date.now()) / 86_400_000;
+    expect(Math.round(days)).toBe(14);
+  });
+
+  it('no deja coger una fecha ocupada en la finca', async () => {
+    const { uc, weddings } = setup({ taken: new Map([[VENUE, 'BOOKED']]) });
+    await expect(uc.create(planner, base)).rejects.toMatchObject({
+      code: 'WEDDING_DATE_TAKEN',
+    });
+    expect(weddings.create).not.toHaveBeenCalled();
+  });
+
+  it('una fecha ocupada en otra finca no molesta', async () => {
+    const { uc } = setup({ taken: new Map([[OTHER_VENUE, 'BOOKED']]) });
+    await expect(uc.create(planner, base)).resolves.toBeDefined();
+  });
+
+  it('invita a la pareja: crea su cuenta de la app, la vincula y le manda el enlace', async () => {
+    const { uc, actors, magicLink, weddings } = setup();
+    await uc.create(planner, { ...base, inviteCouple: true });
+    expect(actors.findOrCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'Lucia@Correo.es', userType: 'APP' }),
+    );
+    expect(weddings.create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ coupleUserIds: ['u1'] }),
+    );
+    expect(magicLink.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('para invitar a la pareja hace falta su email', async () => {
+    const { uc } = setup();
+    await expect(
+      uc.create(planner, { ...base, contactEmail: null, inviteCouple: true }),
+    ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+
+  it('solo el organizador con escritura da de alta bodas', async () => {
+    const { uc } = setup();
+    const reader = { ...planner, planner: { read: true, write: false } };
+    await expect(uc.create(reader, base)).rejects.toMatchObject({
+      code: 'WEDDING_FORBIDDEN',
+    });
+  });
+
+  it('confirmar la boda confirma la reserva de la fecha; cancelarla la libera', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, { ...base, requestVenueHold: true });
+    const booked = await uc.update(planner, w.id, { status: 'BOOKED' });
+    expect(booked.venueHold).toEqual({ status: 'BOOKED', holdUntil: null });
+    const cancelled = await uc.update(planner, w.id, { status: 'CANCELLED' });
+    expect(cancelled.venueHold).toBeNull();
+  });
+
+  it('cambiar la fecha comprueba la disponibilidad sin contar la propia boda', async () => {
+    const { uc, venues } = setup();
+    const w = await uc.create(planner, base);
+    const next = new Date('2027-06-12T00:00:00.000Z');
+    await uc.update(planner, w.id, { date: next });
+    expect(venues.availabilityOn).toHaveBeenLastCalledWith(next, w.id);
+  });
+
+  it('la finca ve la boda sin importes; los novios y el organizador sí', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, { ...base, packId: 'pack' });
+    const venueStaff: WeddingActor = {
+      userId: 'f',
+      planner: { read: false, write: false },
+      venues: [{ venueId: VENUE, role: 'STAFF' }],
+      coupleWeddingIds: [],
+    };
+    const seen = await uc.get(venueStaff, w.id);
+    expect(seen.budgetTargetCents).toBeNull();
+    expect(seen.pack).toBeNull();
+    const couple: WeddingActor = {
+      ...venueStaff,
+      venues: [],
+      coupleWeddingIds: [w.id],
+    };
+    expect((await uc.get(couple, w.id)).budgetTargetCents).toBe(4_850_000);
+  });
+
+  it('una finca no ve las bodas de otras fincas', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, base);
+    const otherVenue: WeddingActor = {
+      userId: 'f',
+      planner: { read: false, write: false },
+      venues: [{ venueId: OTHER_VENUE, role: 'MANAGER' }],
+      coupleWeddingIds: [],
+    };
+    await expect(uc.get(otherVenue, w.id)).rejects.toMatchObject({
+      code: 'WEDDING_NOT_FOUND',
+    });
+  });
+});

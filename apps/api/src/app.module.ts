@@ -22,6 +22,7 @@ import { RacingModule } from './modules/racing/racing.module';
 import { UserNotificationsModule } from './modules/user-notifications/user-notifications.module';
 import { DevicesModule } from './modules/devices/devices.module';
 import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
+import { WeddingsModule } from './modules/weddings/weddings.module';
 import { ErrorLogModule } from './infrastructure/error-log/error-log.module';
 import { HealthModule } from './infrastructure/health/health.module';
 import { AppExceptionFilter } from './shared/filters/app-exception.filter';
@@ -83,6 +84,7 @@ import { AppExceptionFilter } from './shared/filters/app-exception.filter';
     MobileBuildsModule,
     AgentsModule,
     WhatsappModule,
+    WeddingsModule,
     ErrorLogModule,
     HealthModule,
   ],
