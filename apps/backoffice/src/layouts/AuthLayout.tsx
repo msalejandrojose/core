@@ -1,34 +1,38 @@
+import { Heart } from 'lucide-react';
 import { Outlet } from 'react-router-dom';
 
 /**
- * Layout de rutas públicas (login, reset, verificación). Split-screen en lg+:
- * panel de marca a la izquierda (drenched en el acento) y el contenido del
- * formulario centrado a la derecha. En móvil solo se ve el formulario.
+ * Layout de rutas públicas (login, enlace de acceso, reset). Split-screen en
+ * lg+: panel de marca a la izquierda y el formulario centrado a la derecha.
+ * La marca es neutra ("Bodas") hasta que se decida el nombre definitivo.
  */
 export function AuthLayout() {
   return (
-    <div className="grid min-h-svh lg:grid-cols-2">
-      <aside className="bg-primary text-primary-foreground relative hidden flex-col justify-between overflow-hidden p-10 lg:flex">
-        {/* Textura sutil: anillos concéntricos muy tenues. */}
+    <div className="bg-background grid min-h-svh lg:grid-cols-[1.05fr_1fr]">
+      <aside className="bg-primary text-primary-foreground relative hidden flex-col justify-between overflow-hidden p-12 lg:flex">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.12] [background:repeating-radial-gradient(circle_at_30%_20%,white_0,white_1px,transparent_1px,transparent_22px)]"
+          className="pointer-events-none absolute -right-40 -bottom-40 size-[560px] rounded-full border-[56px] border-white/[0.07]"
         />
-        <div className="relative flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-current" />
-          <span className="font-semibold tracking-tight">Core</span>
+        <div className="relative flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-white/15">
+            <Heart size={20} />
+          </span>
+          <span className="text-lg font-extrabold tracking-[-0.01em]">
+            Bodas
+          </span>
         </div>
-        <div className="relative space-y-3">
-          <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">
-            Panel de administración
+        <div className="relative max-w-md space-y-4">
+          <p className="text-[40px] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance">
+            Cada boda, organizada en un solo sitio.
           </p>
-          <p className="max-w-sm text-sm text-pretty opacity-80">
-            Gestiona usuarios, roles, permisos y contenido de la plataforma
-            Core desde un solo sitio.
+          <p className="text-[17px] leading-relaxed text-pretty opacity-85">
+            El equipo organizador, las fincas y los novios trabajan sobre la
+            misma información: fechas, invitados, menús y tareas.
           </p>
         </div>
         <p className="relative text-xs opacity-60">
-          © {new Date().getFullYear()} Core
+          © {new Date().getFullYear()}
         </p>
       </aside>
 

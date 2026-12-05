@@ -11,7 +11,7 @@ interface LoginCredentials {
 
 /**
  * Mutación de login. En éxito guarda token + usuario en el store y navega al
- * dashboard; en error muestra un toast. La API responde `{ accessToken, user }`.
+ * inicio (bodas o panel de la finca, según el perfil); en error muestra un toast. La API responde `{ accessToken, user }`.
  */
 export function useLogin() {
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ export function useLogin() {
     },
     onSuccess(data) {
       login(data.accessToken, data.user);
-      navigate('/dashboard');
+      navigate('/');
     },
     onError() {
       toast.error('Credenciales inválidas');
