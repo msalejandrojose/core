@@ -1,5 +1,8 @@
 import {
   Building2,
+  CalendarRange,
+  MessageCircle,
+  UserRound,
   CalendarDays,
   CalendarHeart,
   Heart,
@@ -26,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/api/query-client';
 import { useWeddingContext, type WeddingContext } from '../api';
+import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
 import { useActiveView, useBodasView, type BodasView } from './view-store';
 
@@ -124,6 +128,7 @@ function Sidebar({
   onNavigate: () => void;
 }) {
   const setView = useBodasView((s) => s.setView);
+  const unread = useUnreadThreads().data?.threads ?? 0;
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const name = personName(ctx.user);
@@ -195,6 +200,14 @@ function Sidebar({
             Proveedores
           </Item>
           <Item
+            to="/mensajes"
+            icon={<MessageCircle size={18} />}
+            badge={unread}
+            onNavigate={onNavigate}
+          >
+            Mensajes
+          </Item>
+          <Item
             to="/facturacion"
             icon={<Receipt size={18} />}
             onNavigate={onNavigate}
@@ -236,6 +249,32 @@ function Sidebar({
               {ctx.venues.length === 1 ? 'Ficha y espacios' : v.name}
             </Item>
           ))}
+          {ctx.venues.length === 1 && (
+            <>
+              <Item
+                to={`/fincas/${venue.id}?tab=disponibilidad`}
+                icon={<CalendarRange size={18} />}
+                onNavigate={onNavigate}
+              >
+                Disponibilidad
+              </Item>
+              <Item
+                to={`/fincas/${venue.id}?tab=personal`}
+                icon={<UserRound size={18} />}
+                onNavigate={onNavigate}
+              >
+                Personal
+              </Item>
+            </>
+          )}
+          <Item
+            to="/mensajes"
+            icon={<MessageCircle size={18} />}
+            badge={unread}
+            onNavigate={onNavigate}
+          >
+            Mensajes
+          </Item>
           {ctx.venues.some((v) => v.role === 'MANAGER') && (
             <Item
               to="/facturacion"
@@ -335,14 +374,28 @@ function Item({
   icon,
   children,
   end,
+  badge,
   onNavigate,
 }: {
   to: string;
   icon: ReactNode;
   children: ReactNode;
   end?: boolean;
+  /** Número a la derecha (p. ej. mensajes sin leer). */
+  badge?: number;
   onNavigate: () => void;
 }) {
+  const { pathname, search } = useLocation();
+  // Los enlaces a una pestaña de la finca (?tab=…) solo se marcan en esa
+  // pestaña; el de la ficha, en el resto.
+  const [path, query] = to.split('?');
+  const tab = new URLSearchParams(search).get('tab');
+  const isVenueLink = path.startsWith('/fincas/');
+  const tabActive =
+    pathname === path &&
+    (query
+      ? new URLSearchParams(query).get('tab') === tab
+      : !TAB_ITEMS.has(tab ?? ''));
   return (
     <NavLink
       to={to}
@@ -351,17 +404,25 @@ function Item({
       className={({ isActive }) =>
         cn(
           'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors',
-          isActive
+          (isVenueLink ? tabActive : isActive)
             ? 'bg-primary-soft text-primary font-semibold'
             : 'text-body hover:bg-secondary font-medium',
         )
       }
     >
       {icon}
-      <span className="truncate">{children}</span>
+      <span className="flex-1 truncate">{children}</span>
+      {badge ? (
+        <span className="bg-primary rounded-full px-1.5 text-[11px] font-bold text-white">
+          {badge}
+        </span>
+      ) : null}
     </NavLink>
   );
 }
+
+/** Pestañas de la finca con entrada propia en el menú de la finca. */
+const TAB_ITEMS = new Set(['disponibilidad', 'personal']);
 
 function NoAccess({ title, text }: { title: string; text: string }) {
   const logout = useAuthStore((s) => s.logout);
