@@ -2,6 +2,11 @@ import { Module } from '@nestjs/common';
 import { IamModule } from '../iam/iam.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { StorageModule } from '../storage/storage.module';
+import { WEDDING_FINANCE_REPOSITORY } from './application/ports/wedding-finance-repository.port';
+import { BillingUseCases } from './application/use-cases/billing.use-cases';
+import { BudgetUseCases } from './application/use-cases/budget.use-cases';
+import { WeddingFinanceController } from './infrastructure/http/wedding-finance.controller';
+import { PrismaWeddingFinanceRepository } from './infrastructure/persistence/prisma-wedding-finance.repository';
 import { WEDDING_PLANNING_REPOSITORY } from './application/ports/wedding-planning-repository.port';
 import { DocumentsUseCases } from './application/use-cases/documents.use-cases';
 import { PlanningUseCases } from './application/use-cases/planning.use-cases';
@@ -35,6 +40,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * invitaciones (email / WhatsApp) y confirmación pública con token (RSVP).
  * Fase 3: carta de la finca, menús de la boda, hoja de cocina y mesas.
  * Fase 4: tareas por fases, cronograma, calendario y documentos con firma.
+ * Fase 5: proveedores, presupuesto con voto de los novios, pagos y facturas.
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  */
 @Module({
@@ -46,6 +52,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     RsvpController,
     WeddingCateringController,
     WeddingPlanningController,
+    WeddingFinanceController,
   ],
   providers: [
     {
@@ -74,6 +81,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     PlanningUseCases,
     DocumentsUseCases,
+    {
+      provide: WEDDING_FINANCE_REPOSITORY,
+      useClass: PrismaWeddingFinanceRepository,
+    },
+    BudgetUseCases,
+    BillingUseCases,
   ],
 })
 export class WeddingsModule {}
