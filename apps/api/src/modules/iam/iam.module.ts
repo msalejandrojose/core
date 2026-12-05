@@ -242,7 +242,7 @@ import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma
     JwtAuthGuard,
     PermissionGuard,
     ResolvePermissionUseCase,
-    // Lo usan los servidores de recursos OAuth (el MCP de Brío).
+    // Lo usan los servidores de recursos OAuth (p. ej. el servidor MCP de un proyecto).
     VerifyOAuthAccessTokenUseCase,
     TOKEN_ISSUER,
     ROLE_REPOSITORY,

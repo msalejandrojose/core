@@ -29,7 +29,7 @@ function safeEqual(a: string, b: string): boolean {
 
 /**
  * La API corre en Cloud Run detrás de Cloudflare (CDN + WAF): el Worker
- * `brio-api-edge` reenvía cada petición a la URL `*.run.app` añadiendo
+ * `<proyecto>-api-edge` reenvía cada petición a la URL `*.run.app` añadiendo
  * `x-origin-auth` (secreto compartido) y `x-edge-client-ip` (IP real).
  *
  * - Si la petición trae el secreto correcto, `req.ip` pasa a ser la IP real

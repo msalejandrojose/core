@@ -1,0 +1,26 @@
+# Valores NO secretos del entorno. Copia a terraform.tfvars y rellena. Los tokens
+# van por variables de entorno (CLOUDFLARE_API_TOKEN, credenciales de gcloud),
+# nunca aquí.
+
+gcp_project  = "core-502518"
+gcp_region   = "europe-west1"
+# Los mismos que en apps/api/deploy/project.env.
+service_name        = "miapp-api"
+artifact_repository = "miapp"
+
+github_repository = "msalejandrojose/core"
+github_branch     = "miapp-dev"
+
+storage_bucket = "miapp-archivos"
+
+cloudflare_zone_name = "example.com"
+# Un solo nivel bajo la zona: el certificado gratuito de Cloudflare (Universal
+# SSL) cubre *.example.com pero no *.miapp.example.com.
+api_hostname = "miapp-api.example.com"
+
+# dash.cloudflare.com → tu zona → Información general → API → Account ID.
+cloudflare_account_id = "REEMPLAZAR"
+
+# true cuando todos los clientes usen ya api_hostname: la URL directa de Cloud
+# Run responde 403 (salvo /health).
+enforce_edge_origin = false

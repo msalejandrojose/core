@@ -4,7 +4,10 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { VerifyOAuthAccessTokenUseCase } from '../../../iam/application/use-cases/oauth.use-cases';
 import { OAuthError } from '../../../iam/domain/errors/oauth.error';
-import { OAUTH_SCOPES } from '../../../iam/domain/services/oauth';
+import {
+  OAUTH_SCOPES,
+  registerOAuthScope,
+} from '../../../iam/domain/services/oauth';
 import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { publicBaseUrl } from '../../../iam/infrastructure/http/oauth-urls';
 import { AgentToolRegistry } from '../../../agents/application/tool-registry';
@@ -14,6 +17,14 @@ import { buildBrioMcpServer, mcpTools } from './brio-mcp.server';
 const MCP_PATH = '/v1/brio/mcp';
 const SCOPE = 'brio';
 const DEFAULT_TZ = 'Europe/Madrid';
+
+// El scope del conector de Brío en el servidor de autorización de IAM (el de
+// por defecto: el que se concede si el cliente no pide ninguno).
+registerOAuthScope(
+  SCOPE,
+  'Ver y apuntar tus datos de Brío en tu nombre: tu día, comidas, entrenos, peso, progreso y plan de entreno.',
+  { isDefault: true },
+);
 
 /**
  * Conector MCP de Brío (Streamable HTTP, sin estado): `POST /v1/brio/mcp`.

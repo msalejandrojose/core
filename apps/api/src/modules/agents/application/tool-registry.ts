@@ -6,12 +6,12 @@ export interface AgentToolContext {
 }
 
 /**
- * Herramienta que un agente puede usar. La aportan otros módulos (Brío
+ * Herramienta que un agente puede usar. La aportan otros módulos (cada proyecto
  * registra las suyas al arrancar): el módulo de agentes no sabe nada de
  * comidas ni entrenos.
  */
 export interface AgentTool {
-  /** Código único, p. ej. `brio_log_meal`. Es el nombre que ve el modelo. */
+  /** Código único, p. ej. `crm_find_contact`. Es el nombre que ve el modelo. */
   code: string;
   /** Nombre corto para el backoffice. */
   label: string;

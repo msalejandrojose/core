@@ -9,7 +9,7 @@ variable "zone_name" {
 }
 
 variable "api_hostname" {
-  description = "Hostname público de la API dentro de la zona, p. ej. brio-api.example.com (un solo nivel: Universal SSL no cubre sub-subdominios)."
+  description = "Hostname público de la API dentro de la zona, p. ej. miapp-api.example.com (un solo nivel: Universal SSL no cubre sub-subdominios)."
   type        = string
 }
 
@@ -19,7 +19,7 @@ variable "worker_name" {
 }
 
 variable "origin_host" {
-  description = "Host de Cloud Run al que se reenvía el tráfico (sin https://), p. ej. brio-api-123.europe-west1.run.app."
+  description = "Host de Cloud Run al que se reenvía el tráfico (sin https://), p. ej. miapp-api-123.europe-west1.run.app."
   type        = string
 }
 

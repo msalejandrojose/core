@@ -79,7 +79,7 @@ describe('OtaUseCases', () => {
   let ota: OtaUseCases;
 
   const input = (version: string, minNativeVersion = '1.0.0') => ({
-    appId: 'es.aj.brio',
+    appId: 'com.example.app',
     version,
     minNativeVersion,
     checksum: 'cd'.repeat(256),
@@ -95,7 +95,7 @@ describe('OtaUseCases', () => {
   it('publica, sirve la nueva y avisa si ya la tienes', async () => {
     await ota.publish(input('1.0.0-1'), Buffer.from('zip1'), 'u1');
     const answer = await ota.check({
-      appId: 'es.aj.brio',
+      appId: 'com.example.app',
       versionName: 'builtin',
       versionBuild: '1.0.0',
       channel: null,
@@ -105,11 +105,11 @@ describe('OtaUseCases', () => {
       checksum: 'cd'.repeat(256),
     });
     expect('url' in answer && answer.url).toMatch(
-      /^https:\/\/r2\.example\/ota\/es\.aj\.brio\/production\//,
+      /^https:\/\/r2\.example\/ota\/com\.example\.app\/production\//,
     );
     expect(
       await ota.check({
-        appId: 'es.aj.brio',
+        appId: 'com.example.app',
         versionName: '1.0.0-1',
         versionBuild: '1.0.0',
         channel: null,
@@ -121,7 +121,7 @@ describe('OtaUseCases', () => {
     for (const v of ['a', 'b', 'c', 'd'])
       await ota.publish(input(`1.0.0-${v}`), Buffer.from(v), null);
     expect(objects.size).toBe(2);
-    const { bundles } = await ota.list('es.aj.brio', null);
+    const { bundles } = await ota.list('com.example.app', null);
     expect(bundles.map((x) => [x.version, x.state])).toEqual([
       ['1.0.0-d', 'SERVING'],
       ['1.0.0-c', 'AVAILABLE'],
@@ -135,7 +135,7 @@ describe('OtaUseCases', () => {
     const last = await ota.publish(input('1.0.0-b'), Buffer.from('b'), null);
     await ota.setEnabled(last.id, false);
     const answer = await ota.check({
-      appId: 'es.aj.brio',
+      appId: 'com.example.app',
       versionName: '1.0.0-b',
       versionBuild: '1.0.0',
       channel: null,
@@ -148,7 +148,7 @@ describe('OtaUseCases', () => {
     await ota.setEnabled(only.id, false);
     const ask = (versionName: string) =>
       ota.check({
-        appId: 'es.aj.brio',
+        appId: 'com.example.app',
         versionName,
         versionBuild: '1.0',
         channel: null,

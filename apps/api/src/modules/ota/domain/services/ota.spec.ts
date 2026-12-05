@@ -74,7 +74,7 @@ describe('ota', () => {
 
   it('valida lo que sube el script', () => {
     const ok = {
-      appId: 'es.aj.brio',
+      appId: 'com.example.app',
       version: '1.0.0-202611261030',
       minNativeVersion: '1.0.0',
       checksum: 'ab'.repeat(256),
@@ -88,7 +88,7 @@ describe('ota', () => {
     });
     expect(cleanPublish({ ...ok, checksum: 'abc' })).toMatch(/checksum/);
     expect(cleanPublish({ ...ok, sessionKey: 'nope' })).toMatch(/sesión/);
-    expect(cleanPublish({ ...ok, appId: 'brio' })).toMatch(/app/);
+    expect(cleanPublish({ ...ok, appId: 'miapp' })).toMatch(/app/);
     expect(cleanPublish({ ...ok, minNativeVersion: 'v1' })).toMatch(/nativa/);
     expect(cleanPublish({ ...ok, sizeBytes: 0 })).toMatch(/vacío/);
   });

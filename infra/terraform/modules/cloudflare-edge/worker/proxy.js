@@ -1,8 +1,8 @@
-// Worker `brio-api-edge`: Cloudflare (CDN + WAF) delante de la API en Cloud Run.
+// Worker `<servicio>-edge`: Cloudflare (CDN + WAF) delante de la API en Cloud Run.
 //
 // Cloud Run enruta por la cabecera Host (`*.run.app`) y en el plan gratuito de
 // Cloudflare no se puede reescribir el Host con Origin Rules, así que este
-// Worker hace de proxy: recibe en el dominio propio (p. ej. api.brio.example)
+// Worker hace de proxy: recibe en el dominio propio (p. ej. api.miapp.example)
 // y reenvía a `ORIGIN_HOST`. El WAF y el rate limiting de la zona se aplican
 // ANTES de llegar aquí.
 //

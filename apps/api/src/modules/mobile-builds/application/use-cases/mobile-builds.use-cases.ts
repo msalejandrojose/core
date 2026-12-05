@@ -66,7 +66,7 @@ export class MobileBuildsUseCases {
     @Inject(BUILD_PIPELINE) private readonly pipeline: BuildPipelinePort,
     config: ConfigService,
   ) {
-    this.defaultRef = config.get<string>('GITHUB_BUILDS_REF') || 'brio-dev';
+    this.defaultRef = config.get<string>('GITHUB_BUILDS_REF') || 'main';
   }
 
   async list(): Promise<BuildListView> {

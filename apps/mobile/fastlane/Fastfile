@@ -1,4 +1,4 @@
-# Builds nativos de Brío a partir de native.config.yml.
+# Builds nativos de la app a partir de native.config.yml.
 #
 # Un lane por plataforma, `build`, que hace lo que diga el perfil del YAML:
 #   device / mac   → firma de desarrollo; en iOS instala en el iPhone (cable o
@@ -25,6 +25,12 @@ require 'time'
 
 MOBILE = File.expand_path('..', __dir__)
 OUT = File.join(MOBILE, 'native-build')
+
+# Prefijo del .ipa/.apk/.aab: el nombre de la app sin acentos ni espacios.
+def artifact_base(cfg)
+  name = cfg.dig('app', 'name').to_s.unicode_normalize(:nfd).gsub(/[^A-Za-z0-9]/, '')
+  name.empty? ? 'App' : name
+end
 
 opt_out_usage
 skip_docs
@@ -176,7 +182,7 @@ platform :ios do
         export_method: 'app-store', export_team_id: ios['teamId'],
         export_options: { signingStyle: 'automatic' },
         xcargs: auth, export_xcargs: auth,
-        output_directory: OUT, output_name: "Brio-#{version}-#{build}.ipa",
+        output_directory: OUT, output_name: "#{artifact_base(cfg)}-#{version}-#{build}.ipa",
         derived_data_path: File.join(OUT, 'ios-derived'), clean: true
       )
       result[:artifact] = ipa
@@ -246,7 +252,7 @@ platform :android do
       print_command: !release, print_command_output: true
     )
     built = aab ? lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH] : lane_context[SharedValues::GRADLE_APK_OUTPUT_PATH]
-    artifact = File.join(OUT, "Brio-#{version}-#{build}.#{aab ? 'aab' : 'apk'}")
+    artifact = File.join(OUT, "#{artifact_base(cfg)}-#{version}-#{build}.#{aab ? 'aab' : 'apk'}")
     FileUtils.cp(built, artifact)
     result[:artifact] = artifact
 

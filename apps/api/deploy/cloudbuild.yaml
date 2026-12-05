@@ -3,8 +3,8 @@
 # (Dockerfile.app, dist/, prisma/, prisma.config.ts), así que se sube poco y la
 # imagen nueva es una capa de pocos MB encima de la base.
 #
-# Es la única imagen: la usan el servicio brio-api y, con otro comando, los
-# jobs brio-api-migrate (`prisma migrate deploy`) y brio-api-seed.
+# Es la única imagen: la usan el servicio <servicio> y, con otro comando, los
+# jobs <servicio>-migrate (`prisma migrate deploy`) y <servicio>-seed.
 steps:
   - id: image
     name: gcr.io/cloud-builders/docker

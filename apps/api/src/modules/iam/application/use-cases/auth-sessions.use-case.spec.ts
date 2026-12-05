@@ -73,7 +73,7 @@ describe('AuthSessionsUseCase', () => {
 
   it('abre una sesión guardando solo el hash del refresh token', async () => {
     const { uc, rows } = setup();
-    const rt = await uc.open('u1', 'Brio/1.0');
+    const rt = await uc.open('u1', 'App/1.0');
     expect(rows).toHaveLength(1);
     expect(rows[0].refreshTokenHash).toBe(sha256Hex(rt));
     expect(rows[0].refreshTokenHash).not.toBe(rt);

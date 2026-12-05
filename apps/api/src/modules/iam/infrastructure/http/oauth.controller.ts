@@ -46,7 +46,7 @@ import { publicBaseUrl } from './oauth-urls';
 class OAuthConnectionResponseDto {
   @ApiProperty() clientId!: string;
   @ApiProperty({ example: 'Claude' }) clientName!: string;
-  @ApiProperty({ example: 'brio' }) scope!: string;
+  @ApiProperty({ example: 'app' }) scope!: string;
   @ApiProperty({ type: String, format: 'date-time' }) connectedAt!: Date;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastUsedAt!: Date | null;

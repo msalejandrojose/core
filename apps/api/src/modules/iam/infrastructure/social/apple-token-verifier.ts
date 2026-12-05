@@ -12,8 +12,6 @@ import {
 
 const KEYS_URL = 'https://appleid.apple.com/auth/keys';
 const KEYS_TTL_MS = 60 * 60 * 1000;
-/** Bundle id de la app iOS: el `aud` de los tokens nativos. */
-const DEFAULT_AUDIENCE = 'es.aj.brio';
 
 /**
  * Sign in with Apple: comprueba la firma del identity token con las claves
@@ -62,10 +60,11 @@ export class AppleTokenVerifier implements AppleTokenVerifierPort {
     return this.keys;
   }
 
-  // `APPLE_CLIENT_ID` admite varios separados por comas (bundle id de iOS y,
-  // si algún día hay login web, el Services ID).
+  // `APPLE_CLIENT_ID` admite varios separados por comas: el bundle id de la app
+  // iOS (el `aud` de los tokens nativos) y, si hay login web, el Services ID.
+  // Sin definir no se acepta ningún token.
   private audiences(): string[] {
-    const raw = this.config.get<string>('APPLE_CLIENT_ID') ?? DEFAULT_AUDIENCE;
+    const raw = this.config.get<string>('APPLE_CLIENT_ID') ?? '';
     return raw
       .split(',')
       .map((s) => s.trim())

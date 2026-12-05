@@ -6,11 +6,29 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
  * públicos; los secretos (códigos y tokens) se guardan como hash SHA-256.
  */
 
-/** Scopes que se pueden pedir, con el texto que ve el usuario al autorizar. */
-export const OAUTH_SCOPES: Record<string, string> = {
-  brio: 'Ver y apuntar tus datos de Brío en tu nombre: tu día, comidas, entrenos, peso, progreso y plan de entreno.',
-};
-export const DEFAULT_SCOPE = 'brio';
+/**
+ * Scopes que se pueden pedir, con el texto que ve el usuario al autorizar.
+ * Empieza vacío: cada proyecto registra los suyos al arrancar su módulo (p. ej.
+ * el que expone su servidor MCP) con `registerOAuthScope`. Sin ninguno
+ * registrado, el servidor de autorización rechaza cualquier petición.
+ */
+export const OAUTH_SCOPES: Record<string, string> = {};
+let defaultScope: string | null = null;
+
+/** Registra un scope. El primero registrado (o el marcado) es el de por defecto. */
+export function registerOAuthScope(
+  code: string,
+  label: string,
+  opts: { isDefault?: boolean } = {},
+): void {
+  OAUTH_SCOPES[code] = label;
+  if (opts.isDefault || defaultScope === null) defaultScope = code;
+}
+
+/** Scope que se concede cuando el cliente no pide ninguno. */
+export function getDefaultScope(): string | null {
+  return defaultScope;
+}
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
 export const ACCESS_TTL_MS = 60 * 60 * 1000;
@@ -61,7 +79,7 @@ export function normalizeScope(
   scope: string | undefined | null,
 ): string | null {
   const parts = (scope ?? '').split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return DEFAULT_SCOPE;
+  if (parts.length === 0) return defaultScope;
   if (parts.some((p) => !(p in OAUTH_SCOPES))) return null;
   return [...new Set(parts)].join(' ');
 }

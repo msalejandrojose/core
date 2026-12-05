@@ -35,13 +35,13 @@ describe('parseResponse (OpenAI Responses API)', () => {
         {
           type: 'function_call',
           call_id: 'call_1',
-          name: 'brio_get_day',
+          name: 'app_get_day',
           arguments: '{}',
         },
       ],
     });
     expect(r.functionCalls).toEqual([
-      { callId: 'call_1', name: 'brio_get_day', arguments: '{}' },
+      { callId: 'call_1', name: 'app_get_day', arguments: '{}' },
     ]);
     expect(r.usage.inputTokens).toBe(0);
   });

@@ -165,7 +165,7 @@ export class AiAgentDto {
 }
 
 export class SaveAiAgentDto {
-  @ApiProperty({ example: 'brio-coach' })
+  @ApiProperty({ example: 'coach' })
   @Matches(/^[a-z0-9][a-z0-9-_]{1,63}$/, {
     message: 'code: minúsculas, números, - o _.',
   })

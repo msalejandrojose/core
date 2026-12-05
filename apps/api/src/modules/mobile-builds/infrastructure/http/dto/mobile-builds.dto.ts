@@ -42,7 +42,7 @@ export class LaunchMobileBuildDto {
   buildNumber?: number;
 
   @ApiPropertyOptional({
-    example: 'brio-dev',
+    example: 'main',
     description: 'Rama a compilar (por defecto la de GITHUB_BUILDS_REF).',
   })
   @IsOptional()
@@ -131,7 +131,7 @@ export class MobileBuildDetailDto extends MobileBuildDto {
 export class MobileBuildListDto {
   @ApiProperty({ description: 'false = falta GITHUB_BUILDS_TOKEN en la API.' })
   configured!: boolean;
-  @ApiProperty({ example: 'brio-dev' }) defaultRef!: string;
+  @ApiProperty({ example: 'main' }) defaultRef!: string;
   @ApiProperty({
     type: MobileBuildRunnerDto,
     nullable: true,

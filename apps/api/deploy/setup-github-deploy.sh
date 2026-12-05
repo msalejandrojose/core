@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Configura (una vez) el despliegue de la API desde GitHub Actions sin claves:
-# Workload Identity Federation para que el workflow `Deploy Brío API` actúe
+# Workload Identity Federation para que el workflow de despliegue de la API actúe
 # como la cuenta de servicio `github-deploy`, y los secretos del repo que usa.
 #
 #   apps/api/deploy/setup-github-deploy.sh
@@ -9,11 +9,18 @@
 # Es idempotente: se puede volver a ejecutar sin romper nada.
 set -euo pipefail
 
-PROJECT="${PROJECT:-core-502518}"
+# Misma configuración que deploy.sh (deploy/project.env).
+PROJECT_ENV="$(cd "$(dirname "$0")" && pwd)/project.env"
+if [ -f "$PROJECT_ENV" ]; then
+  # shellcheck source=/dev/null
+  . "$PROJECT_ENV"
+fi
+PROJECT="${PROJECT:?Falta PROJECT: copia deploy/project.env.example a deploy/project.env}"
 REGION="${REGION:-europe-west1}"
-SERVICE="${SERVICE:-brio-api}"
+SERVICE="${SERVICE:?Falta SERVICE: ver deploy/project.env.example}"
+REPO="${REPO:-${SERVICE%-api}}"
 GH_REPO="${GH_REPO:-msalejandrojose/core}"
-GH_BRANCH="${GH_BRANCH:-brio-dev}"
+GH_BRANCH="${GH_BRANCH:?Falta GH_BRANCH (la rama que despliega): ver deploy/project.env.example}"
 POOL="github"
 PROVIDER="github-oidc"
 DEPLOYER="github-deploy"
@@ -32,7 +39,7 @@ BUILD_SA="${NUMBER}-compute@developer.gserviceaccount.com"
   "${G[@]}" iam service-accounts create "$DEPLOYER" --display-name "Despliegue desde GitHub Actions"
 
 # Lo justo para: subir el código a Cloud Build y seguir el log, desplegar el
-# servicio y el job de migraciones, y hacerlos correr como brio-api.
+# servicio y el job de migraciones, y hacerlos correr como la cuenta del servicio.
 # `storage.bucketViewer` en el proyecto: `gcloud builds submit` lista los
 # buckets para comprobar que el suyo (PROJECT_cloudbuild) es de este proyecto;
 # sin ello falla con «forbidden from accessing the bucket».
@@ -44,7 +51,7 @@ done
   --member "serviceAccount:$DEPLOYER_SA" --role roles/storage.admin >/dev/null
 # Cloud Run comprueba que quien despliega puede leer la imagen del servicio y del job;
 # repoAdmin (solo en este repositorio) para que deploy.sh borre las imágenes viejas.
-"${G[@]}" artifacts repositories add-iam-policy-binding "${REPO:-brio}" --location "$REGION" \
+"${G[@]}" artifacts repositories add-iam-policy-binding "$REPO" --location "$REGION" \
   --member "serviceAccount:$DEPLOYER_SA" --role roles/artifactregistry.repoAdmin >/dev/null
 for sa in "$RUNTIME_SA" "$BUILD_SA"; do
   "${G[@]}" iam service-accounts add-iam-policy-binding "$sa" \

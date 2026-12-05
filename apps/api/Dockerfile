@@ -92,7 +92,7 @@ RUN pnpm --filter @core/api build
 # Stage 4 — runtime completo (docker-compose y construcción sin base)
 # ============================================================================
 # Lo mismo que monta deploy/Dockerfile.app, pero compilando aquí dentro.
-# Migraciones: el job `brio-api-migrate` usa esta misma imagen con el comando
+# Migraciones: el job `miapp-api-migrate` usa esta misma imagen con el comando
 # `prisma migrate deploy` (la CLI de Prisma y dotenv son dependencias de
 # producción). Se aplican una vez por despliegue, no al arrancar.
 FROM deps AS runtime

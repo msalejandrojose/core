@@ -41,7 +41,7 @@ resource "google_artifact_registry_repository" "images" {
 resource "google_service_account" "runtime" {
   project      = var.project
   account_id   = local.runtime_sa_id
-  display_name = "Brío API (Cloud Run)"
+  display_name = "${var.service_name} (Cloud Run)"
 }
 
 # --- Secretos -----------------------------------------------------------------

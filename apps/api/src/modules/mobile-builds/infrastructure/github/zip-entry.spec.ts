@@ -46,7 +46,7 @@ describe('readZipEntry', () => {
 
   it('saca una entrada con deflate entre otras', () => {
     const z = zip([
-      { name: 'Brio-1.0.0-1.apk', data: 'x'.repeat(500), deflate: true },
+      { name: 'App-1.0.0-1.apk', data: 'x'.repeat(500), deflate: true },
       { name: 'last-build.json', data: json, deflate: true },
     ]);
     expect(readZipEntry(z, 'last-build.json')?.toString()).toBe(json);

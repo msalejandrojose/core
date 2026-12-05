@@ -1,16 +1,23 @@
-# Despliegue de la API (Brío) en Cloud Run
+# Despliegue de la API en Cloud Run
+
+Sirve para cualquier proyecto que salga de Core: cada rama de proyecto pone su
+configuración en `deploy/project.env` (copia de `project.env.example`) y
+`deploy/cloudrun.env.yaml` (copia de `cloudrun.env.example.yaml`), y llama al
+workflow reutilizable `deploy-api.yml` desde el suyo. Checklist completa en
+[`infra/NUEVO-PROYECTO.md`](../../../infra/NUEVO-PROYECTO.md). Los nombres de
+abajo (`miapp-api`, `miapp-dev`…) son de ejemplo.
 
 | Pieza | Dónde | Plan |
 |---|---|---|
-| API | Cloud Run `brio-api`, proyecto `core-502518`, `europe-west1` | Gratuito (2 M peticiones/mes); escala a 0, máx. 1 instancia |
-| Base de datos | TiDB Cloud Starter `brio` (MySQL compatible), AWS Frankfurt | Gratuito (5 GiB), límite de gasto 0 $ |
-| Fotos y archivos | Cloudflare R2, bucket privado `brio-fotos` | Gratuito (10 GB/mes) |
-| Secretos | Secret Manager `brio-api-env` (un único `.env`) | Gratuito |
+| API | Cloud Run `miapp-api`, proyecto `core-502518`, `europe-west1` | Gratuito (2 M peticiones/mes); escala a 0, máx. 1 instancia |
+| Base de datos | TiDB Cloud Starter `miapp` (MySQL compatible), AWS Frankfurt | Gratuito (5 GiB), límite de gasto 0 $ |
+| Fotos y archivos | Cloudflare R2, bucket privado `miapp-archivos` | Gratuito (10 GB/mes) |
+| Secretos | Secret Manager `miapp-api-env` (un único `.env`) | Gratuito |
 
 ## Terraform y Cloudflare
 
 La infraestructura de este despliegue está declarada en
-[`infra/terraform/envs/brio-dev`](../../../infra/terraform/README.md): el servicio,
+[`infra/terraform/envs/<proyecto>-<entorno>`](../../../infra/terraform/README.md): el servicio,
 el job de migraciones, los secretos, Artifact Registry, el acceso de GitHub
 Actions (WIF) y, delante, Cloudflare (Worker proxy + WAF + rate limiting) y el
 bucket R2. Desde entonces `deploy.sh` solo cambia la **imagen** del servicio y
@@ -19,10 +26,10 @@ aplican con `terraform apply`.
 
 ## Variables de entorno
 
-- **No secretas**: `deploy/cloudrun.env.yaml` (en git). Se aplican en cada despliegue.
+- **No secretas**: `deploy/cloudrun.env.yaml` (en git, en la rama del proyecto). Se aplican en cada despliegue.
 - **Secretas**: `apps/api/.env.cloudrun` (NO se commitea: está en `.gitignore`,
   `.dockerignore` y `.gcloudignore`). Se sube como versión del secreto
-  `brio-api-env` y Cloud Run lo monta en `/secrets/.env`; la API lo carga
+  `miapp-api-env` y Cloud Run lo monta en `/secrets/.env`; la API lo carga
   porque `ENV_FILE=/secrets/.env` (ver `app.module.ts`).
   Claves: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`,
   `DATABASE_URL` (solo para la CLI de Prisma), `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
@@ -34,7 +41,7 @@ aplican con `terraform apply`.
 ```bash
 apps/api/deploy/deploy.sh            # construye la imagen (Cloud Build) y despliega
 apps/api/deploy/deploy.sh secrets    # tras editar .env.cloudrun: nueva versión del secreto y redespliegue
-apps/api/deploy/deploy.sh seed       # seeds (IAM, secciones, catálogo de Brío, agentes) como Cloud Run Job
+apps/api/deploy/deploy.sh seed       # seeds (IAM, secciones, los del proyecto en EXTRA_SEEDS, agentes) como Cloud Run Job
 ```
 
 ## Migraciones (TiDB)
@@ -44,7 +51,7 @@ TiDB no admite algunas sentencias del historial (p. ej. `DROP PRIMARY KEY` y
 esquema final (`prisma migrate diff --from-empty`) y el historial se marcó como
 aplicado (`prisma migrate resolve --applied`). Las migraciones nuevas se aplican
 solas en cada despliegue (TASK-434): `deploy.sh` ejecuta el job de Cloud Run
-`brio-api-migrate` (la misma imagen que el servicio, con el comando
+`miapp-api-migrate` (la misma imagen que el servicio, con el comando
 `prisma migrate deploy`) antes de desplegar. Si falla, no se despliega y sigue
 la versión anterior. Para migrar sin desplegar: `deploy.sh migrate`. A mano,
 desde `apps/api`, sigue valiendo:
@@ -60,22 +67,22 @@ cambiar como en MySQL.
 
 ## Despliegue automático desde GitHub Actions
 
-El workflow `Deploy Brío API` (`.github/workflows/deploy-brio-api.yml`) se lanza
-con cada push a `brio-dev` que toque la API, sus paquetes o el lockfile (y a
-mano desde la pestaña Actions). A la vez pasa los tests y construye las imágenes
+El workflow reutilizable `Deploy API` (`.github/workflows/deploy-api.yml`) lo
+lanza el workflow del proyecto con cada push a su rama (p. ej. `miapp-dev`) que
+toque la API, sus paquetes o el lockfile (y a mano desde la pestaña Actions). A la vez pasa los tests y construye las imágenes
 (`deploy.sh build`); si las dos cosas van bien, `deploy.sh release` migra (si
 hace falta) y despliega. No sube el secreto: usa la última versión de
-`brio-api-env` en Secret Manager (para cambiarlo, `deploy.sh secrets` desde el Mac).
+`miapp-api-env` en Secret Manager (para cambiarlo, `deploy.sh secrets` desde el Mac).
 
 Para que tarde poco:
 
-- **Migraciones solo si hay nuevas**: el job `brio-api-migrate` se ejecuta si
+- **Migraciones solo si hay nuevas**: el job `miapp-api-migrate` se ejecuta si
   cambia `apps/api/prisma/migrations/` entre el commit desplegado (la etiqueta
   de la imagen que sirve Cloud Run) y el nuevo; si no se puede saber, se
   ejecuta. Para forzarlo: *Run workflow* con «force_migrate», o
   `FORCE_MIGRATE=1 deploy.sh ci`. El job se apunta a la imagen nueva igualmente.
-- **Seeds solo si han cambiado**: el job `brio-api-seed` (IAM, secciones de la
-  API, catálogo de Brío, agentes) se ejecuta justo después de migrar y antes de
+- **Seeds solo si han cambiado**: el job `miapp-api-seed` (IAM, secciones de la
+  API, los del proyecto, agentes) se ejecuta justo después de migrar y antes de
   desplegar si cambian `apps/api/src/seeds/` o algún `*.controller.ts` (las
   secciones salen de sus `@RequiresPermission`) entre el commit desplegado y el
   nuevo; si no se puede saber, se ejecuta. Si falla, no se despliega y la
@@ -106,12 +113,12 @@ Para que tarde poco:
   sirve Cloud Run, todas las `api-deps` menos la base de esa imagen (y las
   `api-migrate` antiguas). Si algo falla antes no se borra
   nada, y las imágenes de builds fallidos se van en el siguiente despliegue
-  correcto. Por eso `github-deploy` tiene `repoAdmin` en el repositorio `brio`.
+  correcto. Por eso `github-deploy` tiene `repoAdmin` en el repositorio del proyecto (`miapp`).
   Volver atrás no es cambiar de revisión en Cloud Run (la imagen anterior ya no
-  existe): es revertir el commit en `brio-dev` y dejar que se despliegue.
+  existe): es revertir el commit en `miapp-dev` y dejar que se despliegue.
 
 Se autentica en GCP sin claves (Workload Identity Federation), limitado a este
-repo y a la rama `brio-dev`. Se configura una vez con:
+repo y a la rama `miapp-dev`. Se configura una vez con:
 
 ```bash
 apps/api/deploy/setup-github-deploy.sh
