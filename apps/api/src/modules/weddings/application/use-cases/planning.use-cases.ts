@@ -1,0 +1,490 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  WeddingForbiddenError,
+  WeddingInvalidError,
+  WeddingNotFoundError,
+} from '../../domain/errors/wedding.errors';
+import {
+  canEditTimeline,
+  canManageTasks,
+  canSeeTask,
+  canSeeTimelineItem,
+  canUpdateTaskStatus,
+  DEFAULT_PLAN,
+  dueDateFor,
+  type PartyRole,
+  type TaskStatus,
+  type WeddingRef,
+} from '../../domain/services/planning';
+import {
+  canSeeWedding,
+  weddingScopeOf,
+  type WeddingActor,
+} from '../../domain/services/wedding-actor';
+import {
+  WEDDING_PLANNING_REPOSITORY,
+  type CalendarHold,
+  type CalendarTask,
+  type CalendarWedding,
+  type Task,
+  type TaskData,
+  type TaskPhase,
+  type TimelineItem,
+  type TimelineItemData,
+  type WeddingPlanningRepositoryPort,
+} from '../ports/wedding-planning-repository.port';
+import {
+  WEDDING_REPOSITORY,
+  type WeddingDetail,
+  type WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+import {
+  WEDDING_VENUE_REPOSITORY,
+  type WeddingVenueRepositoryPort,
+} from '../ports/wedding-venue-repository.port';
+
+export interface TaskInput {
+  title: string;
+  description?: string | null;
+  phaseId?: string | null;
+  responsible: PartyRole;
+  assigneeId?: string | null;
+  status?: TaskStatus;
+  /** YYYY-MM-DD */
+  dueDate?: string | null;
+  visibleToCouple?: boolean;
+  sortOrder?: number;
+}
+
+export interface PhaseInput {
+  name: string;
+  monthsBefore?: number | null;
+  sortOrder?: number;
+}
+
+export interface TimelineInput {
+  title: string;
+  description?: string | null;
+  startsAt: string;
+  endsAt?: string | null;
+  spaceId?: string | null;
+  location?: string | null;
+  responsible?: PartyRole | null;
+  visibleToCouple?: boolean;
+  visibleToGuests?: boolean;
+}
+
+export interface TaskView extends Task {
+  canUpdateStatus: boolean;
+}
+
+export interface TasksView {
+  canManage: boolean;
+  phases: TaskPhase[];
+  tasks: TaskView[];
+  progress: { total: number; done: number };
+}
+
+export interface TimelineView {
+  canEdit: boolean;
+  items: TimelineItem[];
+  spaces: { id: string; name: string }[];
+}
+
+export interface CalendarView {
+  weddings: CalendarWedding[];
+  tasks: CalendarTask[];
+  holds: CalendarHold[];
+}
+
+const clean = (s: string | null | undefined) => {
+  const t = s?.trim();
+  return t ? t : null;
+};
+
+function parseDay(s: string | null | undefined): Date | null {
+  if (!s) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s))
+    throw new WeddingInvalidError('Fecha no válida.');
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()))
+    throw new WeddingInvalidError('Fecha no válida.');
+  return d;
+}
+
+function parseInstant(s: string): Date {
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime()))
+    throw new WeddingInvalidError('Hora no válida.');
+  return d;
+}
+
+@Injectable()
+export class PlanningUseCases {
+  constructor(
+    @Inject(WEDDING_PLANNING_REPOSITORY)
+    private readonly planning: WeddingPlanningRepositoryPort,
+    @Inject(WEDDING_REPOSITORY)
+    private readonly weddings: WeddingRepositoryPort,
+    @Inject(WEDDING_VENUE_REPOSITORY)
+    private readonly venues: WeddingVenueRepositoryPort,
+  ) {}
+
+  // ── Tareas ─────────────────────────────────────────────────────────────
+
+  async tasks(actor: WeddingActor, weddingId: string): Promise<TasksView> {
+    const { ref } = await this.visible(actor, weddingId);
+    const [phases, tasks] = await Promise.all([
+      this.planning.listPhases(weddingId),
+      this.planning.listTasks(weddingId),
+    ]);
+    const mine = tasks
+      .filter((t) => canSeeTask(actor, ref, t))
+      .map((t) => ({
+        ...t,
+        canUpdateStatus: canUpdateTaskStatus(actor, ref, t),
+      }));
+    return {
+      canManage: canManageTasks(actor),
+      phases,
+      tasks: mine,
+      progress: {
+        total: mine.length,
+        done: mine.filter((t) => t.status === 'DONE').length,
+      },
+    };
+  }
+
+  /** Crea el plan por defecto (fases y tareas) con fechas según la boda. */
+  async applyDefaultPlan(
+    actor: WeddingActor,
+    weddingId: string,
+  ): Promise<TasksView> {
+    const { wedding } = await this.visible(actor, weddingId);
+    this.assertManage(actor);
+    if ((await this.planning.listPhases(weddingId)).length) {
+      throw new WeddingInvalidError(
+        'Esta boda ya tiene plan. Añade las tareas a mano.',
+      );
+    }
+    await this.planning.createPlan(
+      weddingId,
+      DEFAULT_PLAN.map((p, i) => ({
+        name: p.name,
+        monthsBefore: Math.round(p.monthsBefore),
+        sortOrder: i,
+        tasks: p.tasks.map((t, j) => ({
+          title: t.title,
+          description: null,
+          responsible: t.responsible,
+          assigneeId:
+            t.responsible === 'PLANNER'
+              ? (wedding.coordinator?.id ?? null)
+              : null,
+          status: 'TODO' as const,
+          dueDate: dueDateFor(wedding.date, t.monthsBefore),
+          completedAt: null,
+          visibleToCouple: t.visibleToCouple ?? true,
+          sortOrder: j,
+        })),
+      })),
+    );
+    return this.tasks(actor, weddingId);
+  }
+
+  async createPhase(actor: WeddingActor, weddingId: string, input: PhaseInput) {
+    await this.visible(actor, weddingId);
+    this.assertManage(actor);
+    const name = input.name.trim();
+    if (!name) throw new WeddingInvalidError('Ponle nombre a la fase.');
+    const count = (await this.planning.listPhases(weddingId)).length;
+    return this.planning.createPhase(weddingId, {
+      name,
+      monthsBefore: input.monthsBefore ?? null,
+      sortOrder: input.sortOrder ?? count,
+    });
+  }
+
+  async updatePhase(
+    actor: WeddingActor,
+    phaseId: string,
+    input: Partial<PhaseInput>,
+  ) {
+    const phase = await this.planning.findPhase(phaseId);
+    if (!phase) throw new WeddingInvalidError('No existe esa fase.');
+    await this.visible(actor, phase.weddingId);
+    this.assertManage(actor);
+    const data: Partial<{
+      name: string;
+      monthsBefore: number | null;
+      sortOrder: number;
+    }> = {};
+    if (input.name !== undefined) {
+      const name = input.name.trim();
+      if (!name) throw new WeddingInvalidError('Ponle nombre a la fase.');
+      data.name = name;
+    }
+    if (input.monthsBefore !== undefined)
+      data.monthsBefore = input.monthsBefore;
+    if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    return this.planning.updatePhase(phaseId, data);
+  }
+
+  async deletePhase(actor: WeddingActor, phaseId: string) {
+    const phase = await this.planning.findPhase(phaseId);
+    if (!phase) throw new WeddingInvalidError('No existe esa fase.');
+    await this.visible(actor, phase.weddingId);
+    this.assertManage(actor);
+    await this.planning.deletePhase(phaseId);
+  }
+
+  async createTask(
+    actor: WeddingActor,
+    weddingId: string,
+    input: TaskInput,
+  ): Promise<TaskView> {
+    const { ref } = await this.visible(actor, weddingId);
+    this.assertManage(actor);
+    const title = input.title.trim();
+    if (!title) throw new WeddingInvalidError('Escribe la tarea.');
+    if (input.phaseId) await this.assertPhase(input.phaseId, weddingId);
+    if (input.assigneeId) await this.assertAssignee(input.assigneeId);
+    const status = input.status ?? 'TODO';
+    const data: TaskData = {
+      title,
+      description: clean(input.description),
+      phaseId: input.phaseId ?? null,
+      responsible: input.responsible,
+      assigneeId: input.assigneeId ?? null,
+      status,
+      dueDate: parseDay(input.dueDate),
+      completedAt: status === 'DONE' ? new Date() : null,
+      visibleToCouple: input.visibleToCouple ?? true,
+      sortOrder: input.sortOrder ?? 0,
+    };
+    const t = await this.planning.createTask(weddingId, data);
+    return { ...t, canUpdateStatus: canUpdateTaskStatus(actor, ref, t) };
+  }
+
+  async updateTask(
+    actor: WeddingActor,
+    taskId: string,
+    input: Partial<TaskInput>,
+  ): Promise<TaskView> {
+    const task = await this.planning.findTask(taskId);
+    if (!task) throw new WeddingInvalidError('No existe esa tarea.');
+    const { ref } = await this.visible(actor, task.weddingId);
+    if (!canSeeTask(actor, ref, task))
+      throw new WeddingInvalidError('No existe esa tarea.');
+
+    const onlyStatus = Object.keys(input).every((k) => k === 'status');
+    if (!canManageTasks(actor)) {
+      if (!onlyStatus || !canUpdateTaskStatus(actor, ref, task)) {
+        throw new WeddingForbiddenError('tasks.write');
+      }
+    }
+
+    const data: Partial<TaskData> = {};
+    if (input.title !== undefined) {
+      const title = input.title.trim();
+      if (!title) throw new WeddingInvalidError('Escribe la tarea.');
+      data.title = title;
+    }
+    if (input.description !== undefined)
+      data.description = clean(input.description);
+    if (input.phaseId !== undefined) {
+      if (input.phaseId) await this.assertPhase(input.phaseId, task.weddingId);
+      data.phaseId = input.phaseId;
+    }
+    if (input.responsible !== undefined) data.responsible = input.responsible;
+    if (input.assigneeId !== undefined) {
+      if (input.assigneeId) await this.assertAssignee(input.assigneeId);
+      data.assigneeId = input.assigneeId;
+    }
+    if (input.dueDate !== undefined) data.dueDate = parseDay(input.dueDate);
+    if (input.visibleToCouple !== undefined)
+      data.visibleToCouple = input.visibleToCouple;
+    if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+    if (input.status !== undefined && input.status !== task.status) {
+      data.status = input.status;
+      data.completedAt = input.status === 'DONE' ? new Date() : null;
+    }
+    const t = await this.planning.updateTask(taskId, data);
+    return { ...t, canUpdateStatus: canUpdateTaskStatus(actor, ref, t) };
+  }
+
+  async deleteTask(actor: WeddingActor, taskId: string) {
+    const task = await this.planning.findTask(taskId);
+    if (!task) throw new WeddingInvalidError('No existe esa tarea.');
+    await this.visible(actor, task.weddingId);
+    this.assertManage(actor);
+    await this.planning.deleteTask(taskId);
+  }
+
+  // ── Cronograma ─────────────────────────────────────────────────────────
+
+  async timeline(
+    actor: WeddingActor,
+    weddingId: string,
+  ): Promise<TimelineView> {
+    const { wedding, ref } = await this.visible(actor, weddingId);
+    const [items, spaces] = await Promise.all([
+      this.planning.listTimeline(weddingId),
+      wedding.venue
+        ? this.venues.listSpaces(wedding.venue.id)
+        : Promise.resolve([]),
+    ]);
+    return {
+      canEdit: canEditTimeline(actor, ref),
+      items: items.filter((i) => canSeeTimelineItem(actor, ref, i)),
+      spaces: spaces
+        .filter((s) => s.isActive)
+        .map((s) => ({ id: s.id, name: s.name })),
+    };
+  }
+
+  async createTimelineItem(
+    actor: WeddingActor,
+    weddingId: string,
+    input: TimelineInput,
+  ) {
+    const { wedding, ref } = await this.visible(actor, weddingId);
+    if (!canEditTimeline(actor, ref))
+      throw new WeddingForbiddenError('timeline.write');
+    const data = this.timelineData(input);
+    if (data.spaceId) await this.assertSpace(wedding, data.spaceId);
+    return this.planning.createTimelineItem(weddingId, data);
+  }
+
+  async updateTimelineItem(
+    actor: WeddingActor,
+    itemId: string,
+    input: Partial<TimelineInput>,
+  ) {
+    const item = await this.planning.findTimelineItem(itemId);
+    if (!item)
+      throw new WeddingInvalidError('No existe ese momento del cronograma.');
+    const { wedding, ref } = await this.visible(actor, item.weddingId);
+    if (!canEditTimeline(actor, ref))
+      throw new WeddingForbiddenError('timeline.write');
+    const merged = this.timelineData({
+      title: input.title ?? item.title,
+      description:
+        input.description !== undefined ? input.description : item.description,
+      startsAt: input.startsAt ?? item.startsAt.toISOString(),
+      endsAt:
+        input.endsAt !== undefined
+          ? input.endsAt
+          : (item.endsAt?.toISOString() ?? null),
+      spaceId:
+        input.spaceId !== undefined ? input.spaceId : (item.space?.id ?? null),
+      location: input.location !== undefined ? input.location : item.location,
+      responsible:
+        input.responsible !== undefined ? input.responsible : item.responsible,
+      visibleToCouple: input.visibleToCouple ?? item.visibleToCouple,
+      visibleToGuests: input.visibleToGuests ?? item.visibleToGuests,
+    });
+    if (merged.spaceId && merged.spaceId !== item.space?.id) {
+      await this.assertSpace(wedding, merged.spaceId);
+    }
+    return this.planning.updateTimelineItem(itemId, merged);
+  }
+
+  async deleteTimelineItem(actor: WeddingActor, itemId: string) {
+    const item = await this.planning.findTimelineItem(itemId);
+    if (!item)
+      throw new WeddingInvalidError('No existe ese momento del cronograma.');
+    const { ref } = await this.visible(actor, item.weddingId);
+    if (!canEditTimeline(actor, ref))
+      throw new WeddingForbiddenError('timeline.write');
+    await this.planning.deleteTimelineItem(itemId);
+  }
+
+  // ── Calendario ─────────────────────────────────────────────────────────
+
+  async calendar(
+    actor: WeddingActor,
+    fromStr: string,
+    toStr: string,
+  ): Promise<CalendarView> {
+    const from = parseDay(fromStr)!;
+    const to = parseDay(toStr)!;
+    if (to < from)
+      throw new WeddingInvalidError('El final va antes del inicio.');
+    if (to.getTime() - from.getTime() > 400 * 86_400_000) {
+      throw new WeddingInvalidError('Pide como mucho un año de calendario.');
+    }
+    const res = await this.planning.calendar(weddingScopeOf(actor), from, to);
+    return {
+      weddings: res.weddings,
+      tasks: res.tasks.filter((t) =>
+        canSeeTask(actor, { id: t.wedding.id, venueId: t.wedding.venueId }, t),
+      ),
+      holds: res.holds,
+    };
+  }
+
+  // ── Ayudas ─────────────────────────────────────────────────────────────
+
+  private timelineData(input: TimelineInput): TimelineItemData {
+    const title = input.title.trim();
+    if (!title) throw new WeddingInvalidError('Ponle nombre a este momento.');
+    const startsAt = parseInstant(input.startsAt);
+    const endsAt = input.endsAt ? parseInstant(input.endsAt) : null;
+    if (endsAt && endsAt <= startsAt) {
+      throw new WeddingInvalidError(
+        'La hora de fin tiene que ir después de la de inicio.',
+      );
+    }
+    return {
+      title,
+      description: clean(input.description),
+      startsAt,
+      endsAt,
+      spaceId: input.spaceId ?? null,
+      location: clean(input.location),
+      responsible: input.responsible ?? null,
+      visibleToCouple: input.visibleToCouple ?? true,
+      visibleToGuests: input.visibleToGuests ?? false,
+    };
+  }
+
+  private async visible(actor: WeddingActor, weddingId: string) {
+    const wedding = await this.weddings.findById(weddingId);
+    const ref: WeddingRef = {
+      id: weddingId,
+      venueId: wedding?.venue?.id ?? null,
+    };
+    if (!wedding || !canSeeWedding(actor, ref))
+      throw new WeddingNotFoundError(weddingId);
+    return { wedding: wedding, ref };
+  }
+
+  private assertManage(actor: WeddingActor) {
+    if (!canManageTasks(actor)) throw new WeddingForbiddenError('tasks.write');
+  }
+
+  private async assertPhase(phaseId: string, weddingId: string) {
+    const phase = await this.planning.findPhase(phaseId);
+    if (!phase || phase.weddingId !== weddingId) {
+      throw new WeddingInvalidError('Esa fase no es de esta boda.');
+    }
+  }
+
+  private async assertAssignee(userId: string) {
+    if (!(await this.weddings.isPlanner(userId))) {
+      throw new WeddingInvalidError(
+        'Solo se pueden asignar tareas al equipo organizador.',
+      );
+    }
+  }
+
+  private async assertSpace(wedding: WeddingDetail, spaceId: string) {
+    const space = await this.venues.findSpace(spaceId);
+    if (!space || space.venueId !== (wedding.venue?.id ?? null)) {
+      throw new WeddingInvalidError(
+        'Ese espacio no es de la finca de la boda.',
+      );
+    }
+  }
+}
