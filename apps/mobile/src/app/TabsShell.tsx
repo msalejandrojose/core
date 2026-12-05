@@ -16,6 +16,7 @@ import {
   settingsOutline,
 } from 'ionicons/icons';
 import HomePage from '@/features/home/HomePage';
+import GuestsPage from '@/features/wedding/GuestsPage';
 import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
 import SettingsPage from '@/features/settings/SettingsPage';
@@ -51,6 +52,7 @@ export default function TabsShell() {
       <IonRouterOutlet>
         <Route exact path="/tabs/home" component={HomePage} />
         <Route exact path="/tabs/home/s/:code" component={SectionScreen} />
+        <Route exact path="/tabs/home/invitados" component={GuestsPage} />
         <Route exact path="/tabs/notifications" component={NotificationsPage} />
         <Route exact path="/tabs/settings" component={SettingsPage} />
         <Route
