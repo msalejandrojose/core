@@ -1,8 +1,10 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useOutletContext } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Pestañas de la boda (como en el prototipo). Se irán sumando por fases. */
 export function WeddingTabs({ id }: { id: string }) {
+  const { view } = useOutletContext<BodasOutletContext>();
   const tabs = [
     { to: `/bodas/${id}`, label: 'Resumen', end: true },
     { to: `/bodas/${id}/invitados`, label: 'Invitados' },
@@ -12,6 +14,10 @@ export function WeddingTabs({ id }: { id: string }) {
     { to: `/bodas/${id}/tareas`, label: 'Tareas' },
     { to: `/bodas/${id}/cronograma`, label: 'Cronograma' },
     { to: `/bodas/${id}/documentos`, label: 'Documentos' },
+    // La finca no ve importes de la pareja.
+    ...(view === 'PLANNER'
+      ? [{ to: `/bodas/${id}/presupuesto`, label: 'Presupuesto' }]
+      : []),
   ];
   return (
     <nav
