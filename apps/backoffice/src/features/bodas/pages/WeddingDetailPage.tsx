@@ -45,6 +45,7 @@ import {
 } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from './NewWeddingPage';
+import { WeddingTabs } from '../components/WeddingTabs';
 
 export function WeddingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -105,6 +106,7 @@ function Detail({
         title={w.title}
         crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: w.title }]}
       />
+      <WeddingTabs id={w.id} />
 
       <section className="bg-card flex flex-wrap items-start justify-between gap-6 rounded-[18px] border p-7">
         <div className="flex min-w-0 flex-col gap-3">

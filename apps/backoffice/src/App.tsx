@@ -321,6 +321,16 @@ const WeddingDetailPage = lazy(() =>
     default: m.WeddingDetailPage,
   })),
 );
+const GuestsPage = lazy(() =>
+  import('@/features/bodas/guests/GuestsPage').then((m) => ({
+    default: m.GuestsPage,
+  })),
+);
+const InvitationsPage = lazy(() =>
+  import('@/features/bodas/guests/InvitationsPage').then((m) => ({
+    default: m.InvitationsPage,
+  })),
+);
 const VenuePanelPage = lazy(() =>
   import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
     default: m.VenuePanelPage,
@@ -366,6 +376,11 @@ export default function App() {
               <Route path="/bodas" element={<WeddingsPage />} />
               <Route path="/bodas/nueva" element={<NewWeddingPage />} />
               <Route path="/bodas/:id" element={<WeddingDetailPage />} />
+              <Route path="/bodas/:id/invitados" element={<GuestsPage />} />
+              <Route
+                path="/bodas/:id/invitaciones"
+                element={<InvitationsPage />}
+              />
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />
