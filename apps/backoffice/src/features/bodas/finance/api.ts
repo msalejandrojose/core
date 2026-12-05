@@ -282,11 +282,11 @@ export async function uploadFile(file: File): Promise<string> {
   return ((await res.json()) as { id: string }).id;
 }
 
-/** Abre un fichero en otra pestaña con su URL temporal de visualización. */
-export async function openFile(fileId: string) {
+/** Abre el PDF de un presupuesto en otra pestaña con su URL temporal. */
+export async function openQuoteFile(quoteId: string) {
   const win = window.open('', '_blank');
-  const res = await apiClient.GET('/files/{id}/view-url', {
-    params: { path: { id: fileId } },
+  const res = await apiClient.GET('/wedding-quotes/{quoteId}/file-url', {
+    params: { path: { quoteId } },
   });
   const url = (res.data as { url?: string } | undefined)?.url;
   if (!url) {

@@ -82,11 +82,14 @@ export class DocumentsUseCases {
       throw new WeddingForbiddenError('documents.write');
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Ponle título al documento.');
-    if (!(await this.planning.fileExists(input.fileId))) {
-      throw new WeddingInvalidError('No encontramos el fichero subido.');
-    }
     // La finca solo sube documentos para ella y el organizador.
     const planner = canManageDocuments(actor);
+    // Quien no es organizador solo adjunta ficheros que haya subido él: si no,
+    // con el id de cualquier fichero podría verlo a través del documento.
+    const owner = planner ? undefined : actor.userId;
+    if (!(await this.planning.fileExists(input.fileId, owner))) {
+      throw new WeddingInvalidError('No encontramos el fichero subido.');
+    }
     const requiresSignature = planner && !!input.requiresSignature;
     const signers = requiresSignature ? wedding.couple.map((c) => c.id) : [];
     if (requiresSignature && !signers.length) {

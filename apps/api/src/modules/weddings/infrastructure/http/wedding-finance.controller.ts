@@ -25,6 +25,7 @@ import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current
 import { BillingUseCases } from '../../application/use-cases/billing.use-cases';
 import { BudgetUseCases } from '../../application/use-cases/budget.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
+import { ViewUrlDto } from './dto/planning.dto';
 import {
   BudgetDto,
   BudgetItemInputDto,
@@ -242,6 +243,18 @@ export class WeddingFinanceController {
     return BudgetDto.from(
       await this.budget.vote(await this.actor(user), quoteId, dto.comment),
     );
+  }
+
+  @Get('wedding-quotes/:quoteId/file-url')
+  @ApiOperation({ summary: 'URL temporal para ver el fichero del presupuesto' })
+  @ApiOkResponse({ type: ViewUrlDto })
+  async quoteFileUrl(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+  ): Promise<ViewUrlDto> {
+    return {
+      url: await this.budget.quoteFileUrl(await this.actor(user), quoteId),
+    };
   }
 
   @Delete('wedding-quotes/:quoteId/vote')

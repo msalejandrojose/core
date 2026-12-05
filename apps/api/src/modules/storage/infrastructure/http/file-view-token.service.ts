@@ -48,7 +48,9 @@ export class FileViewTokenService {
         secret: this.secret(),
       });
     } catch {
-      throw new BadRequestException('Token de visualización inválido o caducado.');
+      throw new BadRequestException(
+        'Token de visualización inválido o caducado.',
+      );
     }
     if (payload.scope !== 'file-view' || !payload.fid) {
       throw new BadRequestException('Token de visualización inválido.');

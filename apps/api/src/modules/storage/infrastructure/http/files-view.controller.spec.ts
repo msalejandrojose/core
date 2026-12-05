@@ -13,6 +13,7 @@ import { CreateSignedUploadUseCase } from '../../application/use-cases/create-si
 import { ConfirmUploadUseCase } from '../../application/use-cases/confirm-upload.use-case';
 import { LocalDiskStorageAdapter } from '../adapters/local-disk-storage.adapter';
 import type { StoredFile } from '../../domain/entities/stored-file.entity';
+import { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
 
 // Verifica la ruta de visualización inline con soporte de Range end-to-end:
 // se monta solo el FilesController con los use cases mockeados (sin DB ni
@@ -35,7 +36,9 @@ describe('FilesController — inline view (Range)', () => {
     updatedAt: new Date(),
   };
 
-  const downloadFile = { execute: jest.fn().mockResolvedValue({ file, buffer: body }) };
+  const downloadFile = {
+    execute: jest.fn().mockResolvedValue({ file, buffer: body }),
+  };
   const viewTokens = {
     issue: jest.fn().mockReturnValue('signed-token'),
     verify: jest.fn().mockReturnValue('file-1'),
@@ -56,6 +59,10 @@ describe('FilesController — inline view (Range)', () => {
         { provide: ConfirmUploadUseCase, useValue: noop },
         { provide: LocalDiskStorageAdapter, useValue: {} },
         { provide: FileViewTokenService, useValue: viewTokens },
+        {
+          provide: ResolvePermissionUseCase,
+          useValue: { isAllowed: jest.fn() },
+        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -66,11 +73,16 @@ describe('FilesController — inline view (Range)', () => {
     await app.close();
   });
 
+  // La URL opaca (`/files/:id/view-url`) exige usuario y propietario: se
+  // prueba en files-access.controller.spec.ts.
+
   it('serves the full file inline with Accept-Ranges', async () => {
     const res = await request(app.getHttpServer()).get('/files/file-1/view');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('video/mp4');
-    expect(res.headers['content-disposition']).toBe('inline; filename="clip.mp4"');
+    expect(res.headers['content-disposition']).toBe(
+      'inline; filename="clip.mp4"',
+    );
     expect(res.headers['accept-ranges']).toBe('bytes');
     expect(res.headers['content-length']).toBe('10');
   });
@@ -94,7 +106,9 @@ describe('FilesController — inline view (Range)', () => {
   });
 
   it('resolves the public token route via the view token service', async () => {
-    const res = await request(app.getHttpServer()).get('/files/view?token=signed-token');
+    const res = await request(app.getHttpServer()).get(
+      '/files/view?token=signed-token',
+    );
     expect(res.status).toBe(200);
     expect(viewTokens.verify).toHaveBeenCalledWith('signed-token');
     expect(res.body.toString()).toBe('0123456789');
@@ -103,11 +117,5 @@ describe('FilesController — inline view (Range)', () => {
   it('rejects the public route without a token', async () => {
     const res = await request(app.getHttpServer()).get('/files/view');
     expect(res.status).toBe(400);
-  });
-
-  it('issues an opaque view URL', async () => {
-    const res = await request(app.getHttpServer()).get('/files/file-1/view-url');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ url: '/files/view?token=signed-token' });
   });
 });

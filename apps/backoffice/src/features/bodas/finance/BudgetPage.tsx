@@ -32,7 +32,7 @@ import { WeddingShell } from '../guests/WeddingShell';
 import { Field } from '../pages/NewWeddingPage';
 import {
   centsToInput,
-  openFile,
+  openQuoteFile,
   parseEuros,
   PAYMENT_STATUS,
   QUOTE_STATUS,
@@ -410,7 +410,7 @@ function QuoteCard({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => void openFile(q.file!.id)}
+            onClick={() => void openQuoteFile(q.id)}
           >
             <FileText /> PDF
           </Button>
