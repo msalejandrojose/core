@@ -74,7 +74,7 @@ function run(
   title: string,
   status: string,
   conclusion: string | null,
-  branch = 'brio-dev',
+  branch = 'main',
 ): PipelineRun {
   return {
     id,
@@ -106,7 +106,7 @@ describe('MobileBuildsUseCases', () => {
     ];
     const list = await uc.list();
     expect(list.configured).toBe(true);
-    expect(list.defaultRef).toBe('brio-dev');
+    expect(list.defaultRef).toBe('main');
     expect(list.runner).toEqual({
       name: 'mac-mini',
       online: true,
@@ -132,7 +132,7 @@ describe('MobileBuildsUseCases', () => {
     pipeline.configured = false;
     await expect(uc.list()).resolves.toEqual({
       configured: false,
-      defaultRef: 'brio-dev',
+      defaultRef: 'main',
       runner: null,
       signature: null,
       builds: [],
@@ -143,7 +143,7 @@ describe('MobileBuildsUseCases', () => {
   });
 
   it('lanza con la rama por defecto de la config y devuelve el run creado', async () => {
-    const { pipeline, uc } = setup({ GITHUB_BUILDS_REF: 'brio-main' });
+    const { pipeline, uc } = setup({ GITHUB_BUILDS_REF: 'release' });
     const b = await uc.launch({
       platform: 'ios',
       profile: 'device',
@@ -155,13 +155,13 @@ describe('MobileBuildsUseCases', () => {
         profile: 'device',
         device: 'iPhone de Alejandro Jose',
         buildNumber: null,
-        ref: 'brio-main',
+        ref: 'release',
       },
     ]);
     expect(b).toMatchObject({
       id: 101,
       state: 'QUEUED',
-      ref: 'brio-main',
+      ref: 'release',
       artifacts: [],
     });
   });
@@ -177,13 +177,13 @@ describe('MobileBuildsUseCases', () => {
     const b = await uc.launch({
       platform: 'android',
       profile: 'testflight',
-      ref: 'brio-dev--x',
+      ref: 'proyecto-dev--x',
     });
     expect(b).toMatchObject({
       platform: 'android',
       profile: 'testflight',
       device: null,
-      ref: 'brio-dev--x',
+      ref: 'proyecto-dev--x',
     });
   });
 
@@ -213,7 +213,7 @@ describe('MobileBuildsUseCases', () => {
     pipeline.arts[1] = [
       {
         id: 7,
-        name: 'brio-android-device-3',
+        name: 'app-android-device-3',
         sizeBytes: 1234,
         expired: false,
         expiresAt: null,

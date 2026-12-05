@@ -5,7 +5,7 @@ import type { BundleView } from '../../../application/use-cases/ota.use-cases';
 
 /** Campos del formulario multipart con el que el script sube un zip. */
 export class PublishOtaBundleDto {
-  @ApiProperty({ example: 'es.aj.brio' })
+  @ApiProperty({ example: 'com.example.app' })
   @IsString()
   @MaxLength(120)
   appId!: string;

@@ -11,7 +11,8 @@ import { MobileBuildsGithubError } from '../../domain/mobile-builds.errors';
 import { readZipEntry } from './zip-entry';
 
 // Lanza y lee el workflow `.github/workflows/mobile-build.yml`, que corre en
-// el runner self-hosted del Mac Mini (etiqueta `brio-mac`, apps/mobile/RUNNER.md).
+// el runner self-hosted del Mac (etiqueta `GITHUB_BUILDS_RUNNER_LABEL`, por
+// defecto `mac-builder`; ver apps/mobile/RUNNER.md).
 //
 // Token: fine-grained solo para el repo, con «Actions: read and write» (lanzar,
 // ver y cancelar runs y bajar artefactos) y, si se quiere ver el estado del
@@ -19,7 +20,7 @@ import { readZipEntry } from './zip-entry';
 // no está configurada; no se rompe nada más.
 
 const API = 'https://api.github.com';
-const RUNNER_LABEL = 'brio-mac';
+const DEFAULT_RUNNER_LABEL = 'mac-builder';
 
 interface GithubRun {
   id: number;
@@ -42,6 +43,7 @@ export class GithubActionsPipelineAdapter implements BuildPipelinePort {
   private readonly token?: string;
   private readonly repo: string;
   private readonly workflow: string;
+  private readonly runnerLabel: string;
 
   constructor(config: ConfigService) {
     this.token = config.get<string>('GITHUB_BUILDS_TOKEN') || undefined;
@@ -49,6 +51,8 @@ export class GithubActionsPipelineAdapter implements BuildPipelinePort {
       config.get<string>('GITHUB_BUILDS_REPO') || 'msalejandrojose/core';
     this.workflow =
       config.get<string>('GITHUB_BUILDS_WORKFLOW') || 'mobile-build.yml';
+    this.runnerLabel =
+      config.get<string>('GITHUB_BUILDS_RUNNER_LABEL') || DEFAULT_RUNNER_LABEL;
     if (!this.token) {
       this.logger.warn(
         'GITHUB_BUILDS_TOKEN no definido: los builds nativos desde el backoffice están DESACTIVADOS.',
@@ -179,7 +183,7 @@ export class GithubActionsPipelineAdapter implements BuildPipelinePort {
       }[];
     };
     const r = body.runners.find((x) =>
-      x.labels.some((l) => l.name === RUNNER_LABEL),
+      x.labels.some((l) => l.name === this.runnerLabel),
     );
     return r
       ? { name: r.name, online: r.status === 'online', busy: r.busy }

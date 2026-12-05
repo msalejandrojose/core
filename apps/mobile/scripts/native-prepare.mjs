@@ -165,9 +165,12 @@ function prepareIos(ios, app, build, env) {
   const appDir = join(iosDir, 'App', 'App');
   edit(join(appDir, 'Info.plist'), (xml) => patchInfoPlist(xml, ios));
   writeFileSync(join(appDir, 'App.entitlements'), buildEntitlements(ios.entitlements));
-  edit(join(appDir, 'Base.lproj', 'Main.storyboard'), (xml) => patchStoryboard(xml, ios.rootViewController));
-  const sceneDelegate = join(appDir, 'SceneDelegate.swift');
-  if (existsSync(sceneDelegate)) edit(sceneDelegate, (t) => patchSceneDelegate(t, ios.rootViewController));
+  // Controlador propio (opcional): solo si el proyecto registra plugins nativos.
+  if (ios.rootViewController) {
+    edit(join(appDir, 'Base.lproj', 'Main.storyboard'), (xml) => patchStoryboard(xml, ios.rootViewController));
+    const sceneDelegate = join(appDir, 'SceneDelegate.swift');
+    if (existsSync(sceneDelegate)) edit(sceneDelegate, (t) => patchSceneDelegate(t, ios.rootViewController));
+  }
   const podfile = join(iosDir, 'App', 'Podfile');
   if (existsSync(podfile)) edit(podfile, (t) => patchPodfile(t, ios.deploymentTarget));
 

@@ -388,7 +388,7 @@ export interface OAuthPrincipal {
   scope: string[];
 }
 
-/** Lo usan los servidores de recursos (p. ej. el MCP de Brío) para autenticar. */
+/** Lo usan los servidores de recursos (p. ej. el servidor MCP de un proyecto) para autenticar. */
 @Injectable()
 export class VerifyOAuthAccessTokenUseCase {
   constructor(

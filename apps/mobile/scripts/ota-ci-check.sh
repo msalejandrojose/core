@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ¿Se puede publicar por OTA lo que hay entre la última OTA publicada y ahora?
-# Lo usa .github/workflows/publish-brio-ota.yml antes de publicar.
+# Lo usa .github/workflows/publish-ota.yml antes de publicar.
 #
 #   apps/mobile/scripts/ota-ci-check.sh <base> <head>
 #

@@ -2,7 +2,7 @@ import { buildState, cleanLaunch, parseRunTitle } from './mobile-build';
 import { InvalidMobileBuildError } from './mobile-builds.errors';
 
 describe('mobile-build', () => {
-  const base = { platform: 'ios', profile: 'device', defaultRef: 'brio-dev' };
+  const base = { platform: 'ios', profile: 'device', defaultRef: 'main' };
 
   describe('cleanLaunch', () => {
     it('rellena la rama por defecto y limpia el móvil', () => {
@@ -13,7 +13,7 @@ describe('mobile-build', () => {
         profile: 'device',
         device: 'iPhone de Alejandro Jose',
         buildNumber: null,
-        ref: 'brio-dev',
+        ref: 'main',
       });
       expect(cleanLaunch({ ...base, device: '', ref: '  ' }).device).toBeNull();
     });
@@ -23,10 +23,10 @@ describe('mobile-build', () => {
         ...base,
         platform: 'android',
         device: '192.168.1.20:37155',
-        ref: 'brio-dev--builds',
+        ref: 'proyecto-dev--builds',
       });
       expect(b.device).toBe('192.168.1.20:37155');
-      expect(b.ref).toBe('brio-dev--builds');
+      expect(b.ref).toBe('proyecto-dev--builds');
     });
 
     it.each([

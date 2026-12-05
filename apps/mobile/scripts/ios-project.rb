@@ -5,7 +5,7 @@
 # Lo lanza `scripts/native-prepare.mjs` con un JSON ya resuelto (no se usa a mano):
 #   - target App: bundle id, versión y build, team, iOS mínimo, entitlements,
 #     firma automática y el código nativo propio (`ios.sources`);
-#   - extensiones (`ios.extensions`, hoy BrioWidgets): crea el target, le pone
+#   - extensiones (`ios.extensions`, p. ej. widgets): crea el target, le pone
 #     sus ficheros, frameworks, Info.plist y entitlements, y la incrusta en la app.
 # Es idempotente. Los ficheros se referencian donde viven (native/ios), no se
 # copian: lo que se edita es lo que está en git.
@@ -23,7 +23,7 @@ abort "No existe #{project_path}" unless File.exist?(project_path)
 project = Xcodeproj::Project.open(project_path)
 app = project.targets.find { |t| t.name == 'App' } or abort 'No encuentro el target App'
 
-group = project.main_group.find_subpath('BrioNative', true)
+group = project.main_group.find_subpath('AppNative', true)
 group.set_source_tree('SOURCE_ROOT')
 
 def file_ref(group, path)

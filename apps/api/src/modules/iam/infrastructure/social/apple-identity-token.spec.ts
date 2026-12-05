@@ -24,7 +24,7 @@ function token(
   const head = b64({ alg: 'RS256', kid: opts.kid ?? 'K1' });
   const body = b64({
     iss: 'https://appleid.apple.com',
-    aud: 'es.aj.brio',
+    aud: 'com.example.app',
     sub: '001234.abc',
     exp: nowSec + 600,
     email: 'ana@privaterelay.appleid.com',
@@ -39,7 +39,10 @@ function token(
 }
 
 const check = (t: string) =>
-  verifyAppleIdentityToken(t, KEYS, { audiences: ['es.aj.brio'], now: NOW });
+  verifyAppleIdentityToken(t, KEYS, {
+    audiences: ['com.example.app'],
+    now: NOW,
+  });
 
 const problem = (t: string) => {
   try {
@@ -69,7 +72,7 @@ describe('verifyAppleIdentityToken', () => {
 
   it('detecta que se ha tocado el contenido después de firmar', () => {
     const [h, , s] = token({}).split('.');
-    const forged = `${h}.${b64({ iss: 'https://appleid.apple.com', aud: 'es.aj.brio', sub: 'otro', exp: nowSec + 600 })}.${s}`;
+    const forged = `${h}.${b64({ iss: 'https://appleid.apple.com', aud: 'com.example.app', sub: 'otro', exp: nowSec + 600 })}.${s}`;
     expect(problem(forged)).toBe('BAD_SIGNATURE');
   });
 });

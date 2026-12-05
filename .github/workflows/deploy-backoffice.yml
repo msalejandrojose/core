@@ -1,41 +1,43 @@
-name: Deploy Brío backoffice
+name: Deploy backoffice (reutilizable)
 
-# Build + deploy del backoffice (React + Vite, SPA estática) a Cloudflare Pages
-# al hacer push a `brio-dev` (lo que entra al fusionar un PR de tarea) si toca
-# el backoffice o sus paquetes. También se puede lanzar a mano desde Actions.
+# Build + deploy del backoffice (React + Vite, SPA estática) a Cloudflare Pages.
+# Es un workflow reutilizable: cada rama de proyecto lo llama desde el suyo con
+# su URL de la API y su proyecto de Pages (ejemplo en infra/NUEVO-PROYECTO.md).
 #
-# - Apunta a la API de Brío en Cloud Run (VITE_API_URL, se fija al compilar).
-# - Si el proyecto de Pages no existe, lo crea (con `brio-dev` como rama de
-#   producción). Usa los mismos secretos que la web: CLOUDFLARE_API_TOKEN (con
-#   permiso «Cloudflare Pages: Edit») y CLOUDFLARE_ACCOUNT_ID.
+# - Si el proyecto de Pages no existe, lo crea (con `production_branch` como
+#   rama de producción). Usa los secretos CLOUDFLARE_API_TOKEN (con permiso
+#   «Cloudflare Pages: Edit») y CLOUDFLARE_ACCOUNT_ID (`secrets: inherit`).
 # - Rutas de la SPA: Pages sirve index.html en cualquier ruta desconocida porque
 #   el build no tiene un 404.html, así que no hace falta `_redirects`.
 # - El origen de Pages tiene que estar en CORS_ORIGINS de la API
 #   (apps/api/deploy/cloudrun.env.yaml).
-#
-# Cuando la infra pase a `main` (tarea en Notion), cambiar la rama del trigger,
-# la de `--branch` y la rama de producción del proyecto en Cloudflare.
 on:
-  push:
-    branches: [brio-dev]
-    paths:
-      - 'apps/backoffice/**'
-      - 'packages/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/deploy-backoffice.yml'
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      api_url:
+        description: URL pública de la API, sin /v1 (se fija al compilar)
+        type: string
+        required: true
+      pages_project:
+        description: Proyecto de Cloudflare Pages, p. ej. miapp-backoffice
+        type: string
+        required: true
+      production_branch:
+        description: Rama de producción del proyecto de Pages
+        type: string
+        required: true
 
 # Es un sitio estático: si entra un push nuevo, el despliegue anterior sobra.
 concurrency:
-  group: deploy-brio-backoffice
+  group: deploy-backoffice-${{ inputs.pages_project }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 env:
-  CLOUDFLARE_PROJECT_NAME: brio-backoffice
-  PRODUCTION_BRANCH: brio-dev
+  CLOUDFLARE_PROJECT_NAME: ${{ inputs.pages_project }}
+  PRODUCTION_BRANCH: ${{ inputs.production_branch }}
 
 jobs:
   deploy:
@@ -71,7 +73,7 @@ jobs:
         run: pnpm build:backoffice
         env:
           # Las variables del proceso pisan las de apps/backoffice/.env (localhost).
-          VITE_API_URL: https://brio-api.ajly.online
+          VITE_API_URL: ${{ inputs.api_url }}
 
       - name: Create Cloudflare Pages project (si no existe)
         env:

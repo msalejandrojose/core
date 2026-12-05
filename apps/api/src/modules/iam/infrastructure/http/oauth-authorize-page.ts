@@ -50,6 +50,11 @@ const STYLE = `
   [hidden] { display:none !important; }
 `;
 
+/** Nombre de la app en las pantallas de OAuth (`APP_NAME`, por defecto Core). */
+function appName(): string {
+  return process.env.APP_NAME?.trim() || 'Core';
+}
+
 export function renderOAuthAuthorizePage(input: {
   clientName: string;
   /** Host de la redirect URI: el nombre lo elige el cliente, el host no se puede falsear. */
@@ -58,18 +63,19 @@ export function renderOAuthAuthorizePage(input: {
   params: Record<string, string | null>;
 }): string {
   const name = esc(input.clientName);
+  const brand = esc(appName());
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="referrer" content="no-referrer" />
-<title>Conectar ${name} con Brío</title>
+<title>Conectar ${name} con ${brand}</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-  <div class="brand">Br<span>í</span>o</div>
+  <div class="brand">${brand}</div>
   <section class="card">
     <h1>${name} quiere conectarse a tu cuenta</h1>
     <p class="muted">Podrá hacer esto en tu nombre:</p>
@@ -179,9 +185,10 @@ export function renderOAuthAuthorizePage(input: {
 
 /** Error que no se puede devolver al cliente (cliente o redirect URI no válidos). */
 export function renderOAuthErrorPage(message: string): string {
+  const brand = esc(appName());
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>No se puede conectar</title><style>${STYLE}</style></head>
-<body><main><div class="brand">Br<span>í</span>o</div><section class="card"><h1>No se puede conectar</h1>
+<body><main><div class="brand">${brand}</div><section class="card"><h1>No se puede conectar</h1>
 <p class="muted">${esc(message)}</p><p class="muted">Vuelve a la aplicación que te ha traído aquí e inténtalo de nuevo.</p></section></main></body></html>`;
 }

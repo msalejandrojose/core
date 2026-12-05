@@ -28,7 +28,7 @@ async function bootstrap() {
   const expressApp = app.getHttpAdapter().getInstance() as Application;
   expressApp.set('trust proxy', 1);
 
-  // Detrás de Cloudflare (Worker `brio-api-edge` → Cloud Run): toma la IP
+  // Detrás de Cloudflare (Worker `<proyecto>-api-edge` → Cloud Run): toma la IP
   // real del cliente si la petición trae el secreto del Worker y, con
   // EDGE_ORIGIN_ENFORCE=true, bloquea el acceso directo a `*.run.app`. Sin
   // EDGE_ORIGIN_SECRET no hace nada. Ver infra/terraform/README.md.
@@ -114,6 +114,7 @@ async function bootstrap() {
       'health/live',
       '.well-known/oauth-authorization-server',
       '.well-known/oauth-protected-resource',
+      // Metadatos del servidor MCP de Brío (ver brio-mcp.controller.ts).
       '.well-known/oauth-protected-resource/v1/brio/mcp',
     ],
   });

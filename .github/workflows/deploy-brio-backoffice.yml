@@ -1,0 +1,27 @@
+name: Deploy Brío backoffice
+
+# Build + deploy del backoffice de Brío a Cloudflare Pages al hacer push a
+# `brio-dev` si toca el backoffice o sus paquetes. Los pasos están en el
+# workflow reutilizable de Core (deploy-backoffice.yml).
+on:
+  push:
+    branches: [brio-dev]
+    paths:
+      - 'apps/backoffice/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-brio-backoffice.yml'
+      - '.github/workflows/deploy-backoffice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-backoffice.yml
+    with:
+      api_url: https://brio-api.ajly.online
+      pages_project: brio-backoffice
+      production_branch: brio-dev
+    secrets: inherit

@@ -88,7 +88,7 @@ const configSchema = z.strictObject({
       entitlements: plistDict.default({}),
       web: z.record(z.string(), z.string()).default({}),
     }),
-    rootViewController: z.strictObject({ class: str, module: str }),
+    rootViewController: z.strictObject({ class: str, module: str }).optional(),
     sources: z.array(str),
     extensions: z.array(
       z.strictObject({
@@ -299,7 +299,7 @@ export function resolveNativeConfig(config, { profile, platforms = PLATFORMS, en
       infoPlist,
       urlTypes,
       entitlements,
-      rootViewController: ios.rootViewController,
+      rootViewController: ios.rootViewController ?? null,
       sources: ios.sources,
       extensions,
       appStoreConnect: p.ios.upload ? fill(ios.appStoreConnect, 'ios.appStoreConnect') : null,

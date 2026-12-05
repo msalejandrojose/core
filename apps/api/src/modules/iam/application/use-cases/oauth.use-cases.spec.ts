@@ -3,6 +3,7 @@ import { OAuthError } from '../../domain/errors/oauth.error';
 import {
   isAllowedRedirectUri,
   normalizeScope,
+  registerOAuthScope,
   verifyPkceS256,
 } from '../../domain/services/oauth';
 import type {
@@ -93,7 +94,9 @@ class MemoryRepo implements OAuthRepositoryPort {
 const verifier = 'a'.repeat(20) + 'B'.repeat(20) + '-._~123';
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
-const RESOURCE = 'https://api.brio.test/v1/brio/mcp';
+const RESOURCE = 'https://api.app.test/v1/app/mcp';
+
+registerOAuthScope('app', 'Acceder a tus datos de la app en tu nombre.');
 
 function setup() {
   const repo = new MemoryRepo();
@@ -145,7 +148,7 @@ async function authorize(
     ...extra,
   };
   const to = new URL(
-    await s.decide.execute(params, 'app-jwt', true, 'https://api.brio.test'),
+    await s.decide.execute(params, 'app-jwt', true, 'https://api.app.test'),
   );
   return { client, params, to, code: to.searchParams.get('code')! };
 }
@@ -170,13 +173,13 @@ describe('reglas OAuth', () => {
     expect(isAllowedRedirectUri('http://localhost:6274/oauth/callback')).toBe(
       true,
     );
-    expect(isAllowedRedirectUri('com.brio.app:/cb')).toBe(true);
+    expect(isAllowedRedirectUri('com.example.app:/cb')).toBe(true);
     expect(isAllowedRedirectUri('http://evil.example/cb')).toBe(false);
     expect(isAllowedRedirectUri('https://x.test/cb#frag')).toBe(false);
   });
   it('scope por defecto y desconocidos', () => {
-    expect(normalizeScope(undefined)).toBe('brio');
-    expect(normalizeScope('brio brio')).toBe('brio');
+    expect(normalizeScope(undefined)).toBe('app');
+    expect(normalizeScope('app app')).toBe('app');
     expect(normalizeScope('admin')).toBeNull();
   });
 });
@@ -187,7 +190,7 @@ describe('flujo authorization_code', () => {
     const { client, to, code } = await authorize(s);
     expect(to.origin + to.pathname).toBe(REDIRECT);
     expect(to.searchParams.get('state')).toBe('xyz');
-    expect(to.searchParams.get('iss')).toBe('https://api.brio.test');
+    expect(to.searchParams.get('iss')).toBe('https://api.app.test');
 
     const set = await s.tokens.exchangeCode({
       code,
@@ -197,13 +200,13 @@ describe('flujo authorization_code', () => {
     });
     expect(set).toMatchObject({
       token_type: 'Bearer',
-      scope: 'brio',
+      scope: 'app',
       expires_in: 3600,
     });
-    expect(await s.verify.execute(set.access_token, 'brio', RESOURCE)).toEqual({
+    expect(await s.verify.execute(set.access_token, 'app', RESOURCE)).toEqual({
       userId: 'u1',
       clientId: client.clientId,
-      scope: ['brio'],
+      scope: ['app'],
     });
 
     // Reutilizar el código: invalid_grant y se revoca lo emitido con él.
@@ -216,7 +219,7 @@ describe('flujo authorization_code', () => {
         }),
       ),
     ).toBe('invalid_grant');
-    expect(await oauthCode(s.verify.execute(set.access_token, 'brio'))).toBe(
+    expect(await oauthCode(s.verify.execute(set.access_token, 'app'))).toBe(
       'invalid_token',
     );
   });
@@ -278,7 +281,7 @@ describe('flujo authorization_code', () => {
     const s = setup();
     const { params } = await authorize(s);
     const to = new URL(
-      await s.decide.execute(params, '', false, 'https://api.brio.test'),
+      await s.decide.execute(params, '', false, 'https://api.app.test'),
     );
     expect(to.searchParams.get('error')).toBe('access_denied');
   });
@@ -306,7 +309,7 @@ describe('refresh y revocación', () => {
       client_id: client.clientId,
     });
     expect(second.access_token).not.toBe(first.access_token);
-    expect(await oauthCode(s.verify.execute(first.access_token, 'brio'))).toBe(
+    expect(await oauthCode(s.verify.execute(first.access_token, 'app'))).toBe(
       'invalid_token',
     );
     // El refresh viejo otra vez = robo: se corta la conexión entera.
@@ -318,7 +321,7 @@ describe('refresh y revocación', () => {
         }),
       ),
     ).toBe('invalid_grant');
-    expect(await oauthCode(s.verify.execute(second.access_token, 'brio'))).toBe(
+    expect(await oauthCode(s.verify.execute(second.access_token, 'app'))).toBe(
       'invalid_token',
     );
   });
@@ -333,14 +336,14 @@ describe('refresh y revocación', () => {
     });
     expect(
       await oauthCode(
-        s.verify.execute(set.access_token, 'brio', 'https://otra.api/mcp'),
+        s.verify.execute(set.access_token, 'app', 'https://otra.api/mcp'),
       ),
     ).toBe('invalid_token');
     expect(await oauthCode(s.verify.execute(set.access_token, 'admin'))).toBe(
       'invalid_token',
     );
     await s.manage.revoke('u1', client.clientId);
-    expect(await oauthCode(s.verify.execute(set.access_token, 'brio'))).toBe(
+    expect(await oauthCode(s.verify.execute(set.access_token, 'app'))).toBe(
       'invalid_token',
     );
   });

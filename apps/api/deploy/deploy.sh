@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Despliega la API de Brío en Cloud Run.
+# Despliega la API del proyecto en Cloud Run.
+#
+# La configuración del proyecto (proyecto de GCP, servicio, seeds…) sale de
+# apps/api/deploy/project.env y la de Cloud Run de cloudrun.env.yaml: cada rama
+# de proyecto commitea los suyos a partir de los .example (ver deploy/README.md).
 #
 #   apps/api/deploy/deploy.sh            # sube el secreto, construye, migra y despliega
 #   apps/api/deploy/deploy.sh ci         # construye, migra y despliega (GitHub Actions: el secreto ya está en Secret Manager)
@@ -13,7 +17,7 @@
 # coger una versión nueva de Node 24 Alpine).
 #
 # Las migraciones (`prisma migrate deploy`) corren en el job de Cloud Run
-# `brio-api-migrate` (la misma imagen que el servicio, con otro comando) justo
+# `<servicio>-migrate` (la misma imagen que el servicio, con otro comando) justo
 # antes de desplegar: si fallan, el despliegue se
 # para y sigue sirviendo la versión anterior. En `ci` y `release` el job solo se
 # ejecuta si cambia apps/api/prisma/migrations/ entre el commit desplegado (el
@@ -21,7 +25,7 @@
 # se ejecuta. FORCE_MIGRATE=1 lo ejecuta siempre.
 #
 # Los seeds (catálogo de ejercicios, IAM, secciones, agentes) corren igual, en el
-# job `brio-api-seed`, justo después de migrar y antes de desplegar: solo si
+# job `<servicio>-seed`, justo después de migrar y antes de desplegar: solo si
 # cambian los seeds (apps/api/src/seeds/) o los controllers (las secciones de la
 # API salen de sus @RequiresPermission) entre el commit desplegado y este. Si el
 # seed falla, el despliegue se para y la próxima vez se vuelve a intentar (por
@@ -31,11 +35,23 @@
 # Requiere gcloud con sesión iniciada. Ver deploy/README.md.
 set -euo pipefail
 
-PROJECT="${PROJECT:-core-502518}"
+# Configuración del proyecto. Lo que ya venga en el entorno manda sobre el
+# fichero (project.env usa `: "${VAR:=valor}"`).
+PROJECT_ENV="$(cd "$(dirname "$0")" && pwd)/project.env"
+if [ -f "$PROJECT_ENV" ]; then
+  # shellcheck source=/dev/null
+  . "$PROJECT_ENV"
+fi
+PROJECT="${PROJECT:?Falta PROJECT (proyecto de GCP): copia deploy/project.env.example a deploy/project.env}"
 REGION="${REGION:-europe-west1}"
-SERVICE="${SERVICE:-brio-api}"
-REPO="${REPO:-brio}"
-SECRET="${SECRET:-brio-api-env}"
+SERVICE="${SERVICE:?Falta SERVICE (nombre del servicio de Cloud Run, p. ej. miapp-api): ver deploy/project.env.example}"
+REPO="${REPO:-${SERVICE%-api}}"
+SECRET="${SECRET:-${SERVICE}-env}"
+# Nombre visible de la cuenta de servicio del runtime.
+DISPLAY_NAME="${DISPLAY_NAME:-${SERVICE} (Cloud Run)}"
+# Seeds que corren en el job `<servicio>-seed`, en orden (dist/seeds/<nombre>.js).
+# Los del proyecto se añaden con EXTRA_SEEDS (p. ej. "seed-miapp").
+SEEDS="${SEEDS:-seed-iam sync-api-sections seed-sections} ${EXTRA_SEEDS:-} seed-agents"
 SA="${SERVICE}@${PROJECT}.iam.gserviceaccount.com"
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -74,7 +90,7 @@ ensure_base() {
   "${G[@]}" artifacts repositories describe "$REPO" --location "$REGION" >/dev/null 2>&1 ||
     "${G[@]}" artifacts repositories create "$REPO" --location "$REGION" --repository-format docker
   "${G[@]}" iam service-accounts describe "$SA" >/dev/null 2>&1 ||
-    "${G[@]}" iam service-accounts create "$SERVICE" --display-name "Brío API (Cloud Run)"
+    "${G[@]}" iam service-accounts create "$SERVICE" --display-name "$DISPLAY_NAME"
 }
 
 push_secret() {
@@ -178,7 +194,7 @@ migrate_if_needed() {
 }
 
 # Si el servicio ya existe, su configuración (variables, secretos, CPU,
-# escalado…) la gestiona Terraform (infra/terraform/envs/brio-dev) y aquí solo
+# escalado…) la gestiona Terraform (infra/terraform/envs/<proyecto>-<entorno>) y aquí solo
 # se cambia la imagen: un `gcloud run deploy` completo borraría las variables
 # que añade Terraform (p. ej. EDGE_ORIGIN_SECRET). La primera vez se crea con
 # la configuración de siempre.
@@ -241,15 +257,16 @@ prune() {
 }
 
 # Los seeds con la imagen que se le pase (por defecto, la que sirve Cloud Run).
-# Corren en orden: IAM, secciones de la API, catálogo de Brío y agentes.
+# Corren en el orden de SEEDS: IAM, secciones, los del proyecto y agentes.
 seed() {
-  local image="${1:-$(current_image)}"
+  local image="${1:-$(current_image)}" cmd="" s
+  for s in $SEEDS; do cmd="${cmd:+$cmd && }node dist/seeds/${s}.js"; done
   "${G[@]}" run jobs deploy "${SERVICE}-seed" --region "$REGION" --image "$image" \
     --service-account "$SA" \
     --env-vars-file "$API/deploy/cloudrun.env.yaml" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
     --command sh \
-    --args=-c,"node dist/seeds/seed-iam.js && node dist/seeds/sync-api-sections.js && node dist/seeds/seed-sections.js && node dist/seeds/seed-brio.js && node dist/seeds/seed-agents.js" \
+    --args=-c,"$cmd" \
     --max-retries 0 --task-timeout 900
   "${G[@]}" run jobs execute "${SERVICE}-seed" --region "$REGION" --wait
 }

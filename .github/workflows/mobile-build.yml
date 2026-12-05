@@ -1,6 +1,6 @@
 name: Mobile build
 
-# Build nativo de Brío (iOS / Android) en el Mac Mini, con el runner
+# Build nativo de la app (iOS / Android) en el Mac, con el runner
 # self-hosted (apps/mobile/RUNNER.md). Hace lo mismo que en una terminal del Mac:
 #   cd apps/mobile && bundle exec fastlane <plataforma> build profile:<perfil>
 # con un perfil de native.config.yml: `device` instala en el móvil por la Wi-Fi,
@@ -48,7 +48,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: [self-hosted, macOS, brio-mac]
+    # La etiqueta del runner sale de la variable del repo MOBILE_RUNNER_LABEL
+    # (la misma que GITHUB_BUILDS_RUNNER_LABEL en la API); por defecto mac-builder.
+    runs-on: [self-hosted, macOS, "${{ vars.MOBILE_RUNNER_LABEL || 'mac-builder' }}"]
     timeout-minutes: 60
     env:
       LANG: en_US.UTF-8
@@ -96,7 +98,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: brio-${{ inputs.platform }}-${{ inputs.profile }}-${{ github.run_number }}
+          name: app-${{ inputs.platform }}-${{ inputs.profile }}-${{ github.run_number }}
           path: |
             apps/mobile/native-build/last-build.json
             apps/mobile/native-build/*.ipa
