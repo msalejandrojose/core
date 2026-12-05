@@ -12,6 +12,7 @@ import { useSectionsStore } from '@/features/sections/sections.store';
 import SectionMenu from '@/features/sections/SectionMenu';
 import { SkeletonList, ErrorState, EmptyState } from '@/components/ux';
 import { KpiTiles } from './KpiTiles';
+import { MyWeddingCard } from '@/features/wedding/MyWeddingCard';
 
 /**
  * Home protegida (raíz de tab). Saluda al usuario, muestra un resumen de KPIs
@@ -62,6 +63,8 @@ export default function HomePage() {
         <p className="core-subtitle" style={{ margin: '0 4px 24px' }}>
           {user?.email ?? 'Sesión iniciada'}
         </p>
+
+        <MyWeddingCard />
 
         <KpiTiles />
 

@@ -1,0 +1,81 @@
+import { IonSpinner } from '@ionic/react';
+import { useMyWedding } from './use-my-wedding';
+
+function parseDay(value: string): Date {
+  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function daysUntil(value: string): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((parseDay(value).getTime() - today.getTime()) / 86_400_000);
+}
+
+const longDate = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/**
+ * Tarjeta de inicio de los novios: cuenta atrás, fecha, finca y su
+ * coordinadora. Si el usuario no es pareja de ninguna boda, no pinta nada.
+ */
+export function MyWeddingCard() {
+  const state = useMyWedding();
+
+  if (state.status === 'loading') {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
+        <IonSpinner name="crescent" />
+      </div>
+    );
+  }
+  if (state.status !== 'ok') return null;
+
+  const w = state.wedding;
+  const days = w.date ? daysUntil(w.date) : null;
+
+  return (
+    <section
+      aria-label="Vuestra boda"
+      style={{
+        background: 'var(--ion-color-primary)',
+        color: 'var(--ion-color-primary-contrast)',
+        borderRadius: 22,
+        padding: '22px 20px',
+        margin: '12px 4px 20px',
+        display: 'grid',
+        gap: 6,
+      }}
+    >
+      <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
+        Vuestra boda
+      </span>
+      <strong style={{ fontSize: 24, letterSpacing: '-0.02em' }}>
+        {w.title}
+      </strong>
+      {days !== null && days >= 0 && (
+        <span
+          style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em' }}
+        >
+          {days === 0 ? '¡Es hoy!' : `${days} días`}
+        </span>
+      )}
+      <span style={{ fontSize: 15, opacity: 0.9 }}>
+        {w.date ? longDate.format(parseDay(w.date)) : 'Fecha por decidir'}
+        {w.venue ? ` · ${w.venue.name}` : ''}
+      </span>
+      {w.coordinator && (
+        <span style={{ fontSize: 14, opacity: 0.8 }}>
+          Os acompaña{' '}
+          {[w.coordinator.firstName, w.coordinator.lastName]
+            .filter(Boolean)
+            .join(' ') || w.coordinator.email}
+        </span>
+      )}
+    </section>
+  );
+}

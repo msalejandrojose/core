@@ -8,6 +8,8 @@ import LoginPage from '@/features/auth/LoginPage';
 import ForgotPasswordPage from '@/features/auth/ForgotPasswordPage';
 import ResetPasswordPage from '@/features/auth/ResetPasswordPage';
 import VerifyEmailPage from '@/features/auth/VerifyEmailPage';
+import MagicLinkPage from '@/features/auth/MagicLinkPage';
+import MagicLinkRequestPage from '@/features/auth/MagicLinkRequestPage';
 import TabsShell from '@/app/TabsShell';
 import { ErrorBoundary, OfflineBanner } from '@/components/ux';
 
@@ -53,6 +55,7 @@ export default function App() {
             {/* Públicas (enlaces de email): válidas con o sin sesión. */}
             <Route exact path="/verify-email" component={VerifyEmailPage} />
             <Route exact path="/reset-password" component={ResetPasswordPage} />
+            <Route exact path="/acceso" component={MagicLinkPage} />
 
             {/* Solo sin sesión. */}
             <Route
@@ -60,6 +63,17 @@ export default function App() {
               path="/login"
               render={() =>
                 isAuthenticated ? <RedirectPage to={home} /> : <LoginPage />
+              }
+            />
+            <Route
+              exact
+              path="/enlace"
+              render={() =>
+                isAuthenticated ? (
+                  <RedirectPage to={home} />
+                ) : (
+                  <MagicLinkRequestPage />
+                )
               }
             />
             <Route
@@ -86,10 +100,14 @@ export default function App() {
             <Route
               exact
               path="/"
-              render={() => <RedirectPage to={isAuthenticated ? home : '/login'} />}
+              render={() => (
+                <RedirectPage to={isAuthenticated ? home : '/login'} />
+              )}
             />
             <Route
-              render={() => <RedirectPage to={isAuthenticated ? home : '/login'} />}
+              render={() => (
+                <RedirectPage to={isAuthenticated ? home : '/login'} />
+              )}
             />
           </IonRouterOutlet>
         </IonReactRouter>
