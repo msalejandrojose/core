@@ -1,6 +1,12 @@
 import { Module } from '@nestjs/common';
 import { IamModule } from '../iam/iam.module';
 import { MailerModule } from '../mailer/mailer.module';
+import { StorageModule } from '../storage/storage.module';
+import { WEDDING_PLANNING_REPOSITORY } from './application/ports/wedding-planning-repository.port';
+import { DocumentsUseCases } from './application/use-cases/documents.use-cases';
+import { PlanningUseCases } from './application/use-cases/planning.use-cases';
+import { WeddingPlanningController } from './infrastructure/http/wedding-planning.controller';
+import { PrismaWeddingPlanningRepository } from './infrastructure/persistence/prisma-wedding-planning.repository';
 import { WEDDING_CATERING_REPOSITORY } from './application/ports/wedding-catering-repository.port';
 import { CateringUseCases } from './application/use-cases/catering.use-cases';
 import { SeatingUseCases } from './application/use-cases/seating.use-cases';
@@ -28,16 +34,18 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * listado y ficha de bodas. Fase 2: invitados por grupos, envío de
  * invitaciones (email / WhatsApp) y confirmación pública con token (RSVP).
  * Fase 3: carta de la finca, menús de la boda, hoja de cocina y mesas.
+ * Fase 4: tareas por fases, cronograma, calendario y documentos con firma.
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  */
 @Module({
-  imports: [IamModule, MailerModule],
+  imports: [IamModule, MailerModule, StorageModule],
   controllers: [
     WeddingVenuesController,
     WeddingsController,
     WeddingGuestsController,
     RsvpController,
     WeddingCateringController,
+    WeddingPlanningController,
   ],
   providers: [
     {
@@ -60,6 +68,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     CateringUseCases,
     SeatingUseCases,
+    {
+      provide: WEDDING_PLANNING_REPOSITORY,
+      useClass: PrismaWeddingPlanningRepository,
+    },
+    PlanningUseCases,
+    DocumentsUseCases,
   ],
 })
 export class WeddingsModule {}

@@ -1,0 +1,175 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+import {
+  canEditTimeline,
+  canSeeDocument,
+  canSeeTask,
+  canSeeTimelineItem,
+  canUpdateTaskStatus,
+  dueDateFor,
+} from '../../domain/services/planning';
+import type { WeddingActor } from '../../domain/services/wedding-actor';
+import type {
+  Task,
+  WeddingPlanningRepositoryPort,
+} from '../ports/wedding-planning-repository.port';
+import type {
+  WeddingDetail,
+  WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
+import { PlanningUseCases } from './planning.use-cases';
+
+const W = { id: 'w1', venueId: 'v1' };
+const planner: WeddingActor = {
+  userId: 'admin',
+  planner: { read: true, write: true },
+  venues: [],
+  coupleWeddingIds: [],
+};
+const couple: WeddingActor = {
+  userId: 'novia',
+  planner: { read: false, write: false },
+  venues: [],
+  coupleWeddingIds: ['w1'],
+};
+const manager: WeddingActor = {
+  userId: 'gerente',
+  planner: { read: false, write: false },
+  venues: [{ venueId: 'v1', role: 'MANAGER' }],
+  coupleWeddingIds: [],
+};
+const staff: WeddingActor = {
+  ...manager,
+  venues: [{ venueId: 'v1', role: 'STAFF' }],
+};
+
+describe('reglas de tareas, cronograma y documentos', () => {
+  it('cada parte ve sus tareas', () => {
+    const coupleTask = {
+      responsible: 'COUPLE' as const,
+      visibleToCouple: true,
+    };
+    const hidden = { responsible: 'PLANNER' as const, visibleToCouple: false };
+    const venueTask = { responsible: 'VENUE' as const, visibleToCouple: false };
+    expect(canSeeTask(planner, W, hidden)).toBe(true);
+    expect(canSeeTask(couple, W, coupleTask)).toBe(true);
+    expect(canSeeTask(couple, W, hidden)).toBe(false);
+    expect(canSeeTask(staff, W, venueTask)).toBe(true);
+    expect(canSeeTask(staff, W, coupleTask)).toBe(false);
+  });
+
+  it('solo la parte responsable (o el organizador) cambia el estado', () => {
+    const coupleTask = {
+      responsible: 'COUPLE' as const,
+      visibleToCouple: true,
+    };
+    const venueTask = { responsible: 'VENUE' as const, visibleToCouple: true };
+    expect(canUpdateTaskStatus(couple, W, coupleTask)).toBe(true);
+    expect(canUpdateTaskStatus(couple, W, venueTask)).toBe(false);
+    expect(canUpdateTaskStatus(staff, W, venueTask)).toBe(true);
+    expect(canUpdateTaskStatus(planner, W, venueTask)).toBe(true);
+  });
+
+  it('cronograma: lo edita organizador o gerente; los novios ven lo visible', () => {
+    expect(canEditTimeline(manager, W)).toBe(true);
+    expect(canEditTimeline(staff, W)).toBe(false);
+    expect(canEditTimeline(couple, W)).toBe(false);
+    expect(canSeeTimelineItem(couple, W, { visibleToCouple: false })).toBe(
+      false,
+    );
+    expect(canSeeTimelineItem(staff, W, { visibleToCouple: false })).toBe(true);
+  });
+
+  it('documentos según visibilidad y firmantes', () => {
+    const doc = { visibleToCouple: false, visibleToVenue: false };
+    expect(canSeeDocument(planner, W, doc)).toBe(true);
+    expect(canSeeDocument(couple, W, doc)).toBe(false);
+    expect(canSeeDocument(couple, W, doc, ['novia'])).toBe(true);
+    expect(canSeeDocument(staff, W, { ...doc, visibleToVenue: true })).toBe(
+      true,
+    );
+  });
+
+  it('calcula la fecha límite en meses antes de la boda', () => {
+    const boda = new Date('2027-12-12T00:00:00Z');
+    expect(dueDateFor(boda, 12)?.toISOString().slice(0, 10)).toBe('2026-12-12');
+    expect(dueDateFor(boda, 0.5)?.toISOString().slice(0, 10)).toBe(
+      '2027-11-27',
+    );
+    expect(dueDateFor(null, 3)).toBeNull();
+    expect(
+      dueDateFor(new Date('2027-03-31T00:00:00Z'), 1)
+        ?.toISOString()
+        .slice(0, 10),
+    ).toBe('2027-02-28');
+  });
+});
+
+describe('PlanningUseCases.updateTask', () => {
+  const task: Task = {
+    id: 't1',
+    weddingId: 'w1',
+    phaseId: null,
+    title: 'Elegir fotógrafo',
+    description: null,
+    responsible: 'COUPLE',
+    assignee: null,
+    status: 'TODO',
+    dueDate: null,
+    completedAt: null,
+    visibleToCouple: true,
+    sortOrder: 0,
+  };
+
+  function setup() {
+    const planning = {
+      findTask: jest.fn(async () => task),
+      updateTask: jest.fn(async (_id: string, data: Partial<Task>) => ({
+        ...task,
+        ...data,
+      })),
+    } as unknown as WeddingPlanningRepositoryPort;
+    const weddings = {
+      findById: jest.fn(
+        async () =>
+          ({ id: 'w1', venue: { id: 'v1' } }) as unknown as WeddingDetail,
+      ),
+    } as unknown as WeddingRepositoryPort;
+    return {
+      uc: new PlanningUseCases(
+        planning,
+        weddings,
+        {} as WeddingVenueRepositoryPort,
+      ),
+      planning,
+    };
+  }
+
+  it('los novios marcan como hecha una tarea suya', async () => {
+    const { uc, planning } = setup();
+    const res = await uc.updateTask(couple, 't1', { status: 'DONE' });
+    expect(res.status).toBe('DONE');
+    expect(planning.updateTask).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({
+        status: 'DONE',
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- matcher de jest
+        completedAt: expect.any(Date),
+      }),
+    );
+  });
+
+  it('los novios no pueden cambiar el título', async () => {
+    const { uc } = setup();
+    await expect(
+      uc.updateTask(couple, 't1', { title: 'Otra' }),
+    ).rejects.toThrow('permiso');
+  });
+
+  it('la finca no puede tocar tareas de los novios', async () => {
+    const { uc } = setup();
+    await expect(
+      uc.updateTask(staff, 't1', { status: 'DONE' }),
+    ).rejects.toThrow();
+  });
+});
