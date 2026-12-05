@@ -76,6 +76,9 @@ export class GuestDto {
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
+  @ApiProperty({ type: String, nullable: true }) menuId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) tableId!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) seatNumber!: number | null;
 
   static from(g: Guest): GuestDto {
     return {
@@ -93,6 +96,9 @@ export class GuestDto {
       needsBus: g.needsBus,
       notes: g.notes,
       allergens: g.allergens.map((x) => AllergenDto.from(x)),
+      menuId: g.menuId,
+      tableId: g.tableId,
+      seatNumber: g.seatNumber,
     };
   }
 }
@@ -280,6 +286,15 @@ export class GuestInputDto {
   @IsArray()
   @IsUUID('all', { each: true })
   allergenIds?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Menú de la boda asignado.',
+  })
+  @IsOptional()
+  @IsUUID()
+  menuId?: string | null;
 }
 
 export class UpdateGuestDto extends PartialType(GuestInputDto) {}

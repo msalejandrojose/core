@@ -57,6 +57,9 @@ function toGuest(r: GuestRow): Guest {
     allergens: r.allergens
       .map((a) => a.allergen)
       .sort((a, b) => a.name.localeCompare(b.name)),
+    menuId: r.menuId,
+    tableId: r.tableId,
+    seatNumber: r.seatNumber,
   };
 }
 
@@ -108,6 +111,7 @@ function guestCreate(
     dietaryNotes: d.dietaryNotes,
     needsBus: d.needsBus,
     notes: d.notes,
+    menuId: d.menuId,
     allergens: d.allergenIds.length
       ? { create: d.allergenIds.map((allergenId) => ({ allergenId })) }
       : undefined,
@@ -298,6 +302,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       ).length,
       groupsResponded: groups.filter((g) => g.respondedAt).length,
     };
+  }
+
+  async menuBelongsTo(menuId: string, weddingId: string): Promise<boolean> {
+    const n = await this.prisma.weddingMenu.count({
+      where: { id: menuId, weddingId },
+    });
+    return n > 0;
   }
 
   async listAllergens(): Promise<AllergenRef[]> {

@@ -86,6 +86,9 @@ function guest(id: string, firstName: string) {
     needsBus: false,
     notes: null,
     allergens: [],
+    menuId: null,
+    tableId: null,
+    seatNumber: null,
   };
 }
 
