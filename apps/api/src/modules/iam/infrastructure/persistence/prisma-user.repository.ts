@@ -47,6 +47,31 @@ export class PrismaUserRepository implements UserRepositoryPort {
     return row ? UserMapper.toDomain(row) : null;
   }
 
+  async findByMagicLinkTokenHash(hash: string): Promise<User | null> {
+    const row = await this.prisma.user.findUnique({
+      where: { magicLinkTokenHash: hash },
+    });
+    return row ? UserMapper.toDomain(row) : null;
+  }
+
+  async setMagicLink(
+    id: string,
+    hash: string | null,
+    expiresAt: Date | null,
+  ): Promise<void> {
+    await this.prisma.user.update({
+      where: { id },
+      data: { magicLinkTokenHash: hash, magicLinkExpiresAt: expiresAt },
+    });
+  }
+
+  async touchLastLogin(id: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id },
+      data: { lastLoginAt: new Date() },
+    });
+  }
+
   async findByGoogleId(googleId: string): Promise<User | null> {
     const row = await this.prisma.user.findUnique({ where: { googleId } });
     return row ? UserMapper.toDomain(row) : null;

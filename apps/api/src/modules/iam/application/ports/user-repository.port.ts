@@ -59,12 +59,22 @@ export interface UserRepositoryPort {
   findByPlayGamesId(playGamesId: string): Promise<User | null>;
   findByGameCenterId(gameCenterId: string): Promise<User | null>;
   findByAppleId(appleId: string): Promise<User | null>;
+  /** Usuario con ese enlace de acceso (por el SHA-256 del token). */
+  findByMagicLinkTokenHash(hash: string): Promise<User | null>;
 
   // ── Mutaciones ─────────────────────────────────────────────────────────
   create(user: User): Promise<User>;
   update(id: string, patch: UpdateUserPatch): Promise<User>;
   updateTokens(id: string, patch: UpdateTokensPatch): Promise<User>;
   linkSocialAccount(id: string, patch: LinkSocialAccountPatch): Promise<User>;
+  /** Guarda (o borra, con `null`) el enlace de acceso por email vigente. */
+  setMagicLink(
+    id: string,
+    hash: string | null,
+    expiresAt: Date | null,
+  ): Promise<void>;
+  /** Marca el último acceso. */
+  touchLastLogin(id: string): Promise<void>;
   // Soft delete: marca isActive=false.
   deactivate(id: string): Promise<User>;
 

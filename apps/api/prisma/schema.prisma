@@ -243,6 +243,11 @@ model User {
   appleId      String? @unique @map("apple_id") @db.VarChar(255)
   avatarUrl    String? @map("avatar_url") @db.VarChar(1024)
 
+  // Acceso con enlace por email (sin contraseña). Guardamos solo el SHA-256
+  // del token: un volcado de la tabla no permite entrar con él.
+  magicLinkTokenHash String?   @unique @map("magic_link_token_hash") @db.Char(64)
+  magicLinkExpiresAt DateTime? @map("magic_link_expires_at")
+
   // Relaciones
   userRoles                 UserUserRole[]                @relation("UserRoles")
   assignedRolesByUser       UserUserRole[]                @relation("AssignedBy")
@@ -2793,6 +2798,9 @@ model WeddingVenue {
   email          String?  @db.VarChar(255)
   phone          String?  @db.VarChar(30)
   address        String?  @db.VarChar(255)
+  /// Localidad visible en listados ("Toledo"). Texto libre; `municipalityId`
+  /// queda para cuando se enlace con el catálogo geográfico.
+  city           String?  @db.VarChar(120)
   municipalityId String?  @map("municipality_id") @db.Char(36)
   latitude       Decimal? @db.Decimal(9, 6)
   longitude      Decimal? @db.Decimal(9, 6)
@@ -3019,6 +3027,11 @@ model Wedding {
   title             String        @db.VarChar(200)
   partnerAName      String        @map("partner_a_name") @db.VarChar(120)
   partnerBName      String        @map("partner_b_name") @db.VarChar(120)
+  /// Contacto de la pareja (antes de que tengan acceso a la app).
+  contactEmail      String?       @map("contact_email") @db.VarChar(255)
+  contactPhone      String?       @map("contact_phone") @db.VarChar(30)
+  /// Cómo nos conocieron (recomendación, Instagram, feria…).
+  leadSource        String?       @map("lead_source") @db.VarChar(120)
   date              DateTime?     @db.Date
   status            WeddingStatus @default(INQUIRY)
   venueId           String?       @map("venue_id") @db.Char(36)

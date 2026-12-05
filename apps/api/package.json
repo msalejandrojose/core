@@ -28,6 +28,7 @@
     "seed": "pnpm build && node dist/seeds/seed-iam.js && node dist/seeds/seed-sections.js && node dist/seeds/seed-geo.js",
     "seed:sections": "pnpm build && node dist/seeds/seed-sections.js",
     "seed:geo": "pnpm build && node dist/seeds/seed-geo.js",
+    "seed:weddings": "pnpm build && node dist/seeds/seed-weddings.js",
     "seed:leads": "pnpm build && node dist/seeds/seed-leads-capture.js",
     "seed:notifications": "pnpm build && node dist/seeds/seed-notifications.js",
     "seed:racing": "pnpm build && node dist/seeds/seed-racing.js",

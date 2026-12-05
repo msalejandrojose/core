@@ -52,6 +52,8 @@ import { RegisterDto } from './dto/register.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
+import { RequestMagicLinkDto, VerifyMagicLinkDto } from './dto/magic-link.dto';
+import { MagicLinkUseCase } from '../../application/use-cases/magic-link.use-case';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { GoogleAuthCallbackDto } from './dto/google-auth-callback.dto';
@@ -78,6 +80,7 @@ export class AuthController {
     private readonly getCurrentUser: GetCurrentUserUseCase,
     private readonly verifyEmail: VerifyEmailUseCase,
     private readonly requestPasswordReset: RequestPasswordResetUseCase,
+    private readonly magicLink: MagicLinkUseCase,
     private readonly resetPassword: ResetPasswordUseCase,
     private readonly changePassword: ChangePasswordUseCase,
     private readonly startGoogleAuthSession: StartGoogleAuthSessionUseCase,
@@ -150,6 +153,37 @@ export class AuthController {
     @UserAgent() ua?: string,
   ): Promise<LoginResponseDto> {
     const { accessToken, user } = await this.login.execute(dto);
+    return this.withSession(accessToken, user, ua);
+  }
+
+  @Post('magic-link')
+  @Public()
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Pide un enlace de acceso por email (sin contraseña). Responde 204 exista o no la cuenta.',
+  })
+  async requestMagicLinkAction(
+    @Body() dto: RequestMagicLinkDto,
+  ): Promise<void> {
+    await this.magicLink.request(dto.email);
+  }
+
+  @Post('magic-link/verify')
+  @Public()
+  @Throttle(AUTH_THROTTLE)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Canjea el token del enlace por una sesión. El enlace deja de valer. 400 INVALID_TOKEN si caducó o ya se usó.',
+  })
+  @ApiOkResponse({ type: LoginResponseDto })
+  async verifyMagicLinkAction(
+    @Body() dto: VerifyMagicLinkDto,
+    @UserAgent() ua?: string,
+  ): Promise<LoginResponseDto> {
+    const { accessToken, user } = await this.magicLink.verify(dto.token);
     return this.withSession(accessToken, user, ua);
   }
 
