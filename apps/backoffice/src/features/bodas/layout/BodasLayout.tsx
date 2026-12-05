@@ -1,5 +1,6 @@
 import {
   Building2,
+  CalendarDays,
   CalendarHeart,
   Heart,
   LayoutGrid,
@@ -171,6 +172,13 @@ function Sidebar({
             Bodas
           </Item>
           <Item
+            to="/calendario"
+            icon={<CalendarDays size={18} />}
+            onNavigate={onNavigate}
+          >
+            Calendario
+          </Item>
+          <Item
             to="/fincas"
             icon={<Building2 size={18} />}
             onNavigate={onNavigate}
@@ -194,6 +202,13 @@ function Sidebar({
             onNavigate={onNavigate}
           >
             Bodas
+          </Item>
+          <Item
+            to="/calendario"
+            icon={<CalendarDays size={18} />}
+            onNavigate={onNavigate}
+          >
+            Calendario
           </Item>
           {ctx.venues.map((v) => (
             <Item
