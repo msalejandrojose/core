@@ -3,6 +3,8 @@ import {
   CalendarDays,
   CalendarHeart,
   Heart,
+  Handshake,
+  Receipt,
   LayoutGrid,
   Loader2,
   LogOut,
@@ -185,6 +187,20 @@ function Sidebar({
           >
             Fincas
           </Item>
+          <Item
+            to="/proveedores"
+            icon={<Handshake size={18} />}
+            onNavigate={onNavigate}
+          >
+            Proveedores
+          </Item>
+          <Item
+            to="/facturacion"
+            icon={<Receipt size={18} />}
+            onNavigate={onNavigate}
+          >
+            Facturación
+          </Item>
         </NavGroup>
       ) : (
         <NavGroup title={ctx.venues.length === 1 ? venue.name : 'Mis fincas'}>
@@ -220,6 +236,15 @@ function Sidebar({
               {ctx.venues.length === 1 ? 'Ficha y espacios' : v.name}
             </Item>
           ))}
+          {ctx.venues.some((v) => v.role === 'MANAGER') && (
+            <Item
+              to="/facturacion"
+              icon={<Receipt size={18} />}
+              onNavigate={onNavigate}
+            >
+              Facturación
+            </Item>
+          )}
         </NavGroup>
       )}
 
