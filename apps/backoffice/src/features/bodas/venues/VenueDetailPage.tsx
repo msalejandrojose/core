@@ -48,9 +48,10 @@ import {
 import { formatDateTime, formatDay, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
+import { CartaTab } from '../catering/CartaTab';
 import { VenueFormDialog } from './VenueFormDialog';
 
-type Tab = 'ficha' | 'espacios' | 'equipo' | 'bodas';
+type Tab = 'ficha' | 'espacios' | 'carta' | 'equipo' | 'bodas';
 
 export function VenueDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -110,6 +111,7 @@ export function VenueDetailPage() {
         options={[
           { value: 'ficha', label: 'Ficha' },
           { value: 'espacios', label: 'Espacios', count: venue.spacesCount },
+          { value: 'carta', label: 'Carta' },
           ...(canEdit
             ? [
                 {
@@ -132,6 +134,7 @@ export function VenueDetailPage() {
       {tab === 'espacios' && (
         <VenueSpaces venueId={venue.id} canEdit={canEdit} />
       )}
+      {tab === 'carta' && <CartaTab venueId={venue.id} canEdit={canEdit} />}
       {tab === 'equipo' && canEdit && <VenueTeam venue={venue} />}
       {tab === 'bodas' && <VenueWeddings venueId={venue.id} />}
     </>

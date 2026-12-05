@@ -7,6 +7,8 @@ export function WeddingTabs({ id }: { id: string }) {
     { to: `/bodas/${id}`, label: 'Resumen', end: true },
     { to: `/bodas/${id}/invitados`, label: 'Invitados' },
     { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
+    { to: `/bodas/${id}/menus`, label: 'Menús' },
+    { to: `/bodas/${id}/mesas`, label: 'Mesas' },
   ];
   return (
     <nav
