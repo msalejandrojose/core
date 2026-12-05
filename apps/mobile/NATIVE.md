@@ -5,13 +5,107 @@ Capacitor. Las carpetas nativas `ios/` y `android/` **no se versionan**
 (`.gitignore`): se generan en local y se regeneran cuando cambian los plugins o
 la config. Este documento describe el flujo completo.
 
-## Requisitos
+## `native.config.yml` + `native:prepare`: generar `ios/` y `android/`
 
-- **iOS**: macOS con Xcode + CocoaPods (`sudo gem install cocoapods`).
+Todo lo nativo que este documento cuenta que hay que hacer a mano tras `cap add`
+(Info.plist, entitlements, iOS 15, widgets, permisos de Android…) está en
+`native.config.yml`, con perfiles para cada destino: `device` (instalar en un
+móvil), `mac` (app conectada al Mac por ZeroTier), `testflight` y `production`.
+`native:prepare` borra la plataforma y la vuelve a generar desde cero con todo
+aplicado: compila la web con las variables del perfil, `cap add`, Info.plist,
+entitlements, Podfile, proyecto de Xcode (código de `native/ios`, extensiones y
+controlador propio si el proyecto los tiene), manifest, strings y Gradle, iconos y splash,
+y `cap sync`.
+
+```bash
+# ver lo que sale para un perfil y qué variables faltan (p. ej. APPLE_TEAM_ID,
+# que va en .env.production.local)
+pnpm --filter @core/mobile native:config --profile device --platform ios
+# generar
+pnpm --filter @core/mobile native:prepare --profile device --platform ios
+```
+
+Opciones de `native:prepare`: `--platform ios|android` (por defecto las dos),
+`--build-number N` (por defecto, minutos desde el 1-1-2026, que siempre crece) y
+`--skip-web` (usa el `dist/` que haya). **No tocar `ios/` ni `android/` a mano**:
+lo que no esté en el YAML se pierde al regenerar.
+
+### Validado en el Mac con Brío (28 nov 2026)
+
+El `ios/` generado se comparó con el que se montaba a mano (mismos
+entitlements, team, bundle ids y versiones mínimas) y `fastlane ios build
+profile:device` lo instaló por Wi-Fi encima del anterior sin perder datos:
+widgets, Live Activity, Salud y login con Google funcionan. Si
+`capacitor-assets` falla con «Something went wrong installing the sharp
+module», recompilar el `sharp` que usa (0.32.6):
+`cd node_modules/.pnpm/sharp@0.32.6/node_modules/sharp && npm run install`.
+
+## Builds con fastlane (instalar en el móvil, TestFlight, tiendas)
+
+`fastlane/Fastfile` compila con un perfil de `native.config.yml`: regenera la
+plataforma (`native:prepare`), compila y, según el perfil, instala o sube.
+
+| Comando (desde `apps/mobile`) | Qué hace |
+|---|---|
+| `bundle exec fastlane ios devices` | Lista los iPhones emparejados (cable o Wi-Fi) |
+| `bundle exec fastlane ios build profile:device [device:"iPhone de …"]` | Compila e instala en el iPhone y abre la app |
+| `bundle exec fastlane ios build profile:testflight` | Sube a TestFlight (cuenta de pago) |
+| `bundle exec fastlane ios build profile:production` | Sube a la App Store y la envía a revisión |
+| `bundle exec fastlane android build profile:device [device:<serial>]` | APK de debug (y lo instala por adb si se le pasa `device:`) |
+| `bundle exec fastlane android build profile:testflight` / `production` | AAB firmado a la pista interna / producción de Google Play |
+
+Todos aceptan `build_number:N` (si no, `BUILD_NUMBER` o minutos desde 2026). El
+resultado (.app, .ipa, .apk o .aab) y `last-build.json` quedan en `native-build/`.
+
+### Preparar el Mac (una vez)
+
+1. **Ruby ≥ 3.2** (el de macOS es 2.6): rbenv o `brew install ruby` con su
+   `bin` delante en el `PATH` (lo dice `brew info ruby`). Después, en
+   `apps/mobile`: `bundle install`. Instala fastlane y CocoaPods (van en el
+   `Gemfile`: dentro de `bundle exec` no se ve el `pod` del sistema). CocoaPods
+   pide `export LANG=en_US.UTF-8`.
+2. **iOS en el móvil**: Xcode con la cuenta de Apple iniciada (Settings ›
+   Accounts) y el iPhone con el Modo desarrollador. Para instalar por **Wi-Fi**:
+   conectarlo una vez por cable, y en Xcode › Window › Devices and Simulators
+   marcar «Connect via network». Desde entonces basta con que esté en la misma
+   red que el Mac (`fastlane ios devices` lo enseña como `localNetwork`).
+3. **TestFlight / App Store** (cuenta de pago): `APPLE_ACCOUNT=paid` y una clave
+   de la API de App Store Connect (Users and Access › Integrations › App Store
+   Connect API, rol App Manager): `ASC_KEY_ID`, `ASC_ISSUER_ID` y `ASC_KEY_PATH`
+   (ruta del `.p8`, fuera del repo). La app tiene que existir antes en App Store
+   Connect con el bundle id `es.aj.miapp`.
+4. **Android**: Android Studio (el Fastfile usa su JDK y `~/Library/Android/sdk`
+   si `JAVA_HOME` / `ANDROID_HOME` no están). Para instalar por Wi-Fi: depuración
+   inalámbrica en el móvil, `adb pair` y `adb connect`, y `device:<ip:puerto>`.
+5. **Google Play**: keystore de subida (`ANDROID_KEYSTORE_PATH`,
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) y la
+   cuenta de servicio de Play (`PLAY_SERVICE_ACCOUNT_JSON`). Google exige que el
+   **primer** AAB se suba a mano desde Play Console; los siguientes ya los sube
+   fastlane. Si la cuenta de Play es personal y nueva, pide una prueba cerrada
+   (12 testers, 14 días) antes de dar acceso a producción.
+
+Las variables van en `apps/mobile/.env.production.local` (no se commitea) o en
+el entorno del runner; las rutas a `.p8`, keystore y JSON, siempre fuera del repo.
+
+### Desde GitHub Actions
+
+El workflow `Mobile build` lanza estos mismos lanes en el Mac Mini con un runner
+self-hosted: Actions › Mobile build › *Run workflow* (plataforma, perfil y
+móvil). Cómo se instala el runner, dónde van las variables y qué hacer si falla:
+`RUNNER.md`.
+
+## A mano, sin `native:prepare`
+
+Lo normal es `native:prepare` o fastlane. Los pasos sueltos siguen sirviendo
+para entender qué hacen o para tocar una sola cosa.
+
+### Requisitos
+
+- **iOS**: macOS con Xcode; CocoaPods sale del `Gemfile` (`bundle install`).
 - **Android**: Android Studio + SDK (variable `ANDROID_HOME`).
 - Node/pnpm ya instalados en el monorepo.
 
-## 1. Build de la web
+### 1. Build de la web
 
 Capacitor copia `dist/` (output de Vite) al contenedor nativo:
 
@@ -19,7 +113,7 @@ Capacitor copia `dist/` (output de Vite) al contenedor nativo:
 pnpm --filter @core/mobile build
 ```
 
-## 2. Añadir las plataformas (una vez por máquina)
+### 2. Añadir las plataformas (una vez por máquina)
 
 ```bash
 cd apps/mobile
@@ -27,7 +121,7 @@ pnpm cap:add:ios       # crea ios/     (requiere Xcode)
 pnpm cap:add:android   # crea android/ (requiere Android SDK)
 ```
 
-## 3. Generar iconos y splash
+### 3. Generar iconos y splash
 
 Las fuentes están en `resources/` (`icon.png`, `splash.png`, `splash-dark.png`).
 Ver `resources/README.md`. Tras añadir las plataformas:
@@ -39,7 +133,7 @@ pnpm assets:generate
 Genera los iconos de todas las densidades y las splash screens (claro/oscuro)
 dentro de `ios/` y `android/`.
 
-## 4. Sincronizar
+### 4. Sincronizar
 
 Copia la web y la config de `capacitor.config.ts` (plugins: SplashScreen,
 StatusBar, PushNotifications) e instala los pods/deps nativos:
@@ -51,7 +145,7 @@ pnpm cap:sync
 Reejecuta `build` + `cap:sync` cada vez que cambie el código web, y
 `assets:generate` cuando cambien los assets.
 
-## 5. Abrir y ejecutar
+### 5. Abrir y ejecutar
 
 ```bash
 pnpm exec cap open ios       # abre Xcode
@@ -59,6 +153,97 @@ pnpm exec cap open android   # abre Android Studio
 ```
 
 Desde el IDE: seleccionar dispositivo/simulador y ejecutar.
+
+## iOS: lo que pone `native:prepare`
+
+Todo sale de la sección `ios` de `native.config.yml`; si hace falta otro ajuste
+nativo, va ahí (o en `native/ios/` si es Swift), nunca en `ios/` a mano:
+
+- **iOS 15 mínimo** en el proyecto y en todos los pods (Podfile). Cada
+  extensión puede pedir otro (`ios.extensions[].deploymentTarget`).
+- **Info.plist**: `CFBundleName` (si no, los avisos dicen «App») y los textos
+  de cada permiso que pidan los plugins del proyecto (cámara, micrófono, Salud…;
+  sin ellos iOS cierra la app al pedirlo), esquemas de URL propios y el de Google.
+- **Entitlements**: los de `ios.entitlements` (HealthKit, App Groups…).
+- **`NSAppTransportSecurity`** (http) solo en el perfil `mac` (ZeroTier). Los
+  demás van por https.
+- **Controlador propio** (opcional, `ios.rootViewController`) en
+  Main.storyboard y en `SceneDelegate.swift`: registra los plugins nativos
+  propios del proyecto.
+- **Sign in with Apple** está en `ios.paidAccountOnly`: solo se añade con
+  `APPLE_ACCOUNT=paid` (con la cuenta gratuita la app no firma si lo lleva).
+  Además hay que activarlo en el App ID (developer.apple.com) y poner
+  `VITE_APPLE_SIGN_IN=true`. La API acepta tokens con `aud` = `APPLE_CLIENT_ID`
+  (el bundle id de la app).
+
+Usar el pnpm del repo (`packageManager`, 10.x): con otra versión mayor, `pnpm
+add` falla por la ubicación del store. `npx pnpm@10.11.0 …` sirve.
+
+## iOS: código nativo propio (plugins, widgets, Live Activities)
+
+Como `ios/` no se commitea, el código Swift del proyecto vive en `native/ios/`
+y `native:prepare` lo engancha al proyecto de Xcode (`scripts/ios-project.rb`):
+las carpetas de `ios.sources` van al target App y cada `ios.extensions[]` crea
+su target (p. ej. una extensión WidgetKit con sus widgets y Live Activities),
+con su Info.plist, entitlements y frameworks. Si los widgets leen datos de la
+app, el App Group tiene que estar en los entitlements de la app y de la
+extensión (`native:config` lo comprueba).
+
+## Instalar la app normal (contra la API de Cloud Run)
+
+```bash
+pnpm --filter @core/mobile ios:prod
+```
+
+Compila la web contra la API de producción (la `VITE_API_URL` de
+`.env.production`) y hace `cap sync ios`
+sin el modo «conectada al Mac», aunque `.env.production.local` tenga
+`CAP_SERVER_URL` o una `VITE_API_URL` de pruebas (el resto de ese archivo, como
+los client IDs de Google, se sigue usando). Después compila e instala con Forja
+o Xcode. La app así instalada funciona sin el Mac.
+
+`pnpm build:mobile` (lo que lanza Forja) e `ios:prod` regeneran antes el cliente
+tipado (`packages/api-client/src/generated/schema.d.ts`, que no está en git) a partir
+de la API del repo, sin base de datos: así un cliente viejo en el Mac no rompe `tsc`.
+
+Cada proyecto pone su `VITE_API_URL` de producción en `.env.production` (en
+git, no es secreto): así un `vite build` sin `.env.production.local` también
+apunta a producción.
+
+## App conectada al Mac por ZeroTier (probar sin reinstalar)
+
+Con la cuenta gratuita, Xcode solo instala por cable o en la misma Wi-Fi. Para
+probar cambios de web desde cualquier sitio, la app puede cargar la web del Mac:
+
+1. En `apps/mobile/.env.production.local` (no se commitea):
+   `CAP_SERVER_URL=http://<IP-ZeroTier-del-Mac>:4410`
+2. En el Mac, deja corriendo el servidor de la app en esa IP, apuntando a la API
+   por ZeroTier:
+   ```bash
+   cd apps/mobile && npx vite --mode production --host <IP-ZeroTier> --port 4410
+   ```
+   `--mode production` hace que lea `.env.production.local` (la API por ZeroTier
+   y los client IDs de Google): en modo desarrollo no los tiene y el login con
+   Google no arranca.
+   y añade `http://<IP-ZeroTier>:4410` a `CORS_ORIGINS` de la API.
+3. Instala la app una vez en casa (Forja o Xcode). A partir de ahí, con ZeroTier
+   activo en el iPhone y el Mac encendido, cada cambio de web se ve al volver a
+   abrir la app. Los cambios nativos (plugins, permisos) y la firma de 7 días
+   siguen pidiendo reinstalar en casa.
+
+Para volver al build normal: `pnpm --filter @core/mobile ios:prod` y reinstala (o quita `CAP_SERVER_URL` de `.env.production.local`).
+
+Desde Capacitor 8, `cap sync ios` sigue usando CocoaPods si `ios/` ya existía
+con Podfile. Si regeneras la carpeta, usa `npx cap add ios --packagemanager CocoaPods`
+para mantener `App.xcworkspace` (lo que compila Forja).
+
+Compilar y lanzar en un simulador sin abrir Xcode:
+
+```bash
+cd apps/mobile/ios/App
+xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
+  -destination 'platform=iOS Simulator,name=iPhone 16' build
+```
 
 ## Push notifications (MOB-13)
 
@@ -87,7 +272,7 @@ sitios: Google/Facebook console, la API (`apps/api/.env`) y la app
    crea (o reusa) un proyecto y registra credenciales OAuth 2.0:
    - **Web client ID** (tipo "Web application") — lo usa Android vía
      Credential Manager y también la API para verificar el token.
-   - **iOS client ID** (tipo "iOS", con el bundle id `es.aj.core`).
+   - **iOS client ID** (tipo "iOS", con el bundle id `es.aj.miapp`).
 2. Rellena en `apps/mobile/.env`: `VITE_GOOGLE_WEB_CLIENT_ID`,
    `VITE_GOOGLE_IOS_CLIENT_ID`.
 3. Rellena en `apps/api/.env`: `GOOGLE_CLIENT_ID` con el/los client ID que
@@ -154,7 +339,8 @@ la migración `add_social_login_to_user`.
 
 ## Notas
 
-- `appId`: `es.aj.core` · `appName`: `Core` (en `capacitor.config.ts`).
+- `appId` y `appName` en `capacitor.config.ts` y `native.config.yml` (en Core,
+  `es.aj.core` · `Core`).
 - El estilo de la status bar (claro/oscuro) se ajusta en caliente desde
   `ThemeProvider` según el tema del usuario.
 - La splash se auto-oculta al cargar la web (sin spinner), con fondo greige

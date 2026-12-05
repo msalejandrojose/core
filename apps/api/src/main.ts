@@ -1,9 +1,11 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import type { Application, NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
+import { edgeOriginMiddleware } from './infrastructure/edge/edge-origin.middleware';
 import { AppLoggerService } from './infrastructure/logger/app-logger.service';
 import { requestIdMiddleware } from './infrastructure/logger/request-id.middleware';
 
@@ -12,7 +14,7 @@ async function bootstrap() {
   // webhook de SendGrid necesita para verificar la firma sobre los bytes exactos.
   // `bufferLogs: true` retiene los logs de arranque hasta que el logger global
   // (`AppLoggerService`) esté listo, para que también salgan como JSON.
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,
     bufferLogs: true,
   });
@@ -25,6 +27,21 @@ async function bootstrap() {
   // para que `req.ip` sea la IP real del cliente (la usa el rate limiter).
   const expressApp = app.getHttpAdapter().getInstance() as Application;
   expressApp.set('trust proxy', 1);
+
+  // Detrás de Cloudflare (Worker `<proyecto>-api-edge` → Cloud Run): toma la IP
+  // real del cliente si la petición trae el secreto del Worker y, con
+  // EDGE_ORIGIN_ENFORCE=true, bloquea el acceso directo a `*.run.app`. Sin
+  // EDGE_ORIGIN_SECRET no hace nada. Ver infra/terraform/README.md.
+  app.use(
+    edgeOriginMiddleware({
+      secret: process.env.EDGE_ORIGIN_SECRET,
+      enforce: process.env.EDGE_ORIGIN_ENFORCE === 'true',
+    }),
+  );
+
+  // El chat con los agentes admite fotos en base64 (hasta 4 de ~2 MB): el
+  // límite por defecto de Express (100 kB) se queda corto.
+  app.useBodyParser('json', { limit: '12mb' });
 
   // Security headers. `contentSecurityPolicy` desactivada para no romper la UI
   // de Swagger en `/docs` (la API es API-first: sirve JSON, no HTML de negocio).
@@ -89,7 +106,18 @@ async function bootstrap() {
   // Versionado path-based: toda la API vive bajo `/v1`. Los health checks
   // quedan fuera porque los probes de infra (Cloud Run, ECS, LB) apuntan a
   // rutas fijas sin versión.
-  app.setGlobalPrefix('v1', { exclude: ['health', 'health/live'] });
+  // Los metadatos OAuth/MCP (RFC 8414 / RFC 9728) también: los clientes los
+  // buscan en `/.well-known/...` de la raíz del host.
+  app.setGlobalPrefix('v1', {
+    exclude: [
+      'health',
+      'health/live',
+      '.well-known/oauth-authorization-server',
+      '.well-known/oauth-protected-resource',
+      // Cada proyecto con servidor MCP añade aquí la ruta de sus metadatos,
+      // p. ej. '.well-known/oauth-protected-resource/v1/<proyecto>/mcp'.
+    ],
+  });
 
   await app.listen(process.env.PORT ?? 3000);
 }

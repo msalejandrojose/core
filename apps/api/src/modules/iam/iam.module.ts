@@ -7,6 +7,9 @@ import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { GetCurrentUserUseCase } from './application/use-cases/get-current-user.use-case';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { LoginWithGoogleUseCase } from './application/use-cases/login-with-google.use-case';
+import { LoginWithAppleUseCase } from './application/use-cases/login-with-apple.use-case';
+import { APPLE_TOKEN_VERIFIER } from './application/ports/apple-token-verifier.port';
+import { AppleTokenVerifier } from './infrastructure/social/apple-token-verifier';
 import { LoginWithFacebookUseCase } from './application/use-cases/login-with-facebook.use-case';
 import { LoginWithPlayGamesUseCase } from './application/use-cases/login-with-play-games.use-case';
 import { LoginWithGameCenterUseCase } from './application/use-cases/login-with-game-center.use-case';
@@ -20,6 +23,18 @@ import { ChangePasswordUseCase } from './application/use-cases/change-password.u
 import { StartGoogleAuthSessionUseCase } from './application/use-cases/start-google-auth-session.use-case';
 import { CompleteGoogleAuthSessionUseCase } from './application/use-cases/complete-google-auth-session.use-case';
 import { GetGoogleAuthSessionUseCase } from './application/use-cases/get-google-auth-session.use-case';
+// ===== OAuth 2.1 (conectores externos, p. ej. MCP) =====
+import {
+  DecideAuthorizationUseCase,
+  IssueOAuthTokenUseCase,
+  ManageOAuthConnectionsUseCase,
+  RegisterOAuthClientUseCase,
+  ValidateAuthorizeRequestUseCase,
+  VerifyOAuthAccessTokenUseCase,
+} from './application/use-cases/oauth.use-cases';
+import { OAUTH_REPOSITORY } from './application/ports/oauth-repository.port';
+import { PrismaOAuthRepository } from './infrastructure/persistence/prisma-oauth.repository';
+import { OAuthController } from './infrastructure/http/oauth.controller';
 // ===== Users CRUD =====
 import { CreateUserUseCase } from './application/use-cases/create-user.use-case';
 import { DeactivateUserUseCase } from './application/use-cases/deactivate-user.use-case';
@@ -92,6 +107,10 @@ import { PermissionGuard } from './infrastructure/http/guards/permission.guard';
 // ===== Mailer =====
 import { MailerModule } from '../mailer/mailer.module';
 
+import { AuthSessionsUseCase } from './application/use-cases/auth-sessions.use-case';
+import { AUTH_SESSION_REPOSITORY } from './application/ports/auth-session-repository.port';
+import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma-auth-session.repository';
+
 @Module({
   imports: [
     JwtModule.registerAsync({
@@ -109,6 +128,7 @@ import { MailerModule } from '../mailer/mailer.module';
   ],
   controllers: [
     AuthController,
+    OAuthController,
     UsersController,
     RolesController,
     UserRolesController,
@@ -120,7 +140,9 @@ import { MailerModule } from '../mailer/mailer.module';
     // Auth use cases
     RegisterUserUseCase,
     LoginUseCase,
+    AuthSessionsUseCase,
     LoginWithGoogleUseCase,
+    LoginWithAppleUseCase,
     LoginWithFacebookUseCase,
     LoginWithPlayGamesUseCase,
     LoginWithGameCenterUseCase,
@@ -134,6 +156,15 @@ import { MailerModule } from '../mailer/mailer.module';
     StartGoogleAuthSessionUseCase,
     CompleteGoogleAuthSessionUseCase,
     GetGoogleAuthSessionUseCase,
+
+    // OAuth
+    RegisterOAuthClientUseCase,
+    ValidateAuthorizeRequestUseCase,
+    DecideAuthorizationUseCase,
+    IssueOAuthTokenUseCase,
+    VerifyOAuthAccessTokenUseCase,
+    ManageOAuthConnectionsUseCase,
+    { provide: OAUTH_REPOSITORY, useClass: PrismaOAuthRepository },
 
     // Users use cases
     ListUsersUseCase,
@@ -175,7 +206,12 @@ import { MailerModule } from '../mailer/mailer.module';
     { provide: PERMISSION_REPOSITORY, useClass: PrismaPermissionRepository },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
     { provide: TOKEN_ISSUER, useClass: JwtTokenIssuer },
+    {
+      provide: AUTH_SESSION_REPOSITORY,
+      useClass: PrismaAuthSessionRepository,
+    },
     { provide: GOOGLE_TOKEN_VERIFIER, useClass: GoogleTokenVerifier },
+    { provide: APPLE_TOKEN_VERIFIER, useClass: AppleTokenVerifier },
     { provide: FACEBOOK_TOKEN_VERIFIER, useClass: FacebookTokenVerifier },
     { provide: PLAY_GAMES_AUTH_VERIFIER, useClass: PlayGamesAuthVerifier },
     {
@@ -206,6 +242,8 @@ import { MailerModule } from '../mailer/mailer.module';
     JwtAuthGuard,
     PermissionGuard,
     ResolvePermissionUseCase,
+    // Lo usan los servidores de recursos OAuth (p. ej. el servidor MCP de un proyecto).
+    VerifyOAuthAccessTokenUseCase,
     TOKEN_ISSUER,
     ROLE_REPOSITORY,
     // Consumido por el resolver de target `users` de WorkflowsModule.

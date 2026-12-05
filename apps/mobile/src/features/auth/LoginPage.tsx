@@ -8,26 +8,30 @@ import {
   IonPage,
   IonSpinner,
 } from '@ionic/react';
-import { logoFacebook, logoGoogle } from 'ionicons/icons';
+import { logoApple, logoFacebook, logoGoogle } from 'ionicons/icons';
 import { useLogin } from './use-login';
 import { useGoogleLogin } from './use-google-login';
 import { useFacebookLogin } from './use-facebook-login';
+import { appleSignInAvailable, useAppleLogin } from './use-apple-login';
 
 /**
  * Pantalla de login. Look editorial y tranquilo (DS §1): wordmark serif, mucho
  * aire, un único acento clay en el botón. Campos inset con radio grande.
- * Debajo del login email/password, atajos de login social (Google/Facebook)
- * contra `POST /auth/google` y `POST /auth/facebook`.
+ * Debajo del login email/password, atajos de login social (Apple en iOS si está
+ * activado, Google y Facebook) contra `POST /auth/apple`, `/auth/google` y
+ * `/auth/facebook`.
  */
 export default function LoginPage() {
   const { submit, loading, error } = useLogin();
   const google = useGoogleLogin();
   const facebook = useFacebookLogin();
+  const apple = useAppleLogin();
+  const showApple = appleSignInAvailable();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const anyLoading = loading || google.loading || facebook.loading;
-  const errorMessage = error ?? google.error ?? facebook.error;
+  const anyLoading = loading || google.loading || facebook.loading || apple.loading;
+  const errorMessage = error ?? apple.error ?? google.error ?? facebook.error;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -122,6 +126,25 @@ export default function LoginPage() {
           </div>
 
           <div style={{ display: 'grid', gap: 10 }}>
+            {showApple && (
+              <IonButton
+                expand="block"
+                fill="outline"
+                color="medium"
+                disabled={anyLoading}
+                onClick={() => void apple.submit()}
+              >
+                {apple.loading ? (
+                  <IonSpinner name="crescent" />
+                ) : (
+                  <>
+                    <IonIcon icon={logoApple} slot="start" />
+                    Continuar con Apple
+                  </>
+                )}
+              </IonButton>
+            )}
+
             <IonButton
               expand="block"
               fill="outline"

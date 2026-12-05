@@ -39,6 +39,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'Credenciales inválidas.',
   },
+  SESSION_EXPIRED: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'La sesión ha caducado. Vuelve a iniciar sesión.',
+  },
   INVALID_TOKEN: {
     httpStatus: 400,
     level: 'warn',
@@ -592,6 +597,44 @@ export const ERROR_CATALOG = {
     httpStatus: 502,
     level: 'error',
     defaultMessage: 'No se pudo enviar el mensaje de WhatsApp.',
+  },
+  // Actualizaciones en caliente (OTA) de las apps móviles
+  OTA_BUNDLE_INVALID: {
+    httpStatus: 400,
+    level: 'warn',
+    defaultMessage: 'La actualización no es válida.',
+  },
+  OTA_BUNDLE_DUPLICATED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Ya hay una actualización con esa versión para esta app.',
+  },
+  OTA_BUNDLE_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa actualización.',
+  },
+
+  // --- mobile-builds ---
+  MOBILE_BUILD_INVALID: {
+    httpStatus: 400,
+    level: 'warn',
+    defaultMessage: 'No se puede lanzar ese build.',
+  },
+  MOBILE_BUILD_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe ese build.',
+  },
+  MOBILE_BUILDS_NOT_CONFIGURED: {
+    httpStatus: 503,
+    level: 'warn',
+    defaultMessage: 'Los builds no están configurados en la API.',
+  },
+  MOBILE_BUILDS_GITHUB_FAILED: {
+    httpStatus: 502,
+    level: 'error',
+    defaultMessage: 'GitHub no respondió bien.',
   },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 
