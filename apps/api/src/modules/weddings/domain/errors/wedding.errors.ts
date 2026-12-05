@@ -103,3 +103,21 @@ export class WeddingRsvpClosedError extends DomainError {
     );
   }
 }
+
+export class WeddingThreadNotFoundError extends DomainError {
+  constructor(id: string) {
+    super(
+      'WEDDING_THREAD_NOT_FOUND',
+      'No existe esa conversación o no estás en ella.',
+      { id },
+    );
+  }
+}
+
+export class WeddingStaffNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('WEDDING_STAFF_NOT_FOUND', 'No existe esa persona del personal.', {
+      id,
+    });
+  }
+}

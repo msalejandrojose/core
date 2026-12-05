@@ -1,4 +1,9 @@
 import { Module } from '@nestjs/common';
+import { WEDDING_OPS_REPOSITORY } from './application/ports/wedding-ops-repository.port';
+import { MessagesUseCases } from './application/use-cases/messages.use-cases';
+import { OperationsUseCases } from './application/use-cases/operations.use-cases';
+import { WeddingOperationsController } from './infrastructure/http/wedding-operations.controller';
+import { PrismaWeddingOpsRepository } from './infrastructure/persistence/prisma-wedding-ops.repository';
 import { IamModule } from '../iam/iam.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { StorageModule } from '../storage/storage.module';
@@ -41,6 +46,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Fase 3: carta de la finca, menús de la boda, hoja de cocina y mesas.
  * Fase 4: tareas por fases, cronograma, calendario y documentos con firma.
  * Fase 5: proveedores, presupuesto con voto de los novios, pagos y facturas.
+ * Fase 6: disponibilidad, personal y espacios de la finca, y mensajes.
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  */
 @Module({
@@ -53,6 +59,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
+    WeddingOperationsController,
   ],
   providers: [
     {
@@ -87,6 +94,9 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     BudgetUseCases,
     BillingUseCases,
+    { provide: WEDDING_OPS_REPOSITORY, useClass: PrismaWeddingOpsRepository },
+    OperationsUseCases,
+    MessagesUseCases,
   ],
 })
 export class WeddingsModule {}

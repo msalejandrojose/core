@@ -697,6 +697,16 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'El plazo para confirmar ya ha terminado.',
   },
+  WEDDING_THREAD_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa conversación o no estás en ella.',
+  },
+  WEDDING_STAFF_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa persona del personal.',
+  },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;
