@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { IamModule } from '../iam/iam.module';
 import { MailerModule } from '../mailer/mailer.module';
+import { WEDDING_CATERING_REPOSITORY } from './application/ports/wedding-catering-repository.port';
+import { CateringUseCases } from './application/use-cases/catering.use-cases';
+import { SeatingUseCases } from './application/use-cases/seating.use-cases';
+import { WeddingCateringController } from './infrastructure/http/wedding-catering.controller';
+import { PrismaWeddingCateringRepository } from './infrastructure/persistence/prisma-wedding-catering.repository';
 import { WEDDING_GUEST_REPOSITORY } from './application/ports/wedding-guest-repository.port';
 import { GuestsUseCases } from './application/use-cases/guests.use-cases';
 import { RsvpUseCases } from './application/use-cases/rsvp.use-cases';
@@ -21,8 +26,9 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Herramienta de gestión de bodas (rama bodas-dev). Fase 1: perfiles
  * (organizador, finca, novios), fincas con sus espacios y equipo, y alta,
  * listado y ficha de bodas. Fase 2: invitados por grupos, envío de
- * invitaciones (email / WhatsApp) y confirmación pública con token (RSVP). El acceso de los novios es con enlace por email
- * (`MagicLinkUseCase` de IAM).
+ * invitaciones (email / WhatsApp) y confirmación pública con token (RSVP).
+ * Fase 3: carta de la finca, menús de la boda, hoja de cocina y mesas.
+ * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  */
 @Module({
   imports: [IamModule, MailerModule],
@@ -31,6 +37,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingsController,
     WeddingGuestsController,
     RsvpController,
+    WeddingCateringController,
   ],
   providers: [
     {
@@ -47,6 +54,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     GuestsUseCases,
     RsvpUseCases,
+    {
+      provide: WEDDING_CATERING_REPOSITORY,
+      useClass: PrismaWeddingCateringRepository,
+    },
+    CateringUseCases,
+    SeatingUseCases,
   ],
 })
 export class WeddingsModule {}

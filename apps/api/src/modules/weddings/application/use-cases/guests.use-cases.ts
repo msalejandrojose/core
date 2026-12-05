@@ -61,6 +61,8 @@ export interface GuestInput {
   needsBus?: boolean;
   notes?: string | null;
   allergenIds?: string[];
+  /** Menú de la boda asignado (fase 3). */
+  menuId?: string | null;
 }
 
 export interface GuestGroupInput {
@@ -249,6 +251,15 @@ export class GuestsUseCases {
     if (input.needsBus !== undefined) data.needsBus = input.needsBus;
     if (input.notes !== undefined) data.notes = clean(input.notes);
     if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
+    if (input.menuId !== undefined) {
+      if (
+        input.menuId &&
+        !(await this.guests.menuBelongsTo(input.menuId, guest.weddingId))
+      ) {
+        throw new WeddingInvalidError('Ese menú no es de esta boda.');
+      }
+      data.menuId = input.menuId;
+    }
     return this.guests.updateGuest(guestId, data);
   }
 
@@ -442,6 +453,7 @@ export class GuestsUseCases {
       needsBus: input.needsBus ?? false,
       notes: clean(input.notes),
       allergenIds: input.allergenIds ?? [],
+      menuId: input.menuId ?? null,
     };
   }
 

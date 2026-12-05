@@ -169,6 +169,7 @@ export class RsvpUseCases {
         needsBus: p.needsBus ?? false,
         notes: null,
         allergenIds: validAllergens(p.allergenIds),
+        menuId: null,
       };
     });
 

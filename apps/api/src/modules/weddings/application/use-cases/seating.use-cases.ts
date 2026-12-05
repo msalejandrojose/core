@@ -1,0 +1,280 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  WeddingForbiddenError,
+  WeddingInvalidError,
+  WeddingNotFoundError,
+} from '../../domain/errors/wedding.errors';
+import { canArrangeGuests, type TableShape } from '../../domain/services/menus';
+import {
+  canSeeWedding,
+  type WeddingActor,
+} from '../../domain/services/wedding-actor';
+import {
+  WEDDING_CATERING_REPOSITORY,
+  type SeatAssignment,
+  type SeatGuest,
+  type Table,
+  type TableData,
+  type WeddingCateringRepositoryPort,
+} from '../ports/wedding-catering-repository.port';
+import {
+  WEDDING_REPOSITORY,
+  type WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+import {
+  WEDDING_VENUE_REPOSITORY,
+  type WeddingVenueRepositoryPort,
+} from '../ports/wedding-venue-repository.port';
+
+export interface TableInput {
+  name: string;
+  number?: number | null;
+  shape?: TableShape;
+  seats: number;
+  isHeadTable?: boolean;
+  spaceId?: string | null;
+  posX?: number;
+  posY?: number;
+  rotation?: number;
+}
+
+export interface SeatingView {
+  canEdit: boolean;
+  tables: Table[];
+  /** Invitados que no han dicho que no, con su mesa y sitio. */
+  guests: SeatGuest[];
+  spaces: { id: string; name: string }[];
+}
+
+export const MAX_SEATS = 40;
+
+@Injectable()
+export class SeatingUseCases {
+  constructor(
+    @Inject(WEDDING_CATERING_REPOSITORY)
+    private readonly catering: WeddingCateringRepositoryPort,
+    @Inject(WEDDING_REPOSITORY)
+    private readonly weddings: WeddingRepositoryPort,
+    @Inject(WEDDING_VENUE_REPOSITORY)
+    private readonly venues: WeddingVenueRepositoryPort,
+  ) {}
+
+  async view(actor: WeddingActor, weddingId: string): Promise<SeatingView> {
+    const wedding = await this.visibleWedding(actor, weddingId);
+    const [tables, guests, spaces] = await Promise.all([
+      this.catering.listTables(weddingId),
+      this.catering.listSeatGuests(weddingId),
+      wedding.venue
+        ? this.venues.listSpaces(wedding.venue.id)
+        : Promise.resolve([]),
+    ]);
+    return {
+      canEdit: canArrangeGuests(actor, weddingId),
+      tables,
+      guests: guests.filter((g) => g.rsvpStatus !== 'DECLINED'),
+      spaces: spaces
+        .filter((s) => s.isActive)
+        .map((s) => ({ id: s.id, name: s.name })),
+    };
+  }
+
+  async createTable(actor: WeddingActor, weddingId: string, input: TableInput) {
+    const wedding = await this.editableWedding(actor, weddingId);
+    const data = this.tableData(input);
+    if (data.spaceId)
+      await this.assertSpace(wedding.venue?.id ?? null, data.spaceId);
+    return this.catering.createTable(weddingId, data);
+  }
+
+  async updateTable(
+    actor: WeddingActor,
+    tableId: string,
+    input: Partial<TableInput>,
+  ) {
+    const table = await this.catering.findTable(tableId);
+    if (!table) throw new WeddingInvalidError('No existe esa mesa.');
+    const wedding = await this.editableWedding(actor, table.weddingId);
+    const data: Partial<TableData> = {};
+    if (input.name !== undefined) {
+      const name = input.name.trim();
+      if (!name) throw new WeddingInvalidError('Ponle nombre a la mesa.');
+      data.name = name;
+    }
+    if (input.number !== undefined) data.number = input.number;
+    if (input.shape !== undefined) data.shape = input.shape;
+    if (input.isHeadTable !== undefined) data.isHeadTable = input.isHeadTable;
+    if (input.posX !== undefined) data.posX = input.posX;
+    if (input.posY !== undefined) data.posY = input.posY;
+    if (input.rotation !== undefined) data.rotation = input.rotation;
+    if (input.spaceId !== undefined) {
+      if (input.spaceId)
+        await this.assertSpace(wedding.venue?.id ?? null, input.spaceId);
+      data.spaceId = input.spaceId;
+    }
+    if (input.seats !== undefined) {
+      this.assertSeats(input.seats);
+      const seated = (
+        await this.catering.listSeatGuests(table.weddingId)
+      ).filter((g) => g.tableId === tableId);
+      if (
+        seated.length > input.seats ||
+        seated.some((g) => (g.seatNumber ?? 0) > input.seats!)
+      ) {
+        throw new WeddingInvalidError(
+          `Hay ${seated.length} personas sentadas: mueve a alguien antes de quitar sillas.`,
+        );
+      }
+      data.seats = input.seats;
+    }
+    return this.catering.updateTable(tableId, data);
+  }
+
+  async deleteTable(actor: WeddingActor, tableId: string): Promise<void> {
+    const table = await this.catering.findTable(tableId);
+    if (!table) throw new WeddingInvalidError('No existe esa mesa.');
+    await this.editableWedding(actor, table.weddingId);
+    await this.catering.deleteTable(tableId);
+  }
+
+  /**
+   * Sienta, mueve o levanta invitados. Comprueba que mesa e invitado sean de
+   * la boda, que no se pase del aforo y que no haya dos en la misma silla.
+   * Sin número de silla se asigna la primera libre.
+   */
+  async seat(
+    actor: WeddingActor,
+    weddingId: string,
+    changes: SeatAssignment[],
+  ): Promise<SeatingView> {
+    await this.editableWedding(actor, weddingId);
+    if (!changes.length) return this.view(actor, weddingId);
+    const [tables, guests] = await Promise.all([
+      this.catering.listTables(weddingId),
+      this.catering.listSeatGuests(weddingId),
+    ]);
+    const tableById = new Map(tables.map((t) => [t.id, t]));
+    const guestById = new Map(guests.map((g) => [g.id, g]));
+
+    // Estado final: lo de ahora con los cambios aplicados.
+    const final = new Map<
+      string,
+      { tableId: string | null; seatNumber: number | null }
+    >(
+      guests.map((g) => [
+        g.id,
+        { tableId: g.tableId, seatNumber: g.seatNumber },
+      ]),
+    );
+    for (const c of changes) {
+      const g = guestById.get(c.guestId);
+      if (!g)
+        throw new WeddingInvalidError('Algún invitado no es de esta boda.');
+      if (c.tableId && !tableById.has(c.tableId)) {
+        throw new WeddingInvalidError('Alguna mesa no es de esta boda.');
+      }
+      if (c.tableId && g.rsvpStatus === 'DECLINED') {
+        throw new WeddingInvalidError(`${g.firstName} ha dicho que no viene.`);
+      }
+      final.set(c.guestId, {
+        tableId: c.tableId,
+        seatNumber: c.tableId ? c.seatNumber : null,
+      });
+    }
+
+    const changed = new Set(changes.map((c) => c.guestId));
+    for (const t of tables) {
+      const at = [...final.entries()].filter(([, s]) => s.tableId === t.id);
+      if (at.length > t.seats) {
+        throw new WeddingInvalidError(
+          `${t.name} tiene ${t.seats} sitios y no caben ${at.length}.`,
+        );
+      }
+      const taken = new Set<number>();
+      for (const [, s] of at) {
+        if (s.seatNumber === null) continue;
+        if (s.seatNumber < 1 || s.seatNumber > t.seats) {
+          throw new WeddingInvalidError(
+            `${t.name} no tiene la silla ${s.seatNumber}.`,
+          );
+        }
+        if (taken.has(s.seatNumber)) {
+          throw new WeddingInvalidError(
+            `La silla ${s.seatNumber} de ${t.name} ya está ocupada.`,
+          );
+        }
+        taken.add(s.seatNumber);
+      }
+      // Silla automática para los que llegan sin número.
+      let next = 1;
+      for (const [id, s] of at) {
+        if (s.seatNumber !== null || !changed.has(id)) continue;
+        while (taken.has(next)) next++;
+        s.seatNumber = next;
+        taken.add(next);
+      }
+    }
+
+    await this.catering.applySeating(
+      [...changed].map((guestId) => ({ guestId, ...final.get(guestId)! })),
+    );
+    return this.view(actor, weddingId);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────
+
+  private tableData(input: TableInput): TableData {
+    const name = input.name.trim();
+    if (!name) throw new WeddingInvalidError('Ponle nombre a la mesa.');
+    this.assertSeats(input.seats);
+    return {
+      name,
+      number: input.number ?? null,
+      shape: input.shape ?? 'ROUND',
+      seats: input.seats,
+      isHeadTable: input.isHeadTable ?? false,
+      spaceId: input.spaceId ?? null,
+      posX: input.posX ?? 0,
+      posY: input.posY ?? 0,
+      rotation: input.rotation ?? 0,
+    };
+  }
+
+  private assertSeats(seats: number) {
+    if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) {
+      throw new WeddingInvalidError(
+        `Una mesa tiene entre 1 y ${MAX_SEATS} sitios.`,
+      );
+    }
+  }
+
+  private async assertSpace(venueId: string | null, spaceId: string) {
+    const space = await this.venues.findSpace(spaceId);
+    if (!space || space.venueId !== venueId) {
+      throw new WeddingInvalidError(
+        'Ese espacio no es de la finca de la boda.',
+      );
+    }
+  }
+
+  private async visibleWedding(actor: WeddingActor, weddingId: string) {
+    const wedding = await this.weddings.findById(weddingId);
+    if (
+      !wedding ||
+      !canSeeWedding(actor, {
+        id: weddingId,
+        venueId: wedding.venue?.id ?? null,
+      })
+    ) {
+      throw new WeddingNotFoundError(weddingId);
+    }
+    return wedding;
+  }
+
+  private async editableWedding(actor: WeddingActor, weddingId: string) {
+    const wedding = await this.visibleWedding(actor, weddingId);
+    if (!canArrangeGuests(actor, weddingId)) {
+      throw new WeddingForbiddenError('seating.write');
+    }
+    return wedding;
+  }
+}

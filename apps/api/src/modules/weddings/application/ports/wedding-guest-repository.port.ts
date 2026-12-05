@@ -29,6 +29,9 @@ export interface Guest {
   needsBus: boolean;
   notes: string | null;
   allergens: AllergenRef[];
+  menuId: string | null;
+  tableId: string | null;
+  seatNumber: number | null;
 }
 
 export interface InvitationRef {
@@ -79,6 +82,7 @@ export interface GuestData {
   needsBus: boolean;
   notes: string | null;
   allergenIds: string[];
+  menuId: string | null;
 }
 
 export interface GuestSummary {
@@ -135,6 +139,8 @@ export interface WeddingGuestRepositoryPort {
   deleteGuest(id: string): Promise<void>;
 
   summary(weddingId: string): Promise<GuestSummary>;
+  /** ¿El menú es de esa boda? (para asignarlo a un invitado). */
+  menuBelongsTo(menuId: string, weddingId: string): Promise<boolean>;
   listAllergens(): Promise<AllergenRef[]>;
 
   recordInvitation(data: InvitationRecord): Promise<void>;
