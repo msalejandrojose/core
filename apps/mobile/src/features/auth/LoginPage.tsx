@@ -30,7 +30,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const anyLoading = loading || google.loading || facebook.loading || apple.loading;
+  const anyLoading =
+    loading || google.loading || facebook.loading || apple.loading;
   const errorMessage = error ?? apple.error ?? google.error ?? facebook.error;
 
   function onSubmit(e: FormEvent) {
@@ -108,6 +109,15 @@ export default function LoginPage() {
             >
               ¿Olvidaste tu contraseña?
             </IonButton>
+
+            <IonButton
+              routerLink="/enlace"
+              fill="clear"
+              size="small"
+              style={{ justifySelf: 'center' }}
+            >
+              Entrar con un enlace por email
+            </IonButton>
           </form>
 
           <div
@@ -120,9 +130,13 @@ export default function LoginPage() {
               fontSize: 13,
             }}
           >
-            <span style={{ flex: 1, height: 1, background: 'var(--core-border)' }} />
+            <span
+              style={{ flex: 1, height: 1, background: 'var(--core-border)' }}
+            />
             o continúa con
-            <span style={{ flex: 1, height: 1, background: 'var(--core-border)' }} />
+            <span
+              style={{ flex: 1, height: 1, background: 'var(--core-border)' }}
+            />
           </div>
 
           <div style={{ display: 'grid', gap: 10 }}>
