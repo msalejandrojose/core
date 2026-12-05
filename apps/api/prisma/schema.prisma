@@ -277,6 +277,18 @@ model User {
   aiConversations AiConversation[]
   aiRequests      AiRequest[]
 
+  // Bodas
+  weddingVenueMemberships WeddingVenueMember[]
+  weddingVenueStaff       WeddingVenueStaff[]        @relation("WeddingVenueStaffUser")
+  weddingsCoordinated     Wedding[]                  @relation("WeddingCoordinator")
+  weddingCouples          WeddingCouple[]
+  weddingQuoteVotes       WeddingQuoteVote[]
+  weddingTasks            WeddingTask[]              @relation("WeddingTaskAssignee")
+  weddingDocsUploaded     WeddingDocument[]          @relation("WeddingDocumentUploader")
+  weddingSignatures       WeddingDocumentSignature[] @relation("WeddingDocumentSigner")
+  weddingMessages         WeddingMessage[]           @relation("WeddingMessageAuthor")
+  weddingThreadReads      WeddingThreadRead[]        @relation("WeddingThreadReader")
+
   @@map("user")
 }
 
@@ -400,6 +412,15 @@ model StoredFile {
 
   // Relaciones
   owner User? @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+
+  // Bodas
+  weddingVenueCovers     WeddingVenue[]             @relation("WeddingVenueCover")
+  weddingQuotes          WeddingQuote[]             @relation("WeddingQuoteFile")
+  weddingPaymentReceipts WeddingPayment[]           @relation("WeddingPaymentReceipt")
+  weddingDocuments       WeddingDocument[]          @relation("WeddingDocumentFile")
+  weddingSignedFiles     WeddingDocumentSignature[] @relation("WeddingSignedFile")
+  weddingMessageFiles    WeddingMessage[]           @relation("WeddingMessageFile")
+  weddingInvoicePdfs     WeddingInvoice[]           @relation("WeddingInvoicePdf")
 
   @@map("stored_file")
 }
@@ -1345,8 +1366,9 @@ model Municipality {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  province    Province     @relation(fields: [provinceId], references: [id], onDelete: Cascade)
-  postalCodes PostalCode[]
+  province      Province       @relation(fields: [provinceId], references: [id], onDelete: Cascade)
+  postalCodes   PostalCode[]
+  weddingVenues WeddingVenue[]
 
   @@unique([provinceId, code])
   @@index([provinceId])
@@ -2595,4 +2617,997 @@ model OtaBundle {
   @@unique([appId, channel, version])
   @@index([appId, channel, createdAt])
   @@map("ota_bundle")
+}
+
+// ===========================================================================
+// Bodas — herramienta de gestión de bodas (rama bodas-dev)
+// ===========================================================================
+//
+// Tres perfiles sobre el `User` común:
+// - Organizador (admin y su equipo): usuarios BACKOFFICE con roles y permisos
+//   de main (`UserRole`, `ApiSection`…). Hay una sola empresa organizadora.
+// - Finca: usuarios BACKOFFICE vinculados a una o varias fincas mediante
+//   `WeddingVenueMember`. Solo ven las bodas de sus fincas.
+// - Novios: usuarios APP vinculados a su boda con `WeddingCouple`. Entran con
+//   enlace por email (sin contraseña).
+// Los invitados no tienen usuario: responden al RSVP con el token de su grupo.
+//
+// Importes en céntimos de euro (Int). Porcentajes en puntos básicos
+// (800 = 8 %, 2100 = 21 %) para no arrastrar decimales.
+
+enum WeddingStatus {
+  /// Solicitud o lead: aún sin fecha/finca cerrada.
+  INQUIRY
+  /// Fecha reservada, en preparación.
+  BOOKED
+  /// Celebrada; queda cerrar pagos y facturas.
+  CELEBRATED
+  CLOSED
+  CANCELLED
+}
+
+enum WeddingVenueMemberRole {
+  /// Gerente de la finca: ve todo lo de la finca y gestiona su equipo.
+  MANAGER
+  /// Personal con acceso (coordinación, cocina…): operativo, sin importes.
+  STAFF
+}
+
+enum WeddingAvailabilityStatus {
+  AVAILABLE
+  /// Reserva provisional (pre-reserva con caducidad).
+  HOLD
+  BOOKED
+  BLOCKED
+}
+
+enum WeddingDishCourse {
+  APPETIZER
+  STARTER
+  MAIN
+  DESSERT
+  CHILDREN
+  OTHER
+}
+
+enum WeddingMenuKind {
+  ADULT
+  CHILD
+  VEGETARIAN
+  VEGAN
+  GLUTEN_FREE
+  OTHER
+}
+
+enum WeddingGuestAgeGroup {
+  ADULT
+  CHILD
+  BABY
+}
+
+enum WeddingRsvpStatus {
+  PENDING
+  ATTENDING
+  DECLINED
+}
+
+enum WeddingGuestSide {
+  PARTNER_A
+  PARTNER_B
+  BOTH
+}
+
+enum WeddingInvitationChannel {
+  WHATSAPP
+  EMAIL
+  SMS
+  PAPER
+}
+
+enum WeddingInvitationStatus {
+  DRAFT
+  SENT
+  DELIVERED
+  OPENED
+  RESPONDED
+  FAILED
+}
+
+enum WeddingTableShape {
+  ROUND
+  RECTANGULAR
+  IMPERIAL
+  SQUARE
+}
+
+enum WeddingQuoteStatus {
+  REQUESTED
+  RECEIVED
+  SHORTLISTED
+  ACCEPTED
+  REJECTED
+}
+
+enum WeddingPaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum WeddingPartyRole {
+  /// La empresa organizadora (admin y su equipo).
+  PLANNER
+  VENUE
+  COUPLE
+}
+
+enum WeddingTaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  BLOCKED
+}
+
+enum WeddingDocumentKind {
+  CONTRACT
+  ANNEX
+  QUOTE
+  INVOICE
+  MENU
+  FLOOR_PLAN
+  OTHER
+}
+
+enum WeddingSignatureStatus {
+  PENDING
+  SIGNED
+  DECLINED
+}
+
+enum WeddingInvoiceKind {
+  /// Pack vendido a los novios.
+  COUPLE_PACK
+  /// Comisión cobrada a la finca por la boda.
+  VENUE_COMMISSION
+}
+
+enum WeddingInvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+  CANCELLED
+}
+
+// ---------------------------------------------------------------------------
+// Fincas
+// ---------------------------------------------------------------------------
+
+/// Finca o lugar de celebración.
+model WeddingVenue {
+  id             String   @id @default(uuid()) @db.Char(36)
+  name           String   @db.VarChar(160)
+  slug           String   @unique @db.VarChar(160)
+  legalName      String?  @map("legal_name") @db.VarChar(200)
+  taxId          String?  @map("tax_id") @db.VarChar(20)
+  email          String?  @db.VarChar(255)
+  phone          String?  @db.VarChar(30)
+  address        String?  @db.VarChar(255)
+  municipalityId String?  @map("municipality_id") @db.Char(36)
+  latitude       Decimal? @db.Decimal(9, 6)
+  longitude      Decimal? @db.Decimal(9, 6)
+  description    String?  @db.Text
+  maxCapacity    Int?     @map("max_capacity")
+  /// Comisión por boda en puntos básicos (800 = 8 %).
+  commissionBps  Int      @default(800) @map("commission_bps")
+  isActive       Boolean  @default(true) @map("is_active")
+  coverFileId    String?  @map("cover_file_id") @db.Char(36)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  municipality Municipality?              @relation(fields: [municipalityId], references: [id], onDelete: SetNull)
+  coverFile    StoredFile?                @relation("WeddingVenueCover", fields: [coverFileId], references: [id], onDelete: SetNull)
+  members      WeddingVenueMember[]
+  spaces       WeddingVenueSpace[]
+  availability WeddingVenueAvailability[]
+  staff        WeddingVenueStaff[]
+  menus        WeddingMenu[]
+  dishes       WeddingDish[]
+  weddings     Wedding[]
+  invoices     WeddingInvoice[]
+  threads      WeddingThread[]
+
+  @@index([municipalityId])
+  @@map("wedding_venue")
+}
+
+/// Usuario con acceso a la vista de finca.
+model WeddingVenueMember {
+  venueId   String                 @map("venue_id") @db.Char(36)
+  userId    String                 @map("user_id") @db.Char(36)
+  role      WeddingVenueMemberRole @default(STAFF)
+  createdAt DateTime               @default(now()) @map("created_at")
+
+  venue WeddingVenue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([venueId, userId])
+  @@index([userId])
+  @@map("wedding_venue_member")
+}
+
+/// Espacio de una finca (jardín, salón, capilla, carpa…).
+model WeddingVenueSpace {
+  id               String   @id @default(uuid()) @db.Char(36)
+  venueId          String   @map("venue_id") @db.Char(36)
+  name             String   @db.VarChar(120)
+  description      String?  @db.Text
+  isIndoor         Boolean  @default(false) @map("is_indoor")
+  seatedCapacity   Int?     @map("seated_capacity")
+  standingCapacity Int?     @map("standing_capacity")
+  sortOrder        Int      @default(0) @map("sort_order")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  venue         WeddingVenue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  availability  WeddingVenueAvailability[]
+  bookings      WeddingSpaceBooking[]
+  tables        WeddingTable[]
+  timelineItems WeddingTimelineItem[]
+
+  @@index([venueId])
+  @@map("wedding_venue_space")
+}
+
+/// Disponibilidad por día. Sin `spaceId` aplica a la finca entera.
+model WeddingVenueAvailability {
+  id        String                    @id @default(uuid()) @db.Char(36)
+  venueId   String                    @map("venue_id") @db.Char(36)
+  spaceId   String?                   @map("space_id") @db.Char(36)
+  date      DateTime                  @db.Date
+  status    WeddingAvailabilityStatus
+  /// Fin de una pre-reserva (HOLD).
+  holdUntil DateTime?                 @map("hold_until")
+  weddingId String?                   @map("wedding_id") @db.Char(36)
+  notes     String?                   @db.VarChar(500)
+  createdAt DateTime                  @default(now()) @map("created_at")
+  updatedAt DateTime                  @updatedAt @map("updated_at")
+
+  venue   WeddingVenue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  space   WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  wedding Wedding?           @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+
+  @@unique([venueId, spaceId, date])
+  @@index([venueId, date])
+  @@map("wedding_venue_availability")
+}
+
+/// Personal de la finca (camareros, cocina, coordinación…). No necesita
+/// usuario; si lo tiene, `userId` lo enlaza.
+model WeddingVenueStaff {
+  id        String   @id @default(uuid()) @db.Char(36)
+  venueId   String   @map("venue_id") @db.Char(36)
+  userId    String?  @map("user_id") @db.Char(36)
+  name      String   @db.VarChar(160)
+  position  String   @db.VarChar(100)
+  phone     String?  @db.VarChar(30)
+  email     String?  @db.VarChar(255)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  venue       WeddingVenue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user        User?                    @relation("WeddingVenueStaffUser", fields: [userId], references: [id], onDelete: SetNull)
+  assignments WeddingStaffAssignment[]
+
+  @@index([venueId])
+  @@map("wedding_venue_staff")
+}
+
+/// Personal asignado a una boda, con su turno.
+model WeddingStaffAssignment {
+  id        String    @id @default(uuid()) @db.Char(36)
+  weddingId String    @map("wedding_id") @db.Char(36)
+  staffId   String    @map("staff_id") @db.Char(36)
+  role      String?   @db.VarChar(100)
+  startsAt  DateTime? @map("starts_at")
+  endsAt    DateTime? @map("ends_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  staff   WeddingVenueStaff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([weddingId, staffId])
+  @@map("wedding_staff_assignment")
+}
+
+// ---------------------------------------------------------------------------
+// Menús, platos y alérgenos
+// ---------------------------------------------------------------------------
+
+/// Catálogo de alérgenos (los 14 de declaración obligatoria en la UE).
+model WeddingAllergen {
+  id        String @id @default(uuid()) @db.Char(36)
+  code      String @unique @db.VarChar(40)
+  name      String @db.VarChar(100)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  dishes WeddingDishAllergen[]
+  guests WeddingGuestAllergen[]
+
+  @@map("wedding_allergen")
+}
+
+/// Plato de la carta de una finca (o de su catering).
+model WeddingDish {
+  id           String            @id @default(uuid()) @db.Char(36)
+  venueId      String            @map("venue_id") @db.Char(36)
+  name         String            @db.VarChar(160)
+  description  String?           @db.Text
+  course       WeddingDishCourse
+  isVegetarian Boolean           @default(false) @map("is_vegetarian")
+  isVegan      Boolean           @default(false) @map("is_vegan")
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  venue     WeddingVenue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  allergens WeddingDishAllergen[]
+  menus     WeddingMenuDish[]
+
+  @@index([venueId])
+  @@map("wedding_dish")
+}
+
+model WeddingDishAllergen {
+  dishId     String @map("dish_id") @db.Char(36)
+  allergenId String @map("allergen_id") @db.Char(36)
+
+  dish     WeddingDish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  allergen WeddingAllergen @relation(fields: [allergenId], references: [id], onDelete: Restrict)
+
+  @@id([dishId, allergenId])
+  @@map("wedding_dish_allergen")
+}
+
+/// Menú de una finca. Con `weddingId` es el menú elegido/adaptado para una
+/// boda concreta (copia del de catálogo).
+model WeddingMenu {
+  id                  String          @id @default(uuid()) @db.Char(36)
+  venueId             String          @map("venue_id") @db.Char(36)
+  weddingId           String?         @map("wedding_id") @db.Char(36)
+  name                String          @db.VarChar(160)
+  kind                WeddingMenuKind @default(ADULT)
+  pricePerPersonCents Int?            @map("price_per_person_cents")
+  description         String?         @db.Text
+  isActive            Boolean         @default(true) @map("is_active")
+  /// Cuándo se envió el menú cerrado a cocina.
+  sentToKitchenAt     DateTime?       @map("sent_to_kitchen_at")
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  venue   WeddingVenue      @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  wedding Wedding?          @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  dishes  WeddingMenuDish[]
+  guests  WeddingGuest[]
+
+  @@index([venueId])
+  @@index([weddingId])
+  @@map("wedding_menu")
+}
+
+model WeddingMenuDish {
+  menuId    String @map("menu_id") @db.Char(36)
+  dishId    String @map("dish_id") @db.Char(36)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  menu WeddingMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  dish WeddingDish @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@id([menuId, dishId])
+  @@map("wedding_menu_dish")
+}
+
+// ---------------------------------------------------------------------------
+// Boda
+// ---------------------------------------------------------------------------
+
+model Wedding {
+  id                String        @id @default(uuid()) @db.Char(36)
+  /// Nombre visible ("Lucía & Marcos").
+  title             String        @db.VarChar(200)
+  partnerAName      String        @map("partner_a_name") @db.VarChar(120)
+  partnerBName      String        @map("partner_b_name") @db.VarChar(120)
+  date              DateTime?     @db.Date
+  status            WeddingStatus @default(INQUIRY)
+  venueId           String?       @map("venue_id") @db.Char(36)
+  /// Coordinador principal del equipo organizador.
+  coordinatorId     String?       @map("coordinator_id") @db.Char(36)
+  packId            String?       @map("pack_id") @db.Char(36)
+  estimatedGuests   Int?          @map("estimated_guests")
+  budgetTargetCents Int?          @map("budget_target_cents")
+  /// Fecha límite para responder al RSVP.
+  rsvpDeadline      DateTime?     @map("rsvp_deadline") @db.Date
+  /// Slug de la web pública de RSVP.
+  publicSlug        String?       @unique @map("public_slug") @db.VarChar(120)
+  notes             String?       @db.Text
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  venue         WeddingVenue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  coordinator   User?                      @relation("WeddingCoordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
+  pack          WeddingPack?               @relation(fields: [packId], references: [id], onDelete: SetNull)
+  couple        WeddingCouple[]
+  spaceBookings WeddingSpaceBooking[]
+  availability  WeddingVenueAvailability[]
+  staff         WeddingStaffAssignment[]
+  menus         WeddingMenu[]
+  guestGroups   WeddingGuestGroup[]
+  guests        WeddingGuest[]
+  invitations   WeddingInvitation[]
+  tables        WeddingTable[]
+  budgetItems   WeddingBudgetItem[]
+  payments      WeddingPayment[]
+  taskPhases    WeddingTaskPhase[]
+  tasks         WeddingTask[]
+  timelineItems WeddingTimelineItem[]
+  documents     WeddingDocument[]
+  threads       WeddingThread[]
+  invoices      WeddingInvoice[]
+
+  @@index([date])
+  @@index([venueId, date])
+  @@index([status])
+  @@map("wedding")
+}
+
+/// Novios con acceso a la app (uno o los dos).
+model WeddingCouple {
+  weddingId String   @map("wedding_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([weddingId, userId])
+  @@index([userId])
+  @@map("wedding_couple")
+}
+
+/// Uso de un espacio de la finca durante la boda (ceremonia, banquete…).
+model WeddingSpaceBooking {
+  id        String   @id @default(uuid()) @db.Char(36)
+  weddingId String   @map("wedding_id") @db.Char(36)
+  spaceId   String   @map("space_id") @db.Char(36)
+  purpose   String   @db.VarChar(120)
+  startsAt  DateTime @map("starts_at")
+  endsAt    DateTime @map("ends_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  space   WeddingVenueSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@index([weddingId])
+  @@index([spaceId, startsAt])
+  @@map("wedding_space_booking")
+}
+
+// ---------------------------------------------------------------------------
+// Invitados, invitaciones y plano de mesas
+// ---------------------------------------------------------------------------
+
+/// Familia o grupo de invitados que recibe una invitación y responde junto.
+model WeddingGuestGroup {
+  id              String           @id @default(uuid()) @db.Char(36)
+  weddingId       String           @map("wedding_id") @db.Char(36)
+  name            String           @db.VarChar(160)
+  side            WeddingGuestSide @default(BOTH)
+  /// Token del enlace de RSVP (único, no adivinable).
+  rsvpToken       String           @unique @map("rsvp_token") @db.VarChar(64)
+  contactName     String?          @map("contact_name") @db.VarChar(160)
+  contactEmail    String?          @map("contact_email") @db.VarChar(255)
+  contactPhone    String?          @map("contact_phone") @db.VarChar(30)
+  /// Acompañantes extra que el grupo puede añadir al responder.
+  allowedPlusOnes Int              @default(0) @map("allowed_plus_ones")
+  respondedAt     DateTime?        @map("responded_at")
+  /// Mensaje libre de la respuesta ("¡Allí estaremos!").
+  responseNote    String?          @map("response_note") @db.Text
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  wedding     Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guests      WeddingGuest[]
+  invitations WeddingInvitation[]
+
+  @@index([weddingId])
+  @@map("wedding_guest_group")
+}
+
+model WeddingGuest {
+  id           String               @id @default(uuid()) @db.Char(36)
+  weddingId    String               @map("wedding_id") @db.Char(36)
+  groupId      String               @map("group_id") @db.Char(36)
+  firstName    String               @map("first_name") @db.VarChar(100)
+  lastName     String?              @map("last_name") @db.VarChar(120)
+  email        String?              @db.VarChar(255)
+  phone        String?              @db.VarChar(30)
+  ageGroup     WeddingGuestAgeGroup @default(ADULT) @map("age_group")
+  isPlusOne    Boolean              @default(false) @map("is_plus_one")
+  rsvpStatus   WeddingRsvpStatus    @default(PENDING) @map("rsvp_status")
+  respondedAt  DateTime?            @map("responded_at")
+  menuId       String?              @map("menu_id") @db.Char(36)
+  /// Intolerancias y adaptaciones en texto libre (además de los alérgenos).
+  dietaryNotes String?              @map("dietary_notes") @db.VarChar(500)
+  needsBus     Boolean              @default(false) @map("needs_bus")
+  tableId      String?              @map("table_id") @db.Char(36)
+  seatNumber   Int?                 @map("seat_number")
+  notes        String?              @db.Text
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  wedding   Wedding                @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  group     WeddingGuestGroup      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  menu      WeddingMenu?           @relation(fields: [menuId], references: [id], onDelete: SetNull)
+  table     WeddingTable?          @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  allergens WeddingGuestAllergen[]
+
+  @@unique([tableId, seatNumber])
+  @@index([weddingId, rsvpStatus])
+  @@index([groupId])
+  @@map("wedding_guest")
+}
+
+model WeddingGuestAllergen {
+  guestId    String @map("guest_id") @db.Char(36)
+  allergenId String @map("allergen_id") @db.Char(36)
+
+  guest    WeddingGuest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  allergen WeddingAllergen @relation(fields: [allergenId], references: [id], onDelete: Restrict)
+
+  @@id([guestId, allergenId])
+  @@map("wedding_guest_allergen")
+}
+
+/// Envío de una invitación (o recordatorio) a un grupo por un canal.
+model WeddingInvitation {
+  id                     String                   @id @default(uuid()) @db.Char(36)
+  weddingId              String                   @map("wedding_id") @db.Char(36)
+  groupId                String                   @map("group_id") @db.Char(36)
+  channel                WeddingInvitationChannel
+  status                 WeddingInvitationStatus  @default(DRAFT)
+  isReminder             Boolean                  @default(false) @map("is_reminder")
+  recipient              String?                  @db.VarChar(255)
+  sentAt                 DateTime?                @map("sent_at")
+  deliveredAt            DateTime?                @map("delivered_at")
+  openedAt               DateTime?                @map("opened_at")
+  /// Entrega en el sistema común de notificaciones, si se envió por ahí.
+  notificationDeliveryId String?                  @map("notification_delivery_id") @db.Char(36)
+  errorMessage           String?                  @map("error_message") @db.VarChar(500)
+  createdAt              DateTime                 @default(now()) @map("created_at")
+  updatedAt              DateTime                 @updatedAt @map("updated_at")
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  group   WeddingGuestGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([weddingId, status])
+  @@index([groupId])
+  @@map("wedding_invitation")
+}
+
+/// Mesa del plano (posición en el plano 3D en metros, rotación en grados).
+model WeddingTable {
+  id          String            @id @default(uuid()) @db.Char(36)
+  weddingId   String            @map("wedding_id") @db.Char(36)
+  spaceId     String?           @map("space_id") @db.Char(36)
+  name        String            @db.VarChar(80)
+  number      Int?
+  shape       WeddingTableShape @default(ROUND)
+  seats       Int
+  isHeadTable Boolean           @default(false) @map("is_head_table")
+  posX        Float             @default(0) @map("pos_x")
+  posY        Float             @default(0) @map("pos_y")
+  rotation    Float             @default(0)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  wedding Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  space   WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  guests  WeddingGuest[]
+
+  @@index([weddingId])
+  @@map("wedding_table")
+}
+
+// ---------------------------------------------------------------------------
+// Proveedores, presupuesto y pagos
+// ---------------------------------------------------------------------------
+
+/// Categoría de proveedor y de partida (catering, fotografía, flores…).
+model WeddingSupplierCategory {
+  id        String @id @default(uuid()) @db.Char(36)
+  code      String @unique @db.VarChar(60)
+  name      String @db.VarChar(120)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  suppliers   WeddingSupplier[]
+  budgetItems WeddingBudgetItem[]
+
+  @@map("wedding_supplier_category")
+}
+
+/// Proveedor del catálogo común a todas las bodas.
+model WeddingSupplier {
+  id          String   @id @default(uuid()) @db.Char(36)
+  categoryId  String   @map("category_id") @db.Char(36)
+  name        String   @db.VarChar(160)
+  contactName String?  @map("contact_name") @db.VarChar(160)
+  email       String?  @db.VarChar(255)
+  phone       String?  @db.VarChar(30)
+  website     String?  @db.VarChar(255)
+  taxId       String?  @map("tax_id") @db.VarChar(20)
+  notes       String?  @db.Text
+  /// Valoración interna 1-5.
+  rating      Int?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category      WeddingSupplierCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  quotes        WeddingQuote[]
+  timelineItems WeddingTimelineItem[]
+
+  @@index([categoryId])
+  @@map("wedding_supplier")
+}
+
+/// Partida del presupuesto de una boda.
+model WeddingBudgetItem {
+  id              String   @id @default(uuid()) @db.Char(36)
+  weddingId       String   @map("wedding_id") @db.Char(36)
+  categoryId      String?  @map("category_id") @db.Char(36)
+  name            String   @db.VarChar(160)
+  estimatedCents  Int      @default(0) @map("estimated_cents")
+  /// Presupuesto elegido para la partida (fija el coste real).
+  acceptedQuoteId String?  @unique @map("accepted_quote_id") @db.Char(36)
+  /// Los novios pueden votar entre presupuestos de esta partida.
+  votingOpen      Boolean  @default(false) @map("voting_open")
+  sortOrder       Int      @default(0) @map("sort_order")
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  wedding       Wedding                  @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  category      WeddingSupplierCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  acceptedQuote WeddingQuote?            @relation("WeddingBudgetItemAcceptedQuote", fields: [acceptedQuoteId], references: [id], onDelete: SetNull)
+  quotes        WeddingQuote[]           @relation("WeddingBudgetItemQuotes")
+  payments      WeddingPayment[]
+
+  @@index([weddingId])
+  @@map("wedding_budget_item")
+}
+
+/// Presupuesto de un proveedor para una partida (lo que se compara).
+model WeddingQuote {
+  id           String             @id @default(uuid()) @db.Char(36)
+  budgetItemId String             @map("budget_item_id") @db.Char(36)
+  supplierId   String?            @map("supplier_id") @db.Char(36)
+  title        String             @db.VarChar(160)
+  amountCents  Int                @map("amount_cents")
+  /// IVA incluido en `amountCents`.
+  includesVat  Boolean            @default(true) @map("includes_vat")
+  status       WeddingQuoteStatus @default(RECEIVED)
+  /// Puntos clave para el comparador (lista en JSON: [{label, value}]).
+  highlights   Json?
+  validUntil   DateTime?          @map("valid_until") @db.Date
+  fileId       String?            @map("file_id") @db.Char(36)
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  budgetItem      WeddingBudgetItem     @relation("WeddingBudgetItemQuotes", fields: [budgetItemId], references: [id], onDelete: Cascade)
+  acceptedForItem WeddingBudgetItem?    @relation("WeddingBudgetItemAcceptedQuote")
+  supplier        WeddingSupplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  file            StoredFile?           @relation("WeddingQuoteFile", fields: [fileId], references: [id], onDelete: SetNull)
+  votes           WeddingQuoteVote[]
+  payments        WeddingPayment[]
+  timelineItems   WeddingTimelineItem[]
+
+  @@index([budgetItemId])
+  @@index([supplierId])
+  @@map("wedding_quote")
+}
+
+/// Voto de un miembro de la pareja por un presupuesto (uno por partida y
+/// persona: se valida en código).
+model WeddingQuoteVote {
+  quoteId   String   @map("quote_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  comment   String?  @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quote WeddingQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([quoteId, userId])
+  @@index([userId])
+  @@map("wedding_quote_vote")
+}
+
+/// Pago (o plazo) de una partida a un proveedor.
+model WeddingPayment {
+  id            String               @id @default(uuid()) @db.Char(36)
+  weddingId     String               @map("wedding_id") @db.Char(36)
+  budgetItemId  String?              @map("budget_item_id") @db.Char(36)
+  quoteId       String?              @map("quote_id") @db.Char(36)
+  concept       String               @db.VarChar(200)
+  amountCents   Int                  @map("amount_cents")
+  dueDate       DateTime?            @map("due_date") @db.Date
+  paidAt        DateTime?            @map("paid_at")
+  status        WeddingPaymentStatus @default(PENDING)
+  /// Quién paga: los novios u otro (texto libre: "padres de Lucía").
+  payer         String?              @db.VarChar(120)
+  receiptFileId String?              @map("receipt_file_id") @db.Char(36)
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+
+  wedding     Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  budgetItem  WeddingBudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+  quote       WeddingQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  receiptFile StoredFile?        @relation("WeddingPaymentReceipt", fields: [receiptFileId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, status])
+  @@index([dueDate])
+  @@map("wedding_payment")
+}
+
+// ---------------------------------------------------------------------------
+// Tareas por fases y cronograma del día
+// ---------------------------------------------------------------------------
+
+/// Fase del proceso (12 meses antes, 6 meses antes, última semana…).
+model WeddingTaskPhase {
+  id           String   @id @default(uuid()) @db.Char(36)
+  weddingId    String   @map("wedding_id") @db.Char(36)
+  name         String   @db.VarChar(120)
+  /// Meses antes de la boda en que empieza (orientativo).
+  monthsBefore Int?     @map("months_before")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  wedding Wedding       @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  tasks   WeddingTask[]
+
+  @@index([weddingId])
+  @@map("wedding_task_phase")
+}
+
+model WeddingTask {
+  id              String            @id @default(uuid()) @db.Char(36)
+  weddingId       String            @map("wedding_id") @db.Char(36)
+  phaseId         String?           @map("phase_id") @db.Char(36)
+  title           String            @db.VarChar(200)
+  description     String?           @db.Text
+  /// Parte responsable (novios, organizador o finca).
+  responsible     WeddingPartyRole
+  /// Persona concreta, si la hay.
+  assigneeId      String?           @map("assignee_id") @db.Char(36)
+  status          WeddingTaskStatus @default(TODO)
+  dueDate         DateTime?         @map("due_date") @db.Date
+  completedAt     DateTime?         @map("completed_at")
+  visibleToCouple Boolean           @default(true) @map("visible_to_couple")
+  sortOrder       Int               @default(0) @map("sort_order")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  wedding  Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  phase    WeddingTaskPhase? @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  assignee User?             @relation("WeddingTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, status])
+  @@index([assigneeId, status])
+  @@index([dueDate])
+  @@map("wedding_task")
+}
+
+/// Momento del cronograma del día (ceremonia, banquete, bus…).
+model WeddingTimelineItem {
+  id              String            @id @default(uuid()) @db.Char(36)
+  weddingId       String            @map("wedding_id") @db.Char(36)
+  title           String            @db.VarChar(160)
+  description     String?           @db.Text
+  startsAt        DateTime          @map("starts_at")
+  endsAt          DateTime?         @map("ends_at")
+  spaceId         String?           @map("space_id") @db.Char(36)
+  /// Lugar fuera de la finca (iglesia, punto de recogida del bus…).
+  location        String?           @db.VarChar(200)
+  supplierId      String?           @map("supplier_id") @db.Char(36)
+  quoteId         String?           @map("quote_id") @db.Char(36)
+  responsible     WeddingPartyRole?
+  visibleToCouple Boolean           @default(true) @map("visible_to_couple")
+  visibleToGuests Boolean           @default(false) @map("visible_to_guests")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  wedding  Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  space    WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  supplier WeddingSupplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  quote    WeddingQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, startsAt])
+  @@map("wedding_timeline_item")
+}
+
+// ---------------------------------------------------------------------------
+// Documentos y firmas
+// ---------------------------------------------------------------------------
+
+model WeddingDocument {
+  id                String              @id @default(uuid()) @db.Char(36)
+  weddingId         String              @map("wedding_id") @db.Char(36)
+  kind              WeddingDocumentKind @default(OTHER)
+  title             String              @db.VarChar(200)
+  fileId            String              @map("file_id") @db.Char(36)
+  visibleToCouple   Boolean             @default(true) @map("visible_to_couple")
+  visibleToVenue    Boolean             @default(false) @map("visible_to_venue")
+  requiresSignature Boolean             @default(false) @map("requires_signature")
+  uploadedById      String?             @map("uploaded_by_id") @db.Char(36)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  wedding    Wedding                    @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  file       StoredFile                 @relation("WeddingDocumentFile", fields: [fileId], references: [id], onDelete: Restrict)
+  uploadedBy User?                      @relation("WeddingDocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  signatures WeddingDocumentSignature[]
+
+  @@index([weddingId])
+  @@map("wedding_document")
+}
+
+/// Firma pedida a una persona sobre un documento.
+model WeddingDocumentSignature {
+  id           String                 @id @default(uuid()) @db.Char(36)
+  documentId   String                 @map("document_id") @db.Char(36)
+  userId       String                 @map("user_id") @db.Char(36)
+  status       WeddingSignatureStatus @default(PENDING)
+  signedAt     DateTime?              @map("signed_at")
+  /// Evidencia de la firma: IP, agente de usuario y huella del PDF firmado.
+  ipAddress    String?                @map("ip_address") @db.VarChar(45)
+  userAgent    String?                @map("user_agent") @db.VarChar(500)
+  documentHash String?                @map("document_hash") @db.VarChar(128)
+  signedFileId String?                @map("signed_file_id") @db.Char(36)
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  document   WeddingDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User            @relation("WeddingDocumentSigner", fields: [userId], references: [id], onDelete: Cascade)
+  signedFile StoredFile?     @relation("WeddingSignedFile", fields: [signedFileId], references: [id], onDelete: SetNull)
+
+  @@unique([documentId, userId])
+  @@index([userId, status])
+  @@map("wedding_document_signature")
+}
+
+// ---------------------------------------------------------------------------
+// Mensajes
+// ---------------------------------------------------------------------------
+
+/// Conversación entre las partes de una boda (o con una finca sin boda,
+/// p. ej. una solicitud de disponibilidad).
+model WeddingThread {
+  id             String    @id @default(uuid()) @db.Char(36)
+  weddingId      String?   @map("wedding_id") @db.Char(36)
+  venueId        String?   @map("venue_id") @db.Char(36)
+  subject        String?   @db.VarChar(200)
+  /// Partes que ven el hilo: organizador siempre; finca y/o novios.
+  includesVenue  Boolean   @default(false) @map("includes_venue")
+  includesCouple Boolean   @default(false) @map("includes_couple")
+  lastMessageAt  DateTime? @map("last_message_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  wedding  Wedding?            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  venue    WeddingVenue?       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  messages WeddingMessage[]
+  reads    WeddingThreadRead[]
+
+  @@index([weddingId, lastMessageAt])
+  @@index([venueId, lastMessageAt])
+  @@map("wedding_thread")
+}
+
+model WeddingMessage {
+  id         String           @id @default(uuid()) @db.Char(36)
+  threadId   String           @map("thread_id") @db.Char(36)
+  authorId   String?          @map("author_id") @db.Char(36)
+  authorRole WeddingPartyRole @map("author_role")
+  body       String           @db.Text
+  fileId     String?          @map("file_id") @db.Char(36)
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  thread WeddingThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?         @relation("WeddingMessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  file   StoredFile?   @relation("WeddingMessageFile", fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@map("wedding_message")
+}
+
+/// Último mensaje leído por usuario y hilo (para los no leídos).
+model WeddingThreadRead {
+  threadId   String   @map("thread_id") @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  lastReadAt DateTime @map("last_read_at")
+
+  thread WeddingThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User          @relation("WeddingThreadReader", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@map("wedding_thread_read")
+}
+
+// ---------------------------------------------------------------------------
+// Facturación
+// ---------------------------------------------------------------------------
+
+/// Pack que se vende a los novios.
+model WeddingPack {
+  id          String   @id @default(uuid()) @db.Char(36)
+  code        String   @unique @db.VarChar(60)
+  name        String   @db.VarChar(120)
+  description String?  @db.Text
+  /// Precio sin IVA.
+  priceCents  Int      @map("price_cents")
+  /// Qué incluye (lista en JSON para la landing y la app).
+  features    Json?
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  weddings Wedding[]
+  invoices WeddingInvoice[]
+
+  @@map("wedding_pack")
+}
+
+/// Factura emitida: pack a los novios o comisión a la finca.
+model WeddingInvoice {
+  id                  String               @id @default(uuid()) @db.Char(36)
+  /// Número correlativo legal ("2026-0001"), asignado al emitir.
+  number              String?              @unique @db.VarChar(30)
+  kind                WeddingInvoiceKind
+  status              WeddingInvoiceStatus @default(DRAFT)
+  weddingId           String?              @map("wedding_id") @db.Char(36)
+  venueId             String?              @map("venue_id") @db.Char(36)
+  packId              String?              @map("pack_id") @db.Char(36)
+  /// Datos fiscales del cliente congelados al emitir.
+  billToName          String               @map("bill_to_name") @db.VarChar(200)
+  billToTaxId         String?              @map("bill_to_tax_id") @db.VarChar(20)
+  billToAddress       String?              @map("bill_to_address") @db.VarChar(300)
+  concept             String               @db.VarChar(255)
+  /// Base sobre la que se calcula la comisión (VENUE_COMMISSION).
+  commissionBaseCents Int?                 @map("commission_base_cents")
+  commissionBps       Int?                 @map("commission_bps")
+  subtotalCents       Int                  @map("subtotal_cents")
+  vatBps              Int                  @default(2100) @map("vat_bps")
+  vatCents            Int                  @map("vat_cents")
+  totalCents          Int                  @map("total_cents")
+  issuedAt            DateTime?            @map("issued_at")
+  dueDate             DateTime?            @map("due_date") @db.Date
+  paidAt              DateTime?            @map("paid_at")
+  pdfFileId           String?              @map("pdf_file_id") @db.Char(36)
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+
+  wedding Wedding?      @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+  venue   WeddingVenue? @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  pack    WeddingPack?  @relation(fields: [packId], references: [id], onDelete: SetNull)
+  pdfFile StoredFile?   @relation("WeddingInvoicePdf", fields: [pdfFileId], references: [id], onDelete: SetNull)
+
+  @@index([kind, status])
+  @@index([weddingId])
+  @@index([venueId])
+  @@map("wedding_invoice")
 }
