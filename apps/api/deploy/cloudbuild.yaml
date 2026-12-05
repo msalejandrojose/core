@@ -1,0 +1,16 @@
+# Imagen de la API (api:<commit>): la base de dependencias + el código ya
+# compilado. La lanza deploy/deploy.sh (`build`) con un contexto mínimo
+# (Dockerfile.app, dist/, prisma/, prisma.config.ts), así que se sube poco y la
+# imagen nueva es una capa de pocos MB encima de la base.
+#
+# Es la única imagen: la usan el servicio <servicio> y, con otro comando, los
+# jobs <servicio>-migrate (`prisma migrate deploy`) y <servicio>-seed.
+steps:
+  - id: image
+    name: gcr.io/cloud-builders/docker
+    env: ['DOCKER_BUILDKIT=1']
+    args: ['build', '--build-arg', 'DEPS_IMAGE=${_DEPS_IMAGE}', '-t', '${_IMAGE}', '.']
+images:
+  - '${_IMAGE}'
+options:
+  logging: CLOUD_LOGGING_ONLY

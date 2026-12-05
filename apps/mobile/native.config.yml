@@ -1,0 +1,169 @@
+# Configuración nativa de la app (iOS + Android). Plantilla de Core: cada
+# proyecto cambia `app`, los perfiles, los textos de permisos y lo nativo propio.
+#
+# `ios/` y `android/` no se versionan: se generan a partir de este fichero
+# (`pnpm native:prepare`, ver NATIVE.md). Todo lo nativo que antes se ajustaba a
+# mano después de `cap add` (Info.plist, entitlements, widgets…) vive aquí. Regla: si se cambia algo a mano en Xcode o Android Studio y no se
+# pasa a este fichero, se pierde en el siguiente build.
+#
+# Comprobar el fichero y ver lo que sale para un perfil:
+#   pnpm --filter @core/mobile native:config --profile device --platform ios
+#
+# Valores de fuera (variables de entorno o `.env.production(.local)`, que no se
+# commitea en el caso de `.local`):
+#   ${VAR}       obligatoria: si falta, el build se para y dice cuál.
+#   ${VAR:-x}    con valor por defecto (vacío si no hay nada tras `:-`).
+# Los secretos (contraseñas, claves) NUNCA se escriben aquí: solo se nombra la
+# variable. Solo se piden las que usa el perfil y la plataforma que se compila.
+
+schema: 1
+
+app:
+  id: es.aj.core
+  name: Core
+  # CFBundleShortVersionString / versionName. Tiene que ser ≥ `minNativeVersion`
+  # de ota/config.json. El número de build lo pone el pipeline en cada build.
+  version: 1.0.0
+
+# Iconos y splash (`@capacitor/assets`) a partir de resources/.
+resources:
+  dir: resources
+  iconBackground: '#f0efec'
+  iconBackgroundDark: '#1c1b19'
+  splashBackground: '#f0efec'
+  splashBackgroundDark: '#1c1b19'
+
+apple:
+  # free: cuenta gratuita (firma de 7 días, sin TestFlight ni Sign in with Apple).
+  # paid: Apple Developer Program.
+  account: ${APPLE_ACCOUNT:-free}
+  # Team ID con el que firma Xcode (Xcode › Settings › Accounts, o el
+  # DEVELOPMENT_TEAM del proyecto actual).
+  teamId: ${APPLE_TEAM_ID}
+
+# Qué se compila y para dónde. `web` son las variables con las que se compila la
+# web que va dentro de la app (pisan `.env.production.local`).
+profiles:
+  device:
+    description: Instalar en un móvil por cable o por la misma Wi-Fi que el Mac.
+    web:
+      apiUrl: ${VITE_API_URL}
+    ios:
+      signing: development
+    android:
+      buildType: debug
+      output: apk
+
+  mac:
+    description: >-
+      La app carga la web del Vite del Mac por ZeroTier para probar sin
+      reinstalar (NATIVE.md › App conectada al Mac). Solo para pruebas.
+    web:
+      apiUrl: ${VITE_API_URL}
+      serverUrl: ${CAP_SERVER_URL}
+      allowHttp: true
+    ios:
+      signing: development
+    android:
+      buildType: debug
+      output: apk
+
+  testflight:
+    description: TestFlight en iOS y pista interna de Google Play.
+    web:
+      apiUrl: ${VITE_API_URL}
+    ios:
+      signing: app-store
+      upload: testflight
+    android:
+      buildType: release
+      output: aab
+      upload: internal
+
+  production:
+    description: App Store (se envía a revisión) y producción de Google Play.
+    web:
+      apiUrl: ${VITE_API_URL}
+    ios:
+      signing: app-store
+      upload: app-store
+    android:
+      buildType: release
+      output: aab
+      upload: production
+
+ios:
+  # Mínimo 15: el Xcode actual no compila para simulador por debajo y el login
+  # social pide 14. Se aplica al proyecto y a todos los pods (Podfile).
+  deploymentTarget: '15.0'
+  # Capacitor 8 crea SPM por defecto; con CocoaPods se mantiene App.xcworkspace.
+  packageManager: CocoaPods
+
+  infoPlist:
+    # Nombre en los avisos del sistema (si no, «App quiere usar…»).
+    CFBundleName: Core
+    # Cada permiso que pida un plugin necesita su texto, p. ej.:
+    # NSCameraUsageDescription: Core usa la cámara para …
+
+  # Esquemas de URL propios de la app (deep links). El de Google (reversed
+  # client id) se añade solo si hay `integrations.google.iosClientId`.
+  urlTypes: []
+
+  entitlements: {}
+
+  # Solo con `apple.account: paid`: con la gratuita Xcode no firma si van.
+  paidAccountOnly:
+    entitlements:
+      com.apple.developer.applesignin: [Default]
+    web:
+      VITE_APPLE_SIGN_IN: 'true'
+
+  # (Opcional) controlador propio que registra plugins nativos del proyecto:
+  # rootViewController:
+  #   class: MiBridgeViewController
+  #   module: App
+
+  # Código nativo propio que se compila en el target App (carpetas de native/ios).
+  sources: []
+
+  # Extensiones (widgets WidgetKit, Live Activities…). Ejemplo:
+  #   - name: MisWidgets
+  #     kind: widgetkit
+  #     bundleIdSuffix: .widgets
+  #     deploymentTarget: '17.0'
+  #     sources: [native/ios/Widget]
+  #     infoPlist: native/ios/Widget/Info.plist
+  #     entitlements: native/ios/Widget/MisWidgets.entitlements
+  #     frameworks: [WidgetKit, SwiftUI]
+  extensions: []
+
+  # Clave de la API de App Store Connect (.p8). Solo para los perfiles que suben.
+  appStoreConnect:
+    keyId: ${ASC_KEY_ID}
+    issuerId: ${ASC_ISSUER_ID}
+    keyPath: ${ASC_KEY_PATH}
+
+android:
+  minSdk: 23
+  # Además de los que declaran los plugins.
+  permissions: []
+  # res/values/strings.xml
+  strings: {}
+
+  # Firma de release (keystore de subida a Play). Solo para buildType release.
+  signing:
+    keystorePath: ${ANDROID_KEYSTORE_PATH}
+    keystorePassword: ${ANDROID_KEYSTORE_PASSWORD}
+    keyAlias: ${ANDROID_KEY_ALIAS}
+    keyPassword: ${ANDROID_KEY_PASSWORD}
+
+  # Cuenta de servicio de Google Play (JSON). Solo para los perfiles que suben.
+  play:
+    serviceAccountJson: ${PLAY_SERVICE_ACCOUNT_JSON}
+
+integrations:
+  google:
+    # El mismo que VITE_GOOGLE_IOS_CLIENT_ID de la web: de él sale el esquema de
+    # URL que necesita el login con Google en iOS.
+    iosClientId: ${VITE_GOOGLE_IOS_CLIENT_ID:-}
+  # Facebook: sin configurar (pide tocar AppDelegate y el manifest, NATIVE.md).

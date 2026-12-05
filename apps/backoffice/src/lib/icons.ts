@@ -1,11 +1,17 @@
 import {
   BarChart3,
+  BookOpen,
+  Bot,
+  Cpu,
+  Receipt,
   Bell,
   Circle,
+  CloudDownload,
   ClipboardList,
   Contact,
   Files,
   Flag,
+  Hammer,
   Inbox,
   Layers,
   LayoutDashboard,
@@ -18,6 +24,7 @@ import {
   Send,
   Settings,
   Shield,
+  Smartphone,
   SquareStack,
   Users,
   Webhook,
@@ -28,10 +35,16 @@ import {
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, LucideIcon> = {
+  Bot,
+  BookOpen,
+  Cpu,
+  Receipt,
   LayoutDashboard,
   Users,
   Shield,
+  Smartphone,
   SquareStack,
+  CloudDownload,
   Files,
   Settings,
   LayoutList,
@@ -52,6 +65,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Route,
   Wrench,
   BarChart3,
+  Hammer,
   // Añadir según se creen secciones nuevas.
 };
 
