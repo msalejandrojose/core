@@ -1,0 +1,366 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import type { Prisma } from '../../../../generated/prisma/client';
+import type {
+  AllergenRef,
+  Guest,
+  GuestData,
+  GuestGroup,
+  GuestGroupData,
+  GuestSummary,
+  InvitationRecord,
+  RsvpAnswer,
+  WeddingGuestRepositoryPort,
+} from '../../application/ports/wedding-guest-repository.port';
+
+const guestInclude = {
+  allergens: {
+    include: { allergen: { select: { id: true, code: true, name: true } } },
+  },
+} satisfies Prisma.WeddingGuestInclude;
+
+const groupInclude = {
+  guests: {
+    include: guestInclude,
+    orderBy: [{ isPlusOne: 'asc' }, { createdAt: 'asc' }],
+  },
+  invitations: {
+    where: { status: { not: 'DRAFT' } },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
+  _count: {
+    select: { invitations: { where: { status: { not: 'DRAFT' } } } },
+  },
+} satisfies Prisma.WeddingGuestGroupInclude;
+
+type GuestRow = Prisma.WeddingGuestGetPayload<{ include: typeof guestInclude }>;
+type GroupRow = Prisma.WeddingGuestGroupGetPayload<{
+  include: typeof groupInclude;
+}>;
+
+function toGuest(r: GuestRow): Guest {
+  return {
+    id: r.id,
+    groupId: r.groupId,
+    firstName: r.firstName,
+    lastName: r.lastName,
+    email: r.email,
+    phone: r.phone,
+    ageGroup: r.ageGroup,
+    isPlusOne: r.isPlusOne,
+    rsvpStatus: r.rsvpStatus,
+    respondedAt: r.respondedAt,
+    dietaryNotes: r.dietaryNotes,
+    needsBus: r.needsBus,
+    notes: r.notes,
+    allergens: r.allergens
+      .map((a) => a.allergen)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+function toGroup(r: GroupRow): GuestGroup {
+  const last = r.invitations[0];
+  return {
+    id: r.id,
+    weddingId: r.weddingId,
+    name: r.name,
+    side: r.side,
+    rsvpToken: r.rsvpToken,
+    contactName: r.contactName,
+    contactEmail: r.contactEmail,
+    contactPhone: r.contactPhone,
+    allowedPlusOnes: r.allowedPlusOnes,
+    respondedAt: r.respondedAt,
+    responseNote: r.responseNote,
+    createdAt: r.createdAt,
+    guests: r.guests.map(toGuest),
+    lastInvitation: last
+      ? {
+          channel: last.channel,
+          status: last.status,
+          isReminder: last.isReminder,
+          sentAt: last.sentAt,
+          openedAt: last.openedAt,
+        }
+      : null,
+    invitationsSent: r._count.invitations,
+  };
+}
+
+function guestCreate(
+  weddingId: string,
+  d: GuestData,
+): Omit<Prisma.WeddingGuestUncheckedCreateWithoutGroupInput, 'weddingId'> & {
+  weddingId: string;
+} {
+  return {
+    weddingId,
+    firstName: d.firstName,
+    lastName: d.lastName,
+    email: d.email,
+    phone: d.phone,
+    ageGroup: d.ageGroup,
+    isPlusOne: d.isPlusOne,
+    rsvpStatus: d.rsvpStatus,
+    respondedAt: d.rsvpStatus === 'PENDING' ? null : new Date(),
+    dietaryNotes: d.dietaryNotes,
+    needsBus: d.needsBus,
+    notes: d.notes,
+    allergens: d.allergenIds.length
+      ? { create: d.allergenIds.map((allergenId) => ({ allergenId })) }
+      : undefined,
+  };
+}
+
+@Injectable()
+export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listGroups(weddingId: string): Promise<GuestGroup[]> {
+    const rows = await this.prisma.weddingGuestGroup.findMany({
+      where: { weddingId },
+      include: groupInclude,
+      orderBy: { name: 'asc' },
+    });
+    return rows.map(toGroup);
+  }
+
+  async findGroup(id: string): Promise<GuestGroup | null> {
+    const row = await this.prisma.weddingGuestGroup.findUnique({
+      where: { id },
+      include: groupInclude,
+    });
+    return row ? toGroup(row) : null;
+  }
+
+  async findGroupByToken(token: string): Promise<GuestGroup | null> {
+    const row = await this.prisma.weddingGuestGroup.findUnique({
+      where: { rsvpToken: token },
+      include: groupInclude,
+    });
+    return row ? toGroup(row) : null;
+  }
+
+  async createGroup(
+    weddingId: string,
+    token: string,
+    data: GuestGroupData,
+    guests: GuestData[],
+  ): Promise<GuestGroup> {
+    const row = await this.prisma.weddingGuestGroup.create({
+      data: {
+        weddingId,
+        rsvpToken: token,
+        ...data,
+        guests: { create: guests.map((g) => guestCreate(weddingId, g)) },
+      },
+      include: groupInclude,
+    });
+    return toGroup(row);
+  }
+
+  async updateGroup(
+    id: string,
+    data: Partial<GuestGroupData>,
+  ): Promise<GuestGroup> {
+    const row = await this.prisma.weddingGuestGroup.update({
+      where: { id },
+      data,
+      include: groupInclude,
+    });
+    return toGroup(row);
+  }
+
+  async setGroupToken(id: string, token: string): Promise<void> {
+    await this.prisma.weddingGuestGroup.update({
+      where: { id },
+      data: { rsvpToken: token },
+    });
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    await this.prisma.weddingGuestGroup.delete({ where: { id } });
+  }
+
+  async findGuest(id: string) {
+    const row = await this.prisma.weddingGuest.findUnique({
+      where: { id },
+      include: guestInclude,
+    });
+    return row ? { ...toGuest(row), weddingId: row.weddingId } : null;
+  }
+
+  async addGuest(
+    weddingId: string,
+    groupId: string,
+    data: GuestData,
+  ): Promise<Guest> {
+    const row = await this.prisma.weddingGuest.create({
+      data: { ...guestCreate(weddingId, data), groupId },
+      include: guestInclude,
+    });
+    return toGuest(row);
+  }
+
+  async updateGuest(id: string, data: Partial<GuestData>): Promise<Guest> {
+    const { allergenIds, rsvpStatus, ...rest } = data;
+    const current = rsvpStatus
+      ? await this.prisma.weddingGuest.findUnique({
+          where: { id },
+          select: { rsvpStatus: true },
+        })
+      : null;
+    const row = await this.prisma.weddingGuest.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(rsvpStatus
+          ? {
+              rsvpStatus,
+              ...(current?.rsvpStatus !== rsvpStatus
+                ? {
+                    respondedAt: rsvpStatus === 'PENDING' ? null : new Date(),
+                  }
+                : {}),
+            }
+          : {}),
+        ...(allergenIds
+          ? {
+              allergens: {
+                deleteMany: {},
+                create: allergenIds.map((allergenId) => ({ allergenId })),
+              },
+            }
+          : {}),
+      },
+      include: guestInclude,
+    });
+    return toGuest(row);
+  }
+
+  async deleteGuest(id: string): Promise<void> {
+    await this.prisma.weddingGuest.delete({ where: { id } });
+  }
+
+  async summary(weddingId: string): Promise<GuestSummary> {
+    const [byStatus, byAge, needsBus, withDiet, groups] = await Promise.all([
+      this.prisma.weddingGuest.groupBy({
+        by: ['rsvpStatus'],
+        where: { weddingId },
+        _count: { _all: true },
+      }),
+      this.prisma.weddingGuest.groupBy({
+        by: ['ageGroup'],
+        where: { weddingId, rsvpStatus: { not: 'DECLINED' } },
+        _count: { _all: true },
+      }),
+      this.prisma.weddingGuest.count({
+        where: { weddingId, needsBus: true, rsvpStatus: 'ATTENDING' },
+      }),
+      this.prisma.weddingGuest.count({
+        where: {
+          weddingId,
+          rsvpStatus: { not: 'DECLINED' },
+          OR: [{ dietaryNotes: { not: null } }, { allergens: { some: {} } }],
+        },
+      }),
+      this.prisma.weddingGuestGroup.findMany({
+        where: { weddingId },
+        select: {
+          respondedAt: true,
+          invitations: {
+            where: { status: { not: 'DRAFT' } },
+            select: { openedAt: true, status: true },
+          },
+        },
+      }),
+    ]);
+    const status = (s: string) =>
+      byStatus.find((r) => r.rsvpStatus === s)?._count._all ?? 0;
+    const age = (a: string) =>
+      byAge.find((r) => r.ageGroup === a)?._count._all ?? 0;
+    return {
+      groups: groups.length,
+      guests: byStatus.reduce((n, r) => n + r._count._all, 0),
+      attending: status('ATTENDING'),
+      declined: status('DECLINED'),
+      pending: status('PENDING'),
+      adults: age('ADULT'),
+      children: age('CHILD'),
+      babies: age('BABY'),
+      needsBus,
+      withDiet,
+      groupsInvited: groups.filter((g) => g.invitations.length > 0).length,
+      groupsOpened: groups.filter(
+        (g) => g.respondedAt || g.invitations.some((i) => i.openedAt),
+      ).length,
+      groupsResponded: groups.filter((g) => g.respondedAt).length,
+    };
+  }
+
+  async listAllergens(): Promise<AllergenRef[]> {
+    return this.prisma.weddingAllergen.findMany({
+      select: { id: true, code: true, name: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+
+  async recordInvitation(data: InvitationRecord): Promise<void> {
+    await this.prisma.weddingInvitation.create({
+      data: {
+        ...data,
+        sentAt: data.status === 'SENT' ? new Date() : null,
+      },
+    });
+  }
+
+  async markOpened(groupId: string): Promise<void> {
+    await this.prisma.weddingInvitation.updateMany({
+      where: { groupId, status: { in: ['SENT', 'DELIVERED'] } },
+      data: { status: 'OPENED', openedAt: new Date() },
+    });
+  }
+
+  async applyRsvp(
+    groupId: string,
+    weddingId: string,
+    answers: RsvpAnswer[],
+    plusOnes: GuestData[],
+    note: string | null,
+  ): Promise<void> {
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      for (const a of answers) {
+        await tx.weddingGuest.update({
+          where: { id: a.guestId },
+          data: {
+            rsvpStatus: a.rsvpStatus,
+            respondedAt: now,
+            dietaryNotes: a.dietaryNotes,
+            needsBus: a.rsvpStatus === 'ATTENDING' && a.needsBus,
+            allergens: {
+              deleteMany: {},
+              create: a.allergenIds.map((allergenId) => ({ allergenId })),
+            },
+          },
+        });
+      }
+      await tx.weddingGuest.deleteMany({ where: { groupId, isPlusOne: true } });
+      for (const p of plusOnes) {
+        await tx.weddingGuest.create({
+          data: { ...guestCreate(weddingId, p), groupId },
+        });
+      }
+      await tx.weddingGuestGroup.update({
+        where: { id: groupId },
+        data: { respondedAt: now, responseNote: note },
+      });
+      await tx.weddingInvitation.updateMany({
+        where: { groupId, status: { in: ['SENT', 'DELIVERED', 'OPENED'] } },
+        data: { status: 'RESPONDED' },
+      });
+    });
+  }
+}

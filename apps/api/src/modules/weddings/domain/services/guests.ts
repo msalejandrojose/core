@@ -1,0 +1,98 @@
+// Reglas de invitados y confirmaciones (RSVP).
+//
+// Los invitados se agrupan por familia o grupo (`WeddingGuestGroup`): la
+// invitación se manda al grupo y cada grupo tiene un enlace propio (token)
+// para confirmar en la web pública, persona a persona.
+
+import type { WeddingActor } from './wedding-actor';
+
+export type GuestAgeGroup = 'ADULT' | 'CHILD' | 'BABY';
+export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
+export type GuestSide = 'PARTNER_A' | 'PARTNER_B' | 'BOTH';
+export type InvitationChannel = 'WHATSAPP' | 'EMAIL' | 'SMS' | 'PAPER';
+export type InvitationStatus =
+  | 'DRAFT'
+  | 'SENT'
+  | 'DELIVERED'
+  | 'OPENED'
+  | 'RESPONDED'
+  | 'FAILED';
+
+/** Editan la lista de invitados el organizador (escritura) y los novios. */
+export function canEditGuests(actor: WeddingActor, weddingId: string): boolean {
+  return actor.planner.write || actor.coupleWeddingIds.includes(weddingId);
+}
+
+/**
+ * Datos de contacto y enlace de RSVP: solo quien edita la lista. La finca ve
+ * nombres, respuestas y dietas (lo que necesita para cocina y montaje).
+ */
+export function canSeeGuestContacts(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return actor.planner.read || actor.coupleWeddingIds.includes(weddingId);
+}
+
+/**
+ * Teléfono para WhatsApp (wa.me): solo dígitos con prefijo de país. Sin
+ * prefijo se asume España (+34). Devuelve null si no parece un móvil válido.
+ */
+export function whatsappNumber(
+  phone: string | null | undefined,
+): string | null {
+  if (!phone) return null;
+  const trimmed = phone.trim();
+  let digits = trimmed.replace(/\D/g, '');
+  if (trimmed.startsWith('00')) digits = digits.slice(2);
+  else if (!trimmed.startsWith('+') && digits.length === 9)
+    digits = `34${digits}`;
+  return digits.length >= 10 && digits.length <= 15 ? digits : null;
+}
+
+export function whatsappUrl(phone: string, text: string): string {
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+
+const longDate = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export function formatWeddingDate(date: Date | null): string | null {
+  return date ? longDate.format(date) : null;
+}
+
+export interface InvitationText {
+  groupName: string;
+  coupleNames: string;
+  date: Date | null;
+  venueName: string | null;
+  deadline: Date | null;
+  url: string;
+  isReminder: boolean;
+}
+
+/** Texto de la invitación o del recordatorio (WhatsApp y versión texto del email). */
+export function invitationText(t: InvitationText): string {
+  const when = formatWeddingDate(t.date);
+  const where = t.venueName ? ` en ${t.venueName}` : '';
+  const deadline = t.deadline
+    ? ` antes del ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
+    : '';
+  if (t.isReminder) {
+    return `¡Hola, ${t.groupName}! Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+  }
+  return `¡Hola, ${t.groupName}! ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+}
+
+/** ¿Se puede responder todavía? El plazo incluye el día límite entero. */
+export function rsvpOpen(deadline: Date | null, now = new Date()): boolean {
+  if (!deadline) return true;
+  const end = new Date(deadline);
+  end.setUTCHours(23, 59, 59, 999);
+  return now.getTime() <= end.getTime();
+}

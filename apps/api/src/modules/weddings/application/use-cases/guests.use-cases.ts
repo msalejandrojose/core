@@ -1,0 +1,486 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  MAILER_PORT,
+  type MailerPort,
+} from '../../../mailer/application/ports/mailer.port';
+import { renderActionEmail } from '../../../iam/domain/services/action-email';
+import {
+  WeddingForbiddenError,
+  WeddingGuestGroupNotFoundError,
+  WeddingGuestNotFoundError,
+  WeddingInvalidError,
+  WeddingNotFoundError,
+} from '../../domain/errors/wedding.errors';
+import {
+  canEditGuests,
+  canSeeGuestContacts,
+  invitationText,
+  whatsappNumber,
+  whatsappUrl,
+  type GuestAgeGroup,
+  type GuestSide,
+  type RsvpStatus,
+} from '../../domain/services/guests';
+import {
+  canSeeWedding,
+  type WeddingActor,
+} from '../../domain/services/wedding-actor';
+import {
+  WEDDING_GUEST_REPOSITORY,
+  type AllergenRef,
+  type Guest,
+  type GuestData,
+  type GuestGroup,
+  type GuestGroupData,
+  type GuestSummary,
+  type WeddingGuestRepositoryPort,
+} from '../ports/wedding-guest-repository.port';
+import {
+  WEDDING_REPOSITORY,
+  type WeddingDetail,
+  type WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+
+/** Máximo de grupos por importación (una boda grande ronda los 150). */
+export const MAX_IMPORT_GROUPS = 500;
+
+export function newRsvpToken(): string {
+  return randomBytes(18).toString('base64url');
+}
+
+export interface GuestInput {
+  firstName: string;
+  lastName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  ageGroup?: GuestAgeGroup;
+  rsvpStatus?: RsvpStatus;
+  dietaryNotes?: string | null;
+  needsBus?: boolean;
+  notes?: string | null;
+  allergenIds?: string[];
+}
+
+export interface GuestGroupInput {
+  name: string;
+  side?: GuestSide;
+  contactName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  allowedPlusOnes?: number;
+  guests?: GuestInput[];
+}
+
+export interface SendInvitationsInput {
+  channel: 'EMAIL' | 'WHATSAPP';
+  /** Sin grupos: todos los que tengan contacto para el canal. */
+  groupIds?: string[];
+  /** Recordatorio: solo a los grupos que aún no han respondido. */
+  reminder: boolean;
+}
+
+export interface SendResult {
+  groupId: string;
+  groupName: string;
+  result: 'SENT' | 'SKIPPED' | 'FAILED';
+  reason: string | null;
+  /** WhatsApp: enlace wa.me con el mensaje escrito, para abrir y enviar. */
+  whatsappUrl: string | null;
+}
+
+export interface GuestListView {
+  canEdit: boolean;
+  rsvpDeadline: Date | null;
+  summary: GuestSummary;
+  groups: (GuestGroup & { rsvpUrl: string | null })[];
+}
+
+const clean = (v: string | null | undefined): string | null => {
+  const t = v?.trim();
+  return t ? t : null;
+};
+
+@Injectable()
+export class GuestsUseCases {
+  private readonly logger = new Logger(GuestsUseCases.name);
+
+  constructor(
+    @Inject(WEDDING_GUEST_REPOSITORY)
+    private readonly guests: WeddingGuestRepositoryPort,
+    @Inject(WEDDING_REPOSITORY)
+    private readonly weddings: WeddingRepositoryPort,
+    @Inject(MAILER_PORT) private readonly mailer: MailerPort,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** Enlace público de confirmación del grupo. */
+  rsvpUrl(token: string): string {
+    const base =
+      this.config.get<string>('RSVP_PUBLIC_URL') ??
+      `${this.config.get<string>('APP_URL') ?? ''}/rsvp`;
+    return `${base}?t=${encodeURIComponent(token)}`;
+  }
+
+  async list(actor: WeddingActor, weddingId: string): Promise<GuestListView> {
+    const wedding = await this.visibleWedding(actor, weddingId);
+    const [groups, summary] = await Promise.all([
+      this.guests.listGroups(weddingId),
+      this.guests.summary(weddingId),
+    ]);
+    const contacts = canSeeGuestContacts(actor, weddingId);
+    return {
+      canEdit: canEditGuests(actor, weddingId),
+      rsvpDeadline: wedding.rsvpDeadline,
+      summary,
+      groups: groups.map((g) => this.present(g, contacts)),
+    };
+  }
+
+  async allergens(): Promise<AllergenRef[]> {
+    return this.guests.listAllergens();
+  }
+
+  async createGroup(
+    actor: WeddingActor,
+    weddingId: string,
+    input: GuestGroupInput,
+  ) {
+    await this.editableWedding(actor, weddingId);
+    const group = await this.insertGroup(weddingId, input);
+    return this.present(group, true);
+  }
+
+  /** Alta masiva (pegar una lista o importar una hoja de cálculo). */
+  async importGroups(
+    actor: WeddingActor,
+    weddingId: string,
+    groups: GuestGroupInput[],
+  ): Promise<{ groups: number; guests: number }> {
+    await this.editableWedding(actor, weddingId);
+    if (!groups.length) throw new WeddingInvalidError('La lista está vacía.');
+    if (groups.length > MAX_IMPORT_GROUPS) {
+      throw new WeddingInvalidError(
+        `Como mucho ${MAX_IMPORT_GROUPS} grupos de una vez.`,
+      );
+    }
+    let guests = 0;
+    for (const g of groups) {
+      const created = await this.insertGroup(weddingId, g);
+      guests += created.guests.length;
+    }
+    return { groups: groups.length, guests };
+  }
+
+  async updateGroup(
+    actor: WeddingActor,
+    groupId: string,
+    input: Partial<Omit<GuestGroupInput, 'guests'>>,
+  ) {
+    const group = await this.editableGroup(actor, groupId);
+    const data: Partial<GuestGroupData> = {};
+    if (input.name !== undefined) {
+      const name = input.name.trim();
+      if (!name) throw new WeddingInvalidError('Ponle nombre al grupo.');
+      data.name = name;
+    }
+    if (input.side !== undefined) data.side = input.side;
+    if (input.contactName !== undefined)
+      data.contactName = clean(input.contactName);
+    if (input.contactEmail !== undefined)
+      data.contactEmail = clean(input.contactEmail)?.toLowerCase() ?? null;
+    if (input.contactPhone !== undefined)
+      data.contactPhone = clean(input.contactPhone);
+    if (input.allowedPlusOnes !== undefined)
+      data.allowedPlusOnes = input.allowedPlusOnes;
+    return this.present(await this.guests.updateGroup(group.id, data), true);
+  }
+
+  async deleteGroup(actor: WeddingActor, groupId: string): Promise<void> {
+    const group = await this.editableGroup(actor, groupId);
+    await this.guests.deleteGroup(group.id);
+  }
+
+  /** Invalida el enlace anterior del grupo (p. ej. si se reenvió a quien no era). */
+  async regenerateToken(actor: WeddingActor, groupId: string) {
+    const group = await this.editableGroup(actor, groupId);
+    await this.guests.setGroupToken(group.id, newRsvpToken());
+    const updated = await this.guests.findGroup(group.id);
+    return this.present(updated!, true);
+  }
+
+  async addGuest(
+    actor: WeddingActor,
+    groupId: string,
+    input: GuestInput,
+  ): Promise<Guest> {
+    const group = await this.editableGroup(actor, groupId);
+    return this.guests.addGuest(
+      group.weddingId,
+      group.id,
+      this.guestData(input),
+    );
+  }
+
+  async updateGuest(
+    actor: WeddingActor,
+    guestId: string,
+    input: Partial<GuestInput>,
+  ): Promise<Guest> {
+    const guest = await this.guests.findGuest(guestId);
+    if (!guest || !canEditGuests(actor, guest.weddingId)) {
+      throw new WeddingGuestNotFoundError(guestId);
+    }
+    const data: Partial<GuestData> = {};
+    if (input.firstName !== undefined) {
+      const firstName = input.firstName.trim();
+      if (!firstName) throw new WeddingInvalidError('Escribe el nombre.');
+      data.firstName = firstName;
+    }
+    if (input.lastName !== undefined) data.lastName = clean(input.lastName);
+    if (input.email !== undefined)
+      data.email = clean(input.email)?.toLowerCase() ?? null;
+    if (input.phone !== undefined) data.phone = clean(input.phone);
+    if (input.ageGroup !== undefined) data.ageGroup = input.ageGroup;
+    if (input.rsvpStatus !== undefined) data.rsvpStatus = input.rsvpStatus;
+    if (input.dietaryNotes !== undefined)
+      data.dietaryNotes = clean(input.dietaryNotes);
+    if (input.needsBus !== undefined) data.needsBus = input.needsBus;
+    if (input.notes !== undefined) data.notes = clean(input.notes);
+    if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
+    return this.guests.updateGuest(guestId, data);
+  }
+
+  async deleteGuest(actor: WeddingActor, guestId: string): Promise<void> {
+    const guest = await this.guests.findGuest(guestId);
+    if (!guest || !canEditGuests(actor, guest.weddingId)) {
+      throw new WeddingGuestNotFoundError(guestId);
+    }
+    await this.guests.deleteGuest(guestId);
+  }
+
+  /**
+   * Envía la invitación (o un recordatorio) a los grupos. Por email sale
+   * desde la plataforma; por WhatsApp se devuelve el enlace wa.me con el
+   * mensaje escrito, porque lo manda quien lo abre desde su móvil, y se
+   * registra como enviado.
+   */
+  async sendInvitations(
+    actor: WeddingActor,
+    weddingId: string,
+    input: SendInvitationsInput,
+  ): Promise<SendResult[]> {
+    const wedding = await this.editableWedding(actor, weddingId);
+    const all = await this.guests.listGroups(weddingId);
+    const wanted = input.groupIds?.length
+      ? all.filter((g) => input.groupIds!.includes(g.id))
+      : all;
+    const coupleNames = `${wedding.partnerAName} y ${wedding.partnerBName}`;
+    const results: SendResult[] = [];
+
+    for (const group of wanted) {
+      const base = {
+        groupId: group.id,
+        groupName: group.name,
+        whatsappUrl: null,
+      };
+      if (input.reminder && group.respondedAt) {
+        results.push({
+          ...base,
+          result: 'SKIPPED',
+          reason: 'Ya ha respondido',
+        });
+        continue;
+      }
+      const text = invitationText({
+        groupName: group.name,
+        coupleNames,
+        date: wedding.date,
+        venueName: wedding.venue?.name ?? null,
+        deadline: wedding.rsvpDeadline,
+        url: this.rsvpUrl(group.rsvpToken),
+        isReminder: input.reminder,
+      });
+
+      if (input.channel === 'WHATSAPP') {
+        const phone = whatsappNumber(group.contactPhone);
+        if (!phone) {
+          results.push({
+            ...base,
+            result: 'SKIPPED',
+            reason: 'Sin móvil de contacto',
+          });
+          continue;
+        }
+        await this.guests.recordInvitation({
+          weddingId,
+          groupId: group.id,
+          channel: 'WHATSAPP',
+          status: 'SENT',
+          isReminder: input.reminder,
+          recipient: group.contactPhone,
+          errorMessage: null,
+        });
+        results.push({
+          ...base,
+          result: 'SENT',
+          reason: null,
+          whatsappUrl: whatsappUrl(phone, text),
+        });
+        continue;
+      }
+
+      if (!group.contactEmail) {
+        results.push({
+          ...base,
+          result: 'SKIPPED',
+          reason: 'Sin email de contacto',
+        });
+        continue;
+      }
+      try {
+        await this.mailer.send({
+          to: group.contactEmail,
+          subject: input.reminder
+            ? `Recordatorio: boda de ${coupleNames}`
+            : `Invitación a la boda de ${coupleNames}`,
+          html: renderActionEmail({
+            title: input.reminder
+              ? '¿Venís a la boda?'
+              : `${coupleNames} se casan`,
+            intro: text.replace(/ aquí: \S+$/, '.'),
+            cta: 'Confirmar asistencia',
+            url: this.rsvpUrl(group.rsvpToken),
+          }),
+          text,
+        });
+        await this.guests.recordInvitation({
+          weddingId,
+          groupId: group.id,
+          channel: 'EMAIL',
+          status: 'SENT',
+          isReminder: input.reminder,
+          recipient: group.contactEmail,
+          errorMessage: null,
+        });
+        results.push({ ...base, result: 'SENT', reason: null });
+      } catch (err) {
+        this.logger.error(
+          `No se pudo enviar la invitación al grupo ${group.id}: ${String(err)}`,
+        );
+        await this.guests.recordInvitation({
+          weddingId,
+          groupId: group.id,
+          channel: 'EMAIL',
+          status: 'FAILED',
+          isReminder: input.reminder,
+          recipient: group.contactEmail,
+          errorMessage: String(err).slice(0, 500),
+        });
+        results.push({
+          ...base,
+          result: 'FAILED',
+          reason: 'No se pudo enviar el email',
+        });
+      }
+    }
+    return results;
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────
+
+  private present(
+    group: GuestGroup,
+    contacts: boolean,
+  ): GuestGroup & { rsvpUrl: string | null } {
+    if (contacts) return { ...group, rsvpUrl: this.rsvpUrl(group.rsvpToken) };
+    return {
+      ...group,
+      rsvpToken: '',
+      rsvpUrl: null,
+      contactEmail: null,
+      contactPhone: null,
+      guests: group.guests.map((g) => ({ ...g, email: null, phone: null })),
+    };
+  }
+
+  private async insertGroup(
+    weddingId: string,
+    input: GuestGroupInput,
+  ): Promise<GuestGroup> {
+    const name = input.name.trim();
+    if (!name) throw new WeddingInvalidError('Ponle nombre al grupo.');
+    const guests = (input.guests ?? []).map((g) => this.guestData(g));
+    return this.guests.createGroup(
+      weddingId,
+      newRsvpToken(),
+      {
+        name,
+        side: input.side ?? 'BOTH',
+        contactName: clean(input.contactName),
+        contactEmail: clean(input.contactEmail)?.toLowerCase() ?? null,
+        contactPhone: clean(input.contactPhone),
+        allowedPlusOnes: input.allowedPlusOnes ?? 0,
+      },
+      guests,
+    );
+  }
+
+  private guestData(input: GuestInput): GuestData {
+    const firstName = input.firstName.trim();
+    if (!firstName) throw new WeddingInvalidError('Escribe el nombre.');
+    return {
+      firstName,
+      lastName: clean(input.lastName),
+      email: clean(input.email)?.toLowerCase() ?? null,
+      phone: clean(input.phone),
+      ageGroup: input.ageGroup ?? 'ADULT',
+      isPlusOne: false,
+      rsvpStatus: input.rsvpStatus ?? 'PENDING',
+      dietaryNotes: clean(input.dietaryNotes),
+      needsBus: input.needsBus ?? false,
+      notes: clean(input.notes),
+      allergenIds: input.allergenIds ?? [],
+    };
+  }
+
+  private async visibleWedding(
+    actor: WeddingActor,
+    weddingId: string,
+  ): Promise<WeddingDetail> {
+    const wedding = await this.weddings.findById(weddingId);
+    if (
+      !wedding ||
+      !canSeeWedding(actor, {
+        id: weddingId,
+        venueId: wedding.venue?.id ?? null,
+      })
+    ) {
+      throw new WeddingNotFoundError(weddingId);
+    }
+    return wedding;
+  }
+
+  private async editableWedding(
+    actor: WeddingActor,
+    weddingId: string,
+  ): Promise<WeddingDetail> {
+    const wedding = await this.visibleWedding(actor, weddingId);
+    if (!canEditGuests(actor, weddingId)) {
+      throw new WeddingForbiddenError('guests.write');
+    }
+    return wedding;
+  }
+
+  private async editableGroup(
+    actor: WeddingActor,
+    groupId: string,
+  ): Promise<GuestGroup> {
+    const group = await this.guests.findGroup(groupId);
+    if (!group || !canEditGuests(actor, group.weddingId)) {
+      throw new WeddingGuestGroupNotFoundError(groupId);
+    }
+    return group;
+  }
+}

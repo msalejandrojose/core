@@ -66,3 +66,40 @@ export class WeddingUserTypeConflictError extends DomainError {
     );
   }
 }
+
+export class WeddingGuestGroupNotFoundError extends DomainError {
+  constructor(id: string) {
+    super(
+      'WEDDING_GUEST_GROUP_NOT_FOUND',
+      'No existe ese grupo de invitados.',
+      {
+        id,
+      },
+    );
+  }
+}
+
+export class WeddingGuestNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('WEDDING_GUEST_NOT_FOUND', 'No existe ese invitado.', { id });
+  }
+}
+
+export class WeddingRsvpNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_RSVP_NOT_FOUND',
+      'Este enlace de invitación no es válido. Pide uno nuevo a los novios.',
+    );
+  }
+}
+
+export class WeddingRsvpClosedError extends DomainError {
+  constructor(deadline: string) {
+    super(
+      'WEDDING_RSVP_CLOSED',
+      'El plazo para confirmar ya ha terminado. Escribe a los novios si necesitas cambiar algo.',
+      { deadline },
+    );
+  }
+}

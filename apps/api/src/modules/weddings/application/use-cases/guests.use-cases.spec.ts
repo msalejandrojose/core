@@ -1,0 +1,302 @@
+/* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+import type { ConfigService } from '@nestjs/config';
+import type { MailerPort } from '../../../mailer/application/ports/mailer.port';
+import { rsvpOpen, whatsappNumber } from '../../domain/services/guests';
+import type { WeddingActor } from '../../domain/services/wedding-actor';
+import type {
+  GuestGroup,
+  WeddingGuestRepositoryPort,
+} from '../ports/wedding-guest-repository.port';
+import type {
+  WeddingDetail,
+  WeddingRepositoryPort,
+} from '../ports/wedding-repository.port';
+import { GuestsUseCases } from './guests.use-cases';
+import { RsvpUseCases } from './rsvp.use-cases';
+
+const WEDDING = 'w1';
+
+const planner: WeddingActor = {
+  userId: 'admin',
+  planner: { read: true, write: true },
+  venues: [],
+  coupleWeddingIds: [],
+};
+const couple: WeddingActor = {
+  userId: 'novia',
+  planner: { read: false, write: false },
+  venues: [],
+  coupleWeddingIds: [WEDDING],
+};
+const venueStaff: WeddingActor = {
+  userId: 'finca',
+  planner: { read: false, write: false },
+  venues: [{ venueId: 'v1', role: 'MANAGER' }],
+  coupleWeddingIds: [],
+};
+
+function wedding(over: Partial<WeddingDetail> = {}): WeddingDetail {
+  return {
+    id: WEDDING,
+    title: 'Lucía & Marcos',
+    partnerAName: 'Lucía',
+    partnerBName: 'Marcos',
+    date: new Date('2027-12-12T00:00:00Z'),
+    status: 'BOOKED',
+    venue: { id: 'v1', name: 'Finca El Olivar', city: 'Toledo' },
+    rsvpDeadline: null,
+    ...over,
+  } as WeddingDetail;
+}
+
+function group(over: Partial<GuestGroup> = {}): GuestGroup {
+  return {
+    id: 'g1',
+    weddingId: WEDDING,
+    name: 'Familia García',
+    side: 'BOTH',
+    rsvpToken: 'tok',
+    contactName: null,
+    contactEmail: 'garcia@example.com',
+    contactPhone: '600 111 222',
+    allowedPlusOnes: 1,
+    respondedAt: null,
+    responseNote: null,
+    createdAt: new Date(),
+    guests: [guest('a', 'Ana'), guest('b', 'Pedro')],
+    lastInvitation: null,
+    invitationsSent: 0,
+    ...over,
+  };
+}
+
+function guest(id: string, firstName: string) {
+  return {
+    id,
+    groupId: 'g1',
+    firstName,
+    lastName: 'García',
+    email: 'x@example.com',
+    phone: '600',
+    ageGroup: 'ADULT' as const,
+    isPlusOne: false,
+    rsvpStatus: 'PENDING' as const,
+    respondedAt: null,
+    dietaryNotes: null,
+    needsBus: false,
+    notes: null,
+    allergens: [],
+  };
+}
+
+function setup(w = wedding(), groups = [group()]) {
+  const repo = {
+    listGroups: jest.fn(async () => groups),
+    findGroup: jest.fn(
+      async (id: string) => groups.find((g) => g.id === id) ?? null,
+    ),
+    findGroupByToken: jest.fn(
+      async (t: string) => groups.find((g) => g.rsvpToken === t) ?? null,
+    ),
+    summary: jest.fn(async () => ({})),
+    listAllergens: jest.fn(async () => [
+      { id: 'al-gluten', code: 'gluten', name: 'Gluten' },
+    ]),
+    recordInvitation: jest.fn(async () => undefined),
+    markOpened: jest.fn(async () => undefined),
+    applyRsvp: jest.fn(async () => undefined),
+    createGroup: jest.fn(),
+  } as unknown as jest.Mocked<WeddingGuestRepositoryPort>;
+  const weddings = {
+    findById: jest.fn(async () => w),
+  } as unknown as WeddingRepositoryPort;
+  const mailer: jest.Mocked<MailerPort> = {
+    send: jest.fn(async () => undefined),
+  };
+  const config = {
+    get: (k: string) =>
+      k === 'RSVP_PUBLIC_URL' ? 'https://bodas.test/rsvp' : undefined,
+  } as unknown as ConfigService;
+  return {
+    repo,
+    mailer,
+    guests: new GuestsUseCases(repo, weddings, mailer, config),
+    rsvp: new RsvpUseCases(repo, weddings),
+  };
+}
+
+describe('reglas de invitados', () => {
+  it('normaliza móviles españoles para WhatsApp', () => {
+    expect(whatsappNumber('600 111 222')).toBe('34600111222');
+    expect(whatsappNumber('+44 7700 900123')).toBe('447700900123');
+    expect(whatsappNumber('0033 6 12 34 56 78')).toBe('33612345678');
+    expect(whatsappNumber('123')).toBeNull();
+  });
+
+  it('el plazo incluye el día límite entero', () => {
+    const deadline = new Date('2027-10-01T00:00:00Z');
+    expect(rsvpOpen(deadline, new Date('2027-10-01T22:00:00Z'))).toBe(true);
+    expect(rsvpOpen(deadline, new Date('2027-10-02T00:00:01Z'))).toBe(false);
+    expect(rsvpOpen(null)).toBe(true);
+  });
+});
+
+describe('GuestsUseCases', () => {
+  it('la finca ve la lista sin contactos ni enlace', async () => {
+    const { guests } = setup();
+    const view = await guests.list(venueStaff, WEDDING);
+    expect(view.canEdit).toBe(false);
+    expect(view.groups[0].rsvpUrl).toBeNull();
+    expect(view.groups[0].contactEmail).toBeNull();
+    expect(view.groups[0].guests[0].email).toBeNull();
+  });
+
+  it('la finca no puede añadir invitados', async () => {
+    const { guests } = setup();
+    await expect(
+      guests.createGroup(venueStaff, WEDDING, { name: 'Tíos' }),
+    ).rejects.toMatchObject({ code: 'WEDDING_FORBIDDEN' });
+  });
+
+  it('los novios ven su enlace de confirmación', async () => {
+    const { guests } = setup();
+    const view = await guests.list(couple, WEDDING);
+    expect(view.canEdit).toBe(true);
+    expect(view.groups[0].rsvpUrl).toBe('https://bodas.test/rsvp?t=tok');
+  });
+
+  it('WhatsApp devuelve el enlace wa.me y salta a quien no tiene móvil', async () => {
+    const { guests, repo } = setup(wedding(), [
+      group(),
+      group({ id: 'g2', name: 'Amigos', contactPhone: null, rsvpToken: 't2' }),
+    ]);
+    const res = await guests.sendInvitations(couple, WEDDING, {
+      channel: 'WHATSAPP',
+      reminder: false,
+    });
+    expect(res[0].result).toBe('SENT');
+    expect(res[0].whatsappUrl).toMatch(/^https:\/\/wa\.me\/34600111222\?text=/);
+    expect(decodeURIComponent(res[0].whatsappUrl!)).toContain(
+      'https://bodas.test/rsvp?t=tok',
+    );
+    expect(res[1]).toMatchObject({ result: 'SKIPPED' });
+    expect(repo.recordInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  it('el recordatorio no se manda a quien ya respondió', async () => {
+    const { guests, mailer } = setup(wedding(), [
+      group({ respondedAt: new Date() }),
+    ]);
+    const res = await guests.sendInvitations(planner, WEDDING, {
+      channel: 'EMAIL',
+      reminder: true,
+    });
+    expect(res[0].result).toBe('SKIPPED');
+    expect(mailer.send).not.toHaveBeenCalled();
+  });
+
+  it('un fallo de email queda registrado como FAILED', async () => {
+    const { guests, mailer, repo } = setup();
+    mailer.send.mockRejectedValueOnce(new Error('smtp'));
+    const res = await guests.sendInvitations(planner, WEDDING, {
+      channel: 'EMAIL',
+      reminder: false,
+    });
+    expect(res[0].result).toBe('FAILED');
+    expect(repo.recordInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'FAILED' }),
+    );
+  });
+});
+
+describe('RsvpUseCases', () => {
+  it('un token desconocido no da pistas', async () => {
+    const { rsvp } = setup();
+    await expect(rsvp.view('nope')).rejects.toMatchObject({
+      code: 'WEDDING_RSVP_NOT_FOUND',
+    });
+  });
+
+  it('abrir el enlace marca la invitación como abierta', async () => {
+    const { rsvp, repo } = setup();
+    const view = await rsvp.view('tok');
+    expect(view.wedding.coupleNames).toBe('Lucía y Marcos');
+    expect(view.guests).toHaveLength(2);
+    expect(repo.markOpened).toHaveBeenCalledWith('g1');
+  });
+
+  it('hay que responder por cada persona del grupo', async () => {
+    const { rsvp } = setup();
+    await expect(
+      rsvp.submit('tok', { guests: [{ id: 'a', attending: true }] }),
+    ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+
+  it('respeta el máximo de acompañantes', async () => {
+    const { rsvp } = setup();
+    await expect(
+      rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true },
+          { id: 'b', attending: true },
+        ],
+        plusOnes: [{ firstName: 'Luis' }, { firstName: 'Eva' }],
+      }),
+    ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+
+  it('guarda la respuesta y descarta alérgenos desconocidos', async () => {
+    const { rsvp, repo } = setup();
+    await rsvp.submit('tok', {
+      guests: [
+        {
+          id: 'a',
+          attending: true,
+          allergenIds: ['al-gluten', 'otro'],
+          needsBus: true,
+        },
+        { id: 'b', attending: false, needsBus: true },
+      ],
+      plusOnes: [{ firstName: 'Luis' }],
+      note: '¡Allí estaremos!',
+    });
+    const [groupId, , answers, plusOnes, note] = repo.applyRsvp.mock.calls[0];
+    expect(groupId).toBe('g1');
+    expect(answers).toEqual([
+      expect.objectContaining({
+        guestId: 'a',
+        rsvpStatus: 'ATTENDING',
+        allergenIds: ['al-gluten'],
+        needsBus: true,
+      }),
+      expect.objectContaining({
+        guestId: 'b',
+        rsvpStatus: 'DECLINED',
+        needsBus: false,
+      }),
+    ]);
+    expect(plusOnes[0]).toMatchObject({ firstName: 'Luis', isPlusOne: true });
+    expect(note).toBe('¡Allí estaremos!');
+  });
+
+  it('no deja responder fuera de plazo', async () => {
+    const { rsvp } = setup(
+      wedding({ rsvpDeadline: new Date('2020-01-01T00:00:00Z') }),
+    );
+    await expect(
+      rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true },
+          { id: 'b', attending: true },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'WEDDING_RSVP_CLOSED' });
+  });
+
+  it('una boda cancelada invalida los enlaces', async () => {
+    const { rsvp } = setup(wedding({ status: 'CANCELLED' }));
+    await expect(rsvp.view('tok')).rejects.toMatchObject({
+      code: 'WEDDING_RSVP_NOT_FOUND',
+    });
+  });
+});
