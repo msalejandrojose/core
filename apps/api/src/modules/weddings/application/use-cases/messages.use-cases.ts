@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
   WeddingInvalidError,
   WeddingNotFoundError,
@@ -62,6 +63,7 @@ export class MessagesUseCases {
     private readonly ops: WeddingOpsRepositoryPort,
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
+    private readonly viewTokens: FileViewTokenService,
   ) {}
 
   async list(
@@ -109,7 +111,7 @@ export class MessagesUseCases {
     });
     if (!result.ok) throw new WeddingInvalidError(result.reason);
     const body = this.body(input.body);
-    await this.assertFile(input.fileId);
+    await this.assertFile(actor, input.fileId);
     const id = await this.ops.createThread({
       ...result.thread,
       subject: input.subject?.trim().slice(0, 200) || null,
@@ -131,7 +133,7 @@ export class MessagesUseCases {
   ): Promise<ThreadView> {
     const { role } = await this.visible(actor, threadId);
     const body = this.body(input.body);
-    await this.assertFile(input.fileId);
+    await this.assertFile(actor, input.fileId);
     await this.ops.addMessage(threadId, {
       authorId: actor.userId,
       authorRole: role,
@@ -139,6 +141,21 @@ export class MessagesUseCases {
       fileId: input.fileId ?? null,
     });
     return this.open(actor, threadId);
+  }
+
+  /** URL temporal para abrir el adjunto de un mensaje (quien ve el hilo). */
+  async fileUrl(
+    actor: WeddingActor,
+    threadId: string,
+    messageId: string,
+  ): Promise<string> {
+    await this.visible(actor, threadId);
+    const msg = (await this.ops.messages(threadId)).find(
+      (m) => m.id === messageId,
+    );
+    if (!msg?.file)
+      throw new WeddingInvalidError('Ese mensaje no tiene adjunto.');
+    return `/files/view?token=${this.viewTokens.issue(msg.file.id, 600)}`;
   }
 
   private async visible(actor: WeddingActor, threadId: string) {
@@ -173,8 +190,16 @@ export class MessagesUseCases {
     return v;
   }
 
-  private async assertFile(fileId: string | null | undefined) {
-    if (fileId && !(await this.ops.fileExists(fileId)))
+  /**
+   * Solo se adjuntan ficheros propios (el organizador, cualquiera): si no,
+   * con el id de un fichero ajeno se podría ver a través del mensaje.
+   */
+  private async assertFile(
+    actor: WeddingActor,
+    fileId: string | null | undefined,
+  ) {
+    const owner = actor.planner.write ? undefined : actor.userId;
+    if (fileId && !(await this.ops.fileExists(fileId, owner)))
       throw new WeddingInvalidError('El archivo adjunto no existe.');
   }
 }

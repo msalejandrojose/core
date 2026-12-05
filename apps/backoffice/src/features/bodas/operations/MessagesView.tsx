@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { useWeddings } from '../api';
 import { selectClass } from '../catering/dialogs';
 import { Avatar, EmptyState, fieldClass, Pill } from '../components/kit';
-import { openFile, uploadFile } from '../finance/api';
+import { openMessageFile, uploadFile } from '../finance/api';
 import { formatDateTime, formatDay, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
@@ -222,7 +222,12 @@ function Conversation({
       </header>
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
         {data.messages.map((m) => (
-          <Bubble key={m.id} m={m} mine={m.author?.id === ctx.user.id} />
+          <Bubble
+            key={m.id}
+            m={m}
+            threadId={threadId}
+            mine={m.author?.id === ctx.user.id}
+          />
         ))}
         <div ref={end} />
       </div>
@@ -279,7 +284,15 @@ function Conversation({
   );
 }
 
-function Bubble({ m, mine }: { m: Message; mine: boolean }) {
+function Bubble({
+  m,
+  threadId,
+  mine,
+}: {
+  m: Message;
+  threadId: string;
+  mine: boolean;
+}) {
   const name = m.author ? personName(m.author) : ROLE_LABEL[m.authorRole];
   return (
     <div
@@ -314,7 +327,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
           <button
             type="button"
             className="text-primary flex items-center gap-1 text-xs font-semibold"
-            onClick={() => void openFile(m.file!.id)}
+            onClick={() => void openMessageFile(threadId, m.id)}
           >
             <Paperclip className="size-3.5" /> {m.file.originalName}
           </button>
