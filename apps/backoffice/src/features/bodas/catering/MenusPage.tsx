@@ -1,0 +1,589 @@
+import {
+  ChefHat,
+  Pencil,
+  Plus,
+  Printer,
+  Send,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+import type { WeddingDetail } from '../api';
+import { EmptyState, Panel, Pill, Segmented, Stat } from '../components/kit';
+import { formatDateTime, formatDayLong } from '../format';
+import { useGuests, type Guest } from '../guests/api';
+import { guestName, RSVP_META } from '../guests/model';
+import { WeddingShell } from '../guests/WeddingShell';
+import {
+  COURSE_LABEL,
+  euros,
+  KIND_LABEL,
+  useAssignMenu,
+  useAutoAssign,
+  useDeleteMenu,
+  useDishes,
+  useKitchen,
+  useSaveMenu,
+  useSendToKitchen,
+  useWeddingMenus,
+  type Menu,
+  type WeddingMenus,
+} from './api';
+import { MenuDialog, selectClass } from './dialogs';
+
+type Section = 'menus' | 'invitados' | 'cocina';
+
+export function MenusPage() {
+  return <WeddingShell section="Menús">{(w) => <Menus w={w} />}</WeddingShell>;
+}
+
+function Menus({ w }: { w: WeddingDetail }) {
+  const { data, isLoading } = useWeddingMenus(w.id);
+  const [section, setSection] = useState<Section>('menus');
+
+  if (isLoading || !data) {
+    return <Skeleton className="h-96 w-full rounded-[18px]" />;
+  }
+  return (
+    <>
+      <Segmented
+        label="Secciones de menús"
+        value={section}
+        onChange={setSection}
+        options={[
+          { value: 'menus', label: 'Menús', count: data.menus.length },
+          { value: 'invitados', label: 'Por invitado' },
+          { value: 'cocina', label: 'Hoja de cocina' },
+        ]}
+      />
+      {section === 'menus' && <WeddingMenuList w={w} data={data} />}
+      {section === 'invitados' && <GuestMenus w={w} data={data} />}
+      {section === 'cocina' && <Kitchen w={w} canSend={data.canEdit} />}
+    </>
+  );
+}
+
+// ── Menús elegidos ───────────────────────────────────────────────────────
+
+function WeddingMenuList({
+  w,
+  data,
+}: {
+  w: WeddingDetail;
+  data: WeddingMenus;
+}) {
+  const venueId = w.venue?.id ?? '';
+  const dishes = useDishes(venueId);
+  const add = useSaveMenu({ weddingId: w.id });
+  const remove = useDeleteMenu({ weddingId: w.id });
+  const [editing, setEditing] = useState<Menu | null | undefined>(undefined);
+  const chosen = new Set(data.menus.map((m) => m.name));
+  const catalog = data.catalog.filter((m) => m.isActive && !chosen.has(m.name));
+
+  if (!w.venue) {
+    return (
+      <Panel>
+        <EmptyState title="Esta boda aún no tiene finca">
+          Los menús salen de la carta de la finca. Asígnale una finca en el
+          resumen de la boda.
+        </EmptyState>
+      </Panel>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Panel
+        title="Menús de la boda"
+        action={
+          data.canEdit && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(null)}
+            >
+              <Plus /> Menú a medida
+            </Button>
+          )
+        }
+      >
+        {data.menus.length === 0 ? (
+          <EmptyState title="Sin menús todavía">
+            {data.canEdit
+              ? 'Elige los menús de la carta de la finca: adultos, infantil y los especiales que hagan falta.'
+              : 'El organizador o la finca elegirán los menús.'}
+          </EmptyState>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {data.menus.map((m) => (
+              <article
+                key={m.id}
+                className="flex flex-col gap-2 rounded-xl border p-4"
+              >
+                <div className="flex items-start gap-2">
+                  <div className="flex flex-1 flex-col gap-1">
+                    <span className="font-bold">{m.name}</span>
+                    <span className="flex flex-wrap gap-1.5">
+                      <Pill tone="plum">{KIND_LABEL[m.kind]}</Pill>
+                      <Pill tone="blue">{m.guestsCount} invitados</Pill>
+                    </span>
+                  </div>
+                  {data.canEdit && (
+                    <span className="flex">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${m.name}`}
+                        onClick={() => setEditing(m)}
+                      >
+                        <Pencil />
+                      </Button>
+                      <ConfirmDialog
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Quitar ${m.name}`}
+                          >
+                            <Trash2 />
+                          </Button>
+                        }
+                        title={`¿Quitar ${m.name}?`}
+                        description="Los invitados con este menú se quedan sin menú."
+                        destructiveLabel="Quitar"
+                        isPending={remove.isPending}
+                        onConfirm={() => remove.mutate(m.id)}
+                      />
+                    </span>
+                  )}
+                </div>
+                <ol className="text-body flex flex-col gap-0.5 text-sm">
+                  {m.dishes.map((d) => (
+                    <li key={d.id}>
+                      <span className="text-muted-foreground">
+                        {COURSE_LABEL[d.course]} ·{' '}
+                      </span>
+                      {d.name}
+                      {d.allergens.length > 0 && (
+                        <span className="text-warning text-xs font-semibold">
+                          {' '}
+                          ({d.allergens.map((a) => a.name).join(', ')})
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                {m.pricePerPersonCents != null && (
+                  <div className="text-muted-foreground mt-auto text-sm font-semibold">
+                    {euros(m.pricePerPersonCents)} / persona
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {data.canEdit && (
+        <Panel title={`Carta de ${w.venue.name}`}>
+          {catalog.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {data.catalog.length
+                ? 'Ya están todos los menús de la carta.'
+                : 'La finca aún no tiene menús en su carta.'}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {catalog.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex items-center gap-3 rounded-xl border px-4 py-3"
+                >
+                  <div className="flex flex-1 flex-col">
+                    <span className="font-semibold">{m.name}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {KIND_LABEL[m.kind]} · {m.dishes.length} platos
+                      {m.pricePerPersonCents != null &&
+                        ` · ${euros(m.pricePerPersonCents)}`}
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={add.isPending}
+                    onClick={() => add.mutate({ body: { fromMenuId: m.id } })}
+                  >
+                    <Plus /> Añadir
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
+      {editing !== undefined && (
+        <MenuDialog
+          venueId={venueId}
+          weddingId={w.id}
+          menu={editing}
+          dishes={dishes.data ?? []}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Menú por invitado ────────────────────────────────────────────────────
+
+function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
+  const guestsQ = useGuests(w.id);
+  const assign = useAssignMenu(w.id);
+  const auto = useAutoAssign(w.id);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+
+  const rows = useMemo(() => {
+    const menus = new Map(data.menus.map((m) => [m.id, m]));
+    return (guestsQ.data?.groups ?? []).flatMap((g) =>
+      g.guests
+        .filter((x) => x.rsvpStatus !== 'DECLINED')
+        .map((x) => {
+          const menu = x.menuId ? menus.get(x.menuId) : undefined;
+          const mine = new Set(x.allergens.map((a) => a.id));
+          const conflicts = (menu?.dishes ?? [])
+            .filter((d) => d.allergens.some((a) => mine.has(a.id)))
+            .map((d) => d.name);
+          return { guest: x, groupName: g.name, conflicts };
+        }),
+    );
+  }, [guestsQ.data, data.menus]);
+
+  if (guestsQ.isLoading)
+    return <Skeleton className="h-96 w-full rounded-[18px]" />;
+
+  const withoutMenu = rows.filter(
+    (r) => !r.guest.menuId && r.guest.ageGroup !== 'BABY',
+  );
+  const conflicts = rows.filter((r) => r.conflicts.length);
+  const shown = onlyIssues
+    ? rows.filter(
+        (r) =>
+          r.conflicts.length ||
+          (!r.guest.menuId && r.guest.ageGroup !== 'BABY'),
+      )
+    : rows;
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat
+          label="Invitados que vienen o no han respondido"
+          value={rows.length}
+        />
+        <Stat
+          label="Sin menú"
+          value={withoutMenu.length}
+          hint="Sin contar bebés"
+        />
+        <Stat
+          label="Alérgeno en su menú"
+          value={
+            <span className={cn(conflicts.length && 'text-destructive')}>
+              {conflicts.length}
+            </span>
+          }
+          hint="Hay que adaptarles algún plato"
+        />
+      </div>
+      <Panel
+        padded={false}
+        title="Menú de cada invitado"
+        action={
+          <span className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={onlyIssues}
+                onChange={(e) => setOnlyIssues(e.target.checked)}
+              />
+              Solo pendientes y conflictos
+            </label>
+            {data.canAssign && data.menus.length > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={auto.isPending || withoutMenu.length === 0}
+                onClick={() => auto.mutate()}
+              >
+                <Sparkles /> Asignar automáticamente
+              </Button>
+            )}
+          </span>
+        }
+      >
+        {data.menus.length === 0 ? (
+          <EmptyState title="Primero elige los menús de la boda" />
+        ) : shown.length === 0 ? (
+          <EmptyState title="Nada pendiente">
+            Todos tienen menú y ninguno choca con sus alergias.
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-muted-foreground text-left text-xs">
+                <tr>
+                  <th className="px-6 py-2 font-semibold">Invitado</th>
+                  <th className="px-3 py-2 font-semibold">Alergias y dieta</th>
+                  <th className="px-3 py-2 font-semibold">Menú</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map(({ guest: x, groupName, conflicts: c }) => (
+                  <GuestMenuRow
+                    key={x.id}
+                    guest={x}
+                    groupName={groupName}
+                    conflicts={c}
+                    menus={data.menus}
+                    canAssign={data.canAssign}
+                    onChange={(menuId) =>
+                      assign.mutate({ guestId: x.id, menuId })
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </>
+  );
+}
+
+function GuestMenuRow({
+  guest: x,
+  groupName,
+  conflicts,
+  menus,
+  canAssign,
+  onChange,
+}: {
+  guest: Guest;
+  groupName: string;
+  conflicts: string[];
+  menus: Menu[];
+  canAssign: boolean;
+  onChange: (menuId: string | null) => void;
+}) {
+  const rsvp = RSVP_META[x.rsvpStatus];
+  return (
+    <tr className="dark:border-border border-t border-[#F1EEEA] align-top">
+      <td className="px-6 py-2.5">
+        <div className="font-semibold">{guestName(x)}</div>
+        <div className="text-muted-foreground text-xs">
+          {groupName} · {rsvp.label}
+          {x.ageGroup !== 'ADULT' &&
+            ` · ${x.ageGroup === 'CHILD' ? 'Niño' : 'Bebé'}`}
+        </div>
+      </td>
+      <td className="px-3 py-2.5">
+        {x.allergens.length > 0 && (
+          <div className="text-warning text-xs font-semibold">
+            {x.allergens.map((a) => a.name).join(' · ')}
+          </div>
+        )}
+        {x.dietaryNotes && (
+          <div className="text-body text-xs">{x.dietaryNotes}</div>
+        )}
+        {conflicts.length > 0 && (
+          <div className="text-destructive mt-1 text-xs font-semibold">
+            Revisar: {conflicts.join(', ')}
+          </div>
+        )}
+      </td>
+      <td className="px-3 py-2.5">
+        {canAssign ? (
+          <select
+            className={cn(selectClass, 'h-9 min-w-44 text-sm')}
+            value={x.menuId ?? ''}
+            aria-label={`Menú de ${guestName(x)}`}
+            onChange={(e) => onChange(e.target.value || null)}
+          >
+            <option value="">
+              {x.ageGroup === 'BABY' ? 'Sin menú (bebé)' : 'Sin menú'}
+            </option>
+            {menus.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span>{menus.find((m) => m.id === x.menuId)?.name ?? '—'}</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+// ── Hoja de cocina ───────────────────────────────────────────────────────
+
+function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
+  const { data: k, isLoading } = useKitchen(w.id);
+  const send = useSendToKitchen(w.id);
+
+  if (isLoading || !k)
+    return <Skeleton className="h-96 w-full rounded-[18px]" />;
+
+  return (
+    <div className="flex flex-col gap-4 print:gap-2">
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <div className="text-muted-foreground flex-1 text-sm">
+          {k.sentToKitchenAt
+            ? `Enviada a cocina el ${formatDateTime(k.sentToKitchenAt)}. Si cambia algo, vuelve a enviarla.`
+            : 'Aún no se ha enviado a cocina.'}
+        </div>
+        <Button variant="outline" onClick={() => window.print()}>
+          <Printer /> Imprimir
+        </Button>
+        {canSend && (
+          <ConfirmDialog
+            trigger={
+              <Button disabled={send.isPending}>
+                <Send />{' '}
+                {k.sentToKitchenAt ? 'Reenviar a cocina' : 'Enviar a cocina'}
+              </Button>
+            }
+            title="¿Enviar la hoja a cocina?"
+            description={`Se manda por email a ${k.venueName ?? 'la finca'} con el recuento por menú y las alergias de cada invitado.`}
+            destructiveLabel="Enviar"
+            isPending={send.isPending}
+            onConfirm={() => send.mutate()}
+          />
+        )}
+      </div>
+
+      <Panel>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <div className="text-muted-foreground flex items-center gap-2 text-sm font-semibold">
+              <ChefHat className="size-4" /> Hoja de cocina
+            </div>
+            <div className="text-xl font-extrabold">{k.weddingTitle}</div>
+            <div className="text-muted-foreground text-sm">
+              {[k.date ? formatDayLong(k.date) : null, k.venueName]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Pill tone="green">{k.totals.attending} confirmados</Pill>
+            {k.totals.pending > 0 && (
+              <Pill tone="amber">{k.totals.pending} sin responder</Pill>
+            )}
+            {k.totals.babies > 0 && <Pill>{k.totals.babies} bebés</Pill>}
+            {k.totals.withoutMenu > 0 && (
+              <Pill tone="amber">{k.totals.withoutMenu} sin menú</Pill>
+            )}
+            {k.totals.conflicts > 0 && (
+              <Pill tone="plum">{k.totals.conflicts} conflictos</Pill>
+            )}
+          </div>
+        </div>
+
+        {k.menus.length === 0 ? (
+          <EmptyState title="Sin menús asignados" />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {k.menus.map((m) => (
+              <div key={m.id} className="rounded-xl border p-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-bold">{m.name}</span>
+                  <span className="text-2xl font-extrabold">{m.attending}</span>
+                </div>
+                <div className="text-muted-foreground text-xs">
+                  {KIND_LABEL[m.kind]}
+                  {m.pending > 0 && ` · +${m.pending} por confirmar`}
+                </div>
+                <ol className="mt-2 flex flex-col gap-0.5 text-sm">
+                  {m.dishes.map((d, i) => (
+                    <li key={i}>
+                      {d.name}
+                      {d.allergens.length > 0 && (
+                        <span className="text-warning text-xs">
+                          {' '}
+                          ({d.allergens.join(', ')})
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <h3 className="mt-2 font-extrabold">Alergias y adaptaciones</h3>
+        {k.adaptations.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            Nadie ha indicado alergias ni dieta especial.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-muted-foreground text-left text-xs">
+                <tr>
+                  <th className="py-2 pr-3 font-semibold">Invitado</th>
+                  <th className="py-2 pr-3 font-semibold">Mesa</th>
+                  <th className="py-2 pr-3 font-semibold">Menú</th>
+                  <th className="py-2 pr-3 font-semibold">Alergias / dieta</th>
+                  <th className="py-2 font-semibold">Platos a adaptar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {k.adaptations.map((a) => (
+                  <tr
+                    key={a.guestId}
+                    className="dark:border-border border-t border-[#F1EEEA] align-top"
+                  >
+                    <td className="py-2 pr-3">
+                      <div className="font-semibold">{a.name}</div>
+                      <div className="text-muted-foreground text-xs">
+                        {a.groupName}
+                        {a.rsvpStatus === 'PENDING' && ' · sin confirmar'}
+                      </div>
+                    </td>
+                    <td className="py-2 pr-3">{a.tableName ?? '—'}</td>
+                    <td className="py-2 pr-3">{a.menuName ?? 'Sin menú'}</td>
+                    <td className="py-2 pr-3">
+                      {a.allergens.length > 0 && (
+                        <div className="text-warning font-semibold">
+                          {a.allergens.join(', ')}
+                        </div>
+                      )}
+                      {a.dietaryNotes && (
+                        <div className="text-body">{a.dietaryNotes}</div>
+                      )}
+                    </td>
+                    <td
+                      className={cn(
+                        'py-2',
+                        a.conflicts.length && 'text-destructive font-semibold',
+                      )}
+                    >
+                      {a.conflicts.length ? a.conflicts.join(', ') : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
