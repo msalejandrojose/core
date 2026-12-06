@@ -5,10 +5,10 @@ import Seo from '../components/Seo.astro';
 /*
   Landing pública de la herramienta de bodas. Página propia (sin cabecera ni pie
   del sitio de plantillas), siempre en claro y con la paleta de las bodas.
-  El nombre de la marca aún no está decidido: se usa el marcador [MARCA].
-  Los precios y condiciones de prueba están sin definir: [PRECIO] / [CONFIRMAR].
+  Marca provisional: Velada (el nombre definitivo está sin decidir; se cambia aquí).
+  Precios: de momento todo es gratis.
 */
-const BRAND = '[MARCA]';
+const BRAND = 'Velada';
 
 const features = {
   novios: [
@@ -83,24 +83,24 @@ const steps = [
 const plans = [
   {
     name: 'Novios',
-    price: '[PRECIO]',
-    note: 'por boda',
+    price: 'Gratis',
+    note: 'por boda, de momento',
     items: ['Invitados y confirmaciones', 'Plano de mesas', 'Tareas, presupuesto y pagos', 'App para los dos'],
     cta: 'Empezar',
     featured: false,
   },
   {
     name: 'Boda organizada',
-    price: '[PRECIO]',
-    note: 'pack con organizador',
+    price: 'Gratis',
+    note: 'pack con organizador, de momento',
     items: ['Todo lo de Novios', 'Coordinador asignado', 'Proveedores y comparador', 'Cronograma del día'],
     cta: 'Pedir información',
     featured: true,
   },
   {
     name: 'Fincas',
-    price: '[CONFIRMAR]',
-    note: 'comisión por boda',
+    price: 'Gratis',
+    note: 'sin comisión, de momento',
     items: ['Disponibilidad y pre-reservas', 'Espacios, menús y cocina', 'Personal y turnos', 'Mensajes con el organizador'],
     cta: 'Hablar con nosotros',
     featured: false,
@@ -121,8 +121,8 @@ const faqs = [
     a: 'No. La finca solo ve lo que necesita para el día: horarios, espacios, número de invitados y menús.',
   },
   {
-    q: '¿Hay periodo de prueba?',
-    a: '[CONFIRMAR] Estamos cerrando las condiciones. Déjanos tu email y te avisamos.',
+    q: '¿Cuánto cuesta?',
+    a: 'De momento es gratis para novios, organizadores y fincas, sin tarjeta. Si algún día cambia, os avisaremos con tiempo.',
   },
 ];
 ---
