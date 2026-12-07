@@ -3,6 +3,10 @@ import { Injectable } from '@nestjs/common';
 export interface AgentToolContext {
   userId: string;
   timeZone: string;
+  /** Agente que la usa: una herramienta puede comportarse según el agente. */
+  agentCode?: string;
+  /** Conversación en curso (p. ej. para dejar borradores ligados a ella). */
+  conversationId?: string;
 }
 
 /**

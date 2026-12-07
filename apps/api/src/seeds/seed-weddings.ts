@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
+import {
+  ASSISTANT_AGENTS,
+  ASSISTANT_INSTRUCTIONS,
+} from '../modules/weddings/domain/services/assistant';
+import { WEDDING_ASSISTANT_TOOLS } from '../modules/weddings/infrastructure/assistant/wedding-assistant.tools';
 
 // Seed idempotente de la herramienta de bodas (rama bodas-dev):
 //   - Secciones de IAM `weddings` y `weddings.venues` (cuelgan de `root`, así
@@ -169,6 +174,9 @@ async function bootstrap() {
     });
   }
 
+  console.log('→ Asistente de Velada...');
+  await seedAssistants(prisma);
+
   console.log('✓ Seed de bodas completado.');
   await app.close();
 }
@@ -177,3 +185,64 @@ bootstrap().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
+// Asistente: un agente por vista con las herramientas de bodas. Usa el
+// modelo GPT-6.1 Terra si existe (lo crea seed-agents, que corre después en
+// el despliegue); si aún no hay modelos, se crea en la siguiente pasada. Lo
+// editado en el backoffice (instrucciones, modelo) no se pisa: solo se
+// añaden las herramientas nuevas.
+async function seedAssistants(prisma: PrismaService) {
+  const model =
+    (await prisma.aiModel.findUnique({
+      where: { modelId: 'gpt-6.1-terra' },
+    })) ??
+    (await prisma.aiModel.findFirst({
+      where: { enabled: true },
+      orderBy: { sortOrder: 'asc' },
+    }));
+  const names = {
+    PLANNER: 'Velada · organizador',
+    VENUE: 'Velada · finca',
+    COUPLE: 'Velada · novios',
+  } as const;
+  for (const view of ['PLANNER', 'VENUE', 'COUPLE'] as const) {
+    const code = ASSISTANT_AGENTS[view];
+    const tools = WEDDING_ASSISTANT_TOOLS.filter(
+      (t) =>
+        !(view === 'VENUE' && t === 'bodas_pagos_pendientes') &&
+        !(view === 'COUPLE' && t === 'bodas_disponibilidad'),
+    );
+    const existing = await prisma.aiAgent.findUnique({ where: { code } });
+    if (!existing) {
+      if (!model) {
+        console.log(`  · ${code}: sin modelos de IA todavía, se crea luego`);
+        continue;
+      }
+      const tono = await prisma.aiSkill.findUnique({ where: { code: 'tono' } });
+      await prisma.aiAgent.create({
+        data: {
+          code,
+          name: names[view],
+          description: 'Asistente de la herramienta de bodas.',
+          instructions: ASSISTANT_INSTRUCTIONS[view],
+          modelId: model.id,
+          reasoningEffort: 'low',
+          maxOutputTokens: 1500,
+          tools: tools.join(','),
+          ...(tono ? { skills: { create: [{ skillId: tono.id }] } } : {}),
+        },
+      });
+      console.log(`  + ${code}`);
+      continue;
+    }
+    const current = existing.tools.split(',').filter(Boolean);
+    const missing = tools.filter((t) => !current.includes(t));
+    if (missing.length) {
+      await prisma.aiAgent.update({
+        where: { id: existing.id },
+        data: { tools: [...current, ...missing].join(',') },
+      });
+      console.log(`  ~ ${code}: +${missing.length} herramientas`);
+    }
+  }
+}

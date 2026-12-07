@@ -97,6 +97,8 @@ export class ChatWithAgentUseCase {
     const ctx: AgentToolContext = {
       userId: input.userId,
       timeZone: input.timeZone || 'Europe/Madrid',
+      agentCode: agent.code,
+      conversationId: conversation.id,
     };
     const instructions = buildInstructions(agent, {
       now: new Date(),

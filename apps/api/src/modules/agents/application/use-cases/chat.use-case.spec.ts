@@ -128,7 +128,11 @@ describe('ChatWithAgentUseCase', () => {
     expect(out.message.toolsUsed).toEqual(['get_day']);
     expect(run).toHaveBeenCalledWith(
       { day: '2026-11-16' },
-      { userId: 'u1', timeZone: 'Europe/Madrid' },
+      expect.objectContaining({
+        userId: 'u1',
+        timeZone: 'Europe/Madrid',
+        agentCode: 'coach',
+      }),
     );
     // Solo se ofrecen las herramientas del agente.
     expect(requests[0].tools.map((t) => t.name)).toEqual(['get_day']);
