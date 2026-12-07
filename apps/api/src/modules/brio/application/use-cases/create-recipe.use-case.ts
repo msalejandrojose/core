@@ -20,10 +20,32 @@ export interface CreateRecipeInput {
   ingredients: { foodId: string; grams: number }[];
 }
 
+/** ¿Es lo mismo? Misma ración y mismos valores por 100 g (con un margen por los redondeos). */
+export function sameRecipe(
+  existing: Food,
+  nutrition: RecipeNutrition,
+): boolean {
+  const serving = existing.servings?.find((s) => s.isDefault);
+  const close = (a: number | undefined, b: number, tol: number) =>
+    typeof a === 'number' && Math.abs(a - b) <= tol;
+  return (
+    close(serving?.grams, nutrition.servingGrams, 1) &&
+    close(existing.kcalPer100, nutrition.kcalPer100, 1) &&
+    close(existing.proteinPer100G, nutrition.proteinPer100G, 0.2) &&
+    close(existing.carbsPer100G, nutrition.carbsPer100G, 0.2) &&
+    close(existing.fatPer100G, nutrition.fatPer100G, 0.2)
+  );
+}
+
 /**
  * Guarda una receta como alimento propio (`source = USER`): sus valores por
  * 100 g salen de los ingredientes y su ración por defecto es «1 ración».
- * Después se apunta como cualquier otro alimento.
+ * Después se apunta como cualquier otro alimento. Son privadas de cada persona
+ * (`ownerUserId`), no del catálogo compartido.
+ *
+ * Si ya tiene una igual (mismos ingredientes y cantidades, aunque el nombre
+ * cambie o los ingredientes vengan en otro orden) no crea otra: devuelve esa.
+ * Sin esto, cada vez que configuraba la misma tostada se duplicaba la receta.
  */
 @Injectable()
 export class CreateRecipeUseCase {
@@ -43,6 +65,12 @@ export class CreateRecipeUseCase {
       }),
     );
     const nutrition = recipeNutrition(ingredients, input.servings);
+    const mine = await this.foods.findOwnRecipes(
+      input.userId,
+      RECIPE_SERVING_LABEL,
+    );
+    const already = mine.find((r) => sameRecipe(r, nutrition));
+    if (already) return { food: already, nutrition };
     const food = await this.foods.create({
       ownerUserId: input.userId,
       name: input.name.trim().slice(0, 200),

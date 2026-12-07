@@ -65,6 +65,57 @@ describe('CreateRecipeUseCase', () => {
     );
   });
 
+  it('si ya tiene una receta igual no crea otra: devuelve esa', async () => {
+    const t = setup({ lentejas: LENTEJAS, aceite: ACEITE });
+    t.foods.findOwnRecipes.mockResolvedValue([
+      {
+        id: 'ya-existe',
+        name: 'Con otro nombre',
+        kcalPer100: 378,
+        proteinPer100G: 22.8,
+        carbsPer100G: 47.5,
+        fatPer100G: 6.4,
+        servings: [
+          { label: RECIPE_SERVING_LABEL, grams: 100, isDefault: true },
+        ],
+      },
+    ] as never);
+    const { food } = await t.create.execute({
+      userId: 'u1',
+      name: 'Lentejas',
+      servings: 4,
+      ingredients: [
+        { foodId: 'aceite', grams: 20 },
+        { foodId: 'lentejas', grams: 380 },
+      ],
+    });
+    expect(food.id).toBe('ya-existe');
+    expect(t.foods.create).not.toHaveBeenCalled();
+  });
+
+  it('una receta distinta sí se crea', async () => {
+    const t = setup({ lentejas: LENTEJAS });
+    t.foods.findOwnRecipes.mockResolvedValue([
+      {
+        id: 'otra',
+        kcalPer100: 100,
+        proteinPer100G: 1,
+        carbsPer100G: 1,
+        fatPer100G: 1,
+        servings: [
+          { label: RECIPE_SERVING_LABEL, grams: 100, isDefault: true },
+        ],
+      },
+    ] as never);
+    await t.create.execute({
+      userId: 'u1',
+      name: 'Lentejas',
+      servings: 1,
+      ingredients: [{ foodId: 'lentejas', grams: 200 }],
+    });
+    expect(t.foods.create).toHaveBeenCalledTimes(1);
+  });
+
   it('un ingrediente que no ve el usuario corta sin guardar nada', async () => {
     const t = setup({ lentejas: LENTEJAS });
     await expect(
