@@ -289,14 +289,16 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
     }
   }
 
-  async function save() {
-    if (items.length === 0) return;
+  /** Apunta lo elegido (y, si vienen, estos alimentos de más: la tostada recién configurada). */
+  async function save(extra: typeof items = []) {
+    const toLog = [...items, ...extra];
+    if (toLog.length === 0) return;
     setSaving(true);
     try {
       // La hoja se cierra y la comida sale en el día al instante; la petición va detrás.
       onClose();
       void tapSuccess();
-      const created = await logMealsOptimistic(items, mealType, on);
+      const created = await logMealsOptimistic(toLog, mealType, on);
       invalidateHabits();
       const kcal = created.reduce((s, e) => s + e.kcal, 0);
       snackbar.undo(
@@ -822,8 +824,10 @@ export function AddFoodSheet({ isOpen, initialMealType, onClose }: AddFoodSheetP
         onAdd={(r) => {
           setBuilding(false);
           const add = 'food' in r ? [fromFood(r.food)] : r.items;
-          setPicked((p) => ({ ...p, ...Object.fromEntries(add.map((i) => [i.key === 'base' ? `pan:${i.foodId}` : i.key, { ...i, key: i.key === 'base' ? `pan:${i.foodId}` : i.key }])) }));
-          void tapSuccess();
+          const keyed = add.map((i) => (i.key === 'base' ? { ...i, key: `pan:${i.foodId}` } : i));
+          // «Añadir al desayuno» apunta la tostada al momento (con lo que ya hubiera en la bandeja):
+          // antes solo la dejaba en la bandeja y había que volver a pulsar «Añadir».
+          void save(keyed.map((i) => scaleItem(i, 1)));
         }}
       />
       <CreateFoodSheet
