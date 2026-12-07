@@ -12,8 +12,10 @@ import {
 import {
   calendarClearOutline,
   documentTextOutline,
+  alarmOutline,
   gridOutline,
   notificationsOutline,
+  sparklesOutline,
   settingsOutline,
   walletOutline,
 } from 'ionicons/icons';
@@ -71,6 +73,12 @@ export default function CoupleHomePage() {
 
   const end = (
     <>
+      <IonButton
+        routerLink="/tabs/home/asistente"
+        aria-label="Pregunta a Velada"
+      >
+        <IonIcon slot="icon-only" icon={sparklesOutline} />
+      </IonButton>
       <IonButton routerLink="/tabs/notifications" aria-label="Notificaciones">
         <IonIcon slot="icon-only" icon={notificationsOutline} />
         {unreadNotifications > 0 && (
@@ -179,6 +187,18 @@ export default function CoupleHomePage() {
           icon={calendarClearOutline}
           title="Cronograma"
           hint="El día, hora a hora"
+        />
+        <Tile
+          to="/tabs/home/recordatorios"
+          icon={alarmOutline}
+          title="Recordatorios"
+          hint="Lo que no se os puede pasar"
+        />
+        <Tile
+          to="/tabs/home/asistente"
+          icon={sparklesOutline}
+          title="Pregunta a Velada"
+          hint="Vuestro asistente"
         />
       </div>
 

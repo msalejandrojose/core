@@ -26,6 +26,8 @@ import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
 import MessagesPage from '@/features/wedding/MessagesPage';
 import ThreadPage from '@/features/wedding/ThreadPage';
+import AssistantPage from '@/features/wedding/AssistantPage';
+import RemindersPage from '@/features/wedding/RemindersPage';
 import { useUnreadMessages } from '@/features/wedding/messages';
 import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
@@ -67,6 +69,12 @@ export default function TabsShell() {
         <Route exact path="/tabs/home/mesas" component={SeatingPage} />
         <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
         <Route exact path="/tabs/home/cronograma" component={TimelinePage} />
+        <Route exact path="/tabs/home/asistente" component={AssistantPage} />
+        <Route
+          exact
+          path="/tabs/home/recordatorios"
+          component={RemindersPage}
+        />
         <Route exact path="/tabs/tareas" component={TasksPage} />
         <Route exact path="/tabs/invitados" component={GuestsPage} />
         <Route exact path="/tabs/home/invitados">

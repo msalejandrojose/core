@@ -1,18 +1,19 @@
 import {
+  Bell,
   Building2,
-  CalendarRange,
-  MessageCircle,
-  UserRound,
   CalendarDays,
   CalendarHeart,
-  Heart,
+  CalendarRange,
   Handshake,
-  Receipt,
   LayoutGrid,
   Loader2,
   LogOut,
   Menu,
+  MessageCircle,
+  Receipt,
   Settings,
+  Sparkles,
+  UserRound,
   Users,
   X,
 } from 'lucide-react';
@@ -29,19 +30,26 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/api/query-client';
 import { useWeddingContext, type WeddingContext } from '../api';
+import { dueCount, useReminders } from '../assistant/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
 import { useActiveView, useBodasView, type BodasView } from './view-store';
 
+/** Marca provisional del producto. */
+export const BRAND = 'Velada';
+
 /**
- * Shell del backoffice de bodas: menú lateral según el perfil (organizador o
- * finca) y el contenido a la derecha, como en el prototipo.
+ * Shell del backoffice de bodas: cabecera con pestañas en escritorio y, en
+ * pantallas estrechas, un botón ☰ que abre el menú lateral. Las pestañas
+ * cambian según el perfil (organizador o finca), como en el prototipo.
  */
 export function BodasLayout() {
   const { data: ctx, isLoading, isError } = useWeddingContext();
   const view = useActiveView(ctx);
-  const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  // El menú se abre en una ruta y se cierra solo al navegar a otra.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === pathname;
 
   if (isLoading) {
     return (
@@ -72,43 +80,27 @@ export function BodasLayout() {
     );
   }
 
+  // El asistente ocupa todo el ancho en el móvil, como un chat.
+  const chat = pathname === '/asistente';
+
   return (
-    <div className="bg-background flex min-h-svh">
-      <aside
+    <div className="bg-background flex min-h-svh flex-col">
+      <TopNav
+        ctx={ctx}
+        view={view}
+        open={open}
+        onOpen={() => setOpenAt(pathname)}
+        onClose={() => setOpenAt(null)}
+      />
+      <main
+        key={pathname}
         className={cn(
-          'bg-sidebar fixed inset-y-0 left-0 z-40 w-[248px] flex-none border-r transition-transform lg:sticky lg:top-0 lg:h-svh lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full',
+          'mx-auto flex w-full max-w-[1320px] flex-1 flex-col gap-6',
+          chat ? 'p-0 lg:px-10 lg:py-7' : 'px-5 py-7 sm:px-10',
         )}
       >
-        <Sidebar ctx={ctx} view={view} onNavigate={() => setOpen(false)} />
-      </aside>
-      {open && (
-        <button
-          type="button"
-          aria-label="Cerrar menú"
-          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
-          onClick={() => setOpen(false)}
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="bg-card flex h-14 items-center gap-3 border-b px-4 lg:hidden">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Abrir menú"
-            onClick={() => setOpen(true)}
-          >
-            <Menu />
-          </Button>
-          <span className="font-bold">Bodas</span>
-        </div>
-        <main
-          key={pathname}
-          className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-5 py-7 sm:px-10"
-        >
-          <Outlet context={{ ctx, view }} />
-        </main>
-      </div>
+        <Outlet context={{ ctx, view }} />
+      </main>
     </div>
   );
 }
@@ -118,23 +110,127 @@ export interface BodasOutletContext {
   view: BodasView;
 }
 
-function Sidebar({
+interface Tab {
+  to: string;
+  label: string;
+  icon: ReactNode;
+  end?: boolean;
+  badge?: number;
+  /** Raya separadora antes. */
+  sep?: boolean;
+}
+
+function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
+  const unread = useUnreadThreads().data?.threads ?? 0;
+  const due = dueCount(useReminders(view).data);
+  if (view === 'PLANNER') {
+    return [
+      { to: '/bodas', label: 'Bodas', icon: <CalendarHeart size={16} /> },
+      { to: '/asistente', label: 'Asistente', icon: <Sparkles size={16} /> },
+      {
+        to: '/calendario',
+        label: 'Calendario',
+        icon: <CalendarDays size={16} />,
+      },
+      { to: '/fincas', label: 'Fincas', icon: <Building2 size={16} /> },
+      {
+        to: '/recordatorios',
+        label: 'Recordatorios',
+        icon: <Bell size={16} />,
+        badge: due,
+      },
+      {
+        to: '/proveedores',
+        label: 'Proveedores',
+        icon: <Handshake size={16} />,
+        sep: true,
+      },
+      {
+        to: '/mensajes',
+        label: 'Mensajes',
+        icon: <MessageCircle size={16} />,
+        badge: unread,
+      },
+      { to: '/facturacion', label: 'Facturación', icon: <Receipt size={16} /> },
+      { to: '/users', label: 'Equipo', icon: <Users size={16} /> },
+    ];
+  }
+  const venue = ctx.venues[0];
+  const one = ctx.venues.length === 1;
+  return [
+    { to: '/finca', label: 'Panel', icon: <LayoutGrid size={16} />, end: true },
+    { to: '/asistente', label: 'Asistente', icon: <Sparkles size={16} /> },
+    { to: '/bodas', label: 'Bodas', icon: <CalendarHeart size={16} /> },
+    {
+      to: '/calendario',
+      label: 'Calendario',
+      icon: <CalendarDays size={16} />,
+    },
+    ...ctx.venues.map((v) => ({
+      to: `/fincas/${v.id}`,
+      label: one ? 'Ficha y espacios' : v.name,
+      icon: <Building2 size={16} />,
+    })),
+    ...(one
+      ? [
+          {
+            to: `/fincas/${venue.id}?tab=disponibilidad`,
+            label: 'Disponibilidad',
+            icon: <CalendarRange size={16} />,
+          },
+          {
+            to: `/fincas/${venue.id}?tab=personal`,
+            label: 'Personal',
+            icon: <UserRound size={16} />,
+          },
+        ]
+      : []),
+    {
+      to: '/mensajes',
+      label: 'Mensajes',
+      icon: <MessageCircle size={16} />,
+      badge: unread,
+      sep: true,
+    },
+    ...(ctx.venues.some((v) => v.role === 'MANAGER')
+      ? [
+          {
+            to: '/facturacion',
+            label: 'Facturación',
+            icon: <Receipt size={16} />,
+          },
+        ]
+      : []),
+  ];
+}
+
+function TopNav({
   ctx,
   view,
-  onNavigate,
+  open,
+  onOpen,
+  onClose,
 }: {
   ctx: WeddingContext;
   view: BodasView;
-  onNavigate: () => void;
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
 }) {
+  const tabs = useTabs(ctx, view);
   const setView = useBodasView((s) => s.setView);
-  const unread = useUnreadThreads().data?.threads ?? 0;
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const name = personName(ctx.user);
   const venue = ctx.venues[0];
   const canSwitch =
     ctx.profiles.includes('PLANNER') && ctx.profiles.includes('VENUE');
+  const roleLabel =
+    view === 'PLANNER'
+      ? 'Administración'
+      : ctx.venues.length === 1
+        ? venue.name
+        : 'Portal de fincas';
 
   function signOut() {
     logout();
@@ -142,279 +238,269 @@ function Sidebar({
     navigate('/login', { replace: true });
   }
 
+  function switchTo(v: BodasView) {
+    setView(v);
+    onClose();
+    navigate(v === 'PLANNER' ? '/bodas' : '/finca');
+  }
+
   return (
-    <nav
-      aria-label="Principal"
-      className="flex h-full flex-col gap-6 overflow-y-auto p-4"
-    >
-      <div className="flex items-center gap-3 px-2 pt-2">
-        <span className="bg-primary flex size-9 items-center justify-center rounded-[10px] text-white">
-          <Heart size={18} />
-        </span>
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-extrabold tracking-[-0.01em]">
-            Bodas
-          </div>
-          <div className="text-muted-foreground text-xs font-medium">
-            {view === 'PLANNER' ? 'Administración' : 'Portal de fincas'}
-          </div>
-        </div>
+    <header className="bg-card sticky top-0 z-30 border-b">
+      <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 py-2.5 lg:gap-5 lg:px-10 lg:pt-3.5 lg:pb-0">
         <button
           type="button"
-          aria-label="Cerrar menú"
-          onClick={onNavigate}
-          className="text-muted-foreground ml-auto lg:hidden"
+          aria-label="Abrir menú"
+          aria-expanded={open}
+          onClick={onOpen}
+          className="flex size-11 flex-none items-center justify-center rounded-[10px] border lg:hidden"
         >
-          <X size={18} />
+          <Menu size={20} />
         </button>
-      </div>
-
-      {view === 'PLANNER' ? (
-        <NavGroup title="Gestión">
-          <Item
-            to="/bodas"
-            icon={<CalendarHeart size={18} />}
-            onNavigate={onNavigate}
-          >
-            Bodas
-          </Item>
-          <Item
-            to="/calendario"
-            icon={<CalendarDays size={18} />}
-            onNavigate={onNavigate}
-          >
-            Calendario
-          </Item>
-          <Item
-            to="/fincas"
-            icon={<Building2 size={18} />}
-            onNavigate={onNavigate}
-          >
-            Fincas
-          </Item>
-          <Item
-            to="/proveedores"
-            icon={<Handshake size={18} />}
-            onNavigate={onNavigate}
-          >
-            Proveedores
-          </Item>
-          <Item
-            to="/mensajes"
-            icon={<MessageCircle size={18} />}
-            badge={unread}
-            onNavigate={onNavigate}
-          >
-            Mensajes
-          </Item>
-          <Item
-            to="/facturacion"
-            icon={<Receipt size={18} />}
-            onNavigate={onNavigate}
-          >
-            Facturación
-          </Item>
-        </NavGroup>
-      ) : (
-        <NavGroup title={ctx.venues.length === 1 ? venue.name : 'Mis fincas'}>
-          <Item
-            to="/finca"
-            end
-            icon={<LayoutGrid size={18} />}
-            onNavigate={onNavigate}
-          >
-            Panel
-          </Item>
-          <Item
-            to="/bodas"
-            icon={<CalendarHeart size={18} />}
-            onNavigate={onNavigate}
-          >
-            Bodas
-          </Item>
-          <Item
-            to="/calendario"
-            icon={<CalendarDays size={18} />}
-            onNavigate={onNavigate}
-          >
-            Calendario
-          </Item>
-          {ctx.venues.map((v) => (
-            <Item
-              key={v.id}
-              to={`/fincas/${v.id}`}
-              icon={<Building2 size={18} />}
-              onNavigate={onNavigate}
-            >
-              {ctx.venues.length === 1 ? 'Ficha y espacios' : v.name}
-            </Item>
-          ))}
-          {ctx.venues.length === 1 && (
-            <>
-              <Item
-                to={`/fincas/${venue.id}?tab=disponibilidad`}
-                icon={<CalendarRange size={18} />}
-                onNavigate={onNavigate}
-              >
-                Disponibilidad
-              </Item>
-              <Item
-                to={`/fincas/${venue.id}?tab=personal`}
-                icon={<UserRound size={18} />}
-                onNavigate={onNavigate}
-              >
-                Personal
-              </Item>
-            </>
-          )}
-          <Item
-            to="/mensajes"
-            icon={<MessageCircle size={18} />}
-            badge={unread}
-            onNavigate={onNavigate}
-          >
-            Mensajes
-          </Item>
-          {ctx.venues.some((v) => v.role === 'MANAGER') && (
-            <Item
-              to="/facturacion"
-              icon={<Receipt size={18} />}
-              onNavigate={onNavigate}
-            >
-              Facturación
-            </Item>
-          )}
-        </NavGroup>
-      )}
-
-      {view === 'PLANNER' && (
-        <NavGroup title="Plataforma">
-          <Item to="/users" icon={<Users size={18} />} onNavigate={onNavigate}>
-            Usuarios y roles
-          </Item>
-          <Item
-            to="/dashboard"
-            icon={<Settings size={18} />}
-            onNavigate={onNavigate}
-          >
-            Ajustes avanzados
-          </Item>
-        </NavGroup>
-      )}
-
-      <div className="mt-auto flex flex-col gap-3">
-        {canSwitch && (
-          <div className="bg-secondary flex flex-col gap-1 rounded-xl p-1.5">
-            <div className="text-muted-foreground px-2 pt-1 text-[11px] font-bold tracking-wide uppercase">
-              Cambiar de vista
-            </div>
-            {(['PLANNER', 'VENUE'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => {
-                  setView(v);
-                  onNavigate();
-                  navigate(v === 'PLANNER' ? '/bodas' : '/finca');
-                }}
-                className={cn(
-                  'rounded-lg px-2.5 py-2 text-left text-[13px]',
-                  v === view
-                    ? 'bg-card text-foreground font-bold shadow-[0_1px_2px_rgba(31,27,26,.08)]'
-                    : 'text-body font-medium',
-                )}
-              >
-                {v === 'PLANNER' ? 'Organizador' : 'Finca'}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="flex items-center gap-3 rounded-xl border p-2.5">
-          <span className="bg-primary-soft text-primary flex size-9 flex-none items-center justify-center rounded-full text-[13px] font-bold">
-            {initials(name)}
+        <Link
+          to={view === 'PLANNER' ? '/bodas' : '/finca'}
+          className="flex min-h-11 min-w-0 items-center gap-2.5"
+        >
+          <Logo />
+          <span className="text-[19px] font-extrabold tracking-[-0.02em]">
+            {BRAND}
           </span>
-          <Link to="/profile" className="min-w-0 flex-1" onClick={onNavigate}>
-            <div className="truncate text-sm font-semibold">{name}</div>
-            <div className="text-muted-foreground truncate text-xs">
-              {view === 'PLANNER'
-                ? 'Organizador'
-                : venue?.role === 'MANAGER'
-                  ? 'Gerente de la finca'
-                  : 'Equipo de la finca'}
+          <span className="bg-secondary text-muted-foreground hidden truncate rounded-full px-2.5 py-0.5 text-xs font-semibold sm:inline">
+            {roleLabel}
+          </span>
+        </Link>
+
+        <div className="ml-auto flex items-center gap-2 lg:gap-3">
+          {canSwitch && (
+            <div
+              role="group"
+              aria-label="Cambiar de vista"
+              className="bg-background hidden gap-0.5 rounded-[10px] border p-[3px] lg:flex"
+            >
+              {(['PLANNER', 'VENUE'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => switchTo(v)}
+                  aria-pressed={v === view}
+                  className={cn(
+                    'min-h-[34px] rounded-lg px-3 text-[13px]',
+                    v === view
+                      ? 'bg-card font-bold shadow-[0_1px_2px_rgba(31,27,26,.08)]'
+                      : 'text-body font-medium',
+                  )}
+                >
+                  {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                </button>
+              ))}
             </div>
+          )}
+          {view === 'PLANNER' && (
+            <Link
+              to="/dashboard"
+              aria-label="Ajustes avanzados"
+              title="Ajustes avanzados"
+              className="text-muted-foreground hover:text-foreground hidden size-10 items-center justify-center rounded-[10px] lg:flex"
+            >
+              <Settings size={18} />
+            </Link>
+          )}
+          <Link
+            to="/profile"
+            title={name}
+            aria-label="Mi perfil"
+            className="bg-success-soft text-success flex size-9 items-center justify-center rounded-full text-[13px] font-bold"
+          >
+            {initials(name)}
           </Link>
           <button
             type="button"
             onClick={signOut}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
-            className="text-muted-foreground hover:text-foreground flex size-9 items-center justify-center rounded-lg"
+            className="text-muted-foreground hover:text-foreground hidden size-10 items-center justify-center rounded-[10px] sm:flex"
           >
             <LogOut size={18} />
           </button>
         </div>
       </div>
-    </nav>
+
+      <nav
+        aria-label="Principal"
+        className="mx-auto hidden max-w-[1320px] items-stretch gap-0.5 overflow-x-auto px-7 pt-1.5 lg:flex"
+      >
+        {tabs.map((t) => (
+          <span key={t.to} className="flex items-stretch">
+            {t.sep && (
+              <span aria-hidden="true" className="bg-border mx-2 my-3 w-px" />
+            )}
+            <TabLink tab={t} />
+          </span>
+        ))}
+      </nav>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <nav
+            aria-label="Menú"
+            className="bg-card flex h-full w-[290px] max-w-[85%] flex-col gap-1.5 overflow-y-auto px-3.5 pt-4.5 pb-6 shadow-[0_10px_30px_rgba(31,27,26,.18)]"
+          >
+            <div className="flex items-center justify-between px-1.5 pb-3">
+              <span className="flex items-center gap-2.5">
+                <Logo />
+                <span>
+                  <span className="block text-lg font-extrabold">{BRAND}</span>
+                  <span className="text-muted-foreground block text-xs">
+                    {roleLabel}
+                  </span>
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar menú"
+                className="bg-secondary flex size-11 items-center justify-center rounded-full"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {tabs.map((t) => (
+              <span key={t.to} className="flex flex-col">
+                {t.sep && (
+                  <span
+                    aria-hidden="true"
+                    className="bg-secondary mx-1.5 my-2 h-px"
+                  />
+                )}
+                <TabLink tab={t} drawer onClick={onClose} />
+              </span>
+            ))}
+            {view === 'PLANNER' && (
+              <TabLink
+                tab={{
+                  to: '/dashboard',
+                  label: 'Ajustes avanzados',
+                  icon: <Settings size={16} />,
+                }}
+                drawer
+                onClick={onClose}
+              />
+            )}
+            <div className="mt-auto flex flex-col gap-1 pt-4">
+              {canSwitch && (
+                <>
+                  <div className="text-muted-foreground px-3 pb-1 text-[11px] font-bold tracking-[0.08em] uppercase">
+                    Cambiar de vista
+                  </div>
+                  {(['PLANNER', 'VENUE'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => switchTo(v)}
+                      className={cn(
+                        'min-h-10 rounded-lg px-3 text-left text-sm',
+                        v === view
+                          ? 'bg-background font-bold'
+                          : 'text-body font-medium',
+                      )}
+                    >
+                      {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                    </button>
+                  ))}
+                </>
+              )}
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-body flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium"
+              >
+                <LogOut size={16} /> Cerrar sesión
+              </button>
+            </div>
+          </nav>
+          <button
+            type="button"
+            aria-label="Cerrar menú"
+            onClick={onClose}
+            className="flex-1 bg-black/40"
+          />
+        </div>
+      )}
+    </header>
   );
 }
 
-function NavGroup({ title, children }: { title: string; children: ReactNode }) {
+function Logo() {
   return (
-    <div className="flex flex-col gap-1">
-      <div className="text-muted-foreground truncate px-3 pb-1 text-[11px] font-bold tracking-wide uppercase">
-        {title}
-      </div>
-      {children}
-    </div>
+    <span className="bg-primary flex size-[34px] flex-none items-center justify-center rounded-[10px] text-white">
+      <svg
+        width="19"
+        height="19"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden="true"
+      >
+        <circle cx="9" cy="13" r="5.5" />
+        <circle cx="15" cy="13" r="5.5" />
+        <path d="M10 4l2-2 2 2" />
+      </svg>
+    </span>
   );
 }
 
-function Item({
-  to,
-  icon,
-  children,
-  end,
-  badge,
-  onNavigate,
+function TabLink({
+  tab,
+  drawer,
+  onClick,
 }: {
-  to: string;
-  icon: ReactNode;
-  children: ReactNode;
-  end?: boolean;
-  /** Número a la derecha (p. ej. mensajes sin leer). */
-  badge?: number;
-  onNavigate: () => void;
+  tab: Tab;
+  drawer?: boolean;
+  onClick?: () => void;
 }) {
   const { pathname, search } = useLocation();
   // Los enlaces a una pestaña de la finca (?tab=…) solo se marcan en esa
   // pestaña; el de la ficha, en el resto.
-  const [path, query] = to.split('?');
-  const tab = new URLSearchParams(search).get('tab');
+  const [path, query] = tab.to.split('?');
+  const current = new URLSearchParams(search).get('tab');
   const isVenueLink = path.startsWith('/fincas/');
   const tabActive =
     pathname === path &&
     (query
-      ? new URLSearchParams(query).get('tab') === tab
-      : !TAB_ITEMS.has(tab ?? ''));
+      ? new URLSearchParams(query).get('tab') === current
+      : !TAB_ITEMS.has(current ?? ''));
   return (
     <NavLink
-      to={to}
-      end={end}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        cn(
-          'flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm transition-colors',
-          (isVenueLink ? tabActive : isActive)
-            ? 'bg-primary-soft text-primary font-semibold'
-            : 'text-body hover:bg-secondary font-medium',
-        )
-      }
+      to={tab.to}
+      end={tab.end}
+      onClick={onClick}
+      className={({ isActive }) => {
+        const on = isVenueLink ? tabActive : isActive;
+        return drawer
+          ? cn(
+              'flex min-h-11 items-center gap-2.5 rounded-[10px] px-3 text-[15px]',
+              on
+                ? 'bg-primary-soft text-primary font-bold'
+                : 'text-body font-medium',
+            )
+          : cn(
+              'box-border flex min-h-12 flex-none items-center gap-[7px] border-b-[3px] px-3 text-sm whitespace-nowrap',
+              on
+                ? 'border-primary text-primary font-bold'
+                : 'text-body hover:text-foreground border-transparent font-medium',
+            );
+      }}
     >
-      {icon}
-      <span className="flex-1 truncate">{children}</span>
-      {badge ? (
-        <span className="bg-primary rounded-full px-1.5 text-[11px] font-bold text-white">
-          {badge}
+      {tab.icon}
+      {tab.label}
+      {tab.badge ? (
+        <span
+          className={cn(
+            'bg-primary-soft text-primary rounded-full px-[7px] py-px text-[11px] font-bold',
+            drawer && 'ml-auto',
+          )}
+        >
+          {tab.badge}
         </span>
       ) : null}
     </NavLink>
