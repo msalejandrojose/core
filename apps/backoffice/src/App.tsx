@@ -301,6 +301,16 @@ const MagicLinkPage = lazy(() =>
     default: m.MagicLinkPage,
   })),
 );
+const AssistantPage = lazy(() =>
+  import('@/features/bodas/assistant/AssistantPage').then((m) => ({
+    default: m.AssistantPage,
+  })),
+);
+const RemindersPage = lazy(() =>
+  import('@/features/bodas/assistant/RemindersPage').then((m) => ({
+    default: m.RemindersPage,
+  })),
+);
 const BodasHome = lazy(() =>
   import('@/features/bodas/pages/WeddingsPage').then((m) => ({
     default: m.BodasHome,
@@ -434,6 +444,8 @@ export default function App() {
             <Route element={<BodasLayout />}>
               <Route index element={<BodasHome />} />
               <Route path="/bodas" element={<WeddingsPage />} />
+              <Route path="/asistente" element={<AssistantPage />} />
+              <Route path="/recordatorios" element={<RemindersPage />} />
               <Route path="/bodas/nueva" element={<NewWeddingPage />} />
               <Route path="/bodas/:id" element={<WeddingDetailPage />} />
               <Route path="/bodas/:id/invitados" element={<GuestsPage />} />
