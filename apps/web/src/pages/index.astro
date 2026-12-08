@@ -5,10 +5,10 @@ import Seo from '../components/Seo.astro';
 /*
   Landing pública de la herramienta de bodas. Página propia (sin cabecera ni pie
   del sitio de plantillas), siempre en claro y con la paleta de las bodas.
-  Marca provisional: Velada (el nombre definitivo está sin decidir; se cambia aquí).
+  Marca: Unaly (se cambia aquí y en `lib/seo.ts`).
   Precios: de momento todo es gratis.
 */
-const BRAND = 'Velada';
+const BRAND = 'Unaly';
 
 const features = {
   novios: [
@@ -134,6 +134,8 @@ const faqs = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#8C3B55" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <Seo
       title="Toda la boda, en un solo sitio"
       description="Invitados, mesas, tareas, presupuesto y finca en una sola herramienta para novios, organizadores y fincas."
@@ -142,7 +144,7 @@ const faqs = [
   <body>
     <header class="top">
       <div class="wrap top__in">
-        <a href="/" class="brand"><span class="brand__dot"></span>{BRAND}</a>
+        <a href="/" class="brand"><svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.4" fill="#8c3b55"/><g transform="translate(-2.4 -2.4) scale(1.2)"><path d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5" fill="none" stroke="#fbf6f1" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="11.9" r="1.75" fill="none" stroke="#e2b66d" stroke-width="1.3"/></g></svg>{BRAND}</a>
         <nav class="top__nav" aria-label="Principal">
           <a href="#novios">Para novios</a>
           <a href="#fincas">Para fincas</a>
@@ -370,7 +372,7 @@ const faqs = [
 
     <footer class="foot">
       <div class="wrap foot__in">
-        <span class="brand"><span class="brand__dot"></span>{BRAND}</span>
+        <span class="brand"><svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.4" fill="#8c3b55"/><g transform="translate(-2.4 -2.4) scale(1.2)"><path d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5" fill="none" stroke="#fbf6f1" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="11.9" r="1.75" fill="none" stroke="#e2b66d" stroke-width="1.3"/></g></svg>{BRAND}</span>
         <small class="muted">© {new Date().getFullYear()} {BRAND}. Hecho para bodas sin sobresaltos.</small>
       </div>
     </footer>
@@ -600,11 +602,10 @@ const faqs = [
         font-weight: 750;
         text-decoration: none;
       }
-      .brand__dot {
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        background: var(--plum);
+      .brand__mark {
+        width: 28px;
+        height: 28px;
+        flex: none;
       }
       .top__nav {
         display: flex;

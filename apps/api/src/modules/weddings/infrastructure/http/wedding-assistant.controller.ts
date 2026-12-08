@@ -41,8 +41,8 @@ import {
 
 // Recordatorios (organizador, finca y novios) y lo que propone el asistente
 // de IA, que no se ejecuta hasta que la persona lo confirma aquí. El chat
-// con el asistente va por `/ai/agents/{code}/chat` (velada-organizador,
-// velada-finca, velada-novios).
+// con el asistente va por `/ai/agents/{code}/chat` (unaly-organizador,
+// unaly-finca, unaly-novios).
 @ApiTags('wedding-assistant')
 @Auth()
 @Controller()

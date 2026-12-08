@@ -531,7 +531,7 @@ export class AssistantUseCases {
     const actor = actorForView(full, view);
     if (!actor)
       throw new Error(
-        'Tu cuenta no tiene acceso a esta vista de Velada. No puedes consultar sus datos.',
+        'Tu cuenta no tiene acceso a esta vista de Unaly. No puedes consultar sus datos.',
       );
     const tz = call.timeZone || DEFAULT_TIME_ZONE;
     return { actor, full, view, tz, today: localDate(new Date(), tz) };

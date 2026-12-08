@@ -1,5 +1,5 @@
-const SITE_NAME = 'Core';
-const DEFAULT_DESCRIPTION = 'Plataforma digital Core.';
+const SITE_NAME = 'Unaly';
+const DEFAULT_DESCRIPTION = 'Toda la boda, en un solo sitio.';
 const DEFAULT_OG_IMAGE = '/og-default.png';
 
 export interface SeoMeta {

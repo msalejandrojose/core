@@ -513,7 +513,7 @@ function DraftCard({ draft }: { draft: AssistantDraft }) {
       </div>
       {isMsg ? (
         <div className="text-sm">
-          <strong>Para:</strong> {draft.to} · Mensajes de Velada
+          <strong>Para:</strong> {draft.to} · Mensajes de Unaly
         </div>
       ) : (
         <div className="text-muted-foreground text-sm">

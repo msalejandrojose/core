@@ -54,8 +54,15 @@ export default function LoginPage() {
             paddingBottom: '10vh',
           }}
         >
+          <img
+            src="/favicon.svg"
+            alt=""
+            width={56}
+            height={56}
+            style={{ marginBottom: 18 }}
+          />
           <h1 className="core-display" style={{ marginBottom: 6 }}>
-            Core
+            Unaly
           </h1>
           <p className="core-subtitle" style={{ marginBottom: 28 }}>
             Inicia sesión para continuar

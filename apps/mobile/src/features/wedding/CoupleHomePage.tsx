@@ -75,7 +75,7 @@ export default function CoupleHomePage() {
     <>
       <IonButton
         routerLink="/tabs/home/asistente"
-        aria-label="Pregunta a Velada"
+        aria-label="Pregunta a Unaly"
       >
         <IonIcon slot="icon-only" icon={sparklesOutline} />
       </IonButton>
@@ -197,7 +197,7 @@ export default function CoupleHomePage() {
         <Tile
           to="/tabs/home/asistente"
           icon={sparklesOutline}
-          title="Pregunta a Velada"
+          title="Pregunta a Unaly"
           hint="Vuestro asistente"
         />
       </div>

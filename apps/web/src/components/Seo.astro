@@ -9,7 +9,7 @@ interface Props {
 
 const {
   title,
-  description = 'Plataforma digital Core.',
+  description = 'Toda la boda, en un solo sitio.',
   image,
   url = Astro.url.href,
   type = 'website',
@@ -17,7 +17,7 @@ const {
 
 const siteUrl = import.meta.env.PUBLIC_SITE_URL || 'https://aj.es';
 const ogImage = image ? image : `${siteUrl}/og-default.png`;
-const fullTitle = `${title} | Core`;
+const fullTitle = `${title} | Unaly`;
 ---
 
 <title>{fullTitle}</title>
@@ -25,7 +25,7 @@ const fullTitle = `${title} | Core`;
 <link rel="canonical" href={url} />
 
 <meta property="og:type" content={type} />
-<meta property="og:site_name" content="Core" />
+<meta property="og:site_name" content="Unaly" />
 <meta property="og:title" content={fullTitle} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={ogImage} />
