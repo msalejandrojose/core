@@ -222,8 +222,18 @@ resource "google_cloud_run_v2_job" "migrate" {
         image = var.bootstrap_image
         # Misma imagen que el servicio (la cambia deploy.sh en cada despliegue),
         # con la CLI de Prisma en vez de arrancar la API. deploy.sh pasa lo mismo.
-        command = ["/app/node_modules/.bin/prisma"]
-        args    = ["migrate", "deploy"]
+        # Por el entrypoint de la imagen: con SECRETS_PATH carga las variables
+        # cifradas del bucket (sops + KMS), igual que el servicio.
+        command = ["/usr/local/bin/entrypoint.sh"]
+        args    = ["/app/node_modules/.bin/prisma", "migrate", "deploy"]
+
+        dynamic "env" {
+          for_each = contains(keys(var.env_vars), "SECRETS_PATH") ? toset(["SECRETS_PATH"]) : toset([])
+          content {
+            name  = env.value
+            value = var.env_vars[env.value]
+          }
+        }
 
         volume_mounts {
           name       = local.env_volume
