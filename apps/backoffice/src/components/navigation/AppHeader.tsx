@@ -25,11 +25,11 @@ export function AppHeader() {
         <Link
           to="/"
           className="flex items-center gap-2 whitespace-nowrap"
-          aria-label="Core Backoffice — inicio"
+          aria-label="Unaly Backoffice — inicio"
         >
           <span className="bg-primary size-2.5 rounded-full" />
           <span className="font-semibold tracking-tight">
-            Core <span className="text-muted-foreground font-normal">BO</span>
+            Unaly <span className="text-muted-foreground font-normal">BO</span>
           </span>
         </Link>
         {isLoading ? (

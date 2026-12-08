@@ -24,7 +24,7 @@ type AiMessage = components['schemas']['AiMessageDto'];
 type Draft = components['schemas']['AssistantDraftDto'];
 
 /** Agente de los novios (lo crea el seed de bodas). */
-const AGENT = 'velada-novios';
+const AGENT = 'unaly-novios';
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
 const CHIPS = [
   '¿Qué nos queda por hacer?',
@@ -34,7 +34,7 @@ const CHIPS = [
 ];
 
 /**
- * "Pregunta a Velada": chat a pantalla completa con el asistente de la
+ * "Pregunta a Unaly": chat a pantalla completa con el asistente de la
  * pareja. Lo que propone enviar (un mensaje a la organización) o guardar (un
  * recordatorio) sale como tarjeta y no se hace hasta que pulsáis el botón.
  */
@@ -133,7 +133,7 @@ export default function AssistantPage() {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/tabs/home" text="" />
           </IonButtons>
-          <IonTitle>Pregunta a Velada</IonTitle>
+          <IonTitle>Pregunta a Unaly</IonTitle>
           <IonButtons slot="end">
             <IonButton aria-label="Nueva conversación" onClick={newChat}>
               <IonIcon slot="icon-only" icon={addOutline} />

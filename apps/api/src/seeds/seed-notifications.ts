@@ -91,7 +91,7 @@ async function main(): Promise<void> {
       config: {
         provider: 'resend',
         fromEmail: 'noreply@aj-local.es',
-        fromName: 'Core',
+        fromName: 'Unaly',
       },
       isDefault: true,
     });
@@ -112,8 +112,8 @@ async function main(): Promise<void> {
       accountId,
       content: {
         subject: 'Bienvenido/a, {{ firstName }} 👋',
-        html: '<p>Hola {{ firstName }}, ¡te damos la bienvenida a Core!</p>',
-        text: 'Hola {{ firstName }}, ¡te damos la bienvenida a Core!',
+        html: '<p>Hola {{ firstName }}, ¡te damos la bienvenida a Unaly!</p>',
+        text: 'Hola {{ firstName }}, ¡te damos la bienvenida a Unaly!',
       },
     });
     console.log(`Tipo de mensaje creado: ${MESSAGE_TYPE_KEY}`);

@@ -69,7 +69,7 @@ export default function RemindersPage() {
     <>
       <IonButton
         routerLink="/tabs/home/asistente"
-        aria-label="Pregunta a Velada"
+        aria-label="Pregunta a Unaly"
       >
         <IonIcon slot="icon-only" icon={sparklesOutline} />
       </IonButton>
@@ -96,7 +96,7 @@ export default function RemindersPage() {
       ) : reminders.length + auto.length === 0 ? (
         <EmptyState
           title="Nada que recordar"
-          description="Cread uno con el + o pedídselo a Velada."
+          description="Cread uno con el + o pedídselo a Unaly."
         />
       ) : (
         GROUPS.map((g) => {

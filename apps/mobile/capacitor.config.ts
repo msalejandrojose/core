@@ -33,7 +33,7 @@ const otaChannel = (JSON.parse(readFileSync(join(__dirname, 'ota', 'config.json'
 // (ver .gitignore). El flujo completo está en NATIVE.md.
 const config: CapacitorConfig = {
   appId: 'es.aj.core',
-  appName: 'Core',
+  appName: 'Unaly',
   webDir: 'dist',
   ...(devServerUrl
     ? {
@@ -46,7 +46,7 @@ const config: CapacitorConfig = {
       : {}),
   // Fondo de la vista nativa: lo que asoma detrás del teclado (que es
   // translúcido) y al rebotar. Sin él, iOS pinta negro. Casa con el fondo del tema.
-  backgroundColor: '#f0efec',
+  backgroundColor: '#f7f5f2',
   plugins: {
     // Splash de arranque. El color de fondo casa con `--ion-background-color`
     // (greige cálido). La variante oscura la generan los assets (splash-dark).
@@ -54,7 +54,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 600,
-      backgroundColor: '#f0efec',
+      backgroundColor: '#f7f5f2',
       showSpinner: false,
       androidScaleType: 'CENTER_CROP',
       splashFullScreen: true,

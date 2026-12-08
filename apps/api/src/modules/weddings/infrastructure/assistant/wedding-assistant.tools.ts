@@ -22,7 +22,7 @@ export const WEDDING_ASSISTANT_TOOLS = [
 ] as const;
 
 /**
- * Registra las herramientas del asistente de Velada en el registro común de
+ * Registra las herramientas del asistente de Unaly en el registro común de
  * agentes. Cada herramienta mira con qué agente se usa (organizador, finca o
  * novios) para ver solo lo de esa vista.
  */

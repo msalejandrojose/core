@@ -18,8 +18,8 @@ export type AssistantDraft = S['AssistantDraftDto'];
 
 /** Agente de IA de cada vista (los crea el seed de bodas). */
 export const AGENT: Record<BodasView, string> = {
-  PLANNER: 'velada-organizador',
-  VENUE: 'velada-finca',
+  PLANNER: 'unaly-organizador',
+  VENUE: 'unaly-finca',
 };
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';

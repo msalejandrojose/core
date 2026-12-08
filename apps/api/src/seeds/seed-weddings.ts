@@ -174,7 +174,7 @@ async function bootstrap() {
     });
   }
 
-  console.log('→ Asistente de Velada...');
+  console.log('→ Asistente de Unaly...');
   await seedAssistants(prisma);
 
   console.log('✓ Seed de bodas completado.');
@@ -201,9 +201,9 @@ async function seedAssistants(prisma: PrismaService) {
       orderBy: { sortOrder: 'asc' },
     }));
   const names = {
-    PLANNER: 'Velada · organizador',
-    VENUE: 'Velada · finca',
-    COUPLE: 'Velada · novios',
+    PLANNER: 'Unaly · organizador',
+    VENUE: 'Unaly · finca',
+    COUPLE: 'Unaly · novios',
   } as const;
   for (const view of ['PLANNER', 'VENUE', 'COUPLE'] as const) {
     const code = ASSISTANT_AGENTS[view];

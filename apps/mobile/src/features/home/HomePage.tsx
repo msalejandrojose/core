@@ -52,7 +52,7 @@ export default function HomePage() {
     <IonPage>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>Core</IonTitle>
+          <IonTitle>Unaly</IonTitle>
         </IonToolbar>
       </IonHeader>
 

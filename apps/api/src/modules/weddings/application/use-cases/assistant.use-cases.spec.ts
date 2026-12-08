@@ -133,9 +133,9 @@ function setup(actor: WeddingActor) {
   return { uc, repo, messages, drafts };
 }
 
-describe('asistente de Velada', () => {
+describe('asistente de Unaly', () => {
   it('reconoce el agente de cada vista', () => {
-    expect(viewOfAgent('velada-finca')).toBe('VENUE');
+    expect(viewOfAgent('unaly-finca')).toBe('VENUE');
     expect(viewOfAgent('asistente')).toBeNull();
   });
 
@@ -143,14 +143,14 @@ describe('asistente de Velada', () => {
     const { uc, repo } = setup(both);
     const out = await uc.pendingPayments({
       userId: 'u1',
-      agentCode: 'velada-finca',
+      agentCode: 'unaly-finca',
       args: {},
     });
     expect(out).toHaveProperty('error');
     expect(repo.payments).not.toHaveBeenCalled();
     const summary = await uc.weddingSummary({
       userId: 'u1',
-      agentCode: 'velada-finca',
+      agentCode: 'unaly-finca',
       args: { bodaId: 'w1' },
     });
     expect(summary).not.toHaveProperty('pagosPendientes');
@@ -163,7 +163,7 @@ describe('asistente de Velada', () => {
     const { uc } = setup(both);
     const summary = await uc.weddingSummary({
       userId: 'u1',
-      agentCode: 'velada-organizador',
+      agentCode: 'unaly-organizador',
       args: { bodaId: 'w1' },
     });
     expect(summary.pagosPendientes?.[0].importe).toMatch(/12\.800/);
@@ -173,7 +173,7 @@ describe('asistente de Velada', () => {
     const { uc, messages } = setup(coupleActor);
     const out = await uc.proposeMessage({
       userId: 'novia',
-      agentCode: 'velada-novios',
+      agentCode: 'unaly-novios',
       conversationId: 'c1',
       args: {
         bodaId: 'w1',
@@ -201,7 +201,7 @@ describe('asistente de Velada', () => {
     const { uc, drafts } = setup(coupleActor);
     await uc.proposeMessage({
       userId: 'novia',
-      agentCode: 'velada-novios',
+      agentCode: 'unaly-novios',
       args: { bodaId: 'w1', texto: 'Hola' },
     });
     await expect(
@@ -214,7 +214,7 @@ describe('asistente de Velada', () => {
     await expect(
       uc.searchWeddings({
         userId: 'novia',
-        agentCode: 'velada-organizador',
+        agentCode: 'unaly-organizador',
         args: {},
       }),
     ).rejects.toThrow(/no tiene acceso/);
