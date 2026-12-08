@@ -65,6 +65,21 @@ WORKDIR /app
 # Ejecutamos como usuario no-root
 RUN addgroup -S app && adduser -S app -G app
 
+# Variables de entorno cifradas (sops + Cloud KMS) en el bucket
+# core-502518-env-secrets, que se editan con la app EnvManager del Mac.
+# Si SECRETS_PATH está definida (p. ej. gs://core-502518-env-secrets/brio-api/prod.enc.env),
+# el entrypoint descarga el fichero con la cuenta de servicio de Cloud Run, lo
+# descifra con KMS y arranca la API con esas variables. Sin SECRETS_PATH arranca
+# igual que antes (Secret Manager en /secrets/.env).
+ARG SOPS_VERSION=3.13.3
+ARG SOPS_SHA256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+RUN apk add --no-cache curl ca-certificates \
+    && curl -fsSL -o /usr/local/bin/sops \
+      "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64" \
+    && echo "${SOPS_SHA256}  /usr/local/bin/sops" | sha256sum -c - \
+    && chmod +x /usr/local/bin/sops
+COPY --chmod=755 apps/api/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+
 COPY --from=deps-install --chown=app:app /out/node_modules ./node_modules
 COPY --from=deps-install --chown=app:app /out/package.json ./package.json
 
@@ -75,6 +90,7 @@ RUN mkdir -p /app/.storage && chown -R app:app /app
 
 USER app
 EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["node", "dist/main.js"]
 
 

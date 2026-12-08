@@ -35,6 +35,17 @@ aplican con `terraform apply`.
   `DATABASE_URL` (solo para la CLI de Prisma), `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
   `GOOGLE_OAUTH_*`, `OPENAI_API_KEY`, `STORAGE_S3_ACCESS_KEY_ID`,
   `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_ENDPOINT`, `SEED_ADMIN_*`.
+- **Cifradas en el bucket (nuevo)**: todas las variables de arriba juntas en
+  `gs://core-502518-env-secrets/brio-api/prod.enc.env`, cifradas con sops y la
+  clave KMS `env-secrets/sops`. Se editan y publican con la app EnvManager del Mac
+  (repo `msalejandrojose/secrets-mvp`). Si `SECRETS_PATH` está definida, el
+  `ENTRYPOINT` de la imagen (`apps/api/docker/entrypoint.sh`) descarga el fichero
+  con la cuenta de servicio `brio-api@`, lo descifra y arranca la API con esas
+  variables, que mandan sobre las de `cloudrun.env.yaml` y sobre `/secrets/.env`.
+  Al cambiar variables hay que forzar una revisión nueva para que las lean
+  las instancias en marcha:
+  `gcloud run services update brio-api --region europe-west1 --revision-suffix s$(date +%s)` (como `deploy.sh secrets`, sin tocar variables que gestiona Terraform).
+  El job de migraciones sigue leyendo `DATABASE_URL` de Secret Manager.
 
 ## Comandos
 
