@@ -45,7 +45,7 @@ aplican con `terraform apply`.
   Al cambiar variables hay que forzar una revisión nueva para que las lean
   las instancias en marcha:
   `gcloud run services update brio-api --region europe-west1 --revision-suffix s$(date +%s)` (como `deploy.sh secrets`, sin tocar variables que gestiona Terraform).
-  El job de migraciones sigue leyendo `DATABASE_URL` de Secret Manager.
+  Los jobs de migraciones y de seeds pasan por el mismo entrypoint, así que también leen del bucket.
 
 ## Comandos
 

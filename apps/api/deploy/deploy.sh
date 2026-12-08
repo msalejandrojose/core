@@ -83,7 +83,12 @@ DEPS_IMAGE="${REGISTRY}/api-deps:${DEPS_TAG}"
 # El job de migraciones usa la misma imagen que el servicio con este comando.
 # Terraform (infra/terraform/modules/cloud-run-api) declara lo mismo: se pasa
 # también aquí para que funcione aunque aún no se haya aplicado.
-MIGRATE_CMD=(--command /app/node_modules/.bin/prisma --args migrate,deploy)
+# Va a través del entrypoint de la imagen: si cloudrun.env.yaml define
+# SECRETS_PATH (variables cifradas con sops en el bucket), el job las carga igual
+# que el servicio, así que DATABASE_URL sale del mismo sitio que en la API.
+MIGRATE_CMD=(--command /usr/local/bin/entrypoint.sh --args /app/node_modules/.bin/prisma,migrate,deploy)
+SECRETS_PATH_CFG="$(sed -n 's/^SECRETS_PATH:[[:space:]]*//p' "$API/deploy/cloudrun.env.yaml" 2>/dev/null | tr -d "\"'" || true)"
+if [ -n "$SECRETS_PATH_CFG" ]; then MIGRATE_CMD+=(--update-env-vars "SECRETS_PATH=$SECRETS_PATH_CFG"); fi
 G=(gcloud --project "$PROJECT" --quiet)
 
 ensure_base() {
@@ -265,8 +270,8 @@ seed() {
     --service-account "$SA" \
     --env-vars-file "$API/deploy/cloudrun.env.yaml" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
-    --command sh \
-    --args=-c,"$cmd" \
+    --command /usr/local/bin/entrypoint.sh \
+    --args=sh,-c,"$cmd" \
     --max-retries 0 --task-timeout 900
   "${G[@]}" run jobs execute "${SERVICE}-seed" --region "$REGION" --wait
 }
