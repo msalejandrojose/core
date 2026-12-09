@@ -27,6 +27,11 @@ function recordText(r: RecordHit): { title: string; detail: string } {
         title: `${kg(r.value)} × ${r.reps}`,
         detail: `Peso máximo · antes ${kg(r.previous)}`,
       };
+    case 'assist':
+      return {
+        title: `${r.weightKg > 0 ? `${kg(r.weightKg)} de ayuda` : 'Sin ayuda'} × ${r.reps}`,
+        detail: `Menos ayuda · antes ${kg(r.previous)}`,
+      };
     case 'e1rm':
       return {
         title: `${kg(r.weightKg)} × ${r.reps}`,

@@ -102,6 +102,8 @@ export interface ExerciseSessionPoint {
   volumeKg: number;
   /** Carga más alta usada en una serie de trabajo. */
   topWeightKg: number;
+  /** Carga más baja usada en una serie de trabajo (0 = sin peso). Es la mejor en los ejercicios asistidos. */
+  lightestWeightKg: number;
   /** Más repeticiones hechas en una serie. */
   maxReps: number;
   avgRepsPerSet: number;
@@ -179,6 +181,7 @@ function pointOf(
       1,
     ),
     topWeightKg: Math.max(...working.map((s) => s.weightKg)),
+    lightestWeightKg: Math.min(...working.map((s) => s.weightKg)),
     maxReps: Math.max(...reps),
     avgRepsPerSet: round(totalReps / working.length, 1),
     avgRir: avgRir === null ? null : round(avgRir, 1),
@@ -414,6 +417,12 @@ export interface ExerciseAnalysis {
   bestSet: BestSet | null;
   /** Carga más alta levantada en una serie de trabajo (dato registrado). */
   heaviestKg: number | null;
+  /**
+   * Carga más baja usada en una serie de trabajo (0 = sin peso). En un ejercicio
+   * asistido (dominadas o fondos con máquina de ayuda) el peso es la ayuda: la
+   * mejor marca es la que menos ayuda lleva.
+   */
+  lightestKg: number | null;
   totalVolumeKg: number;
   /** e1RM de la última sesión que lo permite. */
   currentE1rm: number | null;
@@ -535,6 +544,7 @@ export function analyzeStrength(
       bestE1rm,
       bestSet,
       heaviestKg: Math.max(...history.map((p) => p.topWeightKg)),
+      lightestKg: Math.min(...history.map((p) => p.lightestWeightKg)),
       totalVolumeKg: round(
         history.reduce((v, p) => v + p.volumeKg, 0),
         1,

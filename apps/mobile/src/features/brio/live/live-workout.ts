@@ -11,8 +11,14 @@ import type { Measure } from '../performance/perf.api';
  * se decide cómo cambia y cómo se convierte en un entreno para la API.
  */
 
-/** Qué marca bate una serie: más peso, mejor 1RM estimado o más repeticiones. */
-export type SetRecord = 'weight' | 'e1rm' | 'reps';
+/** Qué marca bate una serie: más peso, mejor 1RM estimado, más repeticiones o (asistidos) menos ayuda. */
+export type SetRecord = 'weight' | 'e1rm' | 'reps' | 'assist';
+
+/**
+ * Ejercicio asistido (dominadas o fondos con máquina de ayuda): el peso que se
+ * apunta es la ayuda, así que cuanto menos, mejor. Se reconoce por el nombre.
+ */
+export const isAssisted = (e: { name: string }): boolean => /asistid|assisted/i.test(e.name);
 
 export interface LiveSet {
   /** Si esta serie ha batido una marca personal (medalla); se quita al desmarcarla. */
@@ -485,6 +491,24 @@ export function nextPending(w: LiveWorkout, from: number): number | null {
   return pending.find((j) => j > from) ?? pending[0] ?? null;
 }
 
+/**
+ * Lo que toca hacer ahora: la siguiente serie sin hacer del ejercicio en el que
+ * estás (el último en el que marcaste una serie) y, si ya lo terminaste, la del
+ * siguiente que quede por debajo y luego los de arriba. Así, si te saltaste un
+ * ejercicio y vas por el tercero, el aviso no te manda de vuelta al segundo.
+ */
+export function nextToDo(w: LiveWorkout): { exercise: number; set: number } | null {
+  const n = w.exercises.length;
+  if (!n) return null;
+  const focus = w.focus !== undefined && w.focus >= 0 && w.focus < n ? w.focus : 0;
+  const order = [focus, ...w.exercises.map((_, i) => i).filter((i) => i > focus), ...w.exercises.map((_, i) => i).filter((i) => i < focus)];
+  for (const i of order) {
+    const k = w.exercises[i].sets.findIndex((s) => !s.done);
+    if (k >= 0) return { exercise: i, set: k };
+  }
+  return null;
+}
+
 type PrevSet = PreviousSets['sets'][number];
 
 /** La serie de la última vez que va con la serie `k` de hoy (por orden, sin calentamientos). */
@@ -495,7 +519,7 @@ export function previousSetAt(e: LiveExercise, k: number): PrevSet | null {
 }
 
 /** Texto corto de una serie anterior para la columna «Anterior»: el peso («80»), «1000 m», «1:30»… */
-export function previousSetLabel(p: PrevSet, measure: Measure, bodyweight: boolean): string {
+export function previousSetLabel(p: PrevSet, measure: Measure, bodyweight: boolean, assisted = false): string {
   const kg = p.weightKg ? `${fmt(p.weightKg)}` : '';
   switch (measure) {
     case 'DISTANCE':
@@ -507,7 +531,7 @@ export function previousSetLabel(p: PrevSet, measure: Measure, bodyweight: boole
     default:
       // Solo el peso usado (las repeticiones ya salen al copiar la serie). Con peso corporal,
       // el «kg» es lastre: si no hubo, cuentan las reps.
-      return kg ? `${bodyweight ? '+' : ''}${kg}` : `${p.reps} reps`;
+      return kg ? `${assisted ? '−' : bodyweight ? '+' : ''}${kg}` : `${p.reps} reps`;
   }
 }
 

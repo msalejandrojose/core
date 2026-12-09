@@ -16,6 +16,8 @@ import {
   doneSummary,
   isExerciseDone,
   nextPending,
+  nextToDo,
+  isAssisted,
   previousAsSet,
   previousSetAt,
   previousSetLabel,
@@ -567,5 +569,54 @@ describe('bloques, resumen previsto y orden', () => {
     // b y a ya no van seguidos: dejan de ser superserie.
     expect(moved.exercises.map((e) => e.group)).toEqual([null, null, null]);
     expect(moveExercise(w, 0, 0)).toBe(w);
+  });
+});
+
+describe('lo que toca ahora (nextToDo)', () => {
+  const set = (done: boolean) => ({ weight: '60', reps: '10', distance: '', time: '', cal: '', done });
+  const exercise = (name: string, done: boolean[]): LiveExercise => ({
+    exerciseId: name,
+    name,
+    bodyweight: false,
+    measure: 'REPS',
+    muscles: '',
+    restSec: 90,
+    group: null,
+    previous: null,
+    sets: done.map(set),
+  });
+  const w = (exs: LiveExercise[], focus?: number): LiveWorkout => ({
+    routineId: null,
+    name: 't',
+    startedAt: 0,
+    exercises: exs,
+    restUntil: null,
+    restFor: null,
+    focus,
+  });
+
+  it('si te saltaste el segundo y vas por el tercero, sigue el tercero', () => {
+    const workout = w([exercise('A', [true, true]), exercise('B', [false, false]), exercise('C', [true, false]), exercise('D', [false, false])], 2);
+    expect(nextToDo(workout)).toEqual({ exercise: 2, set: 1 });
+  });
+
+  it('al terminar el actual pasa al siguiente que quede por debajo y luego a los de arriba', () => {
+    const exs = [exercise('A', [true, true]), exercise('B', [false, false]), exercise('C', [true, true]), exercise('D', [false])];
+    expect(nextToDo(w(exs, 2))).toEqual({ exercise: 3, set: 0 });
+    expect(nextToDo(w([exercise('A', [false]), exercise('B', [true]), exercise('C', [true])], 2))).toEqual({ exercise: 0, set: 0 });
+  });
+
+  it('sin foco empieza por el primero y sin nada pendiente devuelve null', () => {
+    expect(nextToDo(w([exercise('A', [false]), exercise('B', [false])]))).toEqual({ exercise: 0, set: 0 });
+    expect(nextToDo(w([exercise('A', [true])], 0))).toBeNull();
+  });
+});
+
+describe('ejercicios asistidos', () => {
+  it('se reconocen por el nombre', () => {
+    expect(isAssisted({ name: 'Dominadas asistidas' })).toBe(true);
+    expect(isAssisted({ name: 'Fondos asistidos' })).toBe(true);
+    expect(isAssisted({ name: 'Assisted Pull Up' })).toBe(true);
+    expect(isAssisted({ name: 'Dominadas con lastre' })).toBe(false);
   });
 });
