@@ -8,7 +8,7 @@ import { tapSuccess } from '../haptics';
 import { selectOnFocus } from '../ui/select-on-focus';
 import { MUSCLE_NAME } from '../performance/labels';
 import { perfApi, type ExerciseAnalysis } from '../performance/perf.api';
-import { ExercisePicker } from '../routines/ExercisePicker';
+import { ExercisePickerSheet } from '../routines/ExercisePicker';
 import { GuideButton } from '../exercise-guide/GuideButton';
 import { useExerciseGuide } from '../exercise-guide/use-exercise-guide';
 import { routinesApi } from '../routines/routines.api';
@@ -803,8 +803,9 @@ export default function LiveWorkoutPage() {
               {todoUnits.map((u) => unit(u, false, u === activeUnit))}
               {doneUnits.length > 0 && todoUnits.length === 0 ? <p className="live__all-done">Todo hecho. Añade otro ejercicio o pulsa Terminar.</p> : null}
 
-              {picking ? (
-                <ExercisePicker
+              <>
+                <ExercisePickerSheet
+                  isOpen={picking}
                   exclude={workout.exercises.map((e) => e.exerciseId)}
                   onCancel={() => setPicking(false)}
                   onPick={(ex) => {
@@ -826,11 +827,10 @@ export default function LiveWorkoutPage() {
                       .catch(() => update((w) => addExercise(w, base, null)));
                   }}
                 />
-              ) : (
                 <button type="button" className="routine__add-btn live__add-ex" onClick={() => setPicking(true)}>
                   Añadir ejercicio
                 </button>
-              )}
+              </>
             </>
           )}
         </div>

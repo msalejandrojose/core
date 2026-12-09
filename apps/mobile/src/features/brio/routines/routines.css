@@ -479,3 +479,36 @@
   margin-bottom: var(--brio-space-m);
   border-radius: var(--brio-radius-xl);
 }
+
+/* Buscador de ejercicios en hoja: cabecera fija arriba y la lista ocupa el resto. */
+.routine__head {
+  display: grid;
+  gap: var(--brio-space-s);
+}
+.routine__picker--sheet {
+  gap: 0;
+}
+.routine__picker--sheet .routine__head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 calc(var(--brio-space-xl) * -1);
+  padding: var(--brio-space-s) var(--brio-space-xl) var(--brio-space-s);
+  background: var(--brio-bg);
+}
+.routine__picker--sheet .routine__groups {
+  margin: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.routine__picker--sheet .routine__groups .workout__chip {
+  flex: none;
+}
+.routine__picker--sheet .routine__matches {
+  max-height: none;
+  overflow: visible;
+}
+.routine__approx {
+  margin: var(--brio-space-s) 0 4px;
+}

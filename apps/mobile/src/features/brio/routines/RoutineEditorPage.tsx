@@ -5,7 +5,7 @@ import { toast } from '@/lib/toast';
 import { MUSCLE_NAME } from '../performance/labels';
 import { selectOnFocus } from '../ui/select-on-focus';
 import { BackLink, FloatingSave, LargeTitle, NavRow, SectionHeader, Segmented, Stepper } from '../ui/kit';
-import { ExercisePicker } from './ExercisePicker';
+import { ExercisePickerSheet } from './ExercisePicker';
 import { routineForDayParams, useRoutinePick } from './routine-pick';
 import { GuideButton } from '../exercise-guide/GuideButton';
 import { useExerciseGuide } from '../exercise-guide/use-exercise-guide';
@@ -458,8 +458,9 @@ export default function RoutineEditorPage() {
                 </div>
               ))}
 
-              {picking ? (
-                <ExercisePicker
+              <>
+                <ExercisePickerSheet
+                  isOpen={picking}
                   exclude={draft.exercises.map((e) => e.exerciseId)}
                   onCancel={() => setPicking(false)}
                   onPick={(ex) => {
@@ -484,11 +485,10 @@ export default function RoutineEditorPage() {
                     setPicking(false);
                   }}
                 />
-              ) : (
                 <button type="button" className="plan__btn routine__add-btn" onClick={() => setPicking(true)}>
                   Añadir ejercicio
                 </button>
-              )}
+              </>
             </section>
           ) : (
             <section className="rk-section" aria-labelledby="obj">
