@@ -138,6 +138,8 @@ export interface ExerciseAnalysis {
   bestE1rm: { value: number; day: string } | null;
   bestSet: BestSet | null;
   heaviestKg: number | null;
+  /** Menos peso (ayuda) usado en una serie de trabajo; la mejor marca en los ejercicios asistidos. */
+  lightestKg?: number | null;
   totalVolumeKg: number;
   currentE1rm: number | null;
   rirCoverage: number;

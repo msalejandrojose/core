@@ -1,4 +1,4 @@
-import { doneSets, repSets, type LiveExercise, type LiveWorkout, type SetRecord } from './live-workout';
+import { doneSets, isAssisted, repSets, type LiveExercise, type LiveWorkout, type SetRecord } from './live-workout';
 
 /**
  * Marcas personales y músculos trabajados de un entreno terminado. Todo puro:
@@ -14,6 +14,8 @@ export interface ExerciseBest {
   bestSet: { weightKg: number; reps: number } | null;
   /** Más repeticiones en una serie, de todas las sesiones. */
   maxReps: number | null;
+  /** Menos peso (ayuda) usado en una serie de trabajo; 0 = sin ayuda. Solo cuenta en los ejercicios asistidos. */
+  lightestKg?: number | null;
 }
 
 export type RecordKind = SetRecord;
@@ -49,6 +51,19 @@ export function detectRecords(w: LiveWorkout, bests: Map<string, ExerciseBest | 
     if (!best) continue;
     const sets = doneSets(e).filter((s) => !s.isWarmup && s.reps >= 1);
     if (!sets.length) continue;
+
+    // Asistidos: el peso es la ayuda, así que la marca es usar MENOS (o repetir más con la misma).
+    if (isAssisted(e)) {
+      const lightest = best.lightestKg;
+      if (lightest === null || lightest === undefined) continue;
+      const low = sets.reduce((a, s) => (s.weightKg < a.weightKg || (s.weightKg === a.weightKg && s.reps > a.reps) ? s : a));
+      if (low.weightKg < lightest) {
+        hits.push({ exerciseId: e.exerciseId, name: e.name, kind: 'assist', value: low.weightKg, previous: lightest, weightKg: low.weightKg, reps: low.reps });
+      } else if (best.maxReps !== null && low.weightKg === lightest && low.reps > best.maxReps) {
+        hits.push({ exerciseId: e.exerciseId, name: e.name, kind: 'reps', value: low.reps, previous: best.maxReps, weightKg: low.weightKg, reps: low.reps });
+      }
+      continue;
+    }
 
     const withWeight = sets.filter((s) => s.weightKg > 0);
     if (withWeight.length && best.heaviestKg !== null) {
@@ -140,6 +155,15 @@ export function recordForSet(e: LiveExercise, k: number, best: ExerciseBest | nu
   const set = all.find((s) => s.k === k);
   if (!set || set.warmup) return null;
   const before = all.filter((s) => s.k !== k && s.done && !s.warmup);
+
+  // Asistidos: gana quien usa menos ayuda (0 = sin ayuda) o, con la misma, más repeticiones.
+  if (isAssisted(e)) {
+    if (best.lightestKg === null || best.lightestKg === undefined) return null;
+    const lightest = Math.min(best.lightestKg, ...before.map((s) => s.weightKg));
+    if (set.weightKg < lightest) return 'assist';
+    const mostReps = Math.max(best.maxReps ?? 0, ...before.filter((s) => s.weightKg <= lightest).map((s) => s.reps));
+    return best.maxReps !== null && set.weightKg === lightest && set.reps > mostReps ? 'reps' : null;
+  }
 
   if (set.weightKg > 0) {
     const heaviest = Math.max(best.heaviestKg ?? 0, ...before.map((s) => s.weightKg));

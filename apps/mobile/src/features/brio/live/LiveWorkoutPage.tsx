@@ -31,6 +31,9 @@ import {
   nextPending,
   plannedSummary,
   previousAsSet,
+  isAssisted,
+  nextToDo,
+  type LiveWorkout,
   previousSetAt,
   previousSetLabel,
   progress,
@@ -100,12 +103,14 @@ function toBest(a: ExerciseAnalysis | null): ExerciseBest | null {
     heaviestKg: a.heaviestKg,
     bestSet: a.bestSet ? { weightKg: a.bestSet.weightKg, reps: a.bestSet.reps } : null,
     maxReps: a.history.length ? Math.max(...a.history.map((h) => h.maxReps)) : null,
+    lightestKg: a.lightestKg ?? null,
   };
 }
 
-/** Ejercicio con la siguiente serie sin hacer, para el aviso de fin de descanso. */
-function nextExerciseName(w: { exercises: { name: string; sets: { done: boolean }[] }[] }): string | null {
-  return w.exercises.find((e) => e.sets.some((s) => !s.done))?.name ?? null;
+/** Ejercicio que toca ahora (el actual si le quedan series; si no, el siguiente pendiente), para el aviso de fin de descanso. */
+function nextExerciseName(w: LiveWorkout): string | null {
+  const t = nextToDo(w);
+  return t ? w.exercises[t.exercise].name : null;
 }
 
 type Column = 'weight' | 'reps' | 'distance' | 'time' | 'cal';
@@ -410,7 +415,7 @@ export default function LiveWorkoutPage() {
           {hasPrev ? <span aria-hidden="true">Anterior</span> : null}
           {cols.map((c) => (
             <span key={c} aria-hidden="true">
-              {c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}
+              {c === 'weight' && e.bodyweight ? (isAssisted(e) ? 'Ayuda' : 'Lastre') : COLUMN_LABEL[c]}
             </span>
           ))}
           <span aria-hidden="true" />
@@ -427,7 +432,7 @@ export default function LiveWorkoutPage() {
     const { e, hasPrev, cols, grid } = columnsOf(i);
     const s = e.sets[k];
     const p = previousSetAt(e, k);
-    const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight) : null;
+    const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight, isAssisted(e)) : null;
     const n = workNumber(e, k);
     const name = n === null ? 'Calentamiento' : `Serie ${n}`;
     return (
