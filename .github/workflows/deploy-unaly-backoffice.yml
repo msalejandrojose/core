@@ -1,0 +1,32 @@
+name: Deploy Unaly backoffice
+
+# Backoffice de Unaly (organizador y fincas) a Cloudflare Pages al hacer push a
+# `bodas-dev` si toca el backoffice o sus paquetes. Proyecto unaly-backoffice,
+# dominio unaly-admin.ajly.online (Terraform, envs/unaly-dev).
+#
+# No despliega en los push hasta que exista la infraestructura (terraform apply
+# en infra/terraform/envs/unaly-dev): la Variable del repo UNALY_DEPLOY_ENABLED
+# tiene que valer `true`. A mano (Run workflow) se puede lanzar siempre.
+on:
+  push:
+    branches: [bodas-dev]
+    paths:
+      - 'apps/backoffice/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-backoffice.yml'
+      - '.github/workflows/deploy-backoffice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.UNALY_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-backoffice.yml
+    with:
+      api_url: https://unaly-api.ajly.online
+      pages_project: unaly-backoffice
+      production_branch: bodas-dev
+    secrets: inherit

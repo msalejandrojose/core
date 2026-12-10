@@ -1,0 +1,33 @@
+name: Deploy Unaly app novios
+
+# App de los novios (apps/mobile como PWA) a Cloudflare Pages al hacer push a
+# `bodas-dev` si toca la app o sus paquetes. Proyecto unaly-app, dominio
+# unaly-app.ajly.online (Terraform, envs/unaly-dev). Las apps nativas siguen
+# su camino (mobile-build.yml y OTA).
+#
+# No despliega en los push hasta que exista la infraestructura (terraform apply
+# en infra/terraform/envs/unaly-dev): la Variable del repo UNALY_DEPLOY_ENABLED
+# tiene que valer `true`. A mano (Run workflow) se puede lanzar siempre.
+on:
+  push:
+    branches: [bodas-dev]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-app.yml'
+      - '.github/workflows/deploy-mobile-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.UNALY_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-mobile-web.yml
+    with:
+      api_url: https://unaly-api.ajly.online
+      pages_project: unaly-app
+      production_branch: bodas-dev
+    secrets: inherit

@@ -78,3 +78,15 @@ variable "manage_free_managed_ruleset" {
   type        = bool
   default     = false
 }
+
+variable "manage_zone_rules" {
+  description = <<-EOT
+    true = este entorno gestiona los ajustes y rulesets de la ZONA (WAF propio,
+    rate limiting, Free Managed Ruleset). Cada ruleset de fase es único por zona:
+    si otro entorno ya los gestiona en la misma zona (p. ej. brio-dev en
+    ajly.online), pon false aquí o los dos estados se pisarán. Con false solo se
+    crean el Worker y su dominio.
+  EOT
+  type        = bool
+  default     = true
+}
