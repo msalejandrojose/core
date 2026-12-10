@@ -8,7 +8,7 @@ import { tapSuccess } from '../haptics';
 import { selectOnFocus } from '../ui/select-on-focus';
 import { MUSCLE_NAME } from '../performance/labels';
 import { perfApi, type ExerciseAnalysis } from '../performance/perf.api';
-import { ExercisePicker } from '../routines/ExercisePicker';
+import { ExercisePickerSheet } from '../routines/ExercisePicker';
 import { GuideButton } from '../exercise-guide/GuideButton';
 import { useExerciseGuide } from '../exercise-guide/use-exercise-guide';
 import { routinesApi } from '../routines/routines.api';
@@ -31,6 +31,9 @@ import {
   nextPending,
   plannedSummary,
   previousAsSet,
+  isAssisted,
+  nextToDo,
+  type LiveWorkout,
   previousSetAt,
   previousSetLabel,
   progress,
@@ -100,12 +103,14 @@ function toBest(a: ExerciseAnalysis | null): ExerciseBest | null {
     heaviestKg: a.heaviestKg,
     bestSet: a.bestSet ? { weightKg: a.bestSet.weightKg, reps: a.bestSet.reps } : null,
     maxReps: a.history.length ? Math.max(...a.history.map((h) => h.maxReps)) : null,
+    lightestKg: a.lightestKg ?? null,
   };
 }
 
-/** Ejercicio con la siguiente serie sin hacer, para el aviso de fin de descanso. */
-function nextExerciseName(w: { exercises: { name: string; sets: { done: boolean }[] }[] }): string | null {
-  return w.exercises.find((e) => e.sets.some((s) => !s.done))?.name ?? null;
+/** Ejercicio que toca ahora (el actual si le quedan series; si no, el siguiente pendiente), para el aviso de fin de descanso. */
+function nextExerciseName(w: LiveWorkout): string | null {
+  const t = nextToDo(w);
+  return t ? w.exercises[t.exercise].name : null;
 }
 
 type Column = 'weight' | 'reps' | 'distance' | 'time' | 'cal';
@@ -410,7 +415,7 @@ export default function LiveWorkoutPage() {
           {hasPrev ? <span aria-hidden="true">Anterior</span> : null}
           {cols.map((c) => (
             <span key={c} aria-hidden="true">
-              {c === 'weight' && e.bodyweight ? 'Lastre' : COLUMN_LABEL[c]}
+              {c === 'weight' && e.bodyweight ? (isAssisted(e) ? 'Ayuda' : 'Lastre') : COLUMN_LABEL[c]}
             </span>
           ))}
           <span aria-hidden="true" />
@@ -427,7 +432,7 @@ export default function LiveWorkoutPage() {
     const { e, hasPrev, cols, grid } = columnsOf(i);
     const s = e.sets[k];
     const p = previousSetAt(e, k);
-    const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight) : null;
+    const prevText = p ? previousSetLabel(p, e.measure, e.bodyweight, isAssisted(e)) : null;
     const n = workNumber(e, k);
     const name = n === null ? 'Calentamiento' : `Serie ${n}`;
     return (
@@ -803,8 +808,9 @@ export default function LiveWorkoutPage() {
               {todoUnits.map((u) => unit(u, false, u === activeUnit))}
               {doneUnits.length > 0 && todoUnits.length === 0 ? <p className="live__all-done">Todo hecho. Añade otro ejercicio o pulsa Terminar.</p> : null}
 
-              {picking ? (
-                <ExercisePicker
+              <>
+                <ExercisePickerSheet
+                  isOpen={picking}
                   exclude={workout.exercises.map((e) => e.exerciseId)}
                   onCancel={() => setPicking(false)}
                   onPick={(ex) => {
@@ -826,11 +832,10 @@ export default function LiveWorkoutPage() {
                       .catch(() => update((w) => addExercise(w, base, null)));
                   }}
                 />
-              ) : (
                 <button type="button" className="routine__add-btn live__add-ex" onClick={() => setPicking(true)}>
                   Añadir ejercicio
                 </button>
-              )}
+              </>
             </>
           )}
         </div>

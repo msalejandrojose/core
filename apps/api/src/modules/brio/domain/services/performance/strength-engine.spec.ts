@@ -23,6 +23,7 @@ function weekly(values: number[], endDay = TODAY): ExerciseSessionPoint[] {
     totalReps: 24,
     volumeKg: 1680,
     topWeightKg: 70,
+    lightestWeightKg: 70,
     maxReps: 8,
     avgRepsPerSet: 8,
     avgRir: 2,
@@ -145,6 +146,8 @@ describe('analyzeStrength', () => {
     expect(b.history[0].workingSets).toBe(2);
     expect(b.history[0].volumeKg).toBe(70 * 16);
     expect(b.heaviestKg).toBe(72.5);
+    // El calentamiento no cuenta: lo más ligero de las series de trabajo.
+    expect(b.lightestKg).toBe(70);
     expect(b.bestSet).toMatchObject({ weightKg: 72.5, reps: 8, rir: 2 });
     expect(b.bestE1rm?.day).toBe(TODAY);
     expect(b.rirCoverage).toBe(0.75);

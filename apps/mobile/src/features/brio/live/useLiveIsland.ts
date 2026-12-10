@@ -2,29 +2,22 @@ import { useEffect, useRef } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { toast, useIslandStore, type LiveIsland } from '@/lib/toast';
 import { tapSuccess } from '../haptics';
-import { addRest, progress, skipRest, workNumber, type LiveWorkout } from './live-workout';
+import { addRest, nextToDo, progress, skipRest, workNumber, type LiveWorkout } from './live-workout';
 import { useLiveStore } from './live.store';
 
 export const LIVE_PATH = '/tabs/today/entreno';
 
 /** Lo siguiente que toca: ejercicio y número de serie (las de calentamiento salen como tal). */
 export function nextUp(w: LiveWorkout): { name: string; set: string } | null {
-  for (const e of w.exercises) {
-    const k = e.sets.findIndex((s) => !s.done);
-    if (k >= 0) {
-      const n = workNumber(e, k);
-      return { name: e.name, set: n === null ? 'calentamiento' : `serie ${n}` };
-    }
-  }
-  return null;
+  const t = nextToDo(w);
+  if (!t) return null;
+  const e = w.exercises[t.exercise];
+  const n = workNumber(e, t.set);
+  return { name: e.name, set: n === null ? 'calentamiento' : `serie ${n}` };
 }
 
 /** Qué enseña la isla en pequeño: el descanso si corre, si no el entreno. */
-export function liveIslandFor(
-  w: LiveWorkout,
-  now: number,
-  actions: { onAdd: () => void; onSkip: () => void; onOpen: () => void },
-): LiveIsland {
+export function liveIslandFor(w: LiveWorkout, now: number, actions: { onAdd: () => void; onSkip: () => void; onOpen: () => void }): LiveIsland {
   if (w.restUntil && w.restUntil > now) {
     return {
       kind: 'rest',
