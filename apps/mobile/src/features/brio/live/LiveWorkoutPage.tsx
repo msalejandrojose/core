@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { IonContent, IonItem, IonLabel, IonPage, IonReorder, IonReorderGroup } from '@ionic/react';
+import { IonActionSheet, IonContent, IonModal, IonPage } from '@ionic/react';
 import { toast } from '@/lib/toast';
 import { brioApi, isApiError, type Effort } from '../api';
 import { useBrioStore } from '../brio.store';
 import { tapSuccess } from '../haptics';
-import { selectOnFocus } from '../ui/select-on-focus';
 import { MUSCLE_NAME } from '../performance/labels';
-import { perfApi, type ExerciseAnalysis } from '../performance/perf.api';
+import { perfApi, type Exercise, type ExerciseAnalysis } from '../performance/perf.api';
 import { ExercisePickerSheet } from '../routines/ExercisePicker';
 import { GuideButton } from '../exercise-guide/GuideButton';
 import { useExerciseGuide } from '../exercise-guide/use-exercise-guide';
 import { routinesApi } from '../routines/routines.api';
-import { BackLink, NavRow, Segmented, SectionHeader } from '../ui/kit';
+import { BackLink, NavRow, Segmented, SectionHeader, SheetBar } from '../ui/kit';
+import { SWIPE_TO_CLOSE } from '../sheets/swipe';
 import {
   addExercise,
   addRest,
@@ -20,6 +20,7 @@ import {
   clock,
   linkWithNext,
   setRest,
+  type LiveExercise,
   addLadderRound,
   doneSummary,
   editSet,
@@ -28,7 +29,6 @@ import {
   liveUnits,
   markRecord,
   repSets,
-  moveExercise,
   nextPending,
   plannedSummary,
   previousAsSet,
@@ -48,11 +48,25 @@ import {
   toggleWarmup,
   workNumber,
 } from './live-workout';
-import { REST_OPTIONS, closesRound, linkedWithNext, restLabel, supersetLetter } from '../routines/supersets';
+import { REST_OPTIONS, closesRound, restLabel, supersetLetter } from '../routines/supersets';
 import { LADDER_REST_OPTIONS, LADDER_RUNG_REST_SEC, LADDER_TIP, ladderRounds } from '../routines/ladder';
 import type { Measure } from '../performance/perf.api';
 import { cancelRestEnd, scheduleRestEnd } from '../reminders/reminders.native';
-import { previousSetsApi } from './live.api';
+import { exerciseNotesApi, previousSetsApi } from './live.api';
+import { Keypad } from './Keypad';
+import { DragList, type DragItem } from './DragList';
+import {
+  addWarmups,
+  alternatives,
+  applyWeight,
+  canWarmUp,
+  dropExercise,
+  hasWeight,
+  suggestWeight,
+  swapExercise,
+  unlinkExercise,
+  weightStep,
+} from './smart';
 import { detectRecords, muscleLoad, recordForSet, type ExerciseBest } from './records';
 import { WorkoutSummary, type WorkoutSummaryData } from './WorkoutSummary';
 import { useLiveStore } from './live.store';
@@ -67,34 +81,23 @@ const LEVELS: { value: Effort; label: string }[] = [
   { value: 'VIGOROUS', label: 'Duro' },
 ];
 
-function Num({
-  label,
-  value,
-  onChange,
-  decimal,
-  time,
-  placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  decimal?: boolean;
-  time?: boolean;
-  placeholder?: string;
-}) {
+/**
+ * Un valor de la serie. No abre el teclado del sistema: abre el del entreno
+ * (más grande, con ±2,5 e «igual que la anterior»).
+ */
+function Num({ label, value, placeholder, active, onOpen }: { label: string; value: string; placeholder?: string; active: boolean; onOpen: () => void }) {
   return (
-    <label className="live__num">
-      <span className="rk-visually-hidden">{label}</span>
-      <input
-        type="text"
-        inputMode={decimal ? 'decimal' : 'numeric'}
-        value={value}
-        placeholder={placeholder ?? '—'}
-        // Al entrar se selecciona todo: cambiar un peso es teclear encima.
-        onFocus={selectOnFocus}
-        onChange={(e) => onChange(e.target.value.replace(time ? /[^0-9:]/g : /[^0-9.,]/g, ''))}
-      />
-    </label>
+    <span className="live__num">
+      <button
+        type="button"
+        className={`live__num-btn${value ? '' : ' is-empty'}${active ? ' is-active' : ''}`}
+        aria-label={`${label}: ${value || 'vacío'}`}
+        aria-expanded={active}
+        onClick={onOpen}
+      >
+        {value || placeholder || '—'}
+      </button>
+    </span>
   );
 }
 
@@ -123,6 +126,14 @@ const COLUMN_LABEL: Record<Column, string> = {
   time: 'Tiempo',
   cal: 'Cal',
 };
+
+/** Para el teclado: qué teclas lleva cada columna y cuánto sube el ±. */
+const KEYPAD_KIND: Record<Column, 'decimal' | 'int' | 'time'> = { weight: 'decimal', reps: 'int', distance: 'int', time: 'time', cal: 'int' };
+const columnStep = (c: Column, value: string): number | undefined =>
+  c === 'weight' ? weightStep(Number(value.replace(',', '.')) || 0) : c === 'reps' || c === 'cal' ? 1 : c === 'distance' ? 100 : undefined;
+
+/** Repeticiones en reserva tras una serie: 0 = al fallo. */
+const RIR_OPTIONS = ['0', '1', '2', '3'] as const;
 
 /** Qué se apunta en cada serie según cómo se mide el ejercicio. */
 function columnsFor(measure: Measure, bodyweight: boolean): Column[] {
@@ -183,6 +194,21 @@ export default function LiveWorkoutPage() {
   /** Ejercicios hechos que se han vuelto a desplegar (por `exerciseId-índice`). */
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const cards = useRef(new Map<number, HTMLElement>());
+  /** Casilla abierta en el teclado del entreno; `fresh`: la próxima tecla sustituye el valor. */
+  const [kp, setKp] = useState<{ i: number; k: number; col: Column; fresh: boolean } | null>(null);
+  /** Última serie marcada, para preguntar cuántas te quedaban. */
+  const [rirFor, setRirFor] = useState<{ i: number; k: number } | null>(null);
+  /** Menú ⋯ de un ejercicio, y la hoja de cambiarlo por otro parecido. */
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [swapFor, setSwapFor] = useState<number | null>(null);
+  const [catalog, setCatalog] = useState<Exercise[] | null>(null);
+  /** Tus notas por ejercicio, y la que estás escribiendo. */
+  const [notes, setNotes] = useState<Map<string, string>>(() => new Map());
+  const askedNotes = useRef(new Set<string>());
+  const [noteDraft, setNoteDraft] = useState<{ exerciseId: string; text: string } | null>(null);
+  /** Ejercicio que llega levantado al modo ordenar (pulsación larga). */
+  const [lift, setLift] = useState<number | null>(null);
+  const longPress = useRef<{ timer: number; y: number } | null>(null);
 
   // Notificación al acabar el descanso, para cuando la app esté en segundo plano.
   // Lo mejor de cada ejercicio (una vez cada uno), para detectar marcas mientras entrenas.
@@ -196,6 +222,43 @@ export default function LiveWorkoutPage() {
         .catch(() => undefined);
     }
   }, [workout?.exercises]);
+  // Tus notas de cada ejercicio (una vez cada uno).
+  useEffect(() => {
+    const ids = (workout?.exercises ?? []).map((e) => e.exerciseId).filter((id) => !askedNotes.current.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => askedNotes.current.add(id));
+    exerciseNotesApi
+      .get(ids)
+      .then((list) =>
+        setNotes((m) => {
+          const next = new Map(m);
+          list.forEach((n) => next.set(n.exerciseId, n.note));
+          return next;
+        }),
+      )
+      .catch(() => undefined);
+  }, [workout?.exercises]);
+  // Entreno libre recién empezado: directo a elegir ejercicios.
+  const emptyStart = !!workout && workout.exercises.length === 0;
+  useEffect(() => {
+    if (emptyStart) setPicking(true);
+  }, [emptyStart]);
+  // Con el teclado abierto, la casilla que editas queda a la vista encima de él.
+  const kpKey = kp ? `${kp.i}-${kp.k}-${kp.col}` : null;
+  useEffect(() => {
+    if (!kpKey) return;
+    const t = window.setTimeout(() => document.querySelector('.live__num-btn.is-active')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    return () => window.clearTimeout(t);
+  }, [kpKey]);
+  // El catálogo, solo cuando hace falta (cambiar por uno parecido).
+  useEffect(() => {
+    if (swapFor === null || catalog) return;
+    perfApi
+      .exercises()
+      .then(setCatalog)
+      .catch(() => setCatalog([]));
+  }, [swapFor, catalog]);
+
   // La medalla se retira sola.
   useEffect(() => {
     if (!medal) return;
@@ -340,6 +403,7 @@ export default function LiveWorkoutPage() {
     if (!wasDone) void tapSuccess();
     const after = toggleSet(workout, i, k);
     update((w) => toggleSet(w, i, k));
+    setRirFor(!wasDone ? { i, k } : null);
     if (!wasDone) {
       // ¿Marca personal? La medalla va en la serie y sale un aviso con confeti de haptics.
       const e = after.exercises[i];
@@ -365,6 +429,191 @@ export default function LiveWorkoutPage() {
     }
   }
 
+  /** Teclado: siguiente casilla de la serie y, al acabar la fila, la serie de abajo. */
+  function kpNext() {
+    if (!kp || !workout) return;
+    const cols = columnsFor(workout.exercises[kp.i].measure, workout.exercises[kp.i].bodyweight);
+    const c = cols.indexOf(kp.col);
+    if (c < cols.length - 1) setKp({ ...kp, col: cols[c + 1], fresh: true });
+    else if (kp.k + 1 < workout.exercises[kp.i].sets.length) setKp({ ...kp, k: kp.k + 1, col: cols[0], fresh: true });
+    else setKp(null);
+  }
+
+  /** «Igual que la anterior»: lo de la serie de arriba o, en la primera, lo de la última vez. */
+  function kpSame() {
+    if (!kp || !workout) return;
+    const e = workout.exercises[kp.i];
+    const above = e.sets[kp.k - 1];
+    if (above) {
+      const { weight, reps, distance, time, cal } = above;
+      update((w) => editSet(w, kp.i, kp.k, { weight, reps, distance, time, cal }));
+    } else {
+      const p = previousSetAt(e, kp.k);
+      if (p) update((w) => editSet(w, kp.i, kp.k, previousAsSet(p, e.measure)));
+    }
+    setKp({ ...kp, fresh: true });
+  }
+
+  /** «Serie hecha» desde el teclado: la marca y pasa a la siguiente pendiente del ejercicio. */
+  function kpDone() {
+    if (!kp || !workout) return;
+    const e = workout.exercises[kp.i];
+    if (!e.sets[kp.k].done) toggle(kp.i, kp.k);
+    const next = e.sets.findIndex((s, y) => y > kp.k && !s.done);
+    setKp(next >= 0 ? { ...kp, k: next, col: columnsFor(e.measure, e.bodyweight)[0], fresh: true } : null);
+  }
+
+  /** Mantener pulsado un ejercicio lo levanta para moverlo (abre ordenar con él cogido). */
+  const pressToLift = (i: number) => {
+    const stop = () => {
+      if (longPress.current) window.clearTimeout(longPress.current.timer);
+      longPress.current = null;
+    };
+    return {
+      onPointerDown: (ev: React.PointerEvent) => {
+        if ((ev.target as HTMLElement).closest('button:not(.live__folded)')) return;
+        stop();
+        const timer = window.setTimeout(() => {
+          longPress.current = null;
+          void tapSuccess();
+          setKp(null);
+          setLift(i);
+          setOrdering(true);
+        }, 450);
+        longPress.current = { timer, y: ev.clientY };
+      },
+      // Si se desplaza la pantalla, no era una pulsación larga.
+      onPointerMove: (ev: React.PointerEvent) => {
+        if (longPress.current && Math.abs(ev.clientY - longPress.current.y) > 8) stop();
+      },
+      onPointerUp: stop,
+      onPointerCancel: stop,
+      onContextMenu: (ev: React.MouseEvent) => ev.preventDefault(),
+    };
+  };
+
+  /** Añade los elegidos en el buscador (con lo de la última vez), sueltos o juntos en superserie. */
+  function addPicked(list: Exercise[], asSuperset: boolean) {
+    setPicking(false);
+    const bases = list.map((ex) => ({
+      exerciseId: ex.id,
+      name: ex.name,
+      bodyweight: ex.isBodyweight,
+      measure: ex.measure ?? 'REPS',
+      muscles: ex.muscles
+        .filter((m) => m.weight >= 1)
+        .map((m) => MUSCLE_NAME[m.muscle] ?? m.muscle)
+        .join(', '),
+      restSec: (ex.measure ?? 'REPS') === 'REPS' ? 90 : null,
+    }));
+    const add = (prev: (LiveExercise['previous'] | undefined)[]) =>
+      update((w) => {
+        const from = w.exercises.length;
+        let out = bases.reduce((acc, b, n) => addExercise(acc, b, prev[n] ?? null), w);
+        if (asSuperset && bases.length >= 2) {
+          const g = Math.max(0, ...out.exercises.map((e) => e.group ?? 0)) + 1;
+          out = { ...out, exercises: out.exercises.map((e, j) => (j >= from ? { ...e, group: g } : e)) };
+        }
+        return out;
+      });
+    void previousSetsApi
+      .get(list.map((e) => e.id))
+      .then((prev) => add(list.map((e) => prev.find((p) => p.exerciseId === e.id))))
+      .catch(() => add([]));
+  }
+
+  /** Cambia un ejercicio por otro parecido, con lo que hiciste la última vez en el nuevo. */
+  function swapTo(i: number, ex: Exercise) {
+    setSwapFor(null);
+    const next = {
+      exerciseId: ex.id,
+      name: ex.name,
+      bodyweight: ex.isBodyweight,
+      measure: ex.measure ?? 'REPS',
+      muscles: ex.muscles
+        .filter((m) => m.weight >= 1)
+        .map((m) => MUSCLE_NAME[m.muscle] ?? m.muscle)
+        .join(', '),
+    };
+    void previousSetsApi
+      .get([ex.id])
+      .then((prev) => update((w) => swapExercise(w, i, next, prev[0] ?? null)))
+      .catch(() => update((w) => swapExercise(w, i, next, null)));
+  }
+
+  async function saveNote() {
+    if (!noteDraft) return;
+    const { exerciseId, text } = noteDraft;
+    setNoteDraft(null);
+    setNotes((m) => {
+      const next = new Map(m);
+      if (text.trim()) next.set(exerciseId, text.trim());
+      else next.delete(exerciseId);
+      return next;
+    });
+    try {
+      await exerciseNotesApi.save(exerciseId, text);
+    } catch {
+      toast.warning('No se pudo guardar la nota', 'Inténtalo otra vez en un momento.');
+    }
+  }
+
+  /** Sugerencia de peso y nota del ejercicio, dentro de su tarjeta. */
+  const extras = (i: number) => {
+    const e = workout.exercises[i];
+    const sug = e.sets.some((x) => x.done && !x.warmup) ? null : suggestWeight(e);
+    const note = notes.get(e.exerciseId);
+    const editing = noteDraft?.exerciseId === e.exerciseId;
+    return (
+      <>
+        {sug && !hasWeight(e, sug.kg) ? (
+          <div className={`live__hint${sug.progress ? ' is-up' : ''}`}>
+            <span className="live__hint-text">
+              <strong>Hoy: {String(sug.kg).replace('.', ',')} kg.</strong> {sug.why}
+            </span>
+            <button type="button" onClick={() => update((w) => applyWeight(w, i, sug.kg))}>
+              Usar
+            </button>
+          </div>
+        ) : null}
+        {editing ? (
+          <div className="live__note-edit">
+            <label className="rk-visually-hidden" htmlFor={`note-${i}`}>
+              Nota de {e.name}
+            </label>
+            <textarea
+              id={`note-${i}`}
+              autoFocus
+              maxLength={300}
+              placeholder="Agarre estrecho, banco en la 3…"
+              value={noteDraft.text}
+              onChange={(ev) => setNoteDraft({ exerciseId: e.exerciseId, text: ev.target.value })}
+            />
+            <div>
+              <button type="button" className="rk-textbtn" onClick={() => setNoteDraft(null)}>
+                Cancelar
+              </button>
+              <button type="button" className="rk-textbtn rk-textbtn--strong" onClick={() => void saveNote()}>
+                Guardar nota
+              </button>
+            </div>
+          </div>
+        ) : note ? (
+          <button type="button" className="live__note" aria-label={`Nota: ${note}. Toca para cambiarla.`} onClick={() => setNoteDraft({ exerciseId: e.exerciseId, text: note })}>
+            {note}
+          </button>
+        ) : null}
+      </>
+    );
+  };
+
+  /** Botón ⋯ del ejercicio: cambiar, calentamiento, nota, superserie, quitar. */
+  const moreBtn = (i: number) => (
+    <button type="button" className="live__more" aria-label={`Más opciones de ${workout.exercises[i].name}`} onClick={() => setMenuFor(i)}>
+      ···
+    </button>
+  );
+
   /** Fila plegada de un bloque: nombre y resumen; al tocarla se despliega. */
   const folded = (u: number[], isDone: boolean) => {
     const names = u.map((i) => workout.exercises[i].name).join(' + ');
@@ -379,6 +628,7 @@ export default function LiveWorkoutPage() {
           else cards.current.delete(u[0]);
         }}
         className={`live__folded${isDone ? '' : ' is-pending'}`}
+        {...pressToLift(u[0])}
         aria-label={`${names}, ${isDone ? `hecho: ${summary}` : `pendiente: ${summary}`}. Toca para desplegarlo.`}
         onClick={() => setExpanded(key, true)}
       >
@@ -478,10 +728,9 @@ export default function LiveWorkoutPage() {
               key={c}
               label={`${e.name}, ${name}, ${COLUMN_LABEL[c]}`}
               value={s[c]}
-              decimal={c === 'weight'}
-              time={c === 'time'}
               placeholder={c === 'time' ? 'm:ss' : undefined}
-              onChange={(v) => update((w) => editSet(w, i, k, { [c]: v }))}
+              active={kp?.i === i && kp.k === k && kp.col === c}
+              onOpen={() => setKp({ i, k, col: c, fresh: true })}
             />
           ))}
           <button
@@ -494,6 +743,27 @@ export default function LiveWorkoutPage() {
             ✓
           </button>
         </div>
+        {rirFor?.i === i && rirFor.k === k && s.done && !s.warmup && e.measure === 'REPS' ? (
+          <div className="live__rir" role="group" aria-label="¿Cuántas repeticiones te quedaban?">
+            <span>¿Te quedaban?</span>
+            {RIR_OPTIONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={s.rir === r}
+                aria-label={r === '0' ? 'Ninguna, al fallo' : r === '3' ? 'Tres o más' : `${r}`}
+                onClick={() => {
+                  update((w) => editSet(w, i, k, { rir: s.rir === r ? '' : r }));
+                  setRirFor(null);
+                }}
+              >
+                {r === '3' ? '3+' : r}
+              </button>
+            ))}
+          </div>
+        ) : s.done && s.rir ? (
+          <span className="rk-visually-hidden">{`Te quedaban ${s.rir}`}</span>
+        ) : null}
       </div>
     );
   };
@@ -555,20 +825,8 @@ export default function LiveWorkoutPage() {
     );
   };
 
-  /** Botón de enlazar con el siguiente ejercicio de la rutina (solo si va justo debajo). */
-  const linkBtn = (i: number) => (
-    <button
-      type="button"
-      className={`routine__link${linkedWithNext(groups, i) ? ' is-on' : ''}`}
-      aria-pressed={linkedWithNext(groups, i)}
-      onClick={() => update((w) => linkWithNext(w, i))}
-    >
-      {linkedWithNext(groups, i) ? '⛓ En superserie con el siguiente · separar' : '＋ Superserie con el siguiente'}
-    </button>
-  );
-
   /** Un ejercicio suelto, desplegado. */
-  const single = (i: number, isDone: boolean, linkNext: boolean) => {
+  const single = (i: number, isDone: boolean, active: boolean) => {
     const e = workout.exercises[i];
     const key = unitKey([i]);
     return (
@@ -578,26 +836,28 @@ export default function LiveWorkoutPage() {
           if (el) cards.current.set(i, el);
           else cards.current.delete(i);
         }}
-        className="live__card"
+        className={`live__card${active ? ' is-active' : ''}`}
       >
         <section className="rk-list live__exercise" aria-label={e.name}>
-          <div className="rk-row live__ex-head">
+          <div className="rk-row live__ex-head" {...pressToLift(i)}>
             <span className="rk-row__main">
+              {active ? (
+                <span className="live__now">
+                  Ahora · {units.findIndex((u) => u.includes(i)) + 1} de {units.length}
+                </span>
+              ) : null}
               <span className="rk-row__title">{e.name}</span>
               {e.muscles ? <span className="rk-row__sub">{e.muscles}</span> : null}
             </span>
             <GuideButton name={e.name} onClick={() => guide.open(e.exerciseId)} />
-            {isDone || units.length > 1 ? (
+            {!active && (isDone || units.length > 1) ? (
               <button type="button" className="rk-textbtn" onClick={() => setExpanded(key, false)}>
                 Plegar
               </button>
             ) : null}
-            {!isDone ? (
-              <button type="button" className="rk-textbtn" onClick={() => update((w) => removeExercise(w, i))}>
-                Quitar
-              </button>
-            ) : null}
+            {moreBtn(i)}
           </div>
+          {extras(i)}
           {e.method === 'LADDER' ? (
             <p className="live__ladder-note">
               Escalera · {LADDER_RUNG_REST_SEC} s entre peldaños y {restLabel(e.restSec)} al acabar cada escalera.
@@ -615,13 +875,12 @@ export default function LiveWorkoutPage() {
             : e.sets.map((_, k) => setRow(i, k))}
           {footRow(i, { sets: true, rest: closesRound(groups, i) })}
         </section>
-        {linkNext ? linkBtn(i) : null}
       </div>
     );
   };
 
   /** Una superserie: sus ejercicios mezclados serie a serie (A1, B1, A1, B2…), todo junto. */
-  const superset = (u: number[], isDone: boolean, linkNext: boolean) => {
+  const superset = (u: number[], isDone: boolean, active: boolean) => {
     const key = unitKey(u);
     const g = workout.exercises[u[0]].group!;
     const rounds = Math.max(...u.map((i) => workout.exercises[i].sets.length));
@@ -634,12 +893,14 @@ export default function LiveWorkoutPage() {
           if (el) cards.current.set(u[0], el);
           else cards.current.delete(u[0]);
         }}
-        className="live__card"
+        className={`live__card${active ? ' is-active' : ''}`}
       >
         <section className="rk-list live__exercise is-superset" aria-label={`Superserie ${supersetLetter(g)}`}>
-          <div className="live__ss-top">
-            <span className="live__ss-title">Superserie {supersetLetter(g)}</span>
-            {isDone || units.length > 1 ? (
+          <div className="live__ss-top" {...pressToLift(u[0])}>
+            <span className="live__ss-title">
+              {active ? `Ahora · ${units.findIndex((x) => x[0] === u[0]) + 1} de ${units.length} · ` : ''}Superserie {supersetLetter(g)}
+            </span>
+            {!active && (isDone || units.length > 1) ? (
               <button type="button" className="rk-textbtn" onClick={() => setExpanded(key, false)}>
                 Plegar
               </button>
@@ -654,9 +915,13 @@ export default function LiveWorkoutPage() {
                 </span>
                 <span className="live__ss-name">{workout.exercises[i].name}</span>
                 <GuideButton name={workout.exercises[i].name} onClick={() => guide.open(workout.exercises[i].exerciseId)} />
+                {moreBtn(i)}
               </span>
             ))}
           </div>
+          {u.map((i) => (
+            <div key={`x-${i}`}>{extras(i)}</div>
+          ))}
           {sameCols ? headRow(u[0], '') : null}
           {/* Cada ronda: una serie de cada ejercicio, una debajo de otra. Al acabar la ronda se descansa. */}
           {Array.from({ length: rounds }, (_, k) => (
@@ -692,7 +957,6 @@ export default function LiveWorkoutPage() {
           </div>
           {restOpen === last ? footRestOptions(last) : null}
         </section>
-        {linkNext ? linkBtn(last) : null}
       </div>
     );
   };
@@ -723,29 +987,32 @@ export default function LiveWorkoutPage() {
   const unit = (u: number[], isDone: boolean, active: boolean) => {
     const open = active || expandedKeys.has(unitKey(u));
     if (!open) return folded(u, isDone);
-    const last = u[u.length - 1];
-    const linkNext =
-      !isDone && last + 1 < workout.exercises.length && !unitDone([last + 1]) && units.find((x) => x[0] === last + 1)?.length === 1 && u.length === 1;
-    return u.length > 1 ? superset(u, isDone, false) : single(u[0], isDone, linkNext);
+    return u.length > 1 ? superset(u, isDone, active) : single(u[0], isDone, active);
   };
 
   return (
     <IonPage>
       <IonContent>
-        <div className="rk-screen live">
+        <div className={`rk-screen live${kp ? ' has-keypad' : ''}${ordering ? '' : ' has-dock'}`}>
           <NavRow
             back={<BackLink label="Hoy" fallback="/tabs/today" />}
             actions={
-              <>
-                {workout.exercises.length > 1 ? (
-                  <button type="button" className="rk-textbtn" aria-pressed={ordering} onClick={() => setOrdering((x) => !x)}>
-                    {ordering ? 'Listo' : 'Ordenar'}
-                  </button>
-                ) : null}
+              ordering ? (
+                <button
+                  type="button"
+                  className="rk-textbtn rk-textbtn--strong"
+                  onClick={() => {
+                    setOrdering(false);
+                    setLift(null);
+                  }}
+                >
+                  Listo
+                </button>
+              ) : (
                 <button type="button" className="rk-textbtn rk-textbtn--strong" onClick={() => setFinishing(true)}>
                   Terminar
                 </button>
-              </>
+              )
             }
           />
           <header className="live__head">
@@ -776,35 +1043,45 @@ export default function LiveWorkoutPage() {
                 </span>
               ) : null}
             </div>
+            {units.length > 1 ? (
+              <div className="live__bar" role="img" aria-label={`${doneUnits.length} de ${units.length} ejercicios hechos`}>
+                {units.map((u) => {
+                  const all = u.flatMap((i) => workout.exercises[i].sets);
+                  const pct = all.length ? (all.filter((x) => x.done).length / all.length) * 100 : 0;
+                  return (
+                    <span key={unitKey(u)} className="live__bar-seg">
+                      <span style={{ width: `${pct}%` }} />
+                    </span>
+                  );
+                })}
+              </div>
+            ) : null}
           </header>
 
           {ordering ? (
-            <>
-              <p className="rk-note live__order-note">Arrastra el asa de cada ejercicio para cambiar el orden. Las superseries se rehacen según queden.</p>
-              <IonReorderGroup
-                disabled={false}
-                className="live__reorder"
-                onIonItemReorder={(ev) => {
-                  const { from, to } = ev.detail;
-                  // El orden lo lleva el estado: el DOM no se toca.
-                  ev.detail.complete(false);
-                  update((w) => moveExercise(w, from, to));
-                }}
-              >
-                {workout.exercises.map((e, i) => (
-                  <IonItem key={`${e.exerciseId}-${i}`} lines="full" className="live__reorder-item">
-                    <IonLabel>
-                      <h2>{e.name}</h2>
-                      <p>
-                        {isExerciseDone(e) ? doneSummary(e) : plannedSummary(e)}
-                        {e.group ? ` · Superserie ${supersetLetter(e.group)}` : ''}
-                      </p>
-                    </IonLabel>
-                    <IonReorder slot="end" />
-                  </IonItem>
-                ))}
-              </IonReorderGroup>
-            </>
+            <DragList
+              items={workout.exercises.map((e, i): DragItem => {
+                const g = e.group;
+                const pos = g != null ? workout.exercises.slice(0, i + 1).filter((x) => x.group === g).length : 0;
+                return {
+                  key: `${e.exerciseId}-${i}`,
+                  name: e.name,
+                  sub: isExerciseDone(e) ? doneSummary(e) : plannedSummary(e),
+                  tag: g != null ? `Superserie ${supersetLetter(g)} · ${supersetLetter(g)}${pos}` : e.method === 'LADDER' ? 'Escalera' : undefined,
+                  look: g != null ? 'ss' : e.method === 'LADDER' ? 'ladder' : null,
+                  joinedAbove: g != null && workout.exercises[i - 1]?.group === g,
+                  joinedBelow: g != null && workout.exercises[i + 1]?.group === g,
+                  inGroup: g != null,
+                  locked: isExerciseDone(e),
+                };
+              })}
+              initialLift={lift}
+              onDrop={(from, target, zone) => {
+                void tapSuccess();
+                update((w) => dropExercise(w, from, target, zone));
+              }}
+              onUnlink={(i) => update((w) => unlinkExercise(w, i))}
+            />
           ) : (
             <>
               {doneUnits.length > 0 ? (
@@ -829,38 +1106,137 @@ export default function LiveWorkoutPage() {
               {todoUnits.map((u) => unit(u, false, u === activeUnit))}
               {doneUnits.length > 0 && todoUnits.length === 0 ? <p className="live__all-done">Todo hecho. Añade otro ejercicio o pulsa Terminar.</p> : null}
 
-              <>
-                <ExercisePickerSheet
-                  isOpen={picking}
-                  exclude={workout.exercises.map((e) => e.exerciseId)}
-                  onCancel={() => setPicking(false)}
-                  onPick={(ex) => {
-                    setPicking(false);
-                    const base = {
-                      exerciseId: ex.id,
-                      name: ex.name,
-                      bodyweight: ex.isBodyweight,
-                      measure: ex.measure ?? 'REPS',
-                      muscles: ex.muscles
-                        .filter((m) => m.weight >= 1)
-                        .map((m) => MUSCLE_NAME[m.muscle] ?? m.muscle)
-                        .join(', '),
-                      restSec: (ex.measure ?? 'REPS') === 'REPS' ? 90 : null,
-                    };
-                    void previousSetsApi
-                      .get([ex.id])
-                      .then((prev) => update((w) => addExercise(w, base, prev[0] ?? null)))
-                      .catch(() => update((w) => addExercise(w, base, null)));
-                  }}
-                />
-                <button type="button" className="routine__add-btn live__add-ex" onClick={() => setPicking(true)}>
-                  Añadir ejercicio
-                </button>
-              </>
             </>
           )}
         </div>
 
+        <ExercisePickerSheet
+          isOpen={picking}
+          exclude={workout.exercises.map((e) => e.exerciseId)}
+          onCancel={() => setPicking(false)}
+          onPick={(ex) => addPicked([ex], false)}
+          onPickMany={addPicked}
+        />
+        {ordering || kp ? null : (
+          <nav className="live__dock" aria-label="Acciones del entreno">
+            <button type="button" onClick={() => setPicking(true)}>
+              + Ejercicio
+            </button>
+            <button type="button" className="is-secondary" disabled={workout.exercises.length < 2} onClick={() => setOrdering(true)}>
+              Ordenar
+            </button>
+          </nav>
+        )}
+        {kp && workout.exercises[kp.i]?.sets[kp.k]
+          ? (() => {
+              const e = workout.exercises[kp.i];
+              const set = e.sets[kp.k];
+              const n = workNumber(e, kp.k);
+              const hasSame = kp.k > 0 || !!previousSetAt(e, kp.k);
+              return (
+                <Keypad
+                  key={`${kp.i}-${kp.k}-${kp.col}`}
+                  label={`${e.name} · ${n === null ? 'Calentamiento' : `Serie ${n}`} · ${COLUMN_LABEL[kp.col]}`}
+                  value={set[kp.col]}
+                  kind={KEYPAD_KIND[kp.col]}
+                  step={columnStep(kp.col, set[kp.col])}
+                  fresh={kp.fresh}
+                  onChange={(v, fresh) => {
+                    update((w) => editSet(w, kp.i, kp.k, { [kp.col]: v }));
+                    setKp({ ...kp, fresh });
+                  }}
+                  onSame={hasSame ? kpSame : undefined}
+                  sameLabel={kp.k > 0 ? 'Igual que la anterior' : 'Como la última vez'}
+                  onNext={kpNext}
+                  onDone={set.done ? undefined : kpDone}
+                  onClose={() => setKp(null)}
+                />
+              );
+            })()
+          : null}
+        <IonActionSheet
+          isOpen={menuFor !== null}
+          header={menuFor !== null ? workout.exercises[menuFor]?.name : undefined}
+          onDidDismiss={() => setMenuFor(null)}
+          buttons={
+            menuFor === null || !workout.exercises[menuFor]
+              ? []
+              : (() => {
+                  const i = menuFor;
+                  const e = workout.exercises[i];
+                  const started = e.sets.some((x) => x.done);
+                  const inGroup = e.group != null;
+                  const canLink = i + 1 < workout.exercises.length && !isExerciseDone(workout.exercises[i + 1]);
+                  return [
+                    ...(!started ? [{ text: 'Cambiar por otro parecido', handler: () => setSwapFor(i) }] : []),
+                    ...(canWarmUp(e) ? [{ text: 'Añadir calentamiento', handler: () => update((w) => addWarmups(w, i)) }] : []),
+                    {
+                      text: notes.get(e.exerciseId) ? 'Cambiar la nota' : 'Añadir una nota',
+                      handler: () => setNoteDraft({ exerciseId: e.exerciseId, text: notes.get(e.exerciseId) ?? '' }),
+                    },
+                    {
+                      text: `Descanso: ${restLabel(e.restSec)}`,
+                      handler: () => {
+                        const last = inGroup ? workout.exercises.reduce((acc, x, j) => (x.group === e.group ? j : acc), i) : i;
+                        setRestOpen(last);
+                        setExpanded(unitKey(units.find((u) => u.includes(i))!), true);
+                      },
+                    },
+                    ...(inGroup
+                      ? [{ text: 'Sacar de la superserie', handler: () => update((w) => unlinkExercise(w, i)) }]
+                      : canLink
+                        ? [{ text: 'Superserie con el siguiente', handler: () => update((w) => linkWithNext(w, i)) }]
+                        : []),
+                    ...(!started ? [{ text: 'Quitar del entreno', role: 'destructive', handler: () => update((w) => removeExercise(w, i)) }] : []),
+                    { text: 'Cancelar', role: 'cancel' },
+                  ];
+                })()
+          }
+        />
+        <IonModal isOpen={swapFor !== null} onDidDismiss={() => setSwapFor(null)} className="rk-modal-full" {...SWIPE_TO_CLOSE}>
+          <IonContent>
+            <div className="rk-sheet">
+              <SheetBar title="Cambiar por otro parecido" cancelLabel="Cancelar" onCancel={() => setSwapFor(null)} />
+              {swapFor !== null && workout.exercises[swapFor] ? (
+                <>
+                  <p className="rk-note">
+                    Trabajan lo mismo que {workout.exercises[swapFor].name}. Se quedan las series y repeticiones; el peso, el de la última vez que hiciste el nuevo.
+                  </p>
+                  {catalog === null ? (
+                    <p className="rk-note">Buscando…</p>
+                  ) : (
+                    (() => {
+                      const alts = alternatives(
+                        workout.exercises[swapFor].exerciseId,
+                        catalog,
+                        workout.exercises.map((x) => x.exerciseId),
+                      );
+                      return alts.length ? (
+                        <div className="rk-list">
+                          {alts.map((a) => (
+                            <button key={a.id} type="button" className="rk-row" onClick={() => swapTo(swapFor, a)}>
+                              <span className="rk-row__main">
+                                <span className="rk-row__title">{a.name}</span>
+                                <span className="rk-row__sub">
+                                  {a.muscles
+                                    .filter((m) => m.weight >= 1)
+                                    .map((m) => MUSCLE_NAME[m.muscle] ?? m.muscle)
+                                    .join(', ')}
+                                </span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="rk-note">No hay ninguno parecido en el catálogo. Usa «+ Ejercicio» para elegir otro.</p>
+                      );
+                    })()
+                  )}
+                </>
+              ) : null}
+            </div>
+          </IonContent>
+        </IonModal>
         {finishing ? (
           <div
             className="live__modal"
@@ -908,7 +1284,7 @@ export default function LiveWorkoutPage() {
         ) : null}
 
         {resting ? (
-          <div className="live__rest" role="timer" aria-live="polite">
+          <div className={`live__rest${ordering || kp ? '' : ' is-above-dock'}`} role="timer" aria-live="polite">
             <span className="live__rest-label">Descanso</span>
             <strong className="live__rest-time">{clock(workout.restUntil! - now)}</strong>
             <span

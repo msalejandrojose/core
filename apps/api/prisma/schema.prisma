@@ -291,6 +291,7 @@ model User {
   brioPlans            BrioPlan[]
   brioPlannedSessions  BrioPlannedSession[]
   brioRoutines         BrioRoutine[]
+  brioExerciseNotes    BrioExerciseNote[]
   brioMenuChoices      BrioMenuChoice[]
   brioPlannedMeals     BrioPlannedMeal[]
   brioShoppingChecks   BrioShoppingCheck[]
@@ -2869,6 +2870,7 @@ model BrioExercise {
   sets      BrioStrengthSet[]
   hevyLinks BrioHevyExerciseLink[]
   routines  BrioRoutineExercise[]
+  notes     BrioExerciseNote[]
 
   @@index([ownerUserId])
   @@map("brio_exercise")
@@ -3205,6 +3207,22 @@ model BrioRoutineExercise {
   @@index([routineId, position])
   @@index([exerciseId])
   @@map("brio_routine_exercise")
+}
+
+/// Nota de la persona sobre un ejercicio («agarre estrecho», «banco en 3»):
+/// se enseña cada vez que lo vuelve a hacer, con o sin rutina.
+model BrioExerciseNote {
+  userId     String   @map("user_id") @db.Char(36)
+  exerciseId String   @map("exercise_id") @db.Char(36)
+  note       String   @db.VarChar(300)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise BrioExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, exerciseId])
+  @@index([exerciseId])
+  @@map("brio_exercise_note")
 }
 
 /// Conexión del usuario con Hevy (app de gimnasio). La clave de su API se

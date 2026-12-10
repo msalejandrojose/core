@@ -40,9 +40,9 @@ describe('entreno en directo', () => {
     expect(screen.getAllByLabelText(/Serie 1, peso|Sentadilla, Serie 1, kg/i).length).toBeGreaterThan(0);
     // Prensa y Curl femoral solo como filas plegadas.
     expect(screen.getByRole('button', { name: /Prensa, pendiente: 2 series · 60 kg × 10/ })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Prensa, Serie 1, kg')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Prensa, Serie 1, kg:/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Prensa, pendiente/ }));
-    expect(screen.getByLabelText('Prensa, Serie 1, kg')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Prensa, Serie 1, kg:/)).toBeInTheDocument();
   });
 
   it('una superserie va por rondas: una serie de cada ejercicio, con su letra y el nombre solo arriba', () => {
@@ -66,12 +66,32 @@ describe('entreno en directo', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('al entrar en un campo de peso se selecciona todo', () => {
+  it('el peso se cambia con el teclado del entreno: sustituye, ±2,5 y serie hecha', () => {
     renderPage(workout([ex('Sentadilla', null)]));
-    const input = screen.getByLabelText('Sentadilla, Serie 1, kg') as HTMLInputElement;
-    const select = vi.spyOn(input, 'select');
-    fireEvent.focus(input);
-    expect(select).toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText(/^Sentadilla, Serie 1, kg:/));
+    const pad = screen.getByRole('group', { name: /Teclado: Sentadilla · Serie 1 · kg/ });
+    expect(pad).toBeInTheDocument();
+    // La primera tecla sustituye lo que había (60).
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    fireEvent.click(screen.getByRole('button', { name: '0' }));
+    expect(screen.getByLabelText(/^Sentadilla, Serie 1, kg: 70$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar 2,5' }));
+    expect(screen.getByLabelText(/^Sentadilla, Serie 1, kg: 72,5$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '✓ Serie hecha' }));
+    expect(screen.getByRole('button', { name: /Sentadilla, Serie 1 hecha/ })).toHaveAttribute('aria-pressed', 'true');
+    // Pasa a la serie 2 y pregunta cuántas te quedaban en la 1.
+    expect(screen.getByRole('group', { name: /Teclado: Sentadilla · Serie 2 · kg/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '¿Cuántas repeticiones te quedaban?' })).toBeInTheDocument();
+  });
+
+  it('«Igual que la anterior» copia la serie de arriba', () => {
+    renderPage(workout([ex('Sentadilla', null)]));
+    fireEvent.click(screen.getByLabelText(/^Sentadilla, Serie 1, kg:/));
+    fireEvent.click(screen.getByRole('button', { name: '9' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(screen.getByLabelText(/^Sentadilla, Serie 2, kg:/));
+    fireEvent.click(screen.getByRole('button', { name: 'Igual que la anterior' }));
+    expect(screen.getByLabelText(/^Sentadilla, Serie 2, kg: 9$/)).toBeInTheDocument();
   });
 });
 
@@ -96,8 +116,8 @@ describe('medalla y RIR en directo', () => {
     renderPage(workout([ex('Sentadilla', null)]));
     expect(screen.queryByText('RIR ?')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/repeticiones en reserva/i)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Sentadilla, Serie 1, kg')).toBeInTheDocument();
-    expect(screen.getByLabelText('Sentadilla, Serie 1, Reps')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Sentadilla, Serie 1, kg:/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Sentadilla, Serie 1, Reps:/)).toBeInTheDocument();
   });
 
 });

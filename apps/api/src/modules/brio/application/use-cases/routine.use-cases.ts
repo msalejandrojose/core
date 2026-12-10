@@ -137,6 +137,7 @@ export interface PreviousExercise {
     distanceM: number | null;
     durationSec: number | null;
     calories: number | null;
+    rir: number | null;
   }[];
 }
 
@@ -158,6 +159,47 @@ export class GetPreviousSetsUseCase {
       day: r.startedAt.toISOString(),
       sets: r.sets,
     }));
+  }
+}
+
+/** Largo máximo de la nota de un ejercicio. */
+export const MAX_EXERCISE_NOTE = 300;
+
+export interface ExerciseNoteView {
+  exerciseId: string;
+  note: string;
+}
+
+/** Tus notas en cada ejercicio («agarre estrecho», «banco en 3»). */
+@Injectable()
+export class GetExerciseNotesUseCase {
+  constructor(
+    @Inject(BRIO_ROUTINE_REPOSITORY)
+    private readonly repo: BrioRoutineRepositoryPort,
+  ) {}
+
+  execute(userId: string, exerciseIds: string[]): Promise<ExerciseNoteView[]> {
+    return this.repo.exerciseNotes(userId, exerciseIds.slice(0, 60));
+  }
+}
+
+/** Guarda la nota de un ejercicio; vacía, la borra. */
+@Injectable()
+export class SaveExerciseNoteUseCase {
+  constructor(
+    @Inject(BRIO_ROUTINE_REPOSITORY)
+    private readonly repo: BrioRoutineRepositoryPort,
+  ) {}
+
+  async execute(
+    userId: string,
+    exerciseId: string,
+    note: string,
+  ): Promise<ExerciseNoteView> {
+    const clean = note.replace(/\s+/g, ' ').trim().slice(0, MAX_EXERCISE_NOTE);
+    if (!(await this.repo.saveExerciseNote(userId, exerciseId, clean)))
+      throw new NotFoundException('BRIO_EXERCISE_NOT_FOUND');
+    return { exerciseId, note: clean };
   }
 }
 

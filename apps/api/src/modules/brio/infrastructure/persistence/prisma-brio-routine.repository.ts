@@ -7,6 +7,7 @@ import type {
 } from '../../domain/services/routine';
 import type {
   BrioRoutineRepositoryPort,
+  ExerciseNote,
   LinkableSession,
   PreviousSets,
   RoutineView,
@@ -112,12 +113,14 @@ const setOf = (r: {
   distanceM: number | null;
   durationSec: number | null;
   calories: number | null;
+  rir: number | null;
 }) => ({
   weightKg: Number(r.weightKg),
   reps: r.reps,
   distanceM: r.distanceM,
   durationSec: r.durationSec,
   calories: r.calories,
+  rir: r.rir,
 });
 
 const fields = (data: CleanRoutine) => ({
@@ -286,6 +289,7 @@ export class PrismaBrioRoutineRepository implements BrioRoutineRepositoryPort {
         distanceM: true,
         durationSec: true,
         calories: true,
+        rir: true,
         session: { select: { startedAt: true } },
       },
     });
@@ -307,6 +311,46 @@ export class PrismaBrioRoutineRepository implements BrioRoutineRepositoryPort {
       startedAt: p.startedAt,
       sets: p.sets,
     }));
+  }
+
+  async exerciseNotes(
+    userId: string,
+    exerciseIds: string[],
+  ): Promise<ExerciseNote[]> {
+    const ids = [...new Set(exerciseIds)];
+    if (!ids.length) return [];
+    const rows = await this.prisma.brioExerciseNote.findMany({
+      where: { userId, exerciseId: { in: ids } },
+      select: { exerciseId: true, note: true },
+    });
+    return rows;
+  }
+
+  async saveExerciseNote(
+    userId: string,
+    exerciseId: string,
+    note: string,
+  ): Promise<boolean> {
+    const exercise = await this.prisma.brioExercise.findFirst({
+      where: {
+        id: exerciseId,
+        OR: [{ ownerUserId: null }, { ownerUserId: userId }],
+      },
+      select: { id: true },
+    });
+    if (!exercise) return false;
+    if (!note) {
+      await this.prisma.brioExerciseNote.deleteMany({
+        where: { userId, exerciseId },
+      });
+      return true;
+    }
+    await this.prisma.brioExerciseNote.upsert({
+      where: { userId_exerciseId: { userId, exerciseId } },
+      create: { userId, exerciseId, note },
+      update: { note },
+    });
+    return true;
   }
 
   async exerciseIdsByCode(codes: string[]): Promise<Map<string, string>> {

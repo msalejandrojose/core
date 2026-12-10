@@ -15,3 +15,21 @@ export async function tapSuccess(): Promise<void> {
     // Plataforma sin háptica: no es un error que deba ver el usuario.
   }
 }
+
+/** Toque mínimo (teclas del teclado del entreno). */
+export async function tapLight(): Promise<void> {
+  try {
+    await Haptics.selectionChanged();
+  } catch {
+    // Sin háptica: nada.
+  }
+}
+
+/** Golpe medio: al levantar un ejercicio para arrastrarlo. */
+export async function tapLift(): Promise<void> {
+  try {
+    await Haptics.impact({ style: ImpactStyle.Medium });
+  } catch {
+    // Sin háptica: nada.
+  }
+}
