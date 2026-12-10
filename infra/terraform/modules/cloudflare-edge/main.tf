@@ -66,7 +66,7 @@ resource "cloudflare_workers_custom_domain" "api" {
 # --- Ajustes de la zona --------------------------------------------------------
 
 resource "cloudflare_zone_setting" "this" {
-  for_each = var.zone_settings
+  for_each = var.manage_zone_rules ? var.zone_settings : {}
 
   zone_id    = local.zone_id
   setting_id = each.key
@@ -78,6 +78,8 @@ resource "cloudflare_zone_setting" "this" {
 # para TODA la zona; si ya tienes reglas propias creadas a mano, impórtalo antes.
 
 resource "cloudflare_ruleset" "waf_custom" {
+  count = var.manage_zone_rules ? 1 : 0
+
   zone_id     = local.zone_id
   name        = "Reglas WAF propias"
   description = "Gestionado por Terraform (infra/terraform)"
@@ -116,6 +118,8 @@ resource "cloudflare_ruleset" "waf_custom" {
 # --- Rate limiting (plan gratuito: 1 regla, periodo y bloqueo de 10 s) -----------
 
 resource "cloudflare_ruleset" "rate_limit" {
+  count = var.manage_zone_rules ? 1 : 0
+
   zone_id     = local.zone_id
   name        = "Rate limiting"
   description = "Gestionado por Terraform (infra/terraform)"
@@ -142,7 +146,7 @@ resource "cloudflare_ruleset" "rate_limit" {
 # --- Free Managed Ruleset (opcional: ya viene activo en el plan gratuito) ---------
 
 resource "cloudflare_ruleset" "waf_managed" {
-  count = var.manage_free_managed_ruleset ? 1 : 0
+  count = var.manage_zone_rules && var.manage_free_managed_ruleset ? 1 : 0
 
   zone_id     = local.zone_id
   name        = "Reglas gestionadas"
@@ -162,4 +166,16 @@ resource "cloudflare_ruleset" "waf_managed" {
       }
     },
   ]
+}
+
+# Los rulesets pasaron a tener `count` (manage_zone_rules): que los estados que
+# ya los tenían (brio-dev) los muevan en vez de borrarlos y recrearlos.
+moved {
+  from = cloudflare_ruleset.waf_custom
+  to   = cloudflare_ruleset.waf_custom[0]
+}
+
+moved {
+  from = cloudflare_ruleset.rate_limit
+  to   = cloudflare_ruleset.rate_limit[0]
 }

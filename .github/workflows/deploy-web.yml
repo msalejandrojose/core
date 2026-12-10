@@ -5,8 +5,28 @@ name: Deploy web (reusable)
 # `blog-deploy.yml` (rebuild automático al publicar/editar/retirar un post
 # del blog desde el backoffice). Única fuente de verdad para no duplicar los
 # pasos de build+deploy en dos sitios.
+#
+# Sin inputs hace lo de siempre (proyecto de apps/web/.env.local, rama main,
+# PUBLIC_* de las Variables del repo). Una rama de proyecto puede pasar los suyos.
 on:
   workflow_call:
+    inputs:
+      pages_project:
+        description: Proyecto de Cloudflare Pages (vacío = CLOUDFLARE_PROJECT_NAME de apps/web/.env.local)
+        type: string
+        default: ''
+      production_branch:
+        description: Rama de producción del proyecto de Pages (vacío = main)
+        type: string
+        default: ''
+      site_url:
+        description: PUBLIC_SITE_URL (vacío = Variable del repo)
+        type: string
+        default: ''
+      api_url:
+        description: PUBLIC_API_URL, sin /v1 (vacío = Variable del repo)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -32,14 +52,22 @@ jobs:
         env:
           # Opcionales: si no defines estas Variables en el repo, Astro usa sus
           # fallbacks (site → https://aj.es). Recomendado fijarlas para el sitemap/OG.
-          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
-          PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+          PUBLIC_SITE_URL: ${{ inputs.site_url || vars.PUBLIC_SITE_URL }}
+          PUBLIC_API_URL: ${{ inputs.api_url || vars.PUBLIC_API_URL }}
 
       - name: Read Cloudflare project name
         id: cloudflare
         # Fuente única del nombre de proyecto: apps/web/.env.local (committed).
         # Evita tenerlo hardcodeado en el workflow.
+        env:
+          INPUT_PROJECT: ${{ inputs.pages_project }}
+          INPUT_BRANCH: ${{ inputs.production_branch }}
         run: |
+          echo "branch=${INPUT_BRANCH:-main}" >> "$GITHUB_OUTPUT"
+          if [ -n "$INPUT_PROJECT" ]; then
+            echo "project_name=$INPUT_PROJECT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           project_name=$(grep -m1 '^CLOUDFLARE_PROJECT_NAME=' apps/web/.env.local | cut -d '=' -f2-)
           if [ -z "$project_name" ]; then
             echo "::error::CLOUDFLARE_PROJECT_NAME no está definido en apps/web/.env.local"
@@ -53,5 +81,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # El proyecto de Pages debe existir en Cloudflare (ver README/setup).
-          # --branch=main marca el deploy como PRODUCCIÓN (rama de producción del proyecto).
-          command: pages deploy apps/web/dist --project-name=${{ steps.cloudflare.outputs.project_name }} --branch=main
+          # --branch = rama de producción del proyecto → despliegue de PRODUCCIÓN.
+          command: pages deploy apps/web/dist --project-name=${{ steps.cloudflare.outputs.project_name }} --branch=${{ steps.cloudflare.outputs.branch }}

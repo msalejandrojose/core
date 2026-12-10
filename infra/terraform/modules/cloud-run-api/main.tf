@@ -251,7 +251,7 @@ resource "google_cloud_run_v2_job" "migrate" {
 
 locals {
   gh           = var.github_deploy
-  deployer_sa  = "github-deploy"
+  deployer_sa  = var.github_deploy_account_id
   build_sa     = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"
   deployer_set = local.gh == null ? toset([]) : toset(["this"])
 }
@@ -261,7 +261,7 @@ resource "google_service_account" "deployer" {
 
   project      = var.project
   account_id   = local.deployer_sa
-  display_name = "Despliegue desde GitHub Actions"
+  display_name = var.github_deploy_account_id == "github-deploy" ? "Despliegue desde GitHub Actions" : "Despliegue desde GitHub Actions (${var.service_name})"
 }
 
 # Lo justo para subir el código a Cloud Build y seguir el log, actualizar el
@@ -322,8 +322,8 @@ resource "google_iam_workload_identity_pool" "github" {
   for_each = local.deployer_set
 
   project                   = var.project
-  workload_identity_pool_id = "github"
-  display_name              = "GitHub Actions"
+  workload_identity_pool_id = var.github_wif_pool_id
+  display_name              = var.github_wif_pool_id == "github" ? "GitHub Actions" : "GitHub Actions (${var.github_wif_pool_id})"
 
   depends_on = [google_project_service.apis]
 }

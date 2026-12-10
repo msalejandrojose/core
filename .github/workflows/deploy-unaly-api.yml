@@ -1,0 +1,53 @@
+name: Deploy Unaly API
+
+# Despliegue de la API de Unaly en Cloud Run al hacer push a `bodas-dev` si
+# toca la API o sus paquetes. Los pasos están en el workflow reutilizable de
+# Core (deploy-api.yml); la configuración, en apps/api/deploy/project.env y
+# cloudrun.env.yaml.
+#
+# Unaly comparte proyecto de GCP con Brío: se autentica con su propio pool de
+# WIF (secretos UNALY_GCP_WIF_PROVIDER y UNALY_GCP_DEPLOY_SA, outputs de
+# terraform en envs/unaly-dev).
+#
+# No despliega en los push hasta que exista la infraestructura (terraform apply
+# en infra/terraform/envs/unaly-dev): la Variable del repo UNALY_DEPLOY_ENABLED
+# tiene que valer `true`. A mano (Run workflow) se puede lanzar siempre.
+on:
+  push:
+    branches: [bodas-dev]
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-api.yml'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+    inputs:
+      force_migrate:
+        description: Ejecutar el job de migraciones aunque no haya migraciones nuevas
+        type: boolean
+        default: false
+      force_deps:
+        description: Reconstruir la base de dependencias aunque no hayan cambiado
+        type: boolean
+        default: false
+      force_seed:
+        description: Ejecutar el job de seed aunque no hayan cambiado los seeds
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.UNALY_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-api.yml
+    with:
+      force_migrate: ${{ inputs.force_migrate || false }}
+      force_deps: ${{ inputs.force_deps || false }}
+      force_seed: ${{ inputs.force_seed || false }}
+    secrets:
+      GCP_WIF_PROVIDER: ${{ secrets.UNALY_GCP_WIF_PROVIDER }}
+      GCP_DEPLOY_SA: ${{ secrets.UNALY_GCP_DEPLOY_SA }}
