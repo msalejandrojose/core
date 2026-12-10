@@ -41,6 +41,10 @@ import {
   ArchiveRoutineUseCase,
   CreateRoutineFromTemplateUseCase,
   GetPreviousSetsUseCase,
+  GetExerciseNotesUseCase,
+  SaveExerciseNoteUseCase,
+  MAX_EXERCISE_NOTE,
+  type ExerciseNoteView,
   ListRoutineTemplatesUseCase,
   GetRoutineUseCase,
   ListRoutinesUseCase,
@@ -72,6 +76,13 @@ const KINDS: RoutineKind[] = [
   'OTHER_CARDIO',
   'OTHER',
 ];
+
+export class ExerciseNoteDto {
+  @ApiProperty({ example: 'Agarre estrecho, banco en 3' })
+  @IsString()
+  @MaxLength(MAX_EXERCISE_NOTE)
+  note!: string;
+}
 
 export class RoutineSetPlanDto {
   @ApiProperty({ example: 10 }) @IsInt() reps!: number;
@@ -198,6 +209,8 @@ export class BrioRoutineController {
     private readonly sendToHevy: SendRoutineToHevyUseCase,
     private readonly syncGarmin: SyncRoutineWithGarminUseCase,
     private readonly previousSets: GetPreviousSetsUseCase,
+    private readonly getNotes: GetExerciseNotesUseCase,
+    private readonly saveNote: SaveExerciseNoteUseCase,
     private readonly listTemplates: ListRoutineTemplatesUseCase,
     private readonly fromTemplateUseCase: CreateRoutineFromTemplateUseCase,
   ) {}
@@ -242,6 +255,33 @@ export class BrioRoutineController {
       .map((s) => s.trim())
       .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
     return this.previousSets.execute(current.sub, ids);
+  }
+
+  @Get('exercise-notes')
+  @ApiOperation({ summary: 'Mis notas en esos ejercicios.' })
+  @ApiOkResponse({ description: 'Solo los ejercicios que tienen nota.' })
+  notes(
+    @CurrentUser() current: AccessTokenPayload,
+    @Query('exerciseIds') exerciseIds = '',
+  ): Promise<ExerciseNoteView[]> {
+    const ids = exerciseIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+    return this.getNotes.execute(current.sub, ids);
+  }
+
+  @Put('exercise-notes/:exerciseId')
+  @ApiOperation({
+    summary: 'Guarda mi nota de un ejercicio (vacía, la borra).',
+  })
+  @ApiOkResponse({ description: 'La nota guardada.' })
+  note(
+    @CurrentUser() current: AccessTokenPayload,
+    @Param('exerciseId', ParseUUIDPipe) exerciseId: string,
+    @Body() body: ExerciseNoteDto,
+  ): Promise<ExerciseNoteView> {
+    return this.saveNote.execute(current.sub, exerciseId, body.note);
   }
 
   @Get(':id')

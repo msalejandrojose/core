@@ -60,7 +60,15 @@ export interface PreviousSets {
     distanceM: number | null;
     durationSec: number | null;
     calories: number | null;
+    /** Repeticiones en reserva apuntadas; nulo si no se apuntó. */
+    rir: number | null;
   }[];
+}
+
+/** Nota de la persona sobre un ejercicio. */
+export interface ExerciseNote {
+  exerciseId: string;
+  note: string;
 }
 
 export interface BrioRoutineRepositoryPort {
@@ -93,6 +101,17 @@ export interface BrioRoutineRepositoryPort {
   ): Promise<LinkableSession[]>;
   /** Lo que se hizo la última vez en cada ejercicio (si se ha hecho alguna). */
   previousSets(userId: string, exerciseIds: string[]): Promise<PreviousSets[]>;
+  /** Notas de la persona en esos ejercicios (solo los que tienen). */
+  exerciseNotes(userId: string, exerciseIds: string[]): Promise<ExerciseNote[]>;
+  /**
+   * Guarda (o borra, con texto vacío) la nota de un ejercicio. false si el
+   * ejercicio no existe o no es suyo ni del catálogo.
+   */
+  saveExerciseNote(
+    userId: string,
+    exerciseId: string,
+    note: string,
+  ): Promise<boolean>;
   /** Ids de los ejercicios del catálogo global por código. */
   exerciseIdsByCode(codes: string[]): Promise<Map<string, string>>;
 }

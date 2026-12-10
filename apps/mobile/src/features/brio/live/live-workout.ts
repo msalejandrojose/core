@@ -46,6 +46,8 @@ export interface PreviousSets {
     distanceM?: number | null;
     durationSec?: number | null;
     calories?: number | null;
+    /** Repeticiones en reserva que apuntaste; nulo si no. */
+    rir?: number | null;
   }[];
 }
 

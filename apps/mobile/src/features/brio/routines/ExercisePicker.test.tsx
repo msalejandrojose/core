@@ -13,7 +13,8 @@ const bench = {
   description: 'Tumbado en un banco plano, bajas una barra hasta el pecho.',
   steps: ['Túmbate con los ojos bajo la barra.'],
 };
-vi.mock('../performance/perf.api', () => ({ perfApi: { exercises: () => Promise.resolve([bench]) } }));
+const row = { ...bench, id: 'e2', code: 'row', name: 'Remo con barra', muscles: [{ muscle: 'LATS', weight: 1 }] };
+vi.mock('../performance/perf.api', () => ({ perfApi: { exercises: () => Promise.resolve([bench, row]) } }));
 // La ficha completa (animación, evolución) no hace falta aquí: basta con su contenido y la acción.
 vi.mock('../exercise-guide/ExerciseGuide', () => ({
   ExerciseGuideSheet: ({ exercise, action }: { exercise: typeof bench | null; action?: { label: string; onClick: (e: typeof bench) => void } }) =>
@@ -50,5 +51,18 @@ describe('ExercisePicker', () => {
     render(<ExercisePicker onPick={onPick} onCancel={vi.fn()} />);
     fireEvent.click(await screen.findByText('Press de banca'));
     expect(onPick).toHaveBeenCalledWith(bench);
+  });
+
+  it('con varios: marca con número de orden y los añade juntos como superserie', async () => {
+    const onPick = vi.fn();
+    const onPickMany = vi.fn();
+    render(<ExercisePicker onPick={onPick} onPickMany={onPickMany} onCancel={vi.fn()} />);
+    fireEvent.click(await screen.findByText('Remo con barra'));
+    fireEvent.click(screen.getByText('Press de banca'));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Añadir 2 ejercicios' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Como superserie' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir como superserie' }));
+    expect(onPickMany).toHaveBeenCalledWith([row, bench], true);
   });
 });

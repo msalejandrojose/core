@@ -545,3 +545,73 @@
   color: var(--brio-ink-muted);
   font-size: 13px;
 }
+
+/* Elegir varios ejercicios a la vez: número de orden y bandeja de abajo. */
+.routine__match.is-picked {
+  background: var(--brio-tint-soft);
+}
+.routine__tick {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--brio-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brio-on-tint);
+}
+.routine__tick.is-on {
+  border: 0;
+  background: var(--brio-tint);
+}
+.routine__tray {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: var(--brio-space-m) calc(var(--brio-space-xl) * -1) 0;
+  padding: var(--brio-space-m) var(--brio-space-xl) calc(var(--brio-space-m) + env(safe-area-inset-bottom, 0px));
+  background: var(--brio-tabbar-bg);
+  border-top: 0.5px solid var(--brio-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--brio-space-s);
+  backdrop-filter: blur(12px);
+}
+.routine__tray-row {
+  display: flex;
+  align-items: center;
+  gap: var(--brio-space-s);
+}
+.routine__tray-names {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--brio-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.routine__tray-ss {
+  flex: none;
+  min-height: var(--brio-control-s);
+  padding: 0 12px;
+  border-radius: var(--brio-radius-pill);
+  border: 1px solid var(--brio-border-strong);
+  background: var(--brio-surface);
+  color: var(--brio-sleep-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.routine__tray-ss[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--brio-sleep);
+  color: var(--brio-on-tint);
+}
+.routine__tray-ss:disabled {
+  color: var(--brio-chevron);
+}
