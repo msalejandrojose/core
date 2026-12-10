@@ -3188,6 +3188,9 @@ model BrioRoutineExercise {
   /// Ejercicios seguidos con el mismo número van en superserie (se alternan
   /// sus series y se descansa al acabar la vuelta). Nulo = ejercicio suelto.
   supersetGroup Int?     @map("superset_group") @db.TinyInt
+  /// Método de entreno: LADDER = escalera (un peldaño por serie en `setPlan`,
+  /// 15 s entre peldaños y `restSec` al acabar la escalera). Nulo = normal.
+  method        String?  @db.VarChar(16)
   /// Objetivo por serie en ejercicios que no van por repeticiones.
   distanceM     Int?     @map("distance_m")
   durationSec   Int?     @map("duration_sec") @db.SmallInt

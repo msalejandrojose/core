@@ -676,3 +676,11 @@
     animation: none;
   }
 }
+
+/* Método escalera: qué toca y cuánto se descansa. */
+.live__ladder-note {
+  margin: 0;
+  padding: 0 16px 10px;
+  color: var(--brio-ink-muted);
+  font-size: 13px;
+}

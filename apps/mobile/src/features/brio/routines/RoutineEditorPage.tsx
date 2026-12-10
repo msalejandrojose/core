@@ -15,6 +15,8 @@ import {
   ROUTINE_KINDS,
   addRow,
   draftFrom,
+  ladderOf,
+  ladderRows,
   musclesOf,
   newRows,
   resizeRows,
@@ -22,7 +24,9 @@ import {
   type DraftSetRow,
   type RoutineDraft,
   type RoutineDraftExercise,
+  withMethod,
 } from './routine-draft';
+import { LADDER_REST_OPTIONS, LADDER_RUNG_REST_SEC, LADDER_TIP, clampLadder, ladderReps, type LadderShape } from './ladder';
 import { routineErrorText, routinesApi } from './routines.api';
 import { useStartRoutine } from './use-start-routine';
 import '../sheets/sheets.css';
@@ -123,6 +127,12 @@ export default function RoutineEditorPage() {
   const removeAt = (i: number) => {
     const exs = draft.exercises.filter((_, j) => j !== i);
     set({ exercises: withGroups(exs, normalizeGroups(exs.map((e) => e.group))) });
+  };
+  /** Cambia la escalera del ejercicio `i` (desde, hasta o cuántas) manteniendo su peso. */
+  const setLadder = (i: number, changes: Partial<LadderShape>) => {
+    const e = draft.exercises[i];
+    const shape = clampLadder({ ...ladderOf(e.rows), ...changes });
+    patch(i, { rows: ladderRows(shape, e.rows[0]?.weight ?? '') });
   };
   const strength = draft.kind === 'STRENGTH';
   const canSave = !!draft.name.trim() && (!strength || draft.exercises.length > 0);
@@ -264,6 +274,7 @@ export default function RoutineEditorPage() {
                       <IonLabel>
                         <h2>{e.name}</h2>
                         <p>
+                          {e.method === 'LADDER' ? 'Escalera · ' : ''}
                           {e.rows.length} {e.rows.length === 1 ? 'serie' : 'series'}
                           {e.group ? ` · Superserie ${supersetLetter(e.group)}` : ''}
                         </p>
@@ -306,6 +317,90 @@ export default function RoutineEditorPage() {
                     </div>
                   </div>
                   {e.measure === 'REPS' ? (
+                    <div className="routine__rest-options routine__method" role="group" aria-label={`Método de ${e.name}`}>
+                      <button
+                        type="button"
+                        className="workout__chip routine__rest-chip"
+                        aria-pressed={e.method !== 'LADDER'}
+                        onClick={() => e.method === 'LADDER' && patch(i, withMethod(e, null))}
+                      >
+                        Series normales
+                      </button>
+                      <button
+                        type="button"
+                        className="workout__chip routine__rest-chip"
+                        aria-pressed={e.method === 'LADDER'}
+                        onClick={() => e.method !== 'LADDER' && patch(i, withMethod(e, 'LADDER'))}
+                      >
+                        Escalera
+                      </button>
+                    </div>
+                  ) : null}
+                  {e.measure === 'REPS' && e.method === 'LADDER' ? (
+                    (() => {
+                      const shape = ladderOf(e.rows);
+                      const steps = ladderReps({ ...shape, rounds: 1 });
+                      return (
+                        <div className="routine__ladder" role="group" aria-label={`Escalera de ${e.name}`}>
+                          <p className="routine__ladder-steps" aria-label={`Peldaños: ${steps.join(', ')} repeticiones`}>
+                            {steps.map((r, k) => (
+                              <span key={k} className="routine__ladder-step" style={{ height: `${18 + (k / Math.max(1, steps.length - 1)) * 22}px` }}>
+                                {r}
+                              </span>
+                            ))}
+                          </p>
+                          <p className="routine__ladder-note">
+                            {LADDER_RUNG_REST_SEC} s entre peldaños · {shape.rounds} {shape.rounds === 1 ? 'escalera' : 'escaleras'} · {e.rows.length} series
+                          </p>
+                          <div className="rk-row routine__line">
+                            <span className="rk-row__main rk-row__title">Empieza en</span>
+                            <Stepper
+                              value={`${shape.from} reps`}
+                              minusLabel="Un peldaño menos al empezar"
+                              plusLabel="Un peldaño más al empezar"
+                              onMinus={() => setLadder(i, { from: shape.from - 1, to: shape.to - 1 })}
+                              onPlus={() => setLadder(i, { from: shape.from + 1, to: shape.to + 1 })}
+                            />
+                          </div>
+                          <div className="rk-row routine__line">
+                            <span className="rk-row__main rk-row__title">Sube hasta</span>
+                            <Stepper
+                              value={`${shape.to} reps`}
+                              minusLabel="Quitar el último peldaño"
+                              plusLabel="Añadir un peldaño"
+                              onMinus={() => setLadder(i, { to: shape.to - 1 })}
+                              onPlus={() => setLadder(i, { to: shape.to + 1 })}
+                            />
+                          </div>
+                          <div className="rk-row routine__line">
+                            <span className="rk-row__main rk-row__title">Escaleras</span>
+                            <Stepper
+                              value={shape.rounds}
+                              minusLabel="Una escalera menos"
+                              plusLabel="Una escalera más"
+                              onMinus={() => setLadder(i, { rounds: shape.rounds - 1 })}
+                              onPlus={() => setLadder(i, { rounds: shape.rounds + 1 })}
+                            />
+                          </div>
+                          <label className="rk-row routine__line routine__field">
+                            <span className="rk-row__main rk-row__title">{e.bodyweight ? 'Lastre (kg)' : 'Peso (kg)'}</span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              onFocus={selectOnFocus}
+                              value={e.rows[0]?.weight ?? ''}
+                              placeholder="—"
+                              onChange={(ev) => {
+                                const weight = ev.target.value.replace(/[^0-9.,]/g, '');
+                                patch(i, { rows: e.rows.map((r) => ({ ...r, weight })) });
+                              }}
+                            />
+                          </label>
+                          <p className="routine__ladder-note">{LADDER_TIP}</p>
+                        </div>
+                      );
+                    })()
+                  ) : e.measure === 'REPS' ? (
                     <div className="routine__sets" role="group" aria-label={`Series de ${e.name}`}>
                       <div className="routine__set routine__set--head" aria-hidden="true">
                         <span>Serie</span>
@@ -424,10 +519,14 @@ export default function RoutineEditorPage() {
                   ) : (
                   <div className="routine__rest">
                     <span className="rk-row__title">
-                      {e.group ? 'Descanso al acabar la vuelta' : 'Descanso entre series'}
+                      {e.method === 'LADDER'
+                        ? 'Descanso al acabar cada escalera'
+                        : e.group
+                          ? 'Descanso al acabar la vuelta'
+                          : 'Descanso entre series'}
                     </span>
                     <div className="routine__rest-options" role="group" aria-label={`Descanso de ${e.name}`}>
-                      {REST_OPTIONS.map((sec) => (
+                      {(e.method === 'LADDER' ? LADDER_REST_OPTIONS : REST_OPTIONS).map((sec) => (
                         <button
                           key={sec}
                           type="button"

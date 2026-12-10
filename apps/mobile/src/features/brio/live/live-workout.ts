@@ -3,6 +3,7 @@ import type { Routine, SaveRoutineBody } from '../routines/routines.api';
 import { closesRound, normalizeGroups, toggleLink } from '../routines/supersets';
 import { formatDistance, formatTime, parseTime } from '../routines/measures';
 import { setsOf } from '../routines/routine-draft';
+import { LADDER_RUNG_REST_SEC, ladderRestAfter, ladderShape, type RoutineMethod } from '../routines/ladder';
 import type { Measure } from '../performance/perf.api';
 
 /**
@@ -59,6 +60,8 @@ export interface LiveExercise {
   restSec: number | null;
   /** Superserie: mismo número que el ejercicio de al lado. */
   group: number | null;
+  /** Escalera: 15 s entre peldaños y `restSec` al acabar cada escalera. */
+  method?: RoutineMethod | null;
   sets: LiveSet[];
   previous: PreviousSets | null;
 }
@@ -105,6 +108,7 @@ export function startFromRoutine(r: Routine, previous: PreviousSets[], muscleNam
           .join(', '),
         restSec: e.restSec,
         group: e.supersetGroup,
+        method: e.method ?? null,
         previous: prev,
         // Cada serie con lo suyo (pirámides…); sin peso previsto, el de la última vez.
         sets: setsOf(e).map((p) => ({
@@ -188,9 +192,7 @@ export function toggleSet(w: LiveWorkout, i: number, k: number, now = Date.now()
       return s;
     }),
   }));
-  // En superserie se descansa al cerrar la vuelta (último ejercicio del grupo).
-  const groups = w.exercises.map((e) => e.group);
-  const rest = done && closesRound(groups, i) && ex.restSec ? ex.restSec : null;
+  const rest = done ? restAfter(w, i, k) : null;
   return {
     ...next,
     // Marcar una serie te sitúa en ese ejercicio.
@@ -198,6 +200,44 @@ export function toggleSet(w: LiveWorkout, i: number, k: number, now = Date.now()
     restUntil: rest ? now + rest * 1000 : done ? null : w.restUntil,
     restFor: rest ?? (done ? null : w.restFor),
   };
+}
+
+
+/**
+ * Descanso al marcar la serie `k`: en escalera, 15 s entre peldaños y el del
+ * ejercicio al acabarla; en superserie, al cerrar la vuelta (último ejercicio
+ * del grupo); si no, el del ejercicio.
+ */
+export function restAfter(w: LiveWorkout, i: number, k: number): number | null {
+  const ex = w.exercises[i];
+  if (!ex) return null;
+  if (ex.method === 'LADDER' && !ex.sets[k]?.warmup) {
+    // Los peldaños son las series de trabajo: los calentamientos no cuentan.
+    const work = ex.sets.flatMap((s, y) => (s.warmup ? [] : [y]));
+    const reps = work.map((y) => num(ex.sets[y].reps) ?? 0);
+    return ladderRestAfter(reps, work.indexOf(k), ex.restSec) || null;
+  }
+  const groups = w.exercises.map((e) => e.group);
+  return closesRound(groups, i) && ex.restSec ? ex.restSec : null;
+}
+
+/** Una escalera más al final, igual que la primera y con el peso de la última serie. */
+export function addLadderRound(w: LiveWorkout, i: number): LiveWorkout {
+  return mapExercise(w, i, (e) => {
+    const work = e.sets.filter((s) => !s.warmup);
+    const reps = work.map((s) => num(s.reps) ?? 0);
+    const shape = ladderShape(reps);
+    const steps = shape ? Array.from({ length: shape.to - shape.from + 1 }, (_, k) => shape.from + k) : [3, 4, 5, 6, 7];
+    const last = work[work.length - 1] ?? e.sets[e.sets.length - 1];
+    const room = Math.max(0, 20 - e.sets.length);
+    return {
+      ...e,
+      sets: [
+        ...e.sets,
+        ...steps.slice(0, room).map((r) => ({ ...EMPTY_LIVE_SET, ...(last ?? {}), reps: String(r), rir: '', warmup: false, pr: undefined, done: false })),
+      ],
+    };
+  });
 }
 
 export function addSet(w: LiveWorkout, i: number): LiveWorkout {
@@ -384,10 +424,11 @@ export function toLogBody(w: LiveWorkout, activityTypeId: string, effort: NonNul
   const exercises = w.exercises
     .map((e) => ({
       exerciseId: e.exerciseId,
-      sets: doneSets(e).map((s, k) => ({
-        ...s,
-        ...(k > 0 && e.restSec ? { restSec: e.restSec } : {}),
-      })),
+      sets: doneSets(e).map((s, k, all) => {
+        // En escalera, el descanso antes de esta serie depende de si empieza escalera.
+        const rest = e.method === 'LADDER' && k > 0 ? (s.reps > all[k - 1].reps ? LADDER_RUNG_REST_SEC : e.restSec) : e.restSec;
+        return { ...s, ...(k > 0 && rest ? { restSec: rest } : {}) };
+      }),
     }))
     .filter((e) => e.sets.length);
   return {
@@ -421,7 +462,8 @@ export function routineFromWorkout(r: Routine, w: LiveWorkout): SaveRoutineBody 
         weightKg: kg !== null && kg > 0 ? Math.round(kg * 100) / 100 : null,
       };
     });
-    const same = plan.every((p) => p.reps === plan[0].reps && p.weightKg === plan[0].weightKg);
+    const ladder = e.method === 'LADDER';
+    const same = !ladder && plan.every((p) => p.reps === plan[0].reps && p.weightKg === plan[0].weightKg);
     const weights = plan.map((p) => p.weightKg).filter((x): x is number => x !== null);
     // Lo que no va por repeticiones (metros, tiempo, calorías) sale de la primera serie.
     const first = sets[0];
@@ -437,6 +479,7 @@ export function routineFromWorkout(r: Routine, w: LiveWorkout): SaveRoutineBody 
         ...(same ? {} : { setPlan: plan }),
         restSec: e.restSec,
         supersetGroup: e.group,
+        ...(ladder ? { method: 'LADDER' as const } : {}),
         distanceM: distance !== null && distance > 0 ? Math.round(distance) : (before?.distanceM ?? null),
         durationSec: time || (before?.durationSec ?? null),
         calories: cal !== null && cal > 0 ? Math.round(cal) : (before?.calories ?? null),

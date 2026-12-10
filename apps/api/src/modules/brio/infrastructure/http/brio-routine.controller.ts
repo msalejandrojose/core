@@ -56,6 +56,8 @@ import {
 import {
   MAX_ROUTINE_EXERCISES,
   MAX_ROUTINE_SETS,
+  ROUTINE_METHODS,
+  type RoutineMethod,
   type RoutineKind,
 } from '../../domain/services/routine';
 
@@ -114,6 +116,15 @@ export class RoutineExerciseDto {
   @IsOptional()
   @IsInt()
   supersetGroup?: number | null;
+  @ApiPropertyOptional({
+    enum: ROUTINE_METHODS,
+    nullable: true,
+    description:
+      'Método de entreno. LADDER = escalera: un peldaño por serie en setPlan (3, 4, 5… reps), 15 s entre peldaños y restSec al acabar cada escalera. Nulo = series normales.',
+  })
+  @IsOptional()
+  @IsIn(ROUTINE_METHODS)
+  method?: RoutineMethod | null;
   @ApiPropertyOptional({
     example: 1000,
     description: 'Metros por serie (carrera, remo, trineo…).',

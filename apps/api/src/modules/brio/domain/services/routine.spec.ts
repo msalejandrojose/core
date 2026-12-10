@@ -8,6 +8,8 @@ import {
   kindMatches,
   routineForHevyWorkout,
   routineMuscles,
+  ladderRestAfter,
+  ladderShape,
 } from './routine';
 
 describe('routine', () => {
@@ -27,6 +29,7 @@ describe('routine', () => {
       {
         exerciseId: 'e1',
         supersetGroup: null,
+        method: null,
         sets: 20,
         reps: 1,
         weightKg: 61.25,
@@ -39,6 +42,7 @@ describe('routine', () => {
       {
         exerciseId: 'e2',
         supersetGroup: null,
+        method: null,
         sets: 3,
         reps: 12,
         weightKg: null,
@@ -270,6 +274,85 @@ describe('routine', () => {
         [8, 90],
         [5, 100],
       ]);
+    });
+  });
+
+  describe('método escalera', () => {
+    const ladder = [3, 4, 5, 6, 7, 3, 4, 5, 6, 7].map((reps) => ({
+      reps,
+      weightKg: 40,
+    }));
+
+    it('guarda los peldaños y el método', () => {
+      const r = cleanRoutine({
+        name: 'Espalda',
+        kind: 'STRENGTH',
+        exercises: [
+          {
+            exerciseId: 'e1',
+            sets: 1,
+            reps: 1,
+            setPlan: ladder,
+            restSec: 150,
+            method: 'LADDER',
+          },
+        ],
+      });
+      expect(r.exercises[0]).toMatchObject({
+        method: 'LADDER',
+        sets: 10,
+        reps: 3,
+        weightKg: 40,
+        restSec: 150,
+      });
+      expect(r.exercises[0].setPlan?.map((s) => s.reps)).toEqual(
+        ladder.map((s) => s.reps),
+      );
+    });
+
+    it('ignora métodos que no existen', () => {
+      const r = cleanRoutine({
+        name: 'X',
+        kind: 'STRENGTH',
+        exercises: [
+          { exerciseId: 'e1', sets: 3, reps: 8, method: 'NOPE' as 'LADDER' },
+        ],
+      });
+      expect(r.exercises[0].method).toBeNull();
+    });
+
+    it('15 s entre peldaños y el descanso del ejercicio al acabar la escalera', () => {
+      expect(ladderRestAfter(ladder, 0, 150)).toBe(15);
+      expect(ladderRestAfter(ladder, 3, 150)).toBe(15);
+      expect(ladderRestAfter(ladder, 4, 150)).toBe(150);
+      expect(ladderRestAfter(ladder, 9, 150)).toBe(150);
+    });
+
+    it('reconoce la forma de la escalera', () => {
+      expect(ladderShape(ladder)).toEqual({ from: 3, to: 7, rounds: 2 });
+      expect(ladderShape([{ reps: 3 }, { reps: 5 }])).toBeNull();
+    });
+
+    it('a Hevy va con 15 s de descanso y una nota', () => {
+      const r = hevyRoutineFrom(
+        [
+          {
+            exerciseId: 'e1',
+            name: 'Jalón',
+            sets: 10,
+            reps: 3,
+            weightKg: 40,
+            setPlan: ladder,
+            restSec: 150,
+            method: 'LADDER',
+          },
+        ],
+        () => 'T1',
+      );
+      expect(r.exercises[0].rest_seconds).toBe(15);
+      expect(r.exercises[0].notes).toBe(
+        'Escalera: 15 s entre peldaños y 2:30 al acabar cada escalera.',
+      );
     });
   });
 });

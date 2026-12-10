@@ -20,6 +20,7 @@ import {
   clock,
   linkWithNext,
   setRest,
+  addLadderRound,
   doneSummary,
   editSet,
   isExerciseDone,
@@ -48,6 +49,7 @@ import {
   workNumber,
 } from './live-workout';
 import { REST_OPTIONS, closesRound, linkedWithNext, restLabel, supersetLetter } from '../routines/supersets';
+import { LADDER_REST_OPTIONS, LADDER_RUNG_REST_SEC, LADDER_TIP, ladderRounds } from '../routines/ladder';
 import type { Measure } from '../performance/perf.api';
 import { cancelRestEnd, scheduleRestEnd } from '../reminders/reminders.native';
 import { previousSetsApi } from './live.api';
@@ -500,14 +502,20 @@ export default function LiveWorkoutPage() {
   const footRow = (i: number, opts: { sets: boolean; rest: boolean }) => {
     const e = workout.exercises[i];
     const last = e.sets[e.sets.length - 1];
+    const ladder = e.method === 'LADDER';
     return (
       <>
         <div className="live__ex-foot">
           <span className="live__sets-btns">
             {opts.sets ? (
               <>
-                <button type="button" className="rk-textbtn" onClick={() => update((w) => addSet(w, i))}>
-                  Añadir serie
+                <button
+                  type="button"
+                  className="rk-textbtn"
+                  disabled={ladder && e.sets.length >= 20}
+                  onClick={() => update((w) => (ladder ? addLadderRound(w, i) : addSet(w, i)))}
+                >
+                  {ladder ? 'Añadir escalera' : 'Añadir serie'}
                 </button>
                 {e.sets.length > 1 && !last.done ? (
                   <button type="button" className="live__minus" aria-label="Quitar la última serie" onClick={() => update((w) => removeLastSet(w, i))}>
@@ -519,7 +527,7 @@ export default function LiveWorkoutPage() {
           </span>
           {opts.rest ? (
             <button type="button" className="rk-textbtn live__rest-btn" aria-expanded={restOpen === i} onClick={() => setRestOpen((x) => (x === i ? null : i))}>
-              Descanso: {restLabel(e.restSec)}
+              {ladder ? 'Entre escaleras' : 'Descanso'}: {restLabel(e.restSec)}
             </button>
           ) : (
             <span className="live__rest-note">Sin descanso: sigue con el siguiente</span>
@@ -527,7 +535,7 @@ export default function LiveWorkoutPage() {
         </div>
         {restOpen === i ? (
           <div className="routine__rest-options live__rest-options" role="group" aria-label={`Descanso de ${e.name}`}>
-            {REST_OPTIONS.map((sec) => (
+            {(ladder ? LADDER_REST_OPTIONS : REST_OPTIONS).map((sec) => (
               <button
                 key={sec}
                 type="button"
@@ -590,8 +598,21 @@ export default function LiveWorkoutPage() {
               </button>
             ) : null}
           </div>
+          {e.method === 'LADDER' ? (
+            <p className="live__ladder-note">
+              Escalera · {LADDER_RUNG_REST_SEC} s entre peldaños y {restLabel(e.restSec)} al acabar cada escalera.
+              {e.sets.some((x) => x.done) ? null : ` ${LADDER_TIP}`}
+            </p>
+          ) : null}
           {headRow(i)}
-          {e.sets.map((_, k) => setRow(i, k))}
+          {e.method === 'LADDER'
+            ? ladderRounds(e.sets.map((x) => (x.warmup ? 0 : Number(x.reps) || 0))).map((round, r) => (
+                <div key={r} className="live__round" role="group" aria-label={`Escalera ${r + 1}`}>
+                  <span className="live__round-label">Escalera {r + 1}</span>
+                  {round.map((k) => setRow(i, k))}
+                </div>
+              ))
+            : e.sets.map((_, k) => setRow(i, k))}
           {footRow(i, { sets: true, rest: closesRound(groups, i) })}
         </section>
         {linkNext ? linkBtn(i) : null}
