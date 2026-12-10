@@ -33,6 +33,8 @@ import {
   startFromRoutine,
   toLogBody,
   toggleSet,
+  restAfter,
+  addLadderRound,
 } from './live-workout';
 
 const routine: Routine = {
@@ -618,5 +620,69 @@ describe('ejercicios asistidos', () => {
     expect(isAssisted({ name: 'Fondos asistidos' })).toBe(true);
     expect(isAssisted({ name: 'Assisted Pull Up' })).toBe(true);
     expect(isAssisted({ name: 'Dominadas con lastre' })).toBe(false);
+  });
+});
+
+describe('método escalera en vivo', () => {
+  const LADDER = [3, 4, 5, 6, 7, 3, 4, 5, 6, 7];
+  const ladderRoutine: Routine = {
+    ...routine,
+    exercises: [
+      {
+        ...routine.exercises[1],
+        exerciseId: 'jalon',
+        name: 'Jalón al pecho',
+        sets: 10,
+        reps: 3,
+        weightKg: 45,
+        setPlan: LADDER.map((reps) => ({ reps, weightKg: 45 })),
+        restSec: 150,
+        method: 'LADDER',
+      },
+    ],
+  };
+
+  it('15 s entre peldaños y 2:30 al acabar la escalera', () => {
+    let w = startFromRoutine(ladderRoutine, [], (m) => m, T0);
+    expect(w.exercises[0].method).toBe('LADDER');
+    expect(w.exercises[0].sets.map((s) => s.reps)).toEqual(LADDER.map(String));
+    w = toggleSet(w, 0, 0, T0);
+    expect(w.restFor).toBe(15);
+    expect(w.restUntil).toBe(T0 + 15_000);
+    w = toggleSet(w, 0, 4, T0);
+    expect(w.restFor).toBe(150);
+    expect(restAfter(w, 0, 9)).toBe(150);
+  });
+
+  it('un calentamiento no cuenta como peldaño', () => {
+    let w = startFromRoutine(ladderRoutine, [], (m) => m, T0);
+    w = { ...w, exercises: [{ ...w.exercises[0], sets: [{ ...w.exercises[0].sets[0], reps: '10', warmup: true }, ...w.exercises[0].sets] }] };
+    // Tras el calentamiento, el descanso largo antes de empezar la escalera.
+    expect(restAfter(w, 0, 0)).toBe(150);
+    expect(restAfter(w, 0, 1)).toBe(15);
+    expect(restAfter(w, 0, 5)).toBe(150);
+  });
+
+  it('se apunta con el descanso de cada serie y se guarda como escalera', () => {
+    let w = startFromRoutine(ladderRoutine, [], (m) => m, T0);
+    for (let k = 0; k < 10; k += 1) w = toggleSet(w, 0, k, T0);
+    const sets = toLogBody(w, 'strength', 'VIGOROUS', T0 + 600_000).exercises![0].sets;
+    expect(sets.map((s) => s.restSec ?? null)).toEqual([null, 15, 15, 15, 15, 150, 15, 15, 15, 15]);
+    const saved = routineFromWorkout(ladderRoutine, w)!;
+    expect(saved.exercises![0]).toMatchObject({ method: 'LADDER', sets: 10 });
+    expect(saved.exercises![0].setPlan?.map((s) => s.reps)).toEqual(LADDER);
+  });
+
+  it('«Añadir escalera» repite los peldaños con el último peso', () => {
+    let w = startFromRoutine(ladderRoutine, [], (m) => m, T0);
+    w = editSet(w, 0, 9, { weight: '47,5' });
+    w = addLadderRound(w, 0);
+    expect(w.exercises[0].sets.slice(10).map((s) => [s.reps, s.weight])).toEqual([
+      ['3', '47,5'],
+      ['4', '47,5'],
+      ['5', '47,5'],
+      ['6', '47,5'],
+      ['7', '47,5'],
+    ]);
   });
 });

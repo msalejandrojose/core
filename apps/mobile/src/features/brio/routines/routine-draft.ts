@@ -2,6 +2,7 @@ import { MUSCLE_NAME } from '../performance/labels';
 import type { DraftExercise } from '../sheets/workout-draft';
 import type { Measure } from '../performance/perf.api';
 import { formatTime, parseTime } from './measures';
+import { DEFAULT_LADDER, DEFAULT_LADDER_REST_SEC, ladderLine, ladderReps, ladderShape, type LadderShape, type RoutineMethod } from './ladder';
 import type { MuscleShare, Routine, RoutineExercise, RoutineKind, RoutineSetPlan, SaveRoutineBody } from './routines.api';
 
 /** Pantallas de rutinas: tipos, formatos y conversiones puras (probadas). */
@@ -35,6 +36,8 @@ export interface RoutineDraftExercise {
   rest: string;
   /** Superserie (mismo número que el de al lado). */
   group: number | null;
+  /** Método de entreno: escalera o series normales (null). */
+  method?: RoutineMethod | null;
   /** Cómo se mide y el objetivo por serie si no son repeticiones. */
   measure: Measure;
   distance: string;
@@ -89,8 +92,12 @@ export function setsOf(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | '
  * Las series de un ejercicio de rutina en una línea: «4 × 8 · 100 kg», «3 × 10/8/6 · 60 kg»
  * o, si cada serie lleva su peso (pirámide), «10×60, 8×70, 6×80 kg».
  */
-export function exerciseSetsLine(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | 'setPlan' | 'measure'>): string {
+export function exerciseSetsLine(e: Pick<RoutineExercise, 'sets' | 'reps' | 'weightKg' | 'setPlan' | 'measure' | 'method'>): string {
   const sets = setsOf(e);
+  if (e.method === 'LADDER') {
+    const kg = e.weightKg ?? sets[0]?.weightKg ?? null;
+    return `${ladderLine(sets.map((s) => s.reps))}${kg ? ` · ${kgText(kg)} kg` : ''}`;
+  }
   if (e.measure !== 'REPS' || !sets.length) return `${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`;
   const weights = sets.map((s) => s.weightKg ?? e.weightKg ?? null);
   if (weights.some((w) => w !== weights[0])) {
@@ -141,6 +148,7 @@ export function draftFrom(r: Routine, bodyweightOf: (id: string) => boolean = ()
       rows: setsOf(e).map((x) => ({ reps: String(x.reps), weight: kgText(x.weightKg) })),
       rest: e.restSec ? String(e.restSec) : '',
       group: e.supersetGroup,
+      method: e.method ?? null,
       measure: e.measure ?? 'REPS',
       distance: e.distanceM ? String(e.distanceM) : '',
       time: formatTime(e.durationSec),
@@ -163,7 +171,8 @@ export function routineBody(d: RoutineDraft): SaveRoutineBody {
           exercises: d.exercises.map((e) => {
             const plan = rowsPlan(e.rows);
             const weights = plan.map((x) => x.weightKg).filter((w): w is number => w !== null);
-            const same = plan.every((x) => x.reps === plan[0].reps && x.weightKg === plan[0].weightKg);
+            const ladder = e.method === 'LADDER';
+            const same = !ladder && plan.every((x) => x.reps === plan[0].reps && x.weightKg === plan[0].weightKg);
             const rest = num(e.rest);
             return {
               exerciseId: e.exerciseId,
@@ -174,6 +183,8 @@ export function routineBody(d: RoutineDraft): SaveRoutineBody {
               ...(same ? {} : { setPlan: plan }),
               restSec: rest !== null && rest >= 0 ? Math.round(rest) : null,
               supersetGroup: e.group,
+              // Sin método son series normales (la API lo deja en nulo).
+              ...(ladder ? { method: 'LADDER' as const } : {}),
               ...(e.measure === 'DISTANCE' ? { distanceM: num(e.distance) ? Math.round(num(e.distance)!) : null } : {}),
               ...(e.measure === 'TIME' ? { durationSec: parseTime(e.time) } : {}),
               ...(e.measure === 'CALORIES' ? { calories: num(e.calories) ? Math.round(num(e.calories)!) : null } : {}),
@@ -242,4 +253,24 @@ export function workoutDraftFrom(r: Routine, bodyweightOf: (id: string) => boole
       warmup: false,
     })),
   }));
+}
+
+/** La escalera del ejercicio (la de sus series o, si no lo es, la de partida). */
+export const ladderOf = (rows: DraftSetRow[]): LadderShape =>
+  ladderShape(rowsPlan(rows).map((r) => r.reps)) ?? { ...DEFAULT_LADDER };
+
+/** Series de una escalera, todas con el mismo peso. */
+export const ladderRows = (shape: LadderShape, weight: string): DraftSetRow[] =>
+  ladderReps(shape).map((reps) => ({ reps: String(reps), weight }));
+
+/**
+ * Pasa un ejercicio a escalera (3→7 dos veces, 2:30 entre escaleras) o lo
+ * devuelve a series normales (3 × 10 con el mismo peso y 90 s de descanso).
+ */
+export function withMethod(e: RoutineDraftExercise, method: RoutineMethod | null): Partial<RoutineDraftExercise> {
+  const weight = e.rows.find((r) => r.weight.trim())?.weight ?? '';
+  if (method === 'LADDER') {
+    return { method, rows: ladderRows(DEFAULT_LADDER, weight), rest: String(DEFAULT_LADDER_REST_SEC) };
+  }
+  return { method: null, rows: newRows(3).map((r) => ({ ...r, weight })), rest: '90' };
 }

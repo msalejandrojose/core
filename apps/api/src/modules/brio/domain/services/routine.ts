@@ -15,6 +15,17 @@ export type RoutineKind =
   | 'OTHER_CARDIO'
   | 'OTHER';
 
+/**
+ * Método de entreno de un ejercicio. Nulo = series normales.
+ * LADDER (escalera): peldaños de repeticiones crecientes (3, 4, 5… hasta 7)
+ * con 15 s entre peldaño y peldaño; al acabar la escalera se descansa
+ * `restSec` y se repite. Las series van en `setPlan`, una por peldaño.
+ */
+export type RoutineMethod = 'LADDER';
+export const ROUTINE_METHODS: RoutineMethod[] = ['LADDER'];
+/** Descanso entre peldaños de la escalera (s). */
+export const LADDER_RUNG_REST_SEC = 15;
+
 /** Una serie prevista con sus repeticiones y su peso. */
 export interface RoutineSetPlan {
   reps: number;
@@ -32,6 +43,8 @@ export interface RoutineExerciseInput {
    */
   setPlan?: { reps: number; weightKg?: number | null }[] | null;
   restSec?: number | null;
+  /** Método de entreno (escalera…); nulo = series normales. */
+  method?: RoutineMethod | null;
   /** Mismo número que el ejercicio de al lado = superserie. */
   supersetGroup?: number | null;
   /** Objetivo por serie de los ejercicios que no van por repeticiones. */
@@ -92,6 +105,8 @@ export function cleanSets(e: {
   reps: number;
   weightKg?: number | null;
   setPlan?: { reps: number; weightKg?: number | null }[] | null;
+  /** Conserva el plan aunque todas las series sean iguales (escalera). */
+  keepPlan?: boolean;
 }): {
   sets: number;
   reps: number;
@@ -120,7 +135,7 @@ export function cleanSets(e: {
     sets: plan.length,
     reps: plan[0].reps,
     weightKg: weights.length ? Math.max(...weights) : null,
-    setPlan: same ? null : plan,
+    setPlan: same && !e.keepPlan ? null : plan,
   };
 }
 
@@ -183,16 +198,53 @@ export function cleanRoutine(input: RoutineInput): CleanRoutine {
     targetPaceSecPerKm: strength
       ? null
       : intIn(input.targetPaceSecPerKm, 60, 1800),
-    exercises: exercises.map((e, i) => ({
-      exerciseId: e.exerciseId,
-      supersetGroup: groups[i],
-      ...cleanSets(e),
-      restSec: intIn(e.restSec, 0, 900),
-      distanceM: intIn(e.distanceM, 1, 100_000),
-      durationSec: intIn(e.durationSec, 1, 7200),
-      calories: intIn(e.calories, 1, 2000),
-    })),
+    exercises: exercises.map((e, i) => {
+      const method =
+        e.method && ROUTINE_METHODS.includes(e.method) ? e.method : null;
+      return {
+        exerciseId: e.exerciseId,
+        supersetGroup: groups[i],
+        method,
+        ...cleanSets({ ...e, keepPlan: method === 'LADDER' }),
+        restSec: intIn(e.restSec, 0, 900),
+        distanceM: intIn(e.distanceM, 1, 100_000),
+        durationSec: intIn(e.durationSec, 1, 7200),
+        calories: intIn(e.calories, 1, 2000),
+      };
+    }),
   };
+}
+
+/**
+ * Forma de una escalera a partir de sus series: de cuántas a cuántas
+ * repeticiones sube y cuántas veces se repite. Null si no es una escalera
+ * regular (peldaños de uno en uno, todas las rondas iguales).
+ */
+export function ladderShape(
+  sets: { reps: number }[],
+): { from: number; to: number; rounds: number } | null {
+  if (sets.length < 2) return null;
+  const from = sets[0].reps;
+  let to = from;
+  while (sets[to - from + 1]?.reps === to + 1) to += 1;
+  const size = to - from + 1;
+  if (size < 2 || sets.length % size) return null;
+  const regular = sets.every((s, k) => s.reps === from + (k % size));
+  return regular ? { from, to, rounds: sets.length / size } : null;
+}
+
+/**
+ * Descanso después de la serie `k` de un ejercicio en escalera: 15 s si el
+ * siguiente peldaño sube, y el descanso del ejercicio al acabar la escalera
+ * (cuando la siguiente serie vuelve a empezar o ya no hay más).
+ */
+export function ladderRestAfter(
+  sets: { reps: number }[],
+  k: number,
+  roundRestSec: number | null,
+): number | null {
+  const next = sets[k + 1];
+  return next && next.reps > sets[k].reps ? LADDER_RUNG_REST_SEC : roundRestSec;
 }
 
 export interface MuscleShare {
@@ -228,11 +280,25 @@ export function routineMuscles(
     .sort((a, b) => b.share - a.share);
 }
 
+const restText = (sec: number) =>
+  sec < 60
+    ? `${sec} s`
+    : sec % 60
+      ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+      : `${sec / 60} min`;
+
+/** Nota para Hevy, que no sabe de escaleras. */
+const ladderNote = (roundRestSec: number | null) =>
+  `Escalera: ${LADDER_RUNG_REST_SEC} s entre peldaños` +
+  (roundRestSec
+    ? ` y ${restText(roundRestSec)} al acabar cada escalera.`
+    : '.');
+
 export interface HevyRoutineExercise {
   exercise_template_id: string;
   superset_id: number | null;
   rest_seconds: number | null;
-  notes: null;
+  notes: string | null;
   sets: {
     type: 'normal';
     weight_kg: number | null;
@@ -253,6 +319,7 @@ export function hevyRoutineFrom(
     setPlan?: RoutineSetPlan[] | null;
     restSec: number | null;
     supersetGroup?: number | null;
+    method?: RoutineMethod | null;
     measure?: string;
     distanceM?: number | null;
     durationSec?: number | null;
@@ -271,8 +338,9 @@ export function hevyRoutineFrom(
       exercise_template_id: templateId,
       // Hevy numera las superseries desde 0.
       superset_id: e.supersetGroup ? e.supersetGroup - 1 : null,
-      rest_seconds: e.restSec,
-      notes: null,
+      // Hevy lleva un solo descanso por ejercicio: en escalera, el de los peldaños.
+      rest_seconds: e.method === 'LADDER' ? LADDER_RUNG_REST_SEC : e.restSec,
+      notes: e.method === 'LADDER' ? ladderNote(e.restSec) : null,
       sets: expandSets(e).map((s) => {
         const measure = e.measure ?? 'REPS';
         return {

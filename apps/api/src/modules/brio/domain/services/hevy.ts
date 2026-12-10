@@ -342,7 +342,7 @@ export interface RoutineExercise {
   exercise_template_id: string;
   superset_id: number | null;
   rest_seconds: number | null;
-  notes: null;
+  notes: string | null;
   sets: RoutineSet[];
 }
 

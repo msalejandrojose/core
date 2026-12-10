@@ -3,6 +3,7 @@ import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor } from '@capacitor/core';
 import { call, isApiError } from '../api';
 import type { Measure } from '../performance/perf.api';
+import type { RoutineMethod } from './ladder';
 
 /** Contrato de `/brio/routines`: rutinas guardadas del usuario. */
 
@@ -19,6 +20,8 @@ export interface RoutineExercise {
   setPlan?: RoutineSetPlan[] | null;
   restSec: number | null;
   supersetGroup: number | null;
+  /** Método de entreno (escalera); nulo = series normales. */
+  method?: RoutineMethod | null;
   measure: Measure;
   isBodyweight: boolean;
   distanceM: number | null;
@@ -70,6 +73,7 @@ export interface SaveRoutineBody {
     setPlan?: RoutineSetPlan[] | null;
     restSec?: number | null;
     supersetGroup?: number | null;
+    method?: RoutineMethod | null;
     distanceM?: number | null;
     durationSec?: number | null;
     calories?: number | null;

@@ -1,6 +1,7 @@
 import type {
   CleanRoutine,
   RoutineKind,
+  RoutineMethod,
   RoutineSetPlan,
 } from '../../domain/services/routine';
 
@@ -17,6 +18,8 @@ export interface RoutineExerciseView {
   setPlan: RoutineSetPlan[] | null;
   restSec: number | null;
   supersetGroup: number | null;
+  /** Método de entreno (escalera…); nulo = series normales. */
+  method: RoutineMethod | null;
   measure: 'REPS' | 'DISTANCE' | 'TIME' | 'CALORIES';
   isBodyweight: boolean;
   distanceM: number | null;

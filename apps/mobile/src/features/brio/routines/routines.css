@@ -512,3 +512,36 @@
 .routine__approx {
   margin: var(--brio-space-s) 0 4px;
 }
+
+/* Método escalera: elegirlo, ver los peldaños y ajustarlos. */
+.routine__method {
+  padding: 10px 16px 0;
+}
+.routine__ladder {
+  display: grid;
+}
+.routine__ladder-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px 4px;
+}
+.routine__ladder-step {
+  display: grid;
+  flex: 1;
+  place-items: end center;
+  max-width: 44px;
+  padding-bottom: 2px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--brio-tint-soft);
+  color: var(--brio-tint);
+  font-size: 13px;
+  font-weight: 600;
+}
+.routine__ladder-note {
+  margin: 0;
+  padding: 4px 16px 10px;
+  color: var(--brio-ink-muted);
+  font-size: 13px;
+}

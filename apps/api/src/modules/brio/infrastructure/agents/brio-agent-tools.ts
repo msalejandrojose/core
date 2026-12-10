@@ -42,6 +42,7 @@ import {
   GetRoutineUseCase,
   ListRoutinesUseCase,
 } from '../../application/use-cases/routine.use-cases';
+import { ladderShape } from '../../domain/services/routine';
 import type { MealType } from '../../domain/entities/meal-entry.entity';
 import {
   PERFORMANCE_PERIODS,
@@ -827,10 +828,17 @@ export class BrioAgentTools implements OnModuleInit {
             distanceKm: r.plannedDistanceM
               ? Math.round(r.plannedDistanceM / 100) / 10
               : null,
-            exercises: r.exercises.map(
-              (e) =>
-                `${e.name} ${e.sets}×${e.reps}${e.weightKg ? ` @${e.weightKg} kg` : ''}`,
-            ),
+            exercises: r.exercises.map((e) => {
+              const kg = e.weightKg ? ` @${e.weightKg} kg` : '';
+              if (e.method === 'LADDER') {
+                const shape = ladderShape(e.setPlan ?? []);
+                const steps = shape
+                  ? `${shape.from}→${shape.to} ×${shape.rounds}`
+                  : (e.setPlan ?? []).map((s) => s.reps).join('-');
+                return `${e.name} escalera ${steps}${kg} (15 s entre peldaños, ${e.restSec ?? 0} s entre escaleras)`;
+              }
+              return `${e.name} ${e.sets}×${e.reps}${kg}`;
+            }),
             timesDone: r.timesDone,
           })),
       },
