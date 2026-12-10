@@ -1,109 +1,66 @@
 ---
 import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/plus-jakarta-sans/wght-italic.css';
 import Seo from '../components/Seo.astro';
 
 /*
   Landing pública de la herramienta de bodas. Página propia (sin cabecera ni pie
-  del sitio de plantillas), siempre en claro y con la paleta de las bodas.
+  del sitio de plantillas), siempre en claro y con la paleta de la marca:
+  marfil, ciruela y el oro del anillo del logo.
   Marca: Unaly (se cambia aquí y en `lib/seo.ts`).
   Precios: de momento todo es gratis.
+
+  Sistema de formas: fotos y bloques con radio 20px, botones y pestañas en
+  píldora, campos de formulario con radio 12px.
+  Fotos en public/media/unaly (generadas para la landing, sin personas reconocibles).
 */
 const BRAND = 'Unaly';
 
-const features = {
-  novios: [
-    {
-      title: 'Invitados y confirmaciones',
-      text: 'Lista por grupos, invitación por WhatsApp o email y confirmación en un enlace, con menú y alergias.',
-    },
-    {
-      title: 'Plano de mesas',
-      text: 'Sentad a cada invitado tocando la mesa. Veis quién falta por sentar y quién tiene alguna restricción.',
-    },
-    {
-      title: 'Tareas por fases',
-      text: 'Un plan desde el primer mes hasta el gran día, con lo que os toca a vosotros y lo que lleva vuestro organizador.',
-    },
-    {
-      title: 'Presupuesto y pagos',
-      text: 'Comparad presupuestos lado a lado, votad el que os guste y no se os pase ningún pago.',
-    },
-    {
-      title: 'Cronograma del día',
-      text: 'Ceremonia, banquete, fiesta y autobuses, hora a hora, compartido con todos los proveedores.',
-    },
-    {
-      title: 'Documentos y mensajes',
-      text: 'Contratos para firmar desde el móvil y un único hilo con vuestro organizador y la finca.',
-    },
-  ],
-  fincas: [
-    {
-      title: 'Disponibilidad',
-      text: 'Calendario con pre-reservas que caducan solas y bloqueos, para no dar dos veces la misma fecha.',
-    },
-    {
-      title: 'Espacios por franjas',
-      text: 'Jardín, salón, terraza o capilla asignados por horas, sin solapes entre eventos.',
-    },
-    {
-      title: 'Menús y cocina',
-      text: 'Vuestra carta con alérgenos. La hoja de cocina llega sola con los menús especiales de cada mesa.',
-    },
-    {
-      title: 'Personal y turnos',
-      text: 'Equipo por boda con sus turnos, a la vista de quien coordina el evento.',
-    },
-    {
-      title: 'Ficha de cada evento',
-      text: 'Horarios, número de invitados y espacios de cada boda, sin importes ni datos personales de los invitados.',
-    },
-    {
-      title: 'Mensajes y comisiones',
-      text: 'Habla con el organizador en el hilo de cada boda y consulta tus comisiones en un sitio.',
-    },
-  ],
-};
+const roles = [
+  {
+    who: 'Los novios',
+    text: 'Invitados, mesas, tareas, presupuesto y pagos. Desde el móvil, los dos a la vez.',
+  },
+  {
+    who: 'El organizador',
+    text: 'Todas las bodas a la vista, con proveedores, presupuestos comparados y el cronograma del día.',
+  },
+  {
+    who: 'La finca',
+    text: 'Horarios, espacios, número de invitados y menús. Sin importes ni datos personales de los invitados.',
+  },
+];
 
 const steps = [
   {
+    when: 'Hoy',
     title: 'Dais de alta la boda',
     text: 'Fecha, finca e invitados previstos. Os llega un enlace por email para entrar, sin contraseñas.',
   },
   {
+    when: 'Los meses de antes',
     title: 'Organizáis juntos',
     text: 'Novios, organizador y finca trabajan sobre los mismos datos, cada uno con lo que le toca ver.',
   },
   {
-    title: 'Llega el día',
-    text: 'Cronograma, mesas y cocina cerrados. Solo queda disfrutar.',
+    when: 'El día',
+    title: 'Solo queda disfrutar',
+    text: 'Cronograma, mesas y cocina cerrados. Cada proveedor sabe a qué hora y dónde.',
   },
 ];
 
 const plans = [
   {
     name: 'Novios',
-    price: 'Gratis',
-    note: 'por boda, de momento',
     items: ['Invitados y confirmaciones', 'Plano de mesas', 'Tareas, presupuesto y pagos', 'App para los dos'],
-    cta: 'Empezar',
-    featured: false,
   },
   {
     name: 'Boda organizada',
-    price: 'Gratis',
-    note: 'pack con organizador, de momento',
-    items: ['Todo lo de Novios', 'Coordinador asignado', 'Proveedores y comparador', 'Cronograma del día'],
-    cta: 'Pedir información',
-    featured: true,
+    items: ['Todo lo de novios', 'Coordinador asignado', 'Proveedores y comparador', 'Cronograma del día'],
   },
   {
     name: 'Fincas',
-    price: 'Gratis',
-    note: 'sin comisión, de momento',
     items: ['Disponibilidad y pre-reservas', 'Espacios, menús y cocina', 'Personal y turnos', 'Mensajes con el organizador'],
-    cta: 'Hablar con nosotros',
-    featured: false,
   },
 ];
 
@@ -125,6 +82,16 @@ const faqs = [
     a: 'De momento es gratis para novios, organizadores y fincas, sin tarjeta. Si algún día cambia, os avisaremos con tiempo.',
   },
 ];
+
+// Plano de ejemplo: 6 mesas redondas de 8. La mesa 5 tiene sitios libres y la 2 una alergia.
+const tables: [number, number][] = [
+  [70, 104],
+  [180, 104],
+  [290, 104],
+  [70, 190],
+  [180, 190],
+  [290, 190],
+];
 ---
 
 <!doctype html>
@@ -136,6 +103,7 @@ const faqs = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/media/unaly/mesa-olivos.webp" fetchpriority="high" />
     <Seo
       title="Toda la boda, en un solo sitio"
       description="Invitados, mesas, tareas, presupuesto y finca en una sola herramienta para novios, organizadores y fincas."
@@ -144,152 +112,226 @@ const faqs = [
   <body>
     <header class="top">
       <div class="wrap top__in">
-        <a href="/" class="brand"><svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.4" fill="#8c3b55"/><g transform="translate(-2.4 -2.4) scale(1.2)"><path d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5" fill="none" stroke="#fbf6f1" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="11.9" r="1.75" fill="none" stroke="#e2b66d" stroke-width="1.3"/></g></svg>{BRAND}</a>
+        <a href="/" class="top__logo" aria-label={`${BRAND}, inicio`}>
+          <img src="/brand/unaly-logo.svg" alt={BRAND} width="104" height="32" />
+        </a>
         <nav class="top__nav" aria-label="Principal">
-          <a href="#novios">Para novios</a>
-          <a href="#fincas">Para fincas</a>
+          <a href="#novios">Novios</a>
+          <a href="#fincas">Fincas</a>
           <a href="#como-funciona">Cómo funciona</a>
           <a href="#precios">Precios</a>
         </nav>
-        <div class="top__cta">
-          <a href="#empezar" class="btn btn--ghost">Entrar</a>
-          <a href="#empezar" class="btn">Empezar</a>
-        </div>
+        <a href="#empezar" class="btn btn--sm">Empezar gratis</a>
       </div>
     </header>
 
     <main>
+      <!-- Portada: texto a la izquierda, foto con la ficha de una boda de ejemplo a la derecha -->
       <section class="hero wrap">
-        <div>
-          <span class="eyebrow">Para novios, organizadores y fincas</span>
-          <h1>Toda la boda, en un solo sitio.</h1>
-          <p class="lead">
-            Invitados, mesas, tareas, presupuesto y finca, conectados. Cada uno ve lo suyo y nadie
-            pregunta dos veces lo mismo.
+        <div class="hero__copy">
+          <h1>Toda la boda, en <em>un solo sitio.</em></h1>
+          <p class="hero__sub">
+            Invitados, mesas, presupuesto y finca, conectados. Cada uno ve lo suyo y nadie pregunta
+            dos veces lo mismo.
           </p>
           <div class="hero__cta">
             <a href="#empezar" class="btn btn--lg">Empezar gratis</a>
-            <a href="#como-funciona" class="btn btn--ghost btn--lg">Ver cómo funciona</a>
+            <a href="#como-funciona" class="btn btn--ghost btn--lg">Cómo funciona</a>
           </div>
         </div>
 
-        <div class="mock" aria-hidden="true">
-          <div class="mock__card">
-            <div class="mock__head">
-              <div>
-                <strong>Lucía &amp; Marcos</strong>
-                <small>12 dic · Finca El Olivar</small>
-              </div>
-              <span class="pill pill--green">Faltan 7 días</span>
+        <figure class="hero__media">
+          <img
+            src="/media/unaly/mesa-olivos.webp"
+            alt="Mesa de banquete larga preparada bajo los olivos de una finca al atardecer"
+            width="1184"
+            height="864"
+            fetchpriority="high"
+          />
+          <div class="hero__ticket" aria-label="Boda de ejemplo">
+            <div class="hero__ticket-head">
+              <strong>Lucía y Marcos</strong>
+              <span>12 dic, Finca El Olivar</span>
             </div>
-            <div class="mock__stat">
-              <span>Confirmados</span><strong>172 / 186</strong>
-            </div>
-            <div class="bar"><span style="width:92%"></span></div>
-            <div class="mock__grid">
-              <div><b>3</b><small>vegetarianos</small></div>
-              <div><b>4</b><small>sin gluten</small></div>
-              <div><b>6</b><small>infantil</small></div>
-            </div>
+            <p class="hero__ticket-num"><b>172</b> de 186 han confirmado</p>
+            <p class="hero__ticket-foot">3 vegetarianos, 4 sin gluten, 6 menús infantiles</p>
           </div>
-          <div class="mock__card mock__card--small">
-            <small class="muted">Hoy</small>
-            <ul class="mock__list">
-              <li><span class="pill pill--plum">12:30</span> Ceremonia · Capilla</li>
-              <li><span class="pill pill--blue">15:00</span> Banquete · Salón principal</li>
-              <li><span class="pill pill--amber">18:30</span> Fiesta · Carpa exterior</li>
-            </ul>
-            <small class="muted">Coordina Laura Méndez</small>
-          </div>
-        </div>
+        </figure>
       </section>
 
-      <section class="section wrap" id="novios">
-        <div class="switch" role="tablist" aria-label="Para quién">
-          <button role="tab" aria-selected="true" data-audience="novios">Para novios</button>
-          <button role="tab" aria-selected="false" data-audience="fincas" id="fincas">
-            Para fincas
-          </button>
-        </div>
-        {
-          (['novios', 'fincas'] as const).map((key) => (
-            <div class="features" data-panel={key} hidden={key !== 'novios'}>
-              {features[key].map((f) => (
-                <article class="card">
-                  <span class="card__icon" />
-                  <h3>{f.title}</h3>
-                  <p>{f.text}</p>
-                </article>
-              ))}
-            </div>
-          ))
-        }
-      </section>
-
-      <section class="section wrap split">
-        <div>
-          <span class="eyebrow">Plano de mesas</span>
-          <h2>Sentar a 186 personas sin hojas de cálculo.</h2>
-          <p class="lead">
-            Mesas redondas o imperiales, invitados por grupos y avisos de alergias en cada silla. El
-            plano llega a la finca y a la cocina tal cual lo dejáis.
-          </p>
-        </div>
-        <div class="plan card" aria-hidden="true">
-          <svg viewBox="0 0 360 240" role="img">
-            <rect x="8" y="8" width="344" height="224" rx="16" fill="#F7F5F2" stroke="#E7E1DA"></rect>
-            <rect x="120" y="24" width="120" height="26" rx="8" fill="#8C3B55"></rect>
-            <text x="180" y="42" text-anchor="middle" fill="#fff" font-size="11" font-weight="600">
-              Presidencial
-            </text>
-            {
-              [
-                [70, 100],
-                [180, 100],
-                [290, 100],
-                [70, 185],
-                [180, 185],
-                [290, 185],
-              ].map(([cx, cy], i) => (
-                <g>
-                  <circle cx={cx} cy={cy} r="26" fill="#fff" stroke="#D9CFC6" />
-                  {Array.from({ length: 8 }).map((_, s) => {
-                    const a = (s / 8) * Math.PI * 2;
-                    const full = s < (i === 4 ? 5 : 8);
-                    return (
-                      <circle
-                        cx={cx + Math.cos(a) * 36}
-                        cy={cy + Math.sin(a) * 36}
-                        r="6"
-                        fill={full ? (s === 2 && i === 1 ? '#9A5B12' : '#8C3B55') : '#fff'}
-                        stroke={full ? 'none' : '#C9BEB4'}
-                        stroke-dasharray={full ? undefined : '2 2'}
-                      />
-                    );
-                  })}
-                  <text x={cx} y={cy + 4} text-anchor="middle" font-size="11" fill="#3D3530" font-weight="600">
-                    {i + 1}
-                  </text>
-                </g>
-              ))
-            }
-          </svg>
-          <div class="plan__legend">
-            <span><i style="background:#8C3B55"></i>Sentado</span>
-            <span><i style="background:#9A5B12"></i>Con alergia</span>
-            <span><i class="empty"></i>Libre</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="section wrap" id="como-funciona">
-        <span class="eyebrow">Así funciona</span>
-        <h2>Tres pasos y a disfrutar.</h2>
-        <ol class="steps">
+      <!-- Quién ve qué -->
+      <section class="roles wrap reveal">
+        <h2 class="roles__title">
+          Una boda la organizan tres.<br /><span>Cada uno ve solo lo suyo.</span>
+        </h2>
+        <dl class="roles__list">
           {
-            steps.map((s, i) => (
-              <li class="card">
-                <span class="steps__n">{i + 1}</span>
+            roles.map((r) => (
+              <div class="roles__row">
+                <dt>{r.who}</dt>
+                <dd>{r.text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+
+      <!-- Funciones por perfil, en bento -->
+      <section class="features wrap" id="novios">
+        <div class="features__head reveal">
+          <h2>Todo lo de la boda, sin hojas de cálculo.</h2>
+          <div class="switch" role="tablist" aria-label="Para quién">
+            <button role="tab" aria-selected="true" aria-controls="panel-novios" data-audience="novios">
+              Para novios
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-fincas"
+              data-audience="fincas"
+              id="fincas"
+            >
+              Para fincas
+            </button>
+          </div>
+        </div>
+
+        <div class="bento reveal" data-panel="novios" id="panel-novios" role="tabpanel">
+          <article class="cell cell--a">
+            <h3>Plano de mesas</h3>
+            <p>Sentad a cada invitado tocando la mesa. El plano llega a la finca y a la cocina tal cual lo dejáis.</p>
+            <svg class="plan" viewBox="0 0 360 240" role="img" aria-label="Plano de ejemplo con seis mesas redondas">
+              <rect x="120" y="22" width="120" height="28" rx="14" fill="#8C3B55"></rect>
+              <text x="180" y="40.5" text-anchor="middle" fill="#FBF6F1" font-size="11" font-weight="600">
+                Presidencial
+              </text>
+              {
+                tables.map(([cx, cy], i) => (
+                  <g>
+                    <circle cx={cx} cy={cy} r="24" fill="#FFFDF9" stroke="#DED3C7" />
+                    {Array.from({ length: 8 }).map((_, s) => {
+                      const a = (s / 8) * Math.PI * 2;
+                      const full = s < (i === 4 ? 5 : 8);
+                      const allergy = s === 2 && i === 1;
+                      return (
+                        <circle
+                          cx={cx + Math.cos(a) * 34}
+                          cy={cy + Math.sin(a) * 34}
+                          r="5.5"
+                          fill={allergy ? '#C9A15A' : full ? '#8C3B55' : '#FFFDF9'}
+                          stroke={full ? 'none' : '#B9AA9C'}
+                          stroke-dasharray={full ? undefined : '2 2'}
+                        />
+                      );
+                    })}
+                    <text x={cx} y={cy + 4} text-anchor="middle" font-size="11" fill="#26201E" font-weight="600">
+                      {i + 1}
+                    </text>
+                  </g>
+                ))
+              }
+            </svg>
+            <ul class="plan__legend">
+              <li><i class="k k--plum"></i>Sentado</li>
+              <li><i class="k k--gold"></i>Con alergia</li>
+              <li><i class="k k--free"></i>Libre</li>
+            </ul>
+          </article>
+
+          <article class="cell cell--b cell--photo">
+            <img
+              src="/media/unaly/tarjetas.webp"
+              alt="Tarjetas de mesa escritas a mano sobre una mesa de madera"
+              width="864"
+              height="1184"
+              loading="lazy"
+            />
+            <div class="cell__body">
+              <h3>Invitados y confirmaciones</h3>
+              <p>Lista por grupos, invitación por WhatsApp o email y confirmación en un enlace, con menú y alergias.</p>
+            </div>
+          </article>
+
+          <article class="cell cell--c">
+            <h3>Cronograma del día</h3>
+            <ol class="times">
+              <li><time>12:30</time>Ceremonia</li>
+              <li><time>15:00</time>Banquete</li>
+              <li><time>18:30</time>Fiesta</li>
+            </ol>
+          </article>
+
+          <article class="cell cell--d">
+            <h3>Tareas por fases</h3>
+            <p>Un plan desde el primer mes hasta el gran día, con lo que os toca a vosotros y lo que lleva el organizador.</p>
+          </article>
+
+          <article class="cell cell--e cell--plum">
+            <h3>Presupuesto y pagos</h3>
+            <p>Comparad presupuestos lado a lado, votad el que os guste y no se os pase ningún pago.</p>
+          </article>
+
+          <article class="cell cell--f cell--tint">
+            <h3>Documentos y mensajes</h3>
+            <p>Contratos para firmar desde el móvil y un único hilo con el organizador y la finca.</p>
+          </article>
+        </div>
+
+        <div class="bento" data-panel="fincas" id="panel-fincas" role="tabpanel" hidden>
+          <article class="cell cell--a cell--photo">
+            <img
+              src="/media/unaly/cocina.webp"
+              alt="Un cocinero emplata entrantes iguales en la cocina de una finca"
+              width="1184"
+              height="864"
+              loading="lazy"
+            />
+            <div class="cell__body">
+              <h3>Menús y cocina</h3>
+              <p>Vuestra carta con alérgenos. La hoja de cocina llega sola, con los menús especiales de cada mesa.</p>
+            </div>
+          </article>
+
+          <article class="cell cell--b">
+            <h3>Disponibilidad</h3>
+            <p>Pre-reservas que caducan solas y bloqueos, para no dar dos veces la misma fecha.</p>
+            <ul class="dates">
+              <li><time>12 dic</time><span>Lucía y Marcos</span><em>Reservada</em></li>
+              <li><time>19 dic</time><span>Pre-reserva</span><em>Caduca el lunes</em></li>
+              <li><time>27 dic</time><span>Cierre de cocina</span><em>Bloqueada</em></li>
+            </ul>
+          </article>
+
+          <article class="cell cell--c">
+            <h3>Espacios por franjas</h3>
+            <p>Jardín, salón, terraza o capilla asignados por horas, sin solapes entre eventos.</p>
+          </article>
+
+          <article class="cell cell--d">
+            <h3>Personal y turnos</h3>
+            <p>El equipo de cada boda con sus turnos, a la vista de quien coordina.</p>
+          </article>
+
+          <article class="cell cell--e cell--plum">
+            <h3>Ficha de cada evento</h3>
+            <p>Horarios, invitados y espacios de cada boda, sin importes ni datos personales de los invitados.</p>
+          </article>
+
+          <article class="cell cell--f cell--tint">
+            <h3>Mensajes y comisiones</h3>
+            <p>Habla con el organizador en el hilo de cada boda y consulta tus comisiones en un solo sitio.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Cómo funciona: línea de tiempo -->
+      <section class="how wrap" id="como-funciona">
+        <h2 class="reveal">De la primera visita al último baile.</h2>
+        <ol class="how__line reveal">
+          {
+            steps.map((s) => (
+              <li>
+                <span class="how__when">{s.when}</span>
                 <h3>{s.title}</h3>
                 <p>{s.text}</p>
               </li>
@@ -298,73 +340,100 @@ const faqs = [
         </ol>
       </section>
 
-      <section class="band">
-        <div class="wrap band__in">
-          <div>
+      <!-- Bloque de color: fincas -->
+      <section class="venue">
+        <div class="wrap venue__in">
+          <img
+            class="venue__img reveal"
+            src="/media/unaly/fiesta.webp"
+            alt="Invitados bailando de noche bajo una carpa iluminada entre olivos"
+            width="1344"
+            height="768"
+            loading="lazy"
+          />
+          <div class="venue__copy reveal">
             <h2>¿Tienes una finca?</h2>
             <p>
-              Recibe bodas ya organizadas, con horarios, espacios y menús cerrados. Sin llamadas
-              para saber cuántos invitados vienen.
+              Recibe bodas ya organizadas, con horarios, espacios y menús cerrados. Sin llamadas para
+              saber cuántos invitados vienen.
             </p>
+            <a href="#empezar" class="btn btn--ivory btn--lg" data-pick="finca">Hablar con nosotros</a>
           </div>
-          <a href="#empezar" class="btn btn--light btn--lg" data-pick="finca">Hablar con nosotros</a>
         </div>
       </section>
 
-      <section class="section wrap" id="precios">
-        <span class="eyebrow">Precios</span>
-        <h2>Claros desde el principio.</h2>
-        <div class="plans">
+      <!-- Precios -->
+      <section class="price wrap" id="precios">
+        <div class="price__lead reveal">
+          <p class="price__big" aria-hidden="true">0&nbsp;€</p>
+          <h2>Gratis para todos, de momento.</h2>
+          <p class="price__note">
+            Sin tarjeta y sin comisiones. Si algún día cambia, os avisaremos con tiempo.
+          </p>
+          <a href="#empezar" class="btn btn--lg">Empezar gratis</a>
+        </div>
+        <div class="price__plans reveal">
           {
             plans.map((p) => (
-              <article class:list={['card', 'plans__item', { 'plans__item--featured': p.featured }]}>
+              <div class="price__plan">
                 <h3>{p.name}</h3>
-                <p class="plans__price">{p.price}</p>
-                <small class="muted">{p.note}</small>
                 <ul>
                   {p.items.map((it) => (
                     <li>{it}</li>
                   ))}
                 </ul>
-                <a href="#empezar" class:list={['btn', { 'btn--ghost': !p.featured }]}>
-                  {p.cta}
-                </a>
-              </article>
+              </div>
             ))
           }
         </div>
       </section>
 
-      <section class="section wrap faq">
-        <span class="eyebrow">Preguntas frecuentes</span>
-        <h2>Lo que más nos preguntan.</h2>
-        {
-          faqs.map((f) => (
-            <details class="card">
-              <summary>{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
-          ))
-        }
+      <!-- Preguntas -->
+      <section class="faq wrap">
+        <h2 class="reveal">Lo que más nos preguntan.</h2>
+        <div class="faq__list reveal">
+          {
+            faqs.map((f) => (
+              <details>
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))
+          }
+        </div>
       </section>
 
-      <section class="section wrap" id="empezar">
-        <div class="cta card">
-          <h2>Empezad hoy.</h2>
-          <p class="lead">Déjanos tu email y te escribimos con el acceso.</p>
-          <form id="lead-form" class="cta__form" novalidate>
-            <div class="cta__who" role="radiogroup" aria-label="Quién eres">
+      <!-- Acceso -->
+      <section class="join wrap" id="empezar">
+        <div class="join__in reveal">
+          <div class="join__copy">
+            <h2>Empezad hoy.</h2>
+            <p>Déjanos tu email y te escribimos con el acceso. Tarda un minuto.</p>
+          </div>
+          <form id="lead-form" class="join__form" novalidate>
+            <fieldset class="join__who">
+              <legend>¿Quién eres?</legend>
               <label><input type="radio" name="audience" value="novios" checked /> Somos novios</label>
               <label><input type="radio" name="audience" value="finca" /> Tengo una finca</label>
+            </fieldset>
+            <div class="join__field">
+              <label for="lead-email">Email</label>
+              <div class="join__row">
+                <input
+                  id="lead-email"
+                  type="email"
+                  name="email"
+                  placeholder="nombre@correo.com"
+                  autocomplete="email"
+                  required
+                />
+                <button type="submit" class="btn btn--lg">Quiero acceso</button>
+              </div>
             </div>
-            <div class="cta__row">
-              <input type="email" name="email" placeholder="tu@email.com" required aria-label="Email" />
-              <button type="submit" class="btn btn--lg">Quiero acceso</button>
-            </div>
-            <label class="cta__consent">
+            <label class="join__consent">
               <input type="checkbox" name="consent" required /> Acepto que me contactéis por email.
             </label>
-            <p class="cta__msg" role="status" aria-live="polite"></p>
+            <p class="join__msg" role="status" aria-live="polite"></p>
           </form>
         </div>
       </section>
@@ -372,13 +441,39 @@ const faqs = [
 
     <footer class="foot">
       <div class="wrap foot__in">
-        <span class="brand"><svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.4" fill="#8c3b55"/><g transform="translate(-2.4 -2.4) scale(1.2)"><path d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5" fill="none" stroke="#fbf6f1" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="11.9" r="1.75" fill="none" stroke="#e2b66d" stroke-width="1.3"/></g></svg>{BRAND}</span>
-        <small class="muted">© {new Date().getFullYear()} {BRAND}. Hecho para bodas sin sobresaltos.</small>
+        <img src="/brand/unaly-logo.svg" alt={BRAND} width="91" height="28" />
+        <nav class="foot__nav" aria-label="Pie">
+          <a href="#novios">Novios</a>
+          <a href="#fincas">Fincas</a>
+          <a href="#precios">Precios</a>
+        </nav>
+        <small>© {new Date().getFullYear()} {BRAND}. Hecho para bodas sin sobresaltos.</small>
       </div>
     </footer>
 
     <script>
       import { captureLead, readUtmParams } from '../lib/forms';
+
+      // Aparición suave al hacer scroll (solo si no se pide movimiento reducido).
+      const reveals = document.querySelectorAll<HTMLElement>('.reveal');
+      if (
+        'IntersectionObserver' in window &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        document.documentElement.classList.add('js-reveal');
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((e) => {
+              if (e.isIntersecting) {
+                e.target.classList.add('is-in');
+                io.unobserve(e.target);
+              }
+            });
+          },
+          { rootMargin: '0px 0px -10% 0px', threshold: 0.12 },
+        );
+        reveals.forEach((el) => io.observe(el));
+      }
 
       // Selector Novios / Fincas.
       const tabs = document.querySelectorAll<HTMLButtonElement>('[data-audience]');
@@ -386,6 +481,7 @@ const faqs = [
         tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.audience === key)));
         document.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => {
           p.hidden = p.dataset.panel !== key;
+          if (!p.hidden) p.classList.add('is-in');
         });
       };
       tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.audience!)));
@@ -406,10 +502,11 @@ const faqs = [
 
       // Formulario de acceso → lead.
       const form = document.getElementById('lead-form') as HTMLFormElement | null;
-      const msg = form?.querySelector<HTMLElement>('.cta__msg');
+      const msg = form?.querySelector<HTMLElement>('.join__msg');
       form?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!msg) return;
+        msg.dataset.state = 'error';
         const data = new FormData(form);
         const email = String(data.get('email') ?? '').trim();
         if (!/.+@.+\..+/.test(email)) {
@@ -422,6 +519,7 @@ const faqs = [
         }
         const button = form.querySelector('button');
         button?.setAttribute('disabled', '');
+        msg.dataset.state = 'info';
         msg.textContent = 'Enviando…';
         try {
           await captureLead({
@@ -431,8 +529,10 @@ const faqs = [
             ...readUtmParams(),
           });
           form.reset();
+          msg.dataset.state = 'ok';
           msg.textContent = '¡Gracias! Te escribimos muy pronto.';
         } catch {
+          msg.dataset.state = 'error';
           msg.textContent = 'No hemos podido enviarlo. Inténtalo de nuevo en un momento.';
         } finally {
           button?.removeAttribute('disabled');
@@ -442,25 +542,33 @@ const faqs = [
 
     <style is:global>
       :root {
+        --ivory: #f6f2ec;
+        --paper: #fffdf9;
+        --ink: #26201e;
+        --muted: #675b55;
+        --line: #e3dad0;
         --plum: #8c3b55;
-        --plum-soft: #f3e7eb;
-        --bg: #f7f5f2;
-        --ink: #2b2522;
-        --muted: #776c65;
-        --line: #e7e1da;
-        --green: #2f6b4f;
-        --amber: #9a5b12;
-        --blue: #2f5a8c;
+        --plum-deep: #4e1d2e;
+        --plum-tint: #f1e4e8;
+        --gold: #c9a15a;
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
+        --r: 20px;
       }
       * {
         box-sizing: border-box;
       }
       html {
         scroll-behavior: smooth;
+        scroll-padding-top: 84px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
       }
       body {
         margin: 0;
-        background: var(--bg);
+        background: var(--ivory);
         color: var(--ink);
         font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
         line-height: 1.55;
@@ -469,21 +577,22 @@ const faqs = [
       h1,
       h2,
       h3 {
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-        margin: 0 0 0.5rem;
-      }
-      h1 {
-        font-size: clamp(2.4rem, 5vw, 3.6rem);
-        font-weight: 750;
+        margin: 0;
+        letter-spacing: -0.025em;
       }
       h2 {
-        font-size: clamp(1.7rem, 3vw, 2.3rem);
+        font-size: clamp(2rem, 4vw, 3.1rem);
+        line-height: 1.08;
         font-weight: 700;
+        max-width: 18ch;
       }
       h3 {
-        font-size: 1.05rem;
+        font-size: 1.12rem;
+        line-height: 1.25;
         font-weight: 650;
+      }
+      em {
+        font-style: italic;
       }
       p {
         margin: 0;
@@ -491,147 +600,149 @@ const faqs = [
       a {
         color: inherit;
       }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      :focus-visible {
+        outline: 2px solid var(--plum);
+        outline-offset: 3px;
+      }
       .wrap {
-        max-width: 1120px;
+        max-width: 1240px;
         margin: 0 auto;
-        padding: 0 1.25rem;
+        padding: 0 1.5rem;
       }
-      .muted {
-        color: var(--muted);
-      }
-      .eyebrow {
-        display: inline-block;
-        color: var(--plum);
-        font-weight: 650;
-        font-size: 0.85rem;
-        margin-bottom: 0.6rem;
-      }
-      .lead {
-        color: var(--muted);
-        font-size: 1.08rem;
-        max-width: 34rem;
-      }
+
+      /* Botones: siempre píldora */
       .btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.4rem;
-        padding: 0.55rem 1rem;
+        white-space: nowrap;
+        padding: 0.7rem 1.25rem;
         border-radius: 999px;
+        border: 1px solid transparent;
         background: var(--plum);
-        color: #fff;
-        border: 1px solid var(--plum);
+        color: #fffdf9;
         font: inherit;
         font-weight: 600;
-        font-size: 0.92rem;
+        font-size: 0.95rem;
         text-decoration: none;
         cursor: pointer;
         transition:
-          transform 0.15s ease,
-          background 0.15s ease;
+          transform 0.25s var(--ease),
+          background-color 0.25s var(--ease),
+          box-shadow 0.25s var(--ease);
       }
       .btn:hover {
-        transform: translateY(-1px);
+        background: #7a3049;
+        box-shadow: 0 10px 24px -12px rgb(140 59 85 / 0.6);
       }
-      .btn:disabled {
+      .btn:active {
+        transform: translateY(1px) scale(0.98);
+      }
+      .btn[disabled] {
         opacity: 0.6;
-        cursor: wait;
+        cursor: progress;
+      }
+      .btn--sm {
+        padding: 0.5rem 1rem;
+        font-size: 0.88rem;
+      }
+      .btn--lg {
+        padding: 0.9rem 1.5rem;
+        font-size: 1rem;
       }
       .btn--ghost {
         background: transparent;
         color: var(--ink);
-        border-color: var(--line);
+        border-color: #cdbfb2;
       }
-      .btn--light {
-        background: #fff;
-        color: var(--plum);
-        border-color: #fff;
+      .btn--ghost:hover {
+        background: var(--paper);
+        box-shadow: none;
       }
-      .btn--lg {
-        padding: 0.8rem 1.4rem;
-        font-size: 1rem;
+      .btn--ivory {
+        background: var(--ivory);
+        color: var(--plum-deep);
       }
-      .card {
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: 1.4rem;
-      }
-      .pill {
-        display: inline-block;
-        padding: 0.15rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-      }
-      .pill--green {
-        background: #e6f0ea;
-        color: var(--green);
-      }
-      .pill--plum {
-        background: var(--plum-soft);
-        color: var(--plum);
-      }
-      .pill--blue {
-        background: #e5ecf5;
-        color: var(--blue);
-      }
-      .pill--amber {
-        background: #f6ecdf;
-        color: var(--amber);
+      .btn--ivory:hover {
+        background: #fffdf9;
+        box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
       }
 
+      /* Cabecera */
       .top {
         position: sticky;
         top: 0;
         z-index: 10;
-        background: rgb(247 245 242 / 0.88);
-        backdrop-filter: blur(10px);
-        border-bottom: 1px solid var(--line);
+        background: rgb(246 242 236 / 0.82);
+        backdrop-filter: blur(14px) saturate(140%);
+        -webkit-backdrop-filter: blur(14px) saturate(140%);
+        border-bottom: 1px solid rgb(227 218 208 / 0.7);
       }
       .top__in {
+        height: 68px;
         display: flex;
         align-items: center;
-        gap: 1.5rem;
-        height: 64px;
+        gap: 2rem;
       }
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-weight: 750;
-        text-decoration: none;
-      }
-      .brand__mark {
-        width: 28px;
-        height: 28px;
-        flex: none;
+      .top__logo img {
+        height: 30px;
+        width: auto;
       }
       .top__nav {
         display: flex;
-        gap: 1.4rem;
+        gap: 1.75rem;
         margin-left: auto;
-        font-size: 0.92rem;
+        font-size: 0.93rem;
+        font-weight: 500;
       }
       .top__nav a {
         text-decoration: none;
         color: var(--muted);
+        transition: color 0.2s;
       }
       .top__nav a:hover {
         color: var(--ink);
       }
-      .top__cta {
-        display: flex;
-        gap: 0.5rem;
+      @media (max-width: 760px) {
+        .top__nav {
+          display: none;
+        }
+        .top__in .btn {
+          margin-left: auto;
+        }
       }
 
+      /* Portada */
       .hero {
         display: grid;
-        grid-template-columns: 1.1fr 1fr;
-        gap: 3rem;
-        align-items: center;
-        padding-top: 5rem;
+        grid-template-columns: 1fr;
+        gap: 2.5rem;
+        padding-top: 2.5rem;
         padding-bottom: 4rem;
+      }
+      .hero h1 {
+        font-size: clamp(2.6rem, 6.2vw, 5.1rem);
+        line-height: 1.02;
+        font-weight: 720;
+        letter-spacing: -0.04em;
+        max-width: 11ch;
+      }
+      .hero h1 em {
+        display: inline-block;
+        font-weight: 500;
+        color: var(--plum);
+        padding-bottom: 0.08em;
+      }
+      .hero__sub {
+        margin-top: 1.5rem;
+        font-size: 1.15rem;
+        color: var(--muted);
+        max-width: 36ch;
       }
       .hero__cta {
         display: flex;
@@ -639,354 +750,702 @@ const faqs = [
         gap: 0.75rem;
         margin-top: 2rem;
       }
-      .mock {
+      @media (max-width: 420px) {
+        .hero__cta .btn--lg {
+          padding: 0.85rem 1.15rem;
+        }
+      }
+      .hero__media {
         position: relative;
-        display: grid;
-        gap: 1rem;
-      }
-      .mock__card {
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 22px;
-        padding: 1.3rem;
-        box-shadow: 0 20px 50px -30px rgb(80 40 50 / 0.35);
-      }
-      .mock__card--small {
-        margin-left: 3rem;
-        display: grid;
-        gap: 0.6rem;
-      }
-      .mock__head {
-        display: flex;
-        justify-content: space-between;
-        align-items: start;
-        margin-bottom: 1.2rem;
-      }
-      .mock__head small {
-        display: block;
-        color: var(--muted);
-      }
-      .mock__stat {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.9rem;
-        margin-bottom: 0.4rem;
-      }
-      .bar {
-        height: 8px;
-        border-radius: 99px;
-        background: var(--plum-soft);
-        overflow: hidden;
-      }
-      .bar span {
-        display: block;
-        height: 100%;
-        background: var(--plum);
-        border-radius: inherit;
-      }
-      .mock__grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.6rem;
-        margin-top: 1.1rem;
-      }
-      .mock__grid div {
-        background: var(--bg);
-        border-radius: 14px;
-        padding: 0.7rem;
-      }
-      .mock__grid b {
-        display: block;
-        font-size: 1.2rem;
-      }
-      .mock__grid small {
-        color: var(--muted);
-      }
-      .mock__list {
-        list-style: none;
         margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 0.5rem;
+      }
+      .hero__media img {
+        width: 100%;
+        aspect-ratio: 4 / 3.4;
+        object-fit: cover;
+        border-radius: var(--r);
+      }
+      .hero__ticket {
+        position: relative;
+        margin: -3rem 1rem 0;
+        background: var(--paper);
+        border-radius: var(--r);
+        padding: 1.15rem 1.3rem;
+        box-shadow: 0 24px 48px -24px rgb(78 29 46 / 0.35);
+        max-width: 20rem;
+      }
+      .hero__ticket-head {
+        display: flex;
+        flex-direction: column;
         font-size: 0.9rem;
+      }
+      .hero__ticket-head span,
+      .hero__ticket-foot {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .hero__ticket-num {
+        margin: 0.9rem 0 0.35rem;
+        font-size: 0.92rem;
+      }
+      .hero__ticket-num b {
+        font-size: 2.2rem;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        color: var(--plum);
+        font-variant-numeric: tabular-nums;
+        margin-right: 0.25rem;
+      }
+      @media (min-width: 960px) {
+        .hero {
+          grid-template-columns: 1.05fr 1fr;
+          align-items: center;
+          gap: 4rem;
+          padding-top: 3.5rem;
+          padding-bottom: 3.5rem;
+          min-height: min(calc(100dvh - 68px), 860px);
+        }
+        .hero__media img {
+          aspect-ratio: auto;
+          height: min(calc(100dvh - 68px - 7rem), 700px);
+          min-height: 440px;
+        }
+        .hero__ticket {
+          position: absolute;
+          left: -3rem;
+          bottom: 2.5rem;
+          margin: 0;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .hero__copy > *,
+        .hero__media {
+          animation: rise 0.9s var(--ease) both;
+        }
+        .hero__sub {
+          animation-delay: 0.08s;
+        }
+        .hero__cta {
+          animation-delay: 0.16s;
+        }
+        .hero__media {
+          animation-delay: 0.12s;
+        }
+        .hero__ticket {
+          animation: rise 0.9s var(--ease) 0.45s both;
+        }
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
       }
 
-      .section {
-        padding-top: 4.5rem;
-        padding-bottom: 1rem;
-        scroll-margin-top: 64px;
+      /* Aparición al hacer scroll */
+      .js-reveal .reveal {
+        opacity: 0;
+        transform: translateY(24px);
+        transition:
+          opacity 0.8s var(--ease),
+          transform 0.8s var(--ease);
+      }
+      .js-reveal .reveal.is-in {
+        opacity: 1;
+        transform: none;
+      }
+
+      /* Quién ve qué */
+      .roles {
+        padding-top: 5rem;
+        padding-bottom: 5rem;
+      }
+      .roles__title {
+        max-width: 22ch;
+      }
+      .roles__title span {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .roles__list {
+        margin: 3.5rem 0 0;
+        display: grid;
+        gap: 0;
+      }
+      .roles__row {
+        display: grid;
+        gap: 0.4rem;
+        padding: 1.6rem 0;
+        border-top: 1px solid var(--line);
+      }
+      .roles__row dt {
+        font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      .roles__row dd {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.05rem;
+        max-width: 52ch;
+      }
+      @media (min-width: 860px) {
+        .roles__row {
+          grid-template-columns: 0.9fr 1.5fr;
+          align-items: baseline;
+          padding: 2rem 0;
+        }
+      }
+
+      /* Funciones en bento */
+      .features {
+        padding-top: 4rem;
+        padding-bottom: 6rem;
+      }
+      .features__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1.5rem;
+        margin-bottom: 2.5rem;
       }
       .switch {
         display: inline-flex;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 999px;
         padding: 4px;
-        margin-bottom: 1.6rem;
-        scroll-margin-top: 80px;
+        border-radius: 999px;
+        background: var(--paper);
+        border: 1px solid var(--line);
       }
       .switch button {
         border: 0;
         background: transparent;
         font: inherit;
         font-weight: 600;
-        padding: 0.5rem 1.1rem;
-        border-radius: 999px;
+        font-size: 0.92rem;
         color: var(--muted);
+        padding: 0.55rem 1.1rem;
+        border-radius: 999px;
         cursor: pointer;
+        transition:
+          background-color 0.25s var(--ease),
+          color 0.25s var(--ease);
       }
       .switch button[aria-selected='true'] {
         background: var(--plum);
-        color: #fff;
+        color: #fffdf9;
       }
-      .features {
+      .bento {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: 1fr;
         gap: 1rem;
       }
-      .features[hidden] {
+      .bento[hidden] {
         display: none;
       }
-      .features p,
-      .steps p {
+      .cell {
+        background: var(--paper);
+        border-radius: var(--r);
+        padding: 1.6rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        overflow: hidden;
+      }
+      .cell p {
         color: var(--muted);
-        font-size: 0.95rem;
+        font-size: 0.97rem;
+        max-width: 46ch;
       }
-      .card__icon {
-        display: block;
-        width: 36px;
-        height: 36px;
-        border-radius: 12px;
-        background: var(--plum-soft);
-        margin-bottom: 1rem;
-        position: relative;
-      }
-      .card__icon::after {
-        content: '';
-        position: absolute;
-        inset: 12px;
-        border-radius: 50%;
+      .cell--plum {
         background: var(--plum);
+        color: #fffdf9;
+        justify-content: flex-end;
+        min-height: 13rem;
       }
-
-      .split {
-        display: grid;
-        grid-template-columns: 1fr 1.1fr;
-        gap: 3rem;
-        align-items: center;
+      .cell--plum p {
+        color: rgb(255 253 249 / 0.82);
       }
-      .plan svg {
+      .cell--tint {
+        background: var(--plum-tint);
+        justify-content: flex-end;
+        min-height: 13rem;
+      }
+      .cell--tint p {
+        color: #5b4a4f;
+      }
+      .cell--photo {
+        padding: 0;
+      }
+      .cell--photo img {
         width: 100%;
-        height: auto;
-        display: block;
+        flex: 1;
+        min-height: 14rem;
+        object-fit: cover;
+      }
+      @media (max-width: 899px) {
+        .cell--photo img {
+          aspect-ratio: 4 / 3;
+          flex: none;
+          min-height: 0;
+        }
+      }
+      .cell__body {
+        padding: 1.4rem 1.6rem 1.6rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      .plan {
+        margin-top: auto;
+        padding-top: 1rem;
+        width: 100%;
+        max-width: 520px;
+        align-self: center;
       }
       .plan__legend {
+        list-style: none;
+        margin: 0.5rem 0 0;
+        padding: 0;
         display: flex;
-        gap: 1.2rem;
-        margin-top: 0.8rem;
+        gap: 1.25rem;
         font-size: 0.82rem;
         color: var(--muted);
       }
-      .plan__legend i {
-        display: inline-block;
+      .plan__legend li {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .k {
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        margin-right: 0.35rem;
-        vertical-align: -1px;
+        display: inline-block;
       }
-      .plan__legend i.empty {
-        border: 1px dashed #c9beb4;
-      }
-
-      .steps {
-        list-style: none;
-        padding: 0;
-        margin: 1.6rem 0 0;
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 1rem;
-      }
-      .steps__n {
-        display: inline-grid;
-        place-items: center;
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
+      .k--plum {
         background: var(--plum);
-        color: #fff;
-        font-weight: 700;
-        margin-bottom: 0.9rem;
       }
-
-      .band {
-        background: var(--plum);
-        color: #fff;
-        margin-top: 4.5rem;
+      .k--gold {
+        background: var(--gold);
       }
-      .band__in {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 2rem;
-        padding-top: 3rem;
-        padding-bottom: 3rem;
+      .k--free {
+        border: 1px dashed #9c8c7e;
       }
-      .band p {
-        opacity: 0.85;
-        max-width: 36rem;
-      }
-
-      .plans {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 1rem;
-        margin-top: 1.6rem;
-      }
-      .plans__item {
-        display: flex;
-        flex-direction: column;
-      }
-      .plans__item--featured {
-        border-color: var(--plum);
-        box-shadow: 0 20px 50px -30px rgb(140 59 85 / 0.5);
-      }
-      .plans__price {
-        font-size: 1.8rem;
-        font-weight: 750;
-        margin-top: 0.4rem;
-      }
-      .plans__item ul {
-        padding: 0;
-        margin: 1.2rem 0 1.5rem;
+      .times,
+      .dates {
         list-style: none;
+        margin: auto 0 0;
+        padding: 0.75rem 0 0;
         display: grid;
-        gap: 0.45rem;
-        font-size: 0.93rem;
-        flex: 1;
+        gap: 0.5rem;
       }
-      .plans__item li::before {
-        content: '✓';
+      .times li {
+        display: flex;
+        gap: 0.9rem;
+        align-items: baseline;
+        font-weight: 500;
+      }
+      .times time,
+      .dates time {
+        font-variant-numeric: tabular-nums;
         color: var(--plum);
-        font-weight: 700;
-        margin-right: 0.5rem;
+        font-weight: 650;
+        min-width: 3.4rem;
+      }
+      .dates {
+        gap: 0;
+      }
+      .dates li {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 0.9rem;
+        padding: 0.7rem 0;
+        border-top: 1px solid var(--line);
+        font-size: 0.93rem;
+      }
+      .dates time {
+        grid-row: span 2;
+      }
+      .dates em {
+        font-style: normal;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      @media (min-width: 900px) {
+        .bento {
+          grid-template-columns: repeat(4, 1fr);
+          grid-template-rows: minmax(15rem, auto) minmax(15rem, auto) minmax(12rem, auto);
+        }
+        .cell--a {
+          grid-column: 1 / 3;
+          grid-row: 1 / 3;
+        }
+        .cell--b {
+          grid-column: 3 / 4;
+          grid-row: 1 / 3;
+        }
+        .cell--c {
+          grid-column: 4 / 5;
+          grid-row: 1 / 2;
+        }
+        .cell--d {
+          grid-column: 4 / 5;
+          grid-row: 2 / 3;
+        }
+        .cell--e {
+          grid-column: 1 / 3;
+          grid-row: 3 / 4;
+        }
+        .cell--f {
+          grid-column: 3 / 5;
+          grid-row: 3 / 4;
+        }
+        .cell--a.cell--photo img {
+          min-height: 20rem;
+        }
       }
 
+      /* Cómo funciona */
+      .how {
+        padding-top: 4rem;
+        padding-bottom: 7rem;
+      }
+      .how__line {
+        list-style: none;
+        margin: 3.5rem 0 0;
+        padding: 0;
+        display: grid;
+        gap: 2.5rem;
+        position: relative;
+      }
+      .how__line li {
+        position: relative;
+        padding-left: 1.75rem;
+        border-left: 1px solid #cdbfb2;
+      }
+      .how__line li::before {
+        content: '';
+        position: absolute;
+        left: -6px;
+        top: 0.35rem;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--ivory);
+        border: 2px solid var(--plum);
+      }
+      .how__line li:last-child::before {
+        background: var(--plum);
+      }
+      .how__when {
+        display: block;
+        color: var(--plum);
+        font-weight: 650;
+        font-size: 0.95rem;
+        margin-bottom: 0.6rem;
+      }
+      .how__line h3 {
+        font-size: 1.35rem;
+        margin-bottom: 0.5rem;
+      }
+      .how__line p {
+        color: var(--muted);
+        max-width: 34ch;
+      }
+      @media (min-width: 860px) {
+        .how__line {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 2rem;
+          padding-top: 2.25rem;
+          border-top: 1px solid #cdbfb2;
+        }
+        .how__line li {
+          border-left: 0;
+          padding-left: 0;
+        }
+        .how__line li::before {
+          left: 0;
+          top: calc(-2.25rem - 6px);
+        }
+      }
+
+      /* Bloque de color para fincas (único cambio de fondo de la página) */
+      .venue {
+        background: var(--plum-deep);
+        color: #fffdf9;
+        padding: 5rem 0;
+      }
+      .venue__in {
+        display: grid;
+        gap: 2.5rem;
+        align-items: center;
+      }
+      .venue__img {
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        border-radius: var(--r);
+      }
+      .venue h2 {
+        color: #fffdf9;
+      }
+      .venue p {
+        margin: 1.25rem 0 2rem;
+        font-size: 1.1rem;
+        color: rgb(255 253 249 / 0.8);
+        max-width: 38ch;
+      }
+      @media (min-width: 960px) {
+        .venue {
+          padding: 7rem 0;
+        }
+        .venue__in {
+          grid-template-columns: 1.35fr 1fr;
+          gap: 4.5rem;
+        }
+      }
+
+      /* Precios */
+      .price {
+        padding-top: 7rem;
+        padding-bottom: 6rem;
+        display: grid;
+        gap: 3.5rem;
+      }
+      .price__big {
+        font-size: clamp(5rem, 13vw, 10rem);
+        line-height: 0.9;
+        font-weight: 750;
+        letter-spacing: -0.06em;
+        color: var(--plum);
+        margin-bottom: 1.5rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .price__note {
+        margin: 1rem 0 2rem;
+        color: var(--muted);
+        font-size: 1.05rem;
+        max-width: 34ch;
+      }
+      .price__plans {
+        display: grid;
+        gap: 2rem;
+        align-content: end;
+      }
+      .price__plan {
+        border-top: 1px solid var(--ink);
+        padding-top: 1.1rem;
+      }
+      .price__plan ul {
+        list-style: none;
+        margin: 0.8rem 0 0;
+        padding: 0;
+        color: var(--muted);
+        display: grid;
+        gap: 0.35rem;
+      }
+      @media (min-width: 960px) {
+        .price {
+          grid-template-columns: 1fr 1.25fr;
+          gap: 5rem;
+        }
+        .price__plans {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 1.75rem;
+        }
+      }
+
+      /* Preguntas */
+      .faq {
+        padding-top: 2rem;
+        padding-bottom: 6rem;
+      }
+      .faq__list {
+        margin-top: 2.5rem;
+        max-width: 820px;
+      }
       .faq details {
-        margin-top: 0.75rem;
-        padding: 1rem 1.3rem;
+        border-top: 1px solid var(--line);
+      }
+      .faq details:last-child {
+        border-bottom: 1px solid var(--line);
       }
       .faq summary {
+        list-style: none;
         cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.35rem 0;
+        font-size: 1.12rem;
         font-weight: 600;
+      }
+      .faq summary::-webkit-details-marker {
+        display: none;
+      }
+      .faq summary::after {
+        content: '+';
+        font-size: 1.5rem;
+        font-weight: 400;
+        color: var(--plum);
+        transition: transform 0.3s var(--ease);
+      }
+      .faq details[open] summary::after {
+        transform: rotate(45deg);
       }
       .faq details p {
         color: var(--muted);
-        margin-top: 0.6rem;
+        padding-bottom: 1.4rem;
+        max-width: 60ch;
       }
 
-      .cta {
-        text-align: center;
-        padding: 3rem 1.5rem;
+      /* Acceso */
+      .join {
+        padding-bottom: 6rem;
       }
-      .cta .lead {
-        margin: 0 auto;
-      }
-      .cta__form {
-        max-width: 30rem;
-        margin: 1.8rem auto 0;
+      .join__in {
+        background: var(--paper);
+        border-radius: var(--r);
+        padding: 2rem 1.5rem;
         display: grid;
-        gap: 0.9rem;
+        gap: 2rem;
       }
-      .cta__who {
+      .join__copy p {
+        margin-top: 0.9rem;
+        color: var(--muted);
+        font-size: 1.08rem;
+        max-width: 32ch;
+      }
+      .join__form {
+        display: grid;
+        gap: 1.25rem;
+        align-content: center;
+      }
+      .join__who {
+        border: 0;
+        margin: 0;
+        padding: 0;
         display: flex;
-        justify-content: center;
-        gap: 1.2rem;
-        font-weight: 600;
-        font-size: 0.95rem;
+        flex-wrap: wrap;
+        gap: 0.6rem;
       }
-      .cta__who input,
-      .cta__consent input {
+      .join__who legend,
+      .join__field label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+        padding: 0;
+      }
+      .join__who label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.95rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 0.93rem;
+        cursor: pointer;
+      }
+      .join__who label:has(input:checked) {
+        border-color: var(--plum);
+        background: var(--plum-tint);
+      }
+      .join__who input,
+      .join__consent input {
         accent-color: var(--plum);
       }
-      .cta__row {
+      .join__row {
         display: flex;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: 0.6rem;
       }
-      .cta__row input {
-        flex: 1;
+      .join__row input {
+        flex: 1 1 16rem;
         min-width: 0;
-        padding: 0.8rem 1.1rem;
-        border-radius: 999px;
-        border: 1px solid var(--line);
         font: inherit;
-        background: var(--bg);
+        font-size: 1rem;
+        padding: 0.85rem 1rem;
+        border-radius: 12px;
+        border: 1px solid #b9aa9c;
+        background: #fff;
+        color: var(--ink);
       }
-      .cta__row input:focus {
+      .join__row input::placeholder {
+        color: #85776f;
+      }
+      .join__row input:focus-visible {
         outline: 2px solid var(--plum);
         outline-offset: 1px;
+        border-color: var(--plum);
       }
-      .cta__consent {
-        font-size: 0.85rem;
+      .join__consent {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        font-size: 0.88rem;
         color: var(--muted);
       }
-      .cta__msg {
+      .join__msg {
         min-height: 1.4em;
-        font-size: 0.9rem;
-        color: var(--plum);
-        font-weight: 600;
+        font-size: 0.92rem;
+        font-weight: 500;
+      }
+      .join__msg[data-state='error'] {
+        color: #9b2335;
+      }
+      .join__msg[data-state='ok'] {
+        color: #2f6b4f;
+      }
+      @media (min-width: 900px) {
+        .join__in {
+          grid-template-columns: 1fr 1.2fr;
+          padding: 3.5rem;
+          gap: 4rem;
+        }
       }
 
+      /* Pie */
       .foot {
         border-top: 1px solid var(--line);
-        margin-top: 4.5rem;
+        padding: 2rem 0 2.5rem;
       }
       .foot__in {
         display: flex;
-        justify-content: space-between;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 1rem;
-        padding-top: 1.8rem;
-        padding-bottom: 1.8rem;
+        gap: 1.25rem 2rem;
       }
-
-      @media (max-width: 860px) {
-        .top__nav {
-          display: none;
-        }
-        .top__cta {
-          margin-left: auto;
-        }
-        .hero,
-        .split {
-          grid-template-columns: 1fr;
-        }
-        .hero {
-          padding-top: 3rem;
-        }
-        .features,
-        .steps,
-        .plans {
-          grid-template-columns: 1fr;
-        }
-        .band__in,
-        .foot__in {
-          flex-direction: column;
-          align-items: start;
-        }
-        .cta__row {
-          flex-direction: column;
-        }
-        .mock__card--small {
+      .foot__in img {
+        height: 26px;
+        width: auto;
+      }
+      .foot__nav {
+        display: flex;
+        gap: 1.5rem;
+        font-size: 0.9rem;
+      }
+      .foot__nav a {
+        text-decoration: none;
+        color: var(--muted);
+      }
+      .foot__nav a:hover {
+        color: var(--ink);
+      }
+      .foot small {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      @media (max-width: 640px) {
+        .foot small {
           margin-left: 0;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        html {
-          scroll-behavior: auto;
-        }
-        .btn {
-          transition: none;
+          width: 100%;
         }
       }
     </style>
