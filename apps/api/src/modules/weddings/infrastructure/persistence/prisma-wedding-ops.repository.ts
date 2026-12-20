@@ -407,6 +407,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
             includesCouple: true,
             weddingId: { in: filter.scope.coupleWeddingIds },
           },
+          { weddingId: { in: filter.scope.plannerWeddingIds ?? [] } },
         ],
       });
     }

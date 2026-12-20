@@ -124,7 +124,10 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
   const unread = useUnreadThreads().data?.threads ?? 0;
   const due = dueCount(useReminders(view).data);
   if (view === 'PLANNER') {
-    return [
+    // Cada pestaña según el nivel del rol en su área.
+    const can = (area: keyof WeddingContext['permissions']['areas']) =>
+      ctx.permissions.areas[area] !== 'NONE';
+    const tabs: (Tab | false)[] = [
       { to: '/bodas', label: 'Bodas', icon: <CalendarHeart size={16} /> },
       { to: '/asistente', label: 'Asistente', icon: <Sparkles size={16} /> },
       {
@@ -132,7 +135,11 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         label: 'Calendario',
         icon: <CalendarDays size={16} />,
       },
-      { to: '/fincas', label: 'Fincas', icon: <Building2 size={16} /> },
+      can('venues') && {
+        to: '/fincas',
+        label: 'Fincas',
+        icon: <Building2 size={16} />,
+      },
       {
         to: '/recordatorios',
         label: 'Recordatorios',
@@ -145,15 +152,24 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         icon: <Handshake size={16} />,
         sep: true,
       },
-      {
+      can('messages') && {
         to: '/mensajes',
         label: 'Mensajes',
         icon: <MessageCircle size={16} />,
         badge: unread,
       },
-      { to: '/facturacion', label: 'Facturación', icon: <Receipt size={16} /> },
-      { to: '/users', label: 'Equipo', icon: <Users size={16} /> },
+      can('finance') && {
+        to: '/facturacion',
+        label: 'Facturación',
+        icon: <Receipt size={16} />,
+      },
+      can('team') && {
+        to: '/equipo',
+        label: 'Equipo',
+        icon: <Users size={16} />,
+      },
     ];
+    return tabs.filter((t): t is Tab => Boolean(t));
   }
   const venue = ctx.venues[0];
   const one = ctx.venues.length === 1;
@@ -294,7 +310,7 @@ function TopNav({
               ))}
             </div>
           )}
-          {view === 'PLANNER' && (
+          {view === 'PLANNER' && ctx.permissions.areas.team === 'WRITE' && (
             <Link
               to="/dashboard"
               aria-label="Ajustes avanzados"
@@ -433,7 +449,13 @@ function TopNav({
 function Logo() {
   return (
     <span className="bg-primary flex size-[34px] flex-none items-center justify-center rounded-[10px]">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
         <path
           d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5"
           stroke="#fbf6f1"

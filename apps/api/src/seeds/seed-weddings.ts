@@ -6,13 +6,19 @@ import {
   ASSISTANT_AGENTS,
   ASSISTANT_INSTRUCTIONS,
 } from '../modules/weddings/domain/services/assistant';
+import {
+  roleSectionLevels,
+  TEAM_ROLES,
+} from '../modules/weddings/domain/services/team';
 import { WEDDING_ASSISTANT_TOOLS } from '../modules/weddings/infrastructure/assistant/wedding-assistant.tools';
 
 // Seed idempotente de la herramienta de bodas (rama bodas-dev):
 //   - Secciones de IAM `weddings` y `weddings.venues` (cuelgan de `root`, así
 //     que el rol `admin` ya las tiene con ADMIN).
-//   - Rol `organizador` (BACKOFFICE) con WRITE sobre `weddings`: el equipo de
-//     la empresa organizadora. Las fincas NO llevan rol: su acceso es
+//   - Subsecciones por área (`weddings.guests`, `.finance`, `.messages`,
+//     `.team`, `.all`) y los cuatro roles del equipo (domain/services/team.ts):
+//     `organizador` (Administrador), `bodas-coordinacion`, `bodas-finanzas` y
+//     `bodas-colaborador`. Las fincas NO llevan rol: su acceso es
 //     `WeddingVenueMember`.
 //   - Catálogos: paquetes, los 14 alérgenos de declaración obligatoria y las
 //     categorías de proveedor.
@@ -23,14 +29,27 @@ import { WEDDING_ASSISTANT_TOOLS } from '../modules/weddings/infrastructure/assi
 const SECTIONS = [
   { code: 'weddings', name: 'Bodas', parent: 'root' },
   { code: 'weddings.venues', name: 'Bodas · Fincas', parent: 'weddings' },
+  {
+    code: 'weddings.guests',
+    name: 'Bodas · Invitados y mesas',
+    parent: 'weddings',
+  },
+  {
+    code: 'weddings.finance',
+    name: 'Bodas · Presupuestos, pagos y facturas',
+    parent: 'weddings',
+  },
+  { code: 'weddings.messages', name: 'Bodas · Mensajes', parent: 'weddings' },
+  { code: 'weddings.team', name: 'Bodas · Equipo', parent: 'weddings' },
+  {
+    code: 'weddings.all',
+    name: 'Bodas · Ver todas (no solo las suyas)',
+    parent: 'weddings',
+  },
 ];
 
-const PLANNER_ROLE = {
-  code: 'organizador',
-  name: 'Organizador de bodas',
-  description:
-    'Equipo de la empresa organizadora: ve y gestiona todas las bodas y fincas.',
-};
+/** Nombre que tenía el rol `organizador` antes de los cuatro roles. */
+const OLD_PLANNER_NAME = 'Organizador de bodas';
 
 const PACKS = [
   {
@@ -117,33 +136,49 @@ async function bootstrap() {
     }
   }
 
-  console.log('→ Rol organizador...');
-  let role = await prisma.userRole.findUnique({
-    where: { code: PLANNER_ROLE.code },
-  });
-  if (!role) {
-    role = await prisma.userRole.create({
-      data: { id: randomUUID(), ...PLANNER_ROLE, scope: 'BACKOFFICE' },
-    });
-    console.log(`  + ${PLANNER_ROLE.code}`);
+  console.log('→ Roles del equipo...');
+  for (const def of TEAM_ROLES) {
+    let role = await prisma.userRole.findUnique({ where: { code: def.code } });
+    if (!role) {
+      role = await prisma.userRole.create({
+        data: {
+          id: randomUUID(),
+          code: def.code,
+          name: def.name,
+          description: def.description,
+          scope: 'BACKOFFICE',
+        },
+      });
+      console.log(`  + ${def.code}`);
+    } else if (role.name === OLD_PLANNER_NAME) {
+      // El rol de siempre pasa a llamarse Administrador (si nadie lo renombró).
+      await prisma.userRole.update({
+        where: { id: role.id },
+        data: { name: def.name, description: def.description },
+      });
+      console.log(`  ~ ${def.code} → ${def.name}`);
+    }
+    // Solo se crean los permisos que faltan: lo ajustado a mano se respeta.
+    for (const { section, level } of roleSectionLevels(def)) {
+      const sec = await prisma.apiSection.findUniqueOrThrow({
+        where: { code: section },
+      });
+      await prisma.roleApiSectionPermission.upsert({
+        where: {
+          userRoleId_apiSectionId: {
+            userRoleId: role.id,
+            apiSectionId: sec.id,
+          },
+        },
+        create: {
+          userRoleId: role.id,
+          apiSectionId: sec.id,
+          permissionLevel: level,
+        },
+        update: {},
+      });
+    }
   }
-  const weddings = await prisma.apiSection.findUniqueOrThrow({
-    where: { code: 'weddings' },
-  });
-  await prisma.roleApiSectionPermission.upsert({
-    where: {
-      userRoleId_apiSectionId: {
-        userRoleId: role.id,
-        apiSectionId: weddings.id,
-      },
-    },
-    create: {
-      userRoleId: role.id,
-      apiSectionId: weddings.id,
-      permissionLevel: 'WRITE',
-    },
-    update: {},
-  });
 
   console.log('→ Paquetes...');
   for (const p of PACKS) {

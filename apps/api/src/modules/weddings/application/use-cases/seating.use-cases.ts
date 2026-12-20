@@ -4,6 +4,7 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { canSeeGuests } from '../../domain/services/guests';
 import { canArrangeGuests, type TableShape } from '../../domain/services/menus';
 import {
   canSeeWedding,
@@ -267,6 +268,14 @@ export class SeatingUseCases {
     ) {
       throw new WeddingNotFoundError(weddingId);
     }
+    // El plano de mesas va con los invitados.
+    if (
+      !canSeeGuests(actor, {
+        id: weddingId,
+        venueId: wedding.venue?.id ?? null,
+      })
+    )
+      throw new WeddingForbiddenError('seating.read');
     return wedding;
   }
 

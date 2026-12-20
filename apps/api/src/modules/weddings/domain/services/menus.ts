@@ -5,7 +5,12 @@
 // invitado se le asigna uno. Cocina recibe el recuento por menú y la lista
 // de adaptaciones (alergias y dietas), con los choques detectados.
 
-import { canEditVenue, venueRoleOf, type WeddingActor } from './wedding-actor';
+import {
+  canEditVenue,
+  plannerCan,
+  venueRoleOf,
+  type WeddingActor,
+} from './wedding-actor';
 
 export type DishCourse =
   | 'APPETIZER'
@@ -46,7 +51,10 @@ export function canEditCatalog(actor: WeddingActor, venueId: string): boolean {
 
 /** Ver la carta: organizador y cualquiera de la finca. */
 export function canSeeCatalog(actor: WeddingActor, venueId: string): boolean {
-  return actor.planner.read || venueRoleOf(actor, venueId) !== null;
+  return (
+    plannerCan(actor, 'weddings', 'READ') ||
+    venueRoleOf(actor, venueId) !== null
+  );
 }
 
 /**
@@ -55,20 +63,24 @@ export function canSeeCatalog(actor: WeddingActor, venueId: string): boolean {
  */
 export function canEditWeddingMenus(
   actor: WeddingActor,
-  venueId: string | null,
+  w: { id: string; venueId: string | null },
 ): boolean {
+  const venueId = w.venueId;
   return (
-    actor.planner.write ||
+    plannerCan(actor, 'weddings', 'WRITE', w.id) ||
     (venueId !== null && venueRoleOf(actor, venueId) === 'MANAGER')
   );
 }
 
-/** Asignar menú y sentar invitados: organizador y novios. */
+/** Asignar menú y sentar invitados: organizador (área invitados) y novios. */
 export function canArrangeGuests(
   actor: WeddingActor,
   weddingId: string,
 ): boolean {
-  return actor.planner.write || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'guests', 'WRITE', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
 
 export interface ConflictInput {

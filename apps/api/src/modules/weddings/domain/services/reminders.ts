@@ -1,7 +1,11 @@
 // Recordatorios: quién los ve, en qué grupo caen y cómo se entiende una frase
 // del tipo "Recuérdame el martes a las 10 llamar a Javier".
 
-import type { WeddingActor, WeddingProfile } from './wedding-actor';
+import {
+  plannerCan,
+  type WeddingActor,
+  type WeddingProfile,
+} from './wedding-actor';
 
 export type ReminderAudience = 'ME' | 'COUPLE' | 'VENUE';
 export type ReminderOrigin = 'MANUAL' | 'ASSISTANT';
@@ -55,13 +59,16 @@ export function canCreateReminder(
   if (audience === 'ME') return null;
   if (!wedding) return 'Elige la boda del recordatorio.';
   if (audience === 'COUPLE') {
-    if (actor.planner.write || actor.coupleWeddingIds.includes(wedding.id))
+    if (
+      plannerCan(actor, 'weddings', 'WRITE', wedding.id) ||
+      actor.coupleWeddingIds.includes(wedding.id)
+    )
       return null;
     return 'Solo la organización o los novios crean recordatorios para los novios.';
   }
   if (!wedding.venueId) return 'Esta boda todavía no tiene finca.';
   if (
-    actor.planner.write ||
+    plannerCan(actor, 'weddings', 'WRITE', wedding.id) ||
     actor.venues.some((v) => v.venueId === wedding.venueId)
   )
     return null;

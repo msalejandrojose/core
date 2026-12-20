@@ -69,7 +69,7 @@ export class DocumentsUseCases {
     const docs = await this.planning.listDocuments(weddingId);
     return {
       canUpload: canUploadDocument(actor, ref),
-      canManage: canManageDocuments(actor),
+      canManage: canManageDocuments(actor, ref),
       documents: docs
         .filter((d) => this.canSee(actor, ref, d))
         .map((d) => this.view(actor, d)),
@@ -83,7 +83,7 @@ export class DocumentsUseCases {
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Ponle título al documento.');
     // La finca solo sube documentos para ella y el organizador.
-    const planner = canManageDocuments(actor);
+    const planner = canManageDocuments(actor, ref);
     // Quien no es organizador solo adjunta ficheros que haya subido él: si no,
     // con el id de cualquier fichero podría verlo a través del documento.
     const owner = planner ? undefined : actor.userId;
@@ -121,7 +121,7 @@ export class DocumentsUseCases {
     input: Partial<Omit<DocumentInput, 'fileId'>>,
   ) {
     const doc = await this.find(actor, documentId);
-    if (!canManageDocuments(actor))
+    if (!canManageDocuments(actor, docRef(doc)))
       throw new WeddingForbiddenError('documents.write');
     const data: Parameters<WeddingPlanningRepositoryPort['updateDocument']>[1] =
       {};
@@ -157,7 +157,7 @@ export class DocumentsUseCases {
     const own =
       doc.uploadedBy?.id === actor.userId &&
       !doc.signatures.some((s) => s.status === 'SIGNED');
-    if (!canManageDocuments(actor) && !own)
+    if (!canManageDocuments(actor, docRef(doc)) && !own)
       throw new WeddingForbiddenError('documents.write');
     await this.planning.deleteDocument(documentId);
   }
@@ -213,7 +213,7 @@ export class DocumentsUseCases {
       mySignature:
         d.signatures.find((s) => s.user.id === actor.userId)?.status ?? null,
       canManage:
-        canManageDocuments(actor) ||
+        canManageDocuments(actor, docRef(d)) ||
         (d.uploadedBy?.id === actor.userId &&
           !d.signatures.some((s) => s.status === 'SIGNED')),
     };
@@ -238,4 +238,9 @@ export class DocumentsUseCases {
       throw new WeddingNotFoundError(weddingId);
     return { wedding: wedding, ref };
   }
+}
+
+/** Para los permisos del organizador basta la boda del documento. */
+function docRef(d: { weddingId: string }): WeddingRef {
+  return { id: d.weddingId, venueId: null };
 }

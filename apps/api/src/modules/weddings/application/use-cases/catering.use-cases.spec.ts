@@ -44,11 +44,21 @@ const staff: WeddingActor = {
 
 describe('reglas de menús', () => {
   it('menús de la boda: organizador y gerente de la finca, no novios ni personal', () => {
-    expect(canEditWeddingMenus(planner, 'v1')).toBe(true);
-    expect(canEditWeddingMenus(manager, 'v1')).toBe(true);
-    expect(canEditWeddingMenus(manager, 'v2')).toBe(false);
-    expect(canEditWeddingMenus(staff, 'v1')).toBe(false);
-    expect(canEditWeddingMenus(couple, 'v1')).toBe(false);
+    expect(canEditWeddingMenus(planner, { id: WEDDING, venueId: 'v1' })).toBe(
+      true,
+    );
+    expect(canEditWeddingMenus(manager, { id: WEDDING, venueId: 'v1' })).toBe(
+      true,
+    );
+    expect(canEditWeddingMenus(manager, { id: WEDDING, venueId: 'v2' })).toBe(
+      false,
+    );
+    expect(canEditWeddingMenus(staff, { id: WEDDING, venueId: 'v1' })).toBe(
+      false,
+    );
+    expect(canEditWeddingMenus(couple, { id: WEDDING, venueId: 'v1' })).toBe(
+      false,
+    );
   });
 
   it('sentar y asignar menú: organizador y novios, no la finca', () => {

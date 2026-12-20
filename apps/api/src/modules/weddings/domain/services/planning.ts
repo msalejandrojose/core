@@ -1,6 +1,6 @@
 // Fase 4: tareas por fases, cronograma del día, calendario y documentos.
 // Reglas de quién ve y quién toca cada cosa según su perfil.
-import { venueRoleOf, type WeddingActor } from './wedding-actor';
+import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
 
 export type PartyRole = 'PLANNER' | 'VENUE' | 'COUPLE';
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
@@ -58,14 +58,14 @@ export function canSeeTask(
   w: WeddingRef,
   t: TaskRef,
 ): boolean {
-  if (actor.planner.read) return true;
+  if (plannerCan(actor, 'weddings', 'READ', w.id)) return true;
   if (isCouple(actor, w) && t.visibleToCouple) return true;
   return isVenue(actor, w) && t.responsible === 'VENUE';
 }
 
 /** Crear, editar y borrar tareas y fases: el organizador. */
-export function canManageTasks(actor: WeddingActor): boolean {
-  return actor.planner.write;
+export function canManageTasks(actor: WeddingActor, w: WeddingRef): boolean {
+  return plannerCan(actor, 'weddings', 'WRITE', w.id);
 }
 
 /** Cambiar el estado: el organizador, o la parte responsable si la ve. */
@@ -74,7 +74,7 @@ export function canUpdateTaskStatus(
   w: WeddingRef,
   t: TaskRef,
 ): boolean {
-  if (actor.planner.write) return true;
+  if (plannerCan(actor, 'weddings', 'WRITE', w.id)) return true;
   if (t.responsible === 'COUPLE')
     return isCouple(actor, w) && t.visibleToCouple;
   if (t.responsible === 'VENUE') return isVenue(actor, w);
@@ -240,13 +240,16 @@ export function canSeeTimelineItem(
   w: WeddingRef,
   item: { visibleToCouple: boolean },
 ): boolean {
-  if (actor.planner.read || isVenue(actor, w)) return true;
+  if (plannerCan(actor, 'weddings', 'READ', w.id) || isVenue(actor, w))
+    return true;
   return isCouple(actor, w) && item.visibleToCouple;
 }
 
 /** Editar el cronograma: organizador o gerente de la finca. */
 export function canEditTimeline(actor: WeddingActor, w: WeddingRef): boolean {
-  return actor.planner.write || isVenueManager(actor, w);
+  return (
+    plannerCan(actor, 'weddings', 'WRITE', w.id) || isVenueManager(actor, w)
+  );
 }
 
 // ── Documentos ───────────────────────────────────────────────────────────
@@ -262,7 +265,7 @@ export function canSeeDocument(
   d: DocumentRef,
   signerIds: string[] = [],
 ): boolean {
-  if (actor.planner.read) return true;
+  if (plannerCan(actor, 'weddings', 'READ', w.id)) return true;
   if (signerIds.includes(actor.userId)) return true;
   if (isCouple(actor, w) && d.visibleToCouple) return true;
   return isVenue(actor, w) && d.visibleToVenue;
@@ -270,10 +273,15 @@ export function canSeeDocument(
 
 /** Subir documentos: organizador o gerente de la finca (solo visibles para la finca). */
 export function canUploadDocument(actor: WeddingActor, w: WeddingRef): boolean {
-  return actor.planner.write || isVenueManager(actor, w);
+  return (
+    plannerCan(actor, 'weddings', 'WRITE', w.id) || isVenueManager(actor, w)
+  );
 }
 
 /** Editar visibilidad, pedir firmas y borrar: el organizador. */
-export function canManageDocuments(actor: WeddingActor): boolean {
-  return actor.planner.write;
+export function canManageDocuments(
+  actor: WeddingActor,
+  w: WeddingRef,
+): boolean {
+  return plannerCan(actor, 'weddings', 'WRITE', w.id);
 }

@@ -11,6 +11,7 @@ import type {
   DayAvailability,
   WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import {
   WeddingsUseCases,
@@ -133,13 +134,17 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     ),
   } as unknown as WeddingActorResolver;
   const magicLink = { send: jest.fn(async () => 'https://app/acceso?token=x') };
+  const team = {
+    addToWedding: jest.fn(async () => undefined),
+  } as unknown as WeddingTeamRepositoryPort;
   const uc = new WeddingsUseCases(
     weddings,
     venues,
     actors,
     magicLink as unknown as MagicLinkUseCase,
+    team,
   );
-  return { uc, weddings, venues, actors, magicLink, holds };
+  return { uc, weddings, venues, actors, magicLink, holds, team };
 }
 
 const base: CreateWeddingInput = {

@@ -208,7 +208,7 @@ export class CateringUseCases {
         : Promise.resolve([]),
     ]);
     return {
-      canEdit: canEditWeddingMenus(actor, venueId),
+      canEdit: canEditWeddingMenus(actor, { id: weddingId, venueId }),
       canAssign: canArrangeGuests(actor, weddingId),
       menus,
       catalog: catalog.filter((m) => m.isActive),
@@ -226,7 +226,7 @@ export class CateringUseCases {
     if (!venueId) {
       throw new WeddingInvalidError('Elige primero la finca de la boda.');
     }
-    if (!canEditWeddingMenus(actor, venueId)) {
+    if (!canEditWeddingMenus(actor, { id: weddingId, venueId })) {
       throw new WeddingForbiddenError('menus.write');
     }
     if (input.fromMenuId) {
@@ -320,7 +320,7 @@ export class CateringUseCases {
     const wedding = await this.visibleWedding(actor, weddingId);
     const venueId = wedding.venue?.id ?? null;
     if (
-      !canEditWeddingMenus(actor, venueId) &&
+      !canEditWeddingMenus(actor, { id: weddingId, venueId }) &&
       !actor.coupleWeddingIds.includes(weddingId)
     ) {
       throw new WeddingForbiddenError('menus.kitchen');
@@ -498,7 +498,10 @@ export class CateringUseCases {
       menu &&
       (menu.weddingId === null
         ? canEditCatalog(actor, menu.venueId)
-        : canEditWeddingMenus(actor, menu.venueId));
+        : canEditWeddingMenus(actor, {
+            id: menu.weddingId,
+            venueId: menu.venueId,
+          }));
     if (!menu || !allowed) {
       throw new WeddingInvalidError('No existe ese menú o no puedes editarlo.');
     }

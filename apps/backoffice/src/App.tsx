@@ -406,6 +406,11 @@ const VenuePanelPage = lazy(() =>
     default: m.VenuePanelPage,
   })),
 );
+const TeamPage = lazy(() =>
+  import('@/features/bodas/team/TeamPage').then((m) => ({
+    default: m.TeamPage,
+  })),
+);
 const VenuesPage = lazy(() =>
   import('@/features/bodas/venues/VenuesPage').then((m) => ({
     default: m.VenuesPage,
@@ -468,6 +473,7 @@ export default function App() {
               <Route path="/calendario" element={<CalendarPage />} />
               <Route path="/proveedores" element={<SuppliersPage />} />
               <Route path="/facturacion" element={<BillingPage />} />
+              <Route path="/equipo" element={<TeamPage />} />
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />

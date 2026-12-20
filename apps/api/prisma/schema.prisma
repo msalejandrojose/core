@@ -287,6 +287,7 @@ model User {
   weddingVenueStaff       WeddingVenueStaff[]        @relation("WeddingVenueStaffUser")
   weddingsCoordinated     Wedding[]                  @relation("WeddingCoordinator")
   weddingCouples          WeddingCouple[]
+  weddingTeams            WeddingTeamMember[]
   weddingQuoteVotes       WeddingQuoteVote[]
   weddingTasks            WeddingTask[]              @relation("WeddingTaskAssignee")
   weddingDocsUploaded     WeddingDocument[]          @relation("WeddingDocumentUploader")
@@ -3057,6 +3058,7 @@ model Wedding {
   coordinator   User?                      @relation("WeddingCoordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
   pack          WeddingPack?               @relation(fields: [packId], references: [id], onDelete: SetNull)
   couple        WeddingCouple[]
+  team          WeddingTeamMember[]
   spaceBookings WeddingSpaceBooking[]
   availability  WeddingVenueAvailability[]
   staff         WeddingStaffAssignment[]
@@ -3093,6 +3095,22 @@ model WeddingCouple {
   @@id([weddingId, userId])
   @@index([userId])
   @@map("wedding_couple")
+}
+
+/// Personas del equipo organizador que llevan la boda además del
+/// coordinador (p. ej. un colaborador externo). Los roles que solo ven "sus"
+/// bodas ven las que coordinan y estas.
+model WeddingTeamMember {
+  weddingId String   @map("wedding_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([weddingId, userId])
+  @@index([userId])
+  @@map("wedding_team_member")
 }
 
 /// Uso de un espacio de la finca durante la boda (ceremonia, banquete…).

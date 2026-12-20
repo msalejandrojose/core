@@ -42,6 +42,10 @@ import { WeddingActorResolver } from './application/use-cases/wedding-actor.reso
 import { WeddingsUseCases } from './application/use-cases/weddings.use-cases';
 import { WeddingVenuesController } from './infrastructure/http/wedding-venues.controller';
 import { WeddingsController } from './infrastructure/http/weddings.controller';
+import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
+import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
+import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
+import { TeamUseCases } from './application/use-cases/team.use-cases';
 import { PrismaWeddingVenueRepository } from './infrastructure/persistence/prisma-wedding-venue.repository';
 import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wedding.repository';
 
@@ -57,6 +61,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  * Asistente de IA (un agente por vista, con herramientas que solo leen o
  * dejan borradores) y recordatorios con avisos automáticos.
+ * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
   imports: [IamModule, MailerModule, StorageModule, AgentsModule],
@@ -70,6 +75,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingFinanceController,
     WeddingOperationsController,
     WeddingAssistantController,
+    WeddingTeamController,
   ],
   providers: [
     {
@@ -77,6 +83,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       useClass: PrismaWeddingVenueRepository,
     },
     { provide: WEDDING_REPOSITORY, useClass: PrismaWeddingRepository },
+    { provide: WEDDING_TEAM_REPOSITORY, useClass: PrismaWeddingTeamRepository },
+    TeamUseCases,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

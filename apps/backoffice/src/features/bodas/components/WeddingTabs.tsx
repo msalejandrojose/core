@@ -4,20 +4,30 @@ import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Pestañas de la boda (como en el prototipo). Se irán sumando por fases. */
 export function WeddingTabs({ id }: { id: string }) {
-  const { view } = useOutletContext<BodasOutletContext>();
+  const { view, ctx } = useOutletContext<BodasOutletContext>();
+  // Como organizador, cada área según el rol (Finanzas no ve invitados…).
+  const areas = ctx.permissions.areas;
+  const planner = view === 'PLANNER';
+  const guests = !planner || areas.guests !== 'NONE';
   const tabs = [
     { to: `/bodas/${id}`, label: 'Resumen', end: true },
-    { to: `/bodas/${id}/invitados`, label: 'Invitados' },
-    { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
+    ...(guests
+      ? [
+          { to: `/bodas/${id}/invitados`, label: 'Invitados' },
+          { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
+        ]
+      : []),
     { to: `/bodas/${id}/menus`, label: 'Menús' },
-    { to: `/bodas/${id}/mesas`, label: 'Mesas' },
+    ...(guests ? [{ to: `/bodas/${id}/mesas`, label: 'Mesas' }] : []),
     { to: `/bodas/${id}/tareas`, label: 'Tareas' },
     { to: `/bodas/${id}/cronograma`, label: 'Cronograma' },
     { to: `/bodas/${id}/documentos`, label: 'Documentos' },
     { to: `/bodas/${id}/operativa`, label: 'Operativa' },
-    { to: `/bodas/${id}/mensajes`, label: 'Mensajes' },
+    ...(!planner || areas.messages !== 'NONE'
+      ? [{ to: `/bodas/${id}/mensajes`, label: 'Mensajes' }]
+      : []),
     // La finca no ve importes de la pareja.
-    ...(view === 'PLANNER'
+    ...(planner && areas.finance !== 'NONE'
       ? [{ to: `/bodas/${id}/presupuesto`, label: 'Presupuesto' }]
       : []),
   ];

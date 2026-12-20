@@ -209,6 +209,31 @@ export class WeddingContextWeddingDto {
     | null;
 }
 
+const ACCESS = ['NONE', 'READ', 'WRITE'] as const;
+
+export class PlannerAreasDto {
+  @ApiProperty({
+    enum: ACCESS,
+    description: 'Bodas, tareas, documentos, menús…',
+  })
+  weddings!: (typeof ACCESS)[number];
+  @ApiProperty({ enum: ACCESS, description: 'Invitados y plano de mesas.' })
+  guests!: (typeof ACCESS)[number];
+  @ApiProperty({ enum: ACCESS, description: 'Presupuestos, pagos y facturas.' })
+  finance!: (typeof ACCESS)[number];
+  @ApiProperty({ enum: ACCESS, description: 'Fincas y contratos.' })
+  venues!: (typeof ACCESS)[number];
+  @ApiProperty({ enum: ACCESS }) messages!: (typeof ACCESS)[number];
+  @ApiProperty({ enum: ACCESS, description: 'Gestionar el equipo.' })
+  team!: (typeof ACCESS)[number];
+}
+
+export class PlannerPermissionsDto {
+  @ApiProperty({ description: 'Ve todas las bodas o solo las que lleva.' })
+  allWeddings!: boolean;
+  @ApiProperty({ type: PlannerAreasDto }) areas!: PlannerAreasDto;
+}
+
 export class WeddingContextDto {
   @ApiProperty({ type: WeddingPersonDto }) user!: WeddingPersonDto;
   @ApiProperty({ enum: PROFILES, isArray: true })
@@ -222,6 +247,8 @@ export class WeddingContextDto {
   primaryProfile!: (typeof PROFILES)[number] | null;
   @ApiProperty({ description: 'Puede dar de alta y editar bodas y fincas.' })
   canManage!: boolean;
+  @ApiProperty({ type: PlannerPermissionsDto })
+  permissions!: PlannerPermissionsDto;
   @ApiProperty({ type: [WeddingContextVenueDto] })
   venues!: WeddingContextVenueDto[];
   @ApiProperty({ type: [WeddingContextWeddingDto] })

@@ -7,7 +7,22 @@ import {
 import { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
 import { User } from '../../../iam/domain/entities/user.entity';
 import { WeddingUserTypeConflictError } from '../../domain/errors/wedding.errors';
-import type { WeddingActor } from '../../domain/services/wedding-actor';
+import type { PermissionLevel } from '../../../iam/domain/entities/permission-level';
+import {
+  ALL_WEDDINGS_SECTION,
+  AREA_SECTIONS,
+  PLANNER_AREAS,
+} from '../../domain/services/team';
+import type {
+  AccessLevel,
+  PlannerAccess,
+  PlannerArea,
+  WeddingActor,
+} from '../../domain/services/wedding-actor';
+import {
+  WEDDING_TEAM_REPOSITORY,
+  type WeddingTeamRepositoryPort,
+} from '../ports/wedding-team-repository.port';
 import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
@@ -34,16 +49,51 @@ export class WeddingActorResolver {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
+    @Inject(WEDDING_TEAM_REPOSITORY)
+    private readonly team: WeddingTeamRepositoryPort,
   ) {}
 
   async resolve(userId: string): Promise<WeddingActor> {
-    const [read, write, venues, coupleWeddingIds] = await Promise.all([
-      this.permissions.isAllowed(userId, WEDDINGS_SECTION, 'READ'),
-      this.permissions.isAllowed(userId, WEDDINGS_SECTION, 'WRITE'),
+    const [planner, venues, coupleWeddingIds] = await Promise.all([
+      this.plannerAccess(userId),
       this.venues.membershipsOf(userId),
       this.weddings.coupleWeddingIdsOf(userId),
     ]);
-    return { userId, planner: { read, write }, venues, coupleWeddingIds };
+    return { userId, planner, venues, coupleWeddingIds };
+  }
+
+  /**
+   * Niveles del organizador por área (subsecciones de `weddings`) y, si su
+   * rol no ve todas las bodas, las que lleva. Quien no lee `weddings` no es
+   * organizador y no se mira nada más.
+   */
+  private async plannerAccess(userId: string): Promise<PlannerAccess> {
+    const base = access(
+      await this.permissions.levelOf(userId, WEDDINGS_SECTION),
+    );
+    if (base === 'NONE') return { read: false, write: false };
+    const others = PLANNER_AREAS.filter((a) => a !== 'weddings');
+    const [levels, all] = await Promise.all([
+      Promise.all(
+        others.map((a) => this.permissions.levelOf(userId, AREA_SECTIONS[a])),
+      ),
+      this.permissions.levelOf(userId, ALL_WEDDINGS_SECTION),
+    ]);
+    // `null` en una subsección solo pasa si aún no existe (seed sin correr):
+    // entonces hereda de `weddings`, como haría IAM.
+    const areas: Partial<Record<PlannerArea, AccessLevel>> = { weddings: base };
+    others.forEach(
+      (a, i) => (areas[a] = levels[i] === null ? base : access(levels[i])),
+    );
+    const seesAll = all === null || access(all) !== 'NONE';
+    return {
+      read: true,
+      write: base === 'WRITE',
+      areas,
+      ...(seesAll
+        ? {}
+        : { onlyWeddingIds: await this.team.assignedWeddingIds(userId) }),
+    };
   }
 
   findUser(userId: string): Promise<User | null> {
@@ -85,4 +135,10 @@ export class WeddingActorResolver {
       ),
     );
   }
+}
+
+/** Niveles de IAM → los tres que usa bodas (borrar y admin cuentan como escribir). */
+function access(level: PermissionLevel | null): AccessLevel {
+  if (level === null || level === 'NONE') return 'NONE';
+  return level === 'READ' ? 'READ' : 'WRITE';
 }
