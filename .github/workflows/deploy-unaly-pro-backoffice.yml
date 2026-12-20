@@ -1,0 +1,39 @@
+name: Deploy Unaly PRO backoffice
+
+# PRODUCCIÓN de Unaly (infra/terraform/envs/unaly-pro, proyecto de GCP unaly-prod).
+# Despliega en los push a `bodas-pro` (lo que se fusiona desde bodas-dev) si la
+# Variable del repo UNALY_PRO_DEPLOY_ENABLED vale `true`; a mano (Run workflow)
+# siempre. El job `aprobar` usa el Environment `unaly-pro` de GitHub: con
+# «Required reviewers» en ese Environment, nada sale a pro sin aprobarlo.
+on:
+  push:
+    branches: [bodas-pro]
+    paths:
+      - 'apps/backoffice/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-pro-backoffice.yml'
+      - '.github/workflows/deploy-backoffice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aprobar:
+    if: github.ref == 'refs/heads/bodas-pro' && (github.event_name == 'workflow_dispatch' || vars.UNALY_PRO_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    environment:
+      name: unaly-pro
+      url: https://admin.unaly.example
+    steps:
+      - run: echo "Despliegue aprobado."
+
+  deploy:
+    needs: aprobar
+    uses: ./.github/workflows/deploy-backoffice.yml
+    with:
+      api_url: https://api.unaly.example
+      pages_project: unaly-pro-backoffice
+      production_branch: bodas-pro
+    secrets: inherit

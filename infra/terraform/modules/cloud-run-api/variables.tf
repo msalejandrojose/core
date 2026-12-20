@@ -102,3 +102,27 @@ variable "github_wif_pool_id" {
   type        = string
   default     = "github"
 }
+
+variable "cloudsql_instances" {
+  description = "Conexiones de Cloud SQL (<proyecto>:<región>:<instancia>) que montan el servicio y el job de migraciones en /cloudsql."
+  type        = list(string)
+  default     = []
+}
+
+variable "create_cloudbuild_bucket" {
+  description = "Crear el bucket <proyecto>_cloudbuild (proyecto de GCP nuevo, donde aún no ha corrido ningún build)."
+  type        = bool
+  default     = false
+}
+
+variable "grant_build_sa_roles" {
+  description = "Dar a la cuenta de Compute por defecto (la de Cloud Build) los permisos para construir y subir imágenes."
+  type        = bool
+  default     = false
+}
+
+variable "extra_apis" {
+  description = "APIs de GCP que activar además de las del módulo (p. ej. compute.googleapis.com en un proyecto nuevo, para que exista la cuenta con la que corre Cloud Build)."
+  type        = list(string)
+  default     = []
+}

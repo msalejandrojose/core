@@ -1,0 +1,60 @@
+name: Deploy Unaly PRO API
+
+# PRODUCCIÓN de Unaly (infra/terraform/envs/unaly-pro, proyecto de GCP unaly-prod).
+# Despliega en los push a `bodas-pro` (lo que se fusiona desde bodas-dev) si la
+# Variable del repo UNALY_PRO_DEPLOY_ENABLED vale `true`; a mano (Run workflow)
+# siempre. El job `aprobar` usa el Environment `unaly-pro` de GitHub: con
+# «Required reviewers» en ese Environment, nada sale a pro sin aprobarlo.
+#
+# API en Cloud Run con deploy.sh y DEPLOY_ENV=pro (project.pro.env,
+# cloudrun.pro.env.yaml). Se autentica con los secretos del repo
+# UNALY_PRO_GCP_WIF_PROVIDER y UNALY_PRO_GCP_DEPLOY_SA (outputs de terraform).
+on:
+  push:
+    branches: [bodas-pro]
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-pro-api.yml'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+    inputs:
+      force_migrate:
+        description: Ejecutar el job de migraciones aunque no haya migraciones nuevas
+        type: boolean
+        default: false
+      force_deps:
+        description: Reconstruir la base de dependencias aunque no hayan cambiado
+        type: boolean
+        default: false
+      force_seed:
+        description: Ejecutar el job de seed aunque no hayan cambiado los seeds
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  aprobar:
+    if: github.ref == 'refs/heads/bodas-pro' && (github.event_name == 'workflow_dispatch' || vars.UNALY_PRO_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    environment:
+      name: unaly-pro
+      url: https://api.unaly.example/health
+    steps:
+      - run: echo "Despliegue de la API de Unaly en producción aprobado."
+
+  deploy:
+    needs: aprobar
+    uses: ./.github/workflows/deploy-api.yml
+    with:
+      deploy_env: pro
+      force_migrate: ${{ inputs.force_migrate || false }}
+      force_deps: ${{ inputs.force_deps || false }}
+      force_seed: ${{ inputs.force_seed || false }}
+    secrets:
+      GCP_WIF_PROVIDER: ${{ secrets.UNALY_PRO_GCP_WIF_PROVIDER }}
+      GCP_DEPLOY_SA: ${{ secrets.UNALY_PRO_GCP_DEPLOY_SA }}
