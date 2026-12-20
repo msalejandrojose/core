@@ -1,5 +1,5 @@
 # Stack de Unaly, entorno de PRODUCCIÓN (rama bodas-pro):
-#   Cloud Run (API NestJS) + Cloud SQL MySQL + Cloudflare delante (Worker
+#   Cloud Run (API NestJS) + TiDB Cloud Starter (fuera de Terraform) + Cloudflare delante (Worker
 #   proxy) + R2 (archivos) + tres frontends en Cloudflare Pages (backoffice,
 #   app de los novios y web pública).
 #
@@ -21,20 +21,6 @@ resource "random_password" "edge_origin" {
   special = false
 }
 
-module "db" {
-  source = "../../modules/cloud-sql-mysql"
-
-  project          = var.gcp_project
-  region           = var.gcp_region
-  instance_name    = var.db_instance_name
-  tier             = var.db_tier
-  disk_size_gb     = var.db_disk_size_gb
-  retained_backups = var.db_retained_backups
-  database_name    = "unaly"
-  user_name        = "unaly"
-  labels           = { app = "unaly", env = "pro" }
-}
-
 module "api" {
   source = "../../modules/cloud-run-api"
 
@@ -52,8 +38,6 @@ module "api" {
   secret_env_vars = {
     EDGE_ORIGIN_SECRET = random_password.edge_origin.result
   }
-
-  cloudsql_instances = [module.db.connection_name]
 
   # Proyecto nuevo: Compute (para que exista la cuenta de Cloud Build), el
   # bucket de Cloud Build y sus permisos.

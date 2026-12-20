@@ -64,11 +64,6 @@ DISPLAY_NAME="${DISPLAY_NAME:-${SERVICE} (Cloud Run)}"
 # Los del proyecto se añaden con EXTRA_SEEDS (p. ej. "seed-miapp").
 SEEDS="${SEEDS:-seed-iam sync-api-sections seed-sections} ${EXTRA_SEEDS:-} seed-agents"
 SA="${SERVICE}@${PROJECT}.iam.gserviceaccount.com"
-# Instancia de Cloud SQL (<proyecto>:<región>:<instancia>) que montan los jobs
-# en /cloudsql. Vacío = la BBDD va por red (TiDB…).
-CLOUDSQL_INSTANCE="${CLOUDSQL_INSTANCE:-}"
-CLOUDSQL_FLAGS=()
-if [ -n "$CLOUDSQL_INSTANCE" ]; then CLOUDSQL_FLAGS=(--set-cloudsql-instances "$CLOUDSQL_INSTANCE"); fi
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 API="$ROOT/apps/api"
@@ -169,7 +164,6 @@ migrate() {
     "${G[@]}" run jobs deploy "${SERVICE}-migrate" --region "$REGION" --image "$IMAGE" "${MIGRATE_CMD[@]}" \
       --service-account "$SA" \
       --set-secrets "/secrets/.env=${SECRET}:latest" \
-      ${CLOUDSQL_FLAGS[@]+"${CLOUDSQL_FLAGS[@]}"} \
       --max-retries 0 --task-timeout 600
   fi
   "${G[@]}" run jobs execute "${SERVICE}-migrate" --region "$REGION" --wait
@@ -227,7 +221,6 @@ deploy() {
     --service-account "$SA" \
     --env-vars-file "$CLOUDRUN_ENV_FILE" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
-    ${CLOUDSQL_FLAGS[@]+"${CLOUDSQL_FLAGS[@]}"} \
     --allow-unauthenticated \
     --cpu 1 --memory 512Mi --cpu-boost \
     --min-instances 0 --max-instances 1 \
@@ -285,7 +278,6 @@ seed() {
     --service-account "$SA" \
     --env-vars-file "$CLOUDRUN_ENV_FILE" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
-    ${CLOUDSQL_FLAGS[@]+"${CLOUDSQL_FLAGS[@]}"} \
     --command sh \
     --args=-c,"$cmd" \
     --max-retries 0 --task-timeout 900

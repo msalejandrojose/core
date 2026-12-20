@@ -17,12 +17,6 @@ github_branch     = "bodas-pro"
 github_wif_pool_id       = "github"
 github_deploy_account_id = "github-deploy"
 
-# Cloud SQL MySQL 8 (CLOUDSQL_INSTANCE de project.pro.env = unaly-prod:europe-west1:<esto>).
-db_instance_name    = "unaly-pro"
-db_tier             = "db-f1-micro"
-db_disk_size_gb     = 10
-db_retained_backups = 14
-
 min_instances = 0
 max_instances = 3
 

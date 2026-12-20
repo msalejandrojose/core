@@ -10,9 +10,8 @@ data "google_project" "this" {
 }
 
 locals {
-  runtime_sa_id   = var.service_name
-  env_volume      = "env-file"
-  cloudsql_volume = "cloudsql"
+  runtime_sa_id = var.service_name
+  env_volume    = "env-file"
 }
 
 resource "google_project_service" "apis" {
@@ -97,15 +96,6 @@ resource "google_secret_manager_secret_iam_member" "generated_runtime" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
-# Conectarse a Cloud SQL (servicio, job de migraciones y job de seed).
-resource "google_project_iam_member" "runtime_cloudsql" {
-  count = length(var.cloudsql_instances) > 0 ? 1 : 0
-
-  project = var.project
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.runtime.email}"
-}
-
 # --- Servicio -------------------------------------------------------------------
 
 resource "google_cloud_run_v2_service" "api" {
@@ -136,18 +126,6 @@ resource "google_cloud_run_v2_service" "api" {
       }
     }
 
-    # Cloud SQL: el conector de Cloud Run deja un socket por instancia en
-    # /cloudsql/<proyecto>:<región>:<instancia> (DB_SOCKET_PATH en el .env).
-    dynamic "volumes" {
-      for_each = length(var.cloudsql_instances) > 0 ? ["this"] : []
-      content {
-        name = local.cloudsql_volume
-        cloud_sql_instance {
-          instances = var.cloudsql_instances
-        }
-      }
-    }
-
     containers {
       image = var.bootstrap_image
 
@@ -163,14 +141,6 @@ resource "google_cloud_run_v2_service" "api" {
       volume_mounts {
         name       = local.env_volume
         mount_path = "/secrets"
-      }
-
-      dynamic "volume_mounts" {
-        for_each = length(var.cloudsql_instances) > 0 ? ["this"] : []
-        content {
-          name       = local.cloudsql_volume
-          mount_path = "/cloudsql"
-        }
       }
 
       dynamic "env" {
@@ -248,16 +218,6 @@ resource "google_cloud_run_v2_job" "migrate" {
         }
       }
 
-      dynamic "volumes" {
-        for_each = length(var.cloudsql_instances) > 0 ? ["this"] : []
-        content {
-          name = local.cloudsql_volume
-          cloud_sql_instance {
-            instances = var.cloudsql_instances
-          }
-        }
-      }
-
       containers {
         image = var.bootstrap_image
         # Misma imagen que el servicio (la cambia deploy.sh en cada despliegue),
@@ -268,14 +228,6 @@ resource "google_cloud_run_v2_job" "migrate" {
         volume_mounts {
           name       = local.env_volume
           mount_path = "/secrets"
-        }
-
-        dynamic "volume_mounts" {
-          for_each = length(var.cloudsql_instances) > 0 ? ["this"] : []
-          content {
-            name       = local.cloudsql_volume
-            mount_path = "/cloudsql"
-          }
         }
       }
     }

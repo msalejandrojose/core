@@ -1,7 +1,7 @@
 # Unaly · entorno de PRODUCCIÓN (rama `bodas-pro`)
 
-Mismo stack que `unaly-dev`, pero aislado: proyecto de GCP propio, base de datos
-Cloud SQL con copias, dominio propio y despliegues con aprobación.
+Mismo stack que `unaly-dev`, pero aislado: proyecto de GCP propio, clúster de
+TiDB propio, dominio propio y despliegues con aprobación.
 
 > **Pendiente**: el dominio. `unaly.example` es provisional; al decidirlo se
 > cambia en `terraform.tfvars`, `apps/api/deploy/cloudrun.pro.env.yaml` y los
@@ -10,8 +10,8 @@ Cloud SQL con copias, dominio propio y despliegues con aprobación.
 | Pieza | Dónde | Lo crea |
 |---|---|---|
 | API | Cloud Run `unaly-api` (proyecto `unaly-prod`, `europe-west1`) tras el Worker `unaly-api-pro-edge` → **https://api.unaly.example** | Terraform + `deploy.sh` (imagen) |
-| BBDD | Cloud SQL MySQL 8 `unaly-pro` (`db-f1-micro`, 10 GB SSD), base y usuario `unaly`. Copias diarias (14) y recuperación a un punto en el tiempo (7 días). Sin IP autorizadas: solo por el conector | Terraform |
-| Migraciones y seeds | Jobs `unaly-api-migrate` y `unaly-api-seed`, con el socket de Cloud SQL en `/cloudsql` | Terraform / `deploy.sh` |
+| BBDD | TiDB Cloud Starter `unaly-pro` (Frankfurt, límite de gasto 0 $), base `unaly`. Gratis, con cuotas | A mano, fuera de Terraform |
+| Migraciones y seeds | Jobs `unaly-api-migrate` y `unaly-api-seed` | Terraform / `deploy.sh` |
 | Secretos | Secret Manager `unaly-api-env` de `unaly-prod` (desde `apps/api/.env.cloudrun.pro`, no se commitea) | Terraform (contenedor) + a mano (valores) |
 | Archivos | R2 `unaly-pro-archivos` (privado, Europa occidental) | Terraform |
 | Backoffice | Pages `unaly-pro-backoffice` → **https://admin.unaly.example** | Terraform + `deploy-unaly-pro-backoffice.yml` |
@@ -20,11 +20,13 @@ Cloud SQL con copias, dominio propio y despliegues con aprobación.
 | Despliegue | Pool WIF `github` + cuenta `github-deploy` de `unaly-prod`, solo rama `bodas-pro`; Environment `unaly-pro` de GitHub para aprobar | Terraform / GitHub |
 | Estado | R2 `core-tfstate`, key `unaly-pro/terraform.tfstate` | — |
 
-Coste aproximado con poco tráfico: Cloud SQL `db-f1-micro` + disco + copias
-≈ 10-15 €/mes; Cloud Run escala a cero (`min_instances = 0`) y entra casi
-siempre en la capa gratuita; Pages, Worker y R2 (hasta 10 GB) en el plan
-gratuito de Cloudflare. Para más carga: `db_tier = "db-g1-small"` o
-`db-custom-1-3840`, y `min_instances = 1` para evitar arranques en frío.
+Coste: 0 € con poco tráfico. TiDB Starter es gratis dentro de sus cuotas
+(5 GiB y 50 M Request Units al mes; con límite de gasto 0 $, al pasarlas se
+frena en vez de cobrar). Cloud Run escala a cero y entra casi siempre en la capa
+gratuita; Pages, Worker y R2 (hasta 10 GB) en el plan gratuito de Cloudflare.
+Copias: Starter hace una copia automática diaria; para algo más (restaurar a un
+punto concreto, retención larga) hay que subir a TiDB Essential o exportar con
+`mysqldump` periódicamente.
 
 ## Flujo de trabajo
 
@@ -50,25 +52,31 @@ del estado) y `gcloud` con ADC.
    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project unaly-prod
    ```
 
-3. **Terraform, primera parte** (crea la BBDD y el contenedor del secreto):
+3. **BBDD**: en TiDB Cloud, clúster Starter `unaly-pro` (Frankfurt, límite de
+   gasto 0 $), distinto del de dev, con `tidb_enable_clustered_index=OFF` como
+   en dev, y la base `unaly`. Esquema inicial igual que en dev (TiDB no admite
+   algunas sentencias del historial): desde `apps/api`, con el `.env.cloudrun.pro`
+   del paso 4 cargado,
+   `prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`
+   ejecutado contra la base y `prisma migrate resolve --applied <cada migración>`
+   (ver `apps/api/deploy/README.md`, «Migraciones (TiDB)»). Después las
+   migraciones nuevas las aplica sola cada despliegue.
+   Terraform, primera parte (el contenedor del secreto):
 
    ```bash
    cd infra/terraform/envs/unaly-pro
    cp backend.hcl.example backend.hcl
    terraform init -backend-config=backend.hcl
-   terraform apply -target=module.db -target=module.api.google_secret_manager_secret.env
-   terraform output -raw db_password   # → DB_PASSWORD
+   terraform apply -target=module.api.google_secret_manager_secret.env
    ```
 
 4. **Secretos**: `apps/api/.env.cloudrun.pro` (no se commitea), como el de dev
    pero con valores NUEVOS de pro:
 
    ```
-   DB_SOCKET_PATH=/cloudsql/unaly-prod:europe-west1:unaly-pro
-   DB_USER=unaly
-   DB_PASSWORD=<terraform output -raw db_password>
-   DB_NAME=unaly
-   DATABASE_URL=mysql://unaly:<password>@localhost/unaly?socket=/cloudsql/unaly-prod:europe-west1:unaly-pro
+   DB_HOST=<host de TiDB>  DB_PORT=4000  DB_USER=<usuario.prefijo>  DB_PASSWORD=...
+   DB_NAME=unaly  DB_SSL=true
+   DATABASE_URL=mysql://<usuario>:<password>@<host>:4000/unaly?sslaccept=strict
    JWT_SECRET=<openssl rand -hex 48>
    NOTIFICATIONS_ENC_KEY=<openssl rand -hex 32>
    MAIL_API_KEY=<Resend, con el dominio de pro verificado>
@@ -101,8 +109,7 @@ del estado) y `gcloud` con ADC.
    `https://api.unaly.example/v1/auth/google/callback` en el cliente OAuth web
    de Google; dominio de pro verificado en Resend.
 8. **Primer despliegue** (Actions › Run workflow, rama `bodas-pro`):
-   `Deploy Unaly PRO API` con «force_seed» (crea el esquema con
-   `prisma migrate deploy` y siembra) → backoffice, app y web.
+   `Deploy Unaly PRO API` con «force_seed» (siembra) → backoffice, app y web.
 9. **Comprobar**: `curl https://api.unaly.example/health`, entrar en el
    backoffice con el admin del seed y pedir un enlace de acceso.
 
@@ -111,7 +118,4 @@ del estado) y `gcloud` con ADC.
 - Variables no secretas: `apps/api/deploy/cloudrun.pro.env.yaml` + `terraform apply`.
 - Secretos: `DEPLOY_ENV=pro apps/api/deploy/deploy.sh secrets`.
 - Seeds a mano: `DEPLOY_ENV=pro apps/api/deploy/deploy.sh seed`.
-- Entrar en la BBDD desde el Mac: `cloud-sql-proxy unaly-prod:europe-west1:unaly-pro`
-  y conectar a `127.0.0.1:3306` con el usuario `unaly`.
-- Restaurar: consola de Cloud SQL › Copias de seguridad, o clonar la instancia a
-  un punto en el tiempo (`gcloud sql instances clone ... --point-in-time`).
+- Entrar en la BBDD: con el cliente MySQL y los datos de conexión de TiDB Cloud (TLS).

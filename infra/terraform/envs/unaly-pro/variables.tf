@@ -34,25 +34,6 @@ variable "github_wif_pool_id" {
   default = "github"
 }
 
-variable "db_instance_name" {
-  type = string
-}
-
-variable "db_tier" {
-  type    = string
-  default = "db-f1-micro"
-}
-
-variable "db_disk_size_gb" {
-  type    = number
-  default = 10
-}
-
-variable "db_retained_backups" {
-  type    = number
-  default = 14
-}
-
 variable "min_instances" {
   description = "1 = sin arranques en frío (cuesta ~ una instancia encendida siempre)."
   type        = number

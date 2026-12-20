@@ -103,12 +103,6 @@ variable "github_wif_pool_id" {
   default     = "github"
 }
 
-variable "cloudsql_instances" {
-  description = "Conexiones de Cloud SQL (<proyecto>:<región>:<instancia>) que montan el servicio y el job de migraciones en /cloudsql."
-  type        = list(string)
-  default     = []
-}
-
 variable "create_cloudbuild_bucket" {
   description = "Crear el bucket <proyecto>_cloudbuild (proyecto de GCP nuevo, donde aún no ha corrido ningún build)."
   type        = bool

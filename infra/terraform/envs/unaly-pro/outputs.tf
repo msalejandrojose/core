@@ -17,22 +17,6 @@ output "github_deploy_service_account" {
   value       = module.api.github_deploy_service_account
 }
 
-output "cloudsql_connection_name" {
-  description = "CLOUDSQL_INSTANCE de project.pro.env y argumento de cloud-sql-proxy."
-  value       = module.db.connection_name
-}
-
-output "db_socket_path" {
-  description = "DB_SOCKET_PATH del .env de pro."
-  value       = module.db.socket_path
-}
-
-output "db_password" {
-  description = "Contraseña del usuario `unaly` (DB_PASSWORD y DATABASE_URL). terraform output -raw db_password"
-  value       = module.db.password
-  sensitive   = true
-}
-
 output "frontend_urls" {
   value = module.pages.urls
 }
