@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: unaly-pro
-      url: https://unaly.example
+      url: https://unaly.ajly.online
     steps:
       - run: echo "Despliegue aprobado."
 
@@ -35,6 +35,6 @@ jobs:
     with:
       pages_project: unaly-pro-web
       production_branch: bodas-pro
-      site_url: https://unaly.example
-      api_url: https://api.unaly.example
+      site_url: https://unaly.ajly.online
+      api_url: https://unaly-api.ajly.online
     secrets: inherit

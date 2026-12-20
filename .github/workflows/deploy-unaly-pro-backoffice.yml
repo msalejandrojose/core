@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: unaly-pro
-      url: https://admin.unaly.example
+      url: https://unaly-admin.ajly.online
     steps:
       - run: echo "Despliegue aprobado."
 
@@ -33,7 +33,7 @@ jobs:
     needs: aprobar
     uses: ./.github/workflows/deploy-backoffice.yml
     with:
-      api_url: https://api.unaly.example
+      api_url: https://unaly-api.ajly.online
       pages_project: unaly-pro-backoffice
       production_branch: bodas-pro
     secrets: inherit

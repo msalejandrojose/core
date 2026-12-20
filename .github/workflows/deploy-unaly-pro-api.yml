@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: unaly-pro
-      url: https://api.unaly.example/health
+      url: https://unaly-api.ajly.online/health
     steps:
       - run: echo "Despliegue de la API de Unaly en producción aprobado."
 

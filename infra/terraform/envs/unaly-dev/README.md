@@ -2,14 +2,14 @@
 
 | Pieza | Dónde | Lo crea |
 |---|---|---|
-| API | Cloud Run `unaly-api` (`core-502518`, `europe-west1`) detrás del Worker `unaly-api-edge` → **https://unaly-api.ajly.online** | Terraform (configuración) + `deploy.sh` (imagen) |
+| API | Cloud Run `unaly-api` (`core-502518`, `europe-west1`) detrás del Worker `unaly-api-edge` → **https://unaly-dev-api.ajly.online** | Terraform (configuración) + `deploy.sh` (imagen) |
 | Migraciones y seeds | Jobs `unaly-api-migrate` y `unaly-api-seed` (seeds de Core + `seed-weddings` + agentes) | Terraform / `deploy.sh` |
 | Secretos | Secret Manager `unaly-api-env` (el `.env` entero) | Terraform (el contenedor) + a mano (los valores) |
 | BBDD | TiDB Cloud Starter `unaly` (MySQL compatible), gratis | A mano, fuera de Terraform |
 | Archivos | R2 `unaly-archivos` (privado) | Terraform |
-| Backoffice (organizador y fincas) | Pages `unaly-backoffice` → **https://unaly-admin.ajly.online** | Terraform + `deploy-unaly-backoffice.yml` |
-| App de los novios (PWA) | Pages `unaly-app` → **https://unaly-app.ajly.online** | Terraform + `deploy-unaly-app.yml` |
-| Web pública (landing, RSVP) | Pages `unaly-web` → **https://unaly.ajly.online** | Terraform + `deploy-unaly-web.yml` |
+| Backoffice (organizador y fincas) | Pages `unaly-backoffice` → **https://unaly-dev-admin.ajly.online** | Terraform + `deploy-unaly-backoffice.yml` |
+| App de los novios (PWA) | Pages `unaly-app` → **https://unaly-dev-app.ajly.online** | Terraform + `deploy-unaly-app.yml` |
+| Web pública (landing, RSVP) | Pages `unaly-web` → **https://unaly-dev.ajly.online** | Terraform + `deploy-unaly-web.yml` |
 | Despliegue desde GitHub | Pool WIF `github-unaly` + cuenta `unaly-deploy`, solo `bodas-dev` | Terraform |
 | Estado de Terraform | R2 `core-tfstate`, key `unaly-dev/terraform.tfstate` | — |
 
@@ -74,7 +74,7 @@ con ADC.
    `Deploy Unaly API` con «force_seed» → `Deploy Unaly backoffice`,
    `Deploy Unaly app novios` y `Deploy Unaly web` (la web lee el blog de la API
    al compilar).
-6. **Comprobar**: `curl https://unaly-api.ajly.online/health`, entrar en el
+6. **Comprobar**: `curl https://unaly-dev-api.ajly.online/health`, entrar en el
    backoffice con el admin del seed y pedir un enlace de acceso.
 
 Después, cada push a `bodas-dev` despliega lo que toque. Variables no secretas:
