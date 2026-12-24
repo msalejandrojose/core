@@ -124,7 +124,7 @@ export function TeamPage() {
                         <span className="block font-extrabold">
                           {m.weddings.length}
                         </span>
-                        <span className="text-muted-foreground block text-[11px]">
+                        <span className="text-muted-foreground block text-xs">
                           {m.weddings.length === 1 ? 'boda' : 'bodas'}
                         </span>
                       </span>

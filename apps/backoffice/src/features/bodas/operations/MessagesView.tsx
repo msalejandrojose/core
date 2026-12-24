@@ -97,7 +97,7 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
                       {threadTitle(t)}
                     </span>
                     {t.unread > 0 && (
-                      <span className="bg-primary rounded-full px-1.5 text-[11px] font-bold text-white">
+                      <span className="bg-primary rounded-full px-1.5 text-xs font-bold text-white">
                         {t.unread}
                       </span>
                     )}
@@ -114,7 +114,7 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
                       {t.lastMessage.body}
                     </span>
                   )}
-                  <span className="text-muted-foreground text-[11px]">
+                  <span className="text-muted-foreground text-xs">
                     {formatDateTime(t.lastMessageAt)}
                   </span>
                 </button>
@@ -307,10 +307,7 @@ function Bubble({
           {!mine && (
             <span className="text-foreground font-semibold">{name}</span>
           )}
-          <Pill
-            tone={ROLE_TONE[m.authorRole]}
-            className="px-1.5 py-0 text-[10px]"
-          >
+          <Pill tone={ROLE_TONE[m.authorRole]} className="px-1.5 py-0 text-xs">
             {ROLE_LABEL[m.authorRole]}
           </Pill>
           {formatDateTime(m.createdAt)}

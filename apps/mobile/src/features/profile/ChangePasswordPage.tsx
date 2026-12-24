@@ -54,7 +54,7 @@ export default function ChangePasswordPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref={PROFILE_HREF} text="" />
+            <IonBackButton defaultHref={PROFILE_HREF} text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>Cambiar contraseña</IonTitle>
         </IonToolbar>
@@ -120,7 +120,7 @@ export default function ChangePasswordPage() {
               onIonInput={(e) => setConfirm(e.detail.value ?? '')}
             />
             {(localError || error) && (
-              <IonNote color="danger" style={{ fontSize: 14 }}>
+              <IonNote color="danger" style={{ fontSize: '0.875rem' }}>
                 {localError ?? error}
               </IonNote>
             )}

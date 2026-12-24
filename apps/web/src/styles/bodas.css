@@ -1,0 +1,8 @@
+/* Páginas de las bodas (/rsvp y /proveedor): Nunito en todo. Sin esto los
+   títulos cogían la letra con serifa del resto de la web. */
+@import '@fontsource-variable/nunito';
+
+html.bodas {
+  --font-display: 'Nunito Variable', system-ui, sans-serif;
+  --font-body: 'Nunito Variable', system-ui, sans-serif;
+}

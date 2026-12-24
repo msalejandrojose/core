@@ -4,7 +4,7 @@ const LOCALE = 'es-ES';
 
 /** "2027-05-08" → Date local a mediodía (evita saltos de día por zona horaria). */
 export function parseDay(value: string): Date {
-  return new Date(`${value}T12:00:00`);
+  return new Date(value.includes('T') ? value : `${value}T12:00:00`);
 }
 
 /** "8 may 2027" */

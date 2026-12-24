@@ -51,7 +51,7 @@ export function EmptyState({
         <p
           style={{
             margin: 0,
-            fontSize: 16,
+            fontSize: '1rem',
             fontWeight: 500,
             color: 'var(--ion-text-color)',
           }}
@@ -62,7 +62,7 @@ export function EmptyState({
           <p
             style={{
               margin: '4px 0 0',
-              fontSize: 14,
+              fontSize: '0.875rem',
               color: 'var(--core-muted)',
             }}
           >

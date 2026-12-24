@@ -81,7 +81,7 @@ function setup(opts: { venueMember?: boolean } = {}) {
     actors as unknown as WeddingActorResolver,
     magicLink as unknown as MagicLinkUseCase,
   );
-  return { uc, team, magicLink };
+  return { uc, team, magicLink, actors };
 }
 
 describe('TeamUseCases', () => {
@@ -140,6 +140,26 @@ describe('TeamUseCases', () => {
     await expect(uc.changeRole(admin, 'ana', 'no-existe')).rejects.toThrow(
       /rol/,
     );
+  });
+
+  it('invitar no sirve para saltarse esas reglas', async () => {
+    for (const id of ['me', 'root']) {
+      const { uc, team, actors } = setup();
+      actors.findOrCreateUser.mockResolvedValue({
+        id,
+        email: `${id}@t.dev`,
+        isActive: true,
+      });
+      await expect(
+        uc.invite(admin, {
+          email: `${id}@t.dev`,
+          firstName: null,
+          lastName: null,
+          role: 'bodas-colaborador',
+        }),
+      ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+      expect(team.setTeamRole).not.toHaveBeenCalled();
+    }
   });
 
   it('el rol que se muestra es el de bodas, o el de plataforma si no tiene', () => {

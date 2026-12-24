@@ -33,7 +33,7 @@ export default function AppearancePage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/settings" text="" />
+            <IonBackButton defaultHref="/tabs/settings" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>{t('appearance.title')}</IonTitle>
         </IonToolbar>

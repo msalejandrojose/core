@@ -11,7 +11,7 @@ function KpiTile({ kpi }: { kpi: KpiItem }) {
     >
       <span
         style={{
-          fontSize: 13,
+          fontSize: '0.8125rem',
           color: 'var(--core-muted)',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -22,7 +22,7 @@ function KpiTile({ kpi }: { kpi: KpiItem }) {
       </span>
       <span
         style={{
-          fontSize: 26,
+          fontSize: '1.625rem',
           fontWeight: 600,
           letterSpacing: '-0.02em',
           fontVariantNumeric: 'tabular-nums',

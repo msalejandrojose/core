@@ -45,8 +45,8 @@ describe('useNotifications', () => {
       }
       return Promise.resolve({ data: null });
     });
-    api.PATCH.mockResolvedValue({ data: {} });
-    api.POST.mockResolvedValue({ data: {} });
+    api.PATCH.mockResolvedValue({ data: {}, response: { ok: true } });
+    api.POST.mockResolvedValue({ data: {}, response: { ok: true } });
   });
 
   it('carga las notificaciones paginadas', async () => {

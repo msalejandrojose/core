@@ -50,7 +50,7 @@ export function Screen({
         <IonToolbar>
           {back && (
             <IonButtons slot="start">
-              <IonBackButton defaultHref={back} text="" />
+              <IonBackButton defaultHref={back} text="" aria-label="Volver" />
             </IonButtons>
           )}
           <IonTitle>{title}</IonTitle>
@@ -116,7 +116,7 @@ export function SectionTitle({
       <h3
         style={{
           margin: 0,
-          fontSize: 17,
+          fontSize: 'var(--fs-lg)',
           fontWeight: 800,
           letterSpacing: '-0.01em',
           flex: 1,
@@ -131,7 +131,9 @@ export function SectionTitle({
 
 export function Muted({ children }: { children: ReactNode }) {
   return (
-    <span style={{ color: 'var(--core-muted)', fontSize: 13 }}>{children}</span>
+    <span style={{ color: 'var(--core-muted)', fontSize: 'var(--fs-sm)' }}>
+      {children}
+    </span>
   );
 }
 

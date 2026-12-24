@@ -84,7 +84,7 @@ export default function ProfilePage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/settings" text="" />
+            <IonBackButton defaultHref="/tabs/settings" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>Perfil</IonTitle>
         </IonToolbar>
@@ -123,14 +123,14 @@ export default function ProfilePage() {
               slot="end"
               icon={chevronForward}
               aria-hidden="true"
-              style={{ color: 'var(--core-muted)', fontSize: 16 }}
+              style={{ color: 'var(--core-muted)', fontSize: '1rem' }}
             />
           </IonItem>
         </IonList>
 
         <p
           className="core-subtitle"
-          style={{ marginTop: 16, padding: '0 4px', fontSize: 13 }}
+          style={{ marginTop: 16, padding: '0 4px', fontSize: '0.8125rem' }}
         >
           Para cambiar tus datos de perfil, contacta con un administrador.
         </p>

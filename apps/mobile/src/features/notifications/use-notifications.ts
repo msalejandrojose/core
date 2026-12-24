@@ -65,13 +65,12 @@ export function useNotifications() {
         ),
       );
       decrementUnread();
-      try {
-        await apiClient.PATCH('/me/notifications/{id}/read', {
-          params: { path: { id } },
-        });
-      } catch {
-        void reload(); // Revertir al estado real del servidor si falla.
-      }
+      const { response } = await apiClient.PATCH(
+        '/me/notifications/{id}/read',
+        { params: { path: { id } } },
+      );
+      if (!response.ok) void reload(); // Revertir al estado real del servidor.
+
     },
     [items, setItems, decrementUnread, reload],
   );
@@ -80,11 +79,8 @@ export function useNotifications() {
     const now = new Date().toISOString();
     setItems((prev) => prev.map((n) => (n.readAt ? n : { ...n, readAt: now })));
     resetUnread();
-    try {
-      await apiClient.POST('/me/notifications/read-all');
-    } catch {
-      void reload();
-    }
+    const { response } = await apiClient.POST('/me/notifications/read-all');
+    if (!response.ok) void reload();
   }, [setItems, resetUnread, reload]);
 
   return {

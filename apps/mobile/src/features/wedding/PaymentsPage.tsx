@@ -10,7 +10,7 @@ import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { PAYMENT_LABEL, pendingVotes, useBudget, type Payment } from './budget';
-import { dueLabel, euros, shortDay } from './format';
+import { apiMessage, dueLabel, euros, shortDay } from './format';
 import { Muted, Pill, Progress, Screen, SectionTitle } from './ui';
 import { useWeddingId } from './use-my-wedding';
 
@@ -29,7 +29,7 @@ export default function PaymentsPage() {
         body: { status },
       },
     );
-    if (err) toast.warning('No se pudo actualizar el pago');
+    if (err) toast.warning(apiMessage(err, 'No se pudo actualizar el pago'));
     else {
       toast.success(
         status === 'PAID' ? 'Marcado como pagado' : 'Marcado como pendiente',
@@ -129,7 +129,12 @@ export default function PaymentsPage() {
                       slot="end"
                       style={{ textAlign: 'right', display: 'grid', gap: 4 }}
                     >
-                      <strong style={{ color: 'var(--ion-text-color)' }}>
+                      <strong
+                        style={{
+                          color: 'var(--ion-text-color)',
+                          fontSize: 'var(--fs-md)',
+                        }}
+                      >
                         {euros(p.amountCents)}
                       </strong>
                       <Pill tone={st.tone}>{st.label}</Pill>

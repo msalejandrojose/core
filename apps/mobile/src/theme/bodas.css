@@ -2,7 +2,7 @@
  * Tema de la app de los novios (rama bodas-dev)
  * ----------------------------------------------------------------------------
  * Sobrescribe los tokens del shell común con el estilo aprobado del prototipo:
- * Plus Jakarta Sans en todo (sin serif), fondo #F7F5F2 y ciruela #8C3B55.
+ * Nunito en todo (sin serif), fondo #F7F5F2 y ciruela #8C3B55.
  * Se carga después de tokens.css y components.css.
  * ========================================================================== */
 
@@ -55,10 +55,30 @@
   --bodas-blue: #2f5a8c;
   --bodas-blue-soft: #e6edf5;
 
+  /* Textos secundarios de Ionic: por defecto se quedan en 2-3:1. */
+  --ion-text-color-step-600: #6b635e;
+  --ion-text-color-step-650: #6b635e;
+  --ion-background-color-step-100: #ffffff;
+  --ion-overlay-background-color: #ffffff;
+  --ion-tab-bar-color: #6b635e;
+  --ion-color-medium: #6b635e;
+  --ion-color-medium-rgb: 107, 99, 94;
+  --ion-color-medium-shade: #5e5753;
+  --ion-color-medium-tint: #7a736e;
+  --bodas-plum: #8c3b55;
+
   --core-font-sans:
-    'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
   --core-font-serif: var(--core-font-sans);
+
+  /* Los seis tamaños de la app. En rem: crecen con la letra del móvil. */
+  --fs-xs: 0.75rem; /* 12: etiquetas y pestañas */
+  --fs-sm: 0.875rem; /* 14: texto secundario */
+  --fs-md: 1rem; /* 16: filas y texto normal */
+  --fs-lg: 1.125rem; /* 18: títulos de sección */
+  --fs-xl: 1.75rem; /* 28: título de pantalla y cifras */
+  --fs-2xl: 2.5rem; /* 40: cuenta atrás */
   --ion-font-family: var(--core-font-sans);
 }
 
@@ -67,7 +87,44 @@
 .core-title {
   font-family: var(--core-font-sans);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+}
+.core-subtitle {
+  font-size: var(--fs-md);
+}
+
+/* Ionic deja las filas a 14 px y las pestañas a 10 px fijos. */
+ion-item ion-label.ion-text-wrap.ion-text-wrap {
+  font-size: var(--fs-md);
+  line-height: 1.35;
+}
+/* Nombre y dato en la misma línea; con letra grande, el dato baja solo. */
+ion-label.bodas-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.bodas-row > div {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.bodas-row > p {
+  flex: 1 0 100%;
+}
+.bodas-card > .bodas-pill {
+  justify-self: start;
+}
+ion-item ion-note {
+  font-size: var(--fs-sm);
+}
+ion-segment-button {
+  --padding-start: 4px;
+  --padding-end: 4px;
+  font-size: clamp(13px, 0.8125rem, 16px); /* cuatro caben en 320 px */
+}
+ion-tab-button {
+  font-size: clamp(12px, 0.75rem, 15px);
 }
 
 /* ---- Piezas propias de la app de los novios ---- */
@@ -84,15 +141,15 @@
   align-items: center;
   border-radius: 999px;
   padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 700;
   white-space: nowrap;
   background: var(--core-surface-inset);
   color: var(--ion-text-color);
 }
 .bodas-pill--plum {
   background: var(--bodas-plum-soft);
-  color: var(--ion-color-primary);
+  color: var(--bodas-plum);
 }
 .bodas-pill--green {
   background: var(--bodas-green-soft);
@@ -108,9 +165,15 @@
 }
 
 .bodas-big {
-  font-size: 28px;
+  font-size: var(--fs-xl);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+/* «de 17 hechas»: texto normal al lado de la cifra, no la hereda. */
+.bodas-big > span {
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .bodas-progress {
@@ -145,6 +208,32 @@
     --bodas-green: #7fbf9c;
     --bodas-amber: #d6a05a;
     --bodas-blue: #8fb3dc;
+    /* Avisos y menús: sin esto salían en blanco con el texto casi blanco. */
+    --ion-overlay-background-color: #2a2724;
+    --ion-background-color-step-100: #2a2724;
+    --ion-text-color-step-150: #dedad4;
+    --ion-text-color-step-600: #a29a94;
+    --ion-text-color-step-650: #a29a94;
+    --ion-tab-bar-color: #a29a94;
+    --ion-color-medium: #a29a94;
+    --ion-color-medium-rgb: 162, 154, 148;
+    --ion-color-medium-contrast: #1c1b19;
+    --ion-color-medium-contrast-rgb: 28, 27, 25;
+    --ion-color-medium-shade: #8f8882;
+    --ion-color-medium-tint: #aba49f;
+    --ion-color-success: #7fbf9c;
+    --ion-color-success-rgb: 127, 191, 156;
+    --ion-color-success-contrast: #1c1b19;
+    --ion-color-success-contrast-rgb: 28, 27, 25;
+    --ion-color-success-shade: #70a889;
+    --ion-color-success-tint: #8cc5a6;
+    --ion-color-warning: #d6a05a;
+    --ion-color-warning-rgb: 214, 160, 90;
+    --ion-color-warning-contrast: #1c1b19;
+    --ion-color-warning-contrast-rgb: 28, 27, 25;
+    --ion-color-warning-shade: #bc8d4f;
+    --ion-color-warning-tint: #daaa6b;
+    --bodas-plum: #dda3b5;
   }
 }
 :root.dark,
@@ -165,6 +254,130 @@
   --bodas-green: #7fbf9c;
   --bodas-amber: #d6a05a;
   --bodas-blue: #8fb3dc;
+  /* Avisos y menús: sin esto salían en blanco con el texto casi blanco. */
+  --ion-overlay-background-color: #2a2724;
+  --ion-background-color-step-100: #2a2724;
+  --ion-text-color-step-150: #dedad4;
+  --ion-text-color-step-600: #a29a94;
+  --ion-text-color-step-650: #a29a94;
+  --ion-tab-bar-color: #a29a94;
+  --ion-color-medium: #a29a94;
+  --ion-color-medium-rgb: 162, 154, 148;
+  --ion-color-medium-contrast: #1c1b19;
+  --ion-color-medium-contrast-rgb: 28, 27, 25;
+  --ion-color-medium-shade: #8f8882;
+  --ion-color-medium-tint: #aba49f;
+  --ion-color-success: #7fbf9c;
+  --ion-color-success-rgb: 127, 191, 156;
+  --ion-color-success-contrast: #1c1b19;
+  --ion-color-success-contrast-rgb: 28, 27, 25;
+  --ion-color-success-shade: #70a889;
+  --ion-color-success-tint: #8cc5a6;
+  --ion-color-warning: #d6a05a;
+  --ion-color-warning-rgb: 214, 160, 90;
+  --ion-color-warning-contrast: #1c1b19;
+  --ion-color-warning-contrast-rgb: 28, 27, 25;
+  --ion-color-warning-shade: #bc8d4f;
+  --ion-color-warning-tint: #daaa6b;
+  --bodas-plum: #dda3b5;
+}
+
+/* Cabecera de una familia: es un botón, con el aspecto de separador. */
+.bodas-group {
+  --background: var(--core-surface-inset);
+  --min-height: 48px;
+}
+.bodas-group ion-icon {
+  color: var(--core-muted);
+  font-size: 18px;
+  margin-inline-start: 10px;
+}
+
+.bodas-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ---- Ordenador: menú a la izquierda y contenido en una columna centrada ---- */
+@media (min-width: 900px) {
+  .bodas-shell {
+    /* Hueco a cada lado para que la columna mida 760 px. */
+    --side: max(0px, (100% - 760px) / 2);
+    flex-direction: row-reverse !important;
+  }
+  .bodas-shell ion-content {
+    --padding-start: var(--side);
+    --padding-end: var(--side);
+  }
+  .bodas-shell ion-content.ion-padding {
+    --padding-start: max(16px, var(--side));
+    --padding-end: max(16px, var(--side));
+  }
+  .bodas-shell ion-toolbar {
+    --padding-start: var(--side);
+    --padding-end: var(--side);
+  }
+  .bodas-shell ion-fab {
+    right: calc(max(0px, (100% - 760px) / 2) + 10px);
+  }
+  .bodas-tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .bodas-nav {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    /* Ionic fuerza content-box: el relleno se descuenta a mano. */
+    width: 208px;
+    height: calc(100% - 40px);
+    padding: 20px 12px;
+    border-top: 0;
+    border-right: 1px solid var(--core-border);
+  }
+  .bodas-nav::before {
+    content: 'Unaly';
+    padding: 0 14px 16px;
+    text-align: start;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ion-color-primary);
+  }
+  .bodas-nav ion-tab-button {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    height: 48px;
+    border-radius: 12px;
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+  .bodas-nav ion-tab-button:hover {
+    background: var(--core-surface-inset);
+  }
+  .bodas-nav ion-tab-button.tab-selected {
+    background: var(--bodas-plum-soft);
+  }
+  .bodas-nav ion-tab-button::part(native) {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 14px;
+  }
+  .bodas-nav ion-tab-button ion-icon {
+    margin: 0 12px 0 0;
+    font-size: 22px;
+  }
+  .bodas-nav ion-tab-button ion-label {
+    margin: 0;
+    font-size: inherit;
+  }
+  .bodas-nav ion-tab-button ion-badge {
+    position: static;
+    margin-inline-start: auto;
+  }
 }
 
 /* Solo para lectores de pantalla. */

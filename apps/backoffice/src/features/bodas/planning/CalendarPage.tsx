@@ -67,8 +67,8 @@ export function CalendarPage() {
             >
               <ChevronLeft />
             </Button>
-            <span className="w-40 text-center font-bold capitalize">
-              {title}
+            <span className="w-44 text-center font-bold">
+              {title.charAt(0).toUpperCase() + title.slice(1)}
             </span>
             <Button
               variant="outline"
@@ -124,7 +124,7 @@ export function CalendarPage() {
                   <Link
                     key={`w${x.id}`}
                     to={`/bodas/${x.id}`}
-                    className="bg-primary-soft text-primary block truncate rounded-md px-1.5 py-0.5 text-xs font-bold hover:underline"
+                    className="bg-primary-soft text-primary line-clamp-2 break-words rounded-md px-1.5 py-0.5 text-xs font-bold hover:underline"
                     title={x.venue?.name ?? undefined}
                   >
                     {x.title}
@@ -133,7 +133,7 @@ export function CalendarPage() {
                 ...(s?.holds ?? []).map((x, i) => (
                   <div
                     key={`h${i}`}
-                    className="bg-info-soft text-info truncate rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                    className="bg-info-soft text-info line-clamp-2 break-words rounded-md px-1.5 py-0.5 text-xs font-semibold"
                     title={x.notes ?? undefined}
                   >
                     {x.status === 'HOLD' ? 'Pre-reserva' : 'Bloqueado'} ·{' '}
@@ -144,11 +144,13 @@ export function CalendarPage() {
                   <Link
                     key={`t${x.id}`}
                     to={`/bodas/${x.wedding.id}/tareas`}
-                    className="text-warning flex items-center gap-1 truncate text-xs font-semibold hover:underline"
-                    title={`${x.wedding.title} · ${PARTY_LABEL[x.responsible]}`}
+                    className="text-warning flex gap-1 text-xs font-semibold hover:underline"
+                    title={`${x.title} · ${x.wedding.title} · ${PARTY_LABEL[x.responsible]}`}
                   >
-                    <i className="bg-warning size-1.5 flex-none rounded-full" />
-                    {x.title}
+                    <i className="bg-warning mt-[0.4em] size-1.5 flex-none rounded-full" />
+                    <span className="line-clamp-2 min-w-0 break-words">
+                      {x.title}
+                    </span>
                   </Link>
                 )),
               ];

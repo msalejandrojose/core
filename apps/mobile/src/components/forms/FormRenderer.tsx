@@ -565,7 +565,9 @@ function NumberControl({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <div style={{ flex: 1 }}>{input}</div>
-      <span style={{ color: 'var(--core-muted)', fontSize: 14 }}>{suffix}</span>
+      <span style={{ color: 'var(--core-muted)', fontSize: '0.875rem' }}>
+        {suffix}
+      </span>
     </div>
   );
 }

@@ -404,7 +404,7 @@ function TopNav({
             <div className="mt-auto flex flex-col gap-1 pt-4">
               {canSwitch && (
                 <>
-                  <div className="text-muted-foreground px-3 pb-1 text-[11px] font-bold tracking-[0.08em] uppercase">
+                  <div className="text-muted-foreground px-3 pb-1 text-xs font-bold tracking-[0.08em] uppercase">
                     Cambiar de vista
                   </div>
                   {(['PLANNER', 'VENUE'] as const).map((v) => (
@@ -515,7 +515,7 @@ function TabLink({
       {tab.badge ? (
         <span
           className={cn(
-            'bg-primary-soft text-primary rounded-full px-[7px] py-px text-[11px] font-bold',
+            'bg-primary-soft text-primary rounded-full px-[7px] py-px text-xs font-bold',
             drawer && 'ml-auto',
           )}
         >

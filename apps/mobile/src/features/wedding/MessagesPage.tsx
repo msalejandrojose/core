@@ -97,7 +97,7 @@ export default function MessagesPage() {
                   display: 'grid',
                   gap: 4,
                   justifyItems: 'end',
-                  fontSize: 12,
+                  fontSize: 'var(--fs-xs)',
                 }}
               >
                 {dateTime(t.lastMessageAt)}

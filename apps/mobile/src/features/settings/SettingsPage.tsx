@@ -41,7 +41,7 @@ export default function SettingsPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" />
+            <IonBackButton defaultHref="/tabs/home" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>Ajustes</IonTitle>
         </IonToolbar>
@@ -68,7 +68,7 @@ export default function SettingsPage() {
                 </span>
                 <IonLabel>
                   <div>{t('settings.profile')}</div>
-                  <div style={{ fontSize: 13, color: 'var(--core-muted)' }}>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--core-muted)' }}>
                     {user.email}
                   </div>
                 </IonLabel>

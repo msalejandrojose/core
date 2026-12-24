@@ -46,25 +46,25 @@ export function MyWeddingCard({
         gap: 6,
       }}
     >
-      <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
+      <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
         Vuestra boda
       </span>
-      <strong style={{ fontSize: 24, letterSpacing: '-0.02em' }}>
+      <strong style={{ fontSize: 'var(--fs-xl)', letterSpacing: '-0.02em' }}>
         {w.title}
       </strong>
       {days !== null && days >= 0 && (
         <span
-          style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em' }}
+          style={{ fontSize: 'var(--fs-2xl)', fontWeight: 800, letterSpacing: '-0.03em' }}
         >
           {days === 0 ? '¡Es hoy!' : `${days} días`}
         </span>
       )}
-      <span style={{ fontSize: 15, opacity: 0.9 }}>
+      <span style={{ fontSize: 'var(--fs-md)' }}>
         {w.date ? longDate.format(parseDay(w.date)) : 'Fecha por decidir'}
         {w.venue ? ` · ${w.venue.name}` : ''}
       </span>
       {w.coordinator && (
-        <span style={{ fontSize: 14, opacity: 0.8 }}>
+        <span style={{ fontSize: 'var(--fs-sm)' }}>
           Os acompaña{' '}
           {[w.coordinator.firstName, w.coordinator.lastName]
             .filter(Boolean)
@@ -73,7 +73,7 @@ export function MyWeddingCard({
       )}
       {progress && progress.total > 0 && (
         <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.85 }}>
+          <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
             Preparación al {Math.round((progress.done / progress.total) * 100)}{' '}
             %
           </span>
@@ -81,7 +81,7 @@ export function MyWeddingCard({
             style={{
               height: 6,
               borderRadius: 999,
-              background: 'rgba(255,255,255,.25)',
+              background: 'rgba(127,127,127,.45)',
               overflow: 'hidden',
             }}
           >
@@ -89,7 +89,7 @@ export function MyWeddingCard({
               style={{
                 width: `${(progress.done / progress.total) * 100}%`,
                 height: '100%',
-                background: '#fff',
+                background: 'currentColor',
               }}
             />
           </div>

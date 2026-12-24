@@ -105,11 +105,11 @@ export default function SeatingPage() {
       onClick={() => pick(g)}
       lines="inset"
     >
-      <IonLabel>
+      <IonLabel className="ion-text-wrap">
         {fullName(g)}
         <p>{g.groupName}</p>
       </IonLabel>
-      <IonNote slot="end" style={{ display: 'flex', gap: 4 }}>
+      <IonNote slot="end" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {g.ageGroup !== 'ADULT' && (
           <Pill tone="blue">{g.ageGroup === 'CHILD' ? 'Niño' : 'Bebé'}</Pill>
         )}

@@ -3,7 +3,7 @@ import { IonCheckbox, IonItem, IonLabel, IonList, IonNote } from '@ionic/react';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
-import { daysUntil, dueLabel } from './format';
+import { apiMessage, daysUntil, dueLabel } from './format';
 import { Muted, Pill, Progress, Screen, SectionTitle } from './ui';
 import { useWeddingId } from './use-my-wedding';
 import { useTasks, type Task } from './data';
@@ -22,6 +22,18 @@ export default function TasksPage() {
 
   async function toggle(t: Task) {
     const status: Task['status'] = t.status === 'DONE' ? 'TODO' : 'DONE';
+    if (!data) return;
+    const before = data;
+    // Se marca ya y, si no se guarda, vuelve a como estaba.
+    const tasks = data.tasks.map((x) => (x.id === t.id ? { ...x, status } : x));
+    setData({
+      ...data,
+      tasks,
+      progress: {
+        ...data.progress,
+        done: tasks.filter((x) => x.status === 'DONE').length,
+      },
+    });
     const { data: updated, error: err } = await apiClient.PATCH(
       '/wedding-tasks/{taskId}',
       {
@@ -30,21 +42,9 @@ export default function TasksPage() {
       },
     );
     if (err || !updated) {
-      toast.warning('No se pudo actualizar la tarea');
+      setData(before);
+      toast.warning(apiMessage(err, 'No se pudo actualizar la tarea'));
       return;
-    }
-    if (data) {
-      const tasks = data.tasks.map((x) =>
-        x.id === t.id ? { ...x, status } : x,
-      );
-      setData({
-        ...data,
-        tasks,
-        progress: {
-          ...data.progress,
-          done: tasks.filter((x) => x.status === 'DONE').length,
-        },
-      });
     }
     if (status === 'DONE') toast.success('¡Hecho!');
   }
@@ -78,7 +78,7 @@ export default function TasksPage() {
             onClick={(e) => e.stopPropagation()}
             onIonChange={() => void toggle(t)}
           />
-          <IonLabel className="ion-text-wrap">
+          <IonLabel className="ion-text-wrap bodas-row">
             <div
               style={{
                 fontWeight: 600,
@@ -89,19 +89,17 @@ export default function TasksPage() {
             >
               {t.title}
             </div>
-            {open === t.id && t.description && (
-              <p style={{ marginTop: 4 }}>{t.description}</p>
-            )}
+            <IonNote>
+              {t.status === 'DONE' ? (
+                WHO[t.responsible]
+              ) : late ? (
+                <Pill tone="plum">{dueLabel(t.dueDate)}</Pill>
+              ) : (
+                dueLabel(t.dueDate)
+              )}
+            </IonNote>
+            {open === t.id && t.description && <p>{t.description}</p>}
           </IonLabel>
-          <IonNote slot="end" style={{ fontSize: 12, textAlign: 'right' }}>
-            {t.status === 'DONE' ? (
-              WHO[t.responsible]
-            ) : late ? (
-              <Pill tone="plum">{dueLabel(t.dueDate)}</Pill>
-            ) : (
-              dueLabel(t.dueDate)
-            )}
-          </IonNote>
         </IonItem>
       </div>
     );

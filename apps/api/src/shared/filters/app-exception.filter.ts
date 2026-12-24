@@ -1,3 +1,4 @@
+import { redactUrl } from '../http/redact-url';
 import {
   ArgumentsHost,
   Catch,
@@ -65,6 +66,9 @@ export class AppExceptionFilter implements ExceptionFilter {
       requestId,
     });
 
+    // Lo que se registra va sin tokens de acceso; la respuesta no cambia.
+    const path = redactUrl(request.url);
+    const message = redactUrl(resolved.message);
     const userId = (request as Request & { user?: { id?: string } }).user?.id;
     const stack =
       resolved.level === 'error' || resolved.level === 'critical'
@@ -79,13 +83,13 @@ export class AppExceptionFilter implements ExceptionFilter {
         code: resolved.code,
         level: resolved.level,
         httpStatus: resolved.httpStatus,
-        path: request.url,
+        path,
         method: request.method,
         userId,
         requestId,
         stack,
       },
-      resolved.message,
+      message,
     );
 
     // No bloquea la respuesta: se dispara y se ignora (el propio service
@@ -96,8 +100,8 @@ export class AppExceptionFilter implements ExceptionFilter {
         code: resolved.code,
         level: resolved.level,
         httpStatus: resolved.httpStatus,
-        message: resolved.message,
-        path: request.url,
+        message,
+        path,
         method: request.method,
         userId,
         context: resolved.context,

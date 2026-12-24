@@ -32,7 +32,7 @@ export default function AuthShell({
       <IonHeader className="ion-no-border">
         <IonToolbar style={{ '--background': 'transparent' } as CSSProperties}>
           <IonButtons slot="start">
-            <IonBackButton defaultHref={backHref} text="" />
+            <IonBackButton defaultHref={backHref} text="" aria-label="Volver" />
           </IonButtons>
         </IonToolbar>
       </IonHeader>

@@ -23,11 +23,12 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
+import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { pendingVotes, useBudget } from './budget';
-import { dueLabel, euros, personName } from './format';
+import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useDocuments, useTasks } from './data';
@@ -85,7 +86,12 @@ export default function CoupleHomePage() {
         {unreadNotifications > 0 && (
           <IonBadge
             color="primary"
-            style={{ position: 'absolute', top: 2, right: 0, fontSize: 10 }}
+            style={{
+              position: 'absolute',
+              top: 2,
+              right: 0,
+              fontSize: 'var(--fs-xs)',
+            }}
           >
             {unreadNotifications}
           </IonBadge>
@@ -138,10 +144,25 @@ export default function CoupleHomePage() {
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
-    await apiClient.PATCH('/wedding-tasks/{taskId}', {
+    const before = tasks.data;
+    if (!before) return;
+    // Sale de la lista ya y, si no se guarda, vuelve.
+    tasks.setData({
+      ...before,
+      tasks: before.tasks.map((t) =>
+        t.id === taskId ? { ...t, status: 'DONE' } : t,
+      ),
+    });
+    const { error } = await apiClient.PATCH('/wedding-tasks/{taskId}', {
       params: { path: { taskId } },
       body: { status: 'DONE' },
     });
+    if (error) {
+      tasks.setData(before);
+      toast.warning(apiMessage(error, 'No se pudo actualizar la tarea'));
+      return;
+    }
+    toast.success('¡Hecho!');
     void tasks.reload();
   }
 
@@ -154,7 +175,7 @@ export default function CoupleHomePage() {
       </div>
       <MyWeddingCard progress={tasks.data?.progress} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div className="bodas-tiles">
         <Tile
           to="/tabs/pagos/presupuesto"
           icon={walletOutline}
@@ -231,10 +252,10 @@ export default function CoupleHomePage() {
                 disabled={!t.canUpdateStatus}
                 onIonChange={() => void done(t.id)}
               />
-              <IonLabel className="ion-text-wrap">{t.title}</IonLabel>
-              <IonNote slot="end" style={{ fontSize: 12 }}>
-                {dueLabel(t.dueDate)}
-              </IonNote>
+              <IonLabel className="ion-text-wrap bodas-row">
+                <div>{t.title}</div>
+                <IonNote>{dueLabel(t.dueDate)}</IonNote>
+              </IonLabel>
             </IonItem>
           ))}
         </IonList>
@@ -301,10 +322,10 @@ function Tile({
         <span className="core-tint-icon">
           <IonIcon icon={icon} />
         </span>
-        <strong style={{ fontSize: 15 }}>{title}</strong>
+        <strong style={{ fontSize: 'var(--fs-md)' }}>{title}</strong>
         <span
           style={{
-            fontSize: 13,
+            fontSize: 'var(--fs-sm)',
             fontWeight: hot ? 700 : 500,
             color: hot ? 'var(--ion-color-primary)' : 'var(--core-muted)',
           }}
