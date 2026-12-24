@@ -10,7 +10,8 @@ proyecto/entorno tiene su carpeta en `envs/` (la primera, Brío, vive en su rama
 infra/terraform/
 ├── modules/
 │   ├── cloud-run-api/      # API en Cloud Run + Secret Manager + Artifact Registry + despliegue desde GitHub (WIF)
-│   └── cloudflare-edge/    # Cloudflare delante de la API: Worker proxy + dominio + WAF + rate limiting
+│   ├── cloudflare-edge/    # Cloudflare delante de la API: Worker proxy + dominio + WAF + rate limiting
+│   └── cloudflare-pages/   # frontends estáticos en Cloudflare Pages + dominio propio
 └── envs/
     └── _plantilla/         # composición de un entorno (+ bucket R2 de archivos): se copia
 ```

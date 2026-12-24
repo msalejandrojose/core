@@ -22,7 +22,10 @@ En los ejemplos el proyecto se llama `miapp`.
       Actions despliegue sin claves.
       ⚠️ El proveedor de Workload Identity (`github-oidc`) es uno por proyecto
       de GCP y queda limitado a **una** rama: si dos proyectos comparten
-      `core-502518`, hay que ampliar la condición (o crear otro proveedor).
+      `core-502518`, el segundo usa su propio pool y cuenta
+      (`github_wif_pool_id`, `github_deploy_account_id` del módulo
+      `cloud-run-api`) y pasa sus secretos a `deploy-api.yml` (ejemplo:
+      `deploy-unaly-api.yml` en `bodas-dev`).
 
 Detalles: [`apps/api/deploy/README.md`](../apps/api/deploy/README.md).
 
@@ -30,6 +33,10 @@ Detalles: [`apps/api/deploy/README.md`](../apps/api/deploy/README.md).
 
 - [ ] Copiar `infra/terraform/envs/_plantilla` a `infra/terraform/envs/miapp-dev`,
       crear `terraform.tfvars` y `backend.hcl` y aplicar.
+- [ ] Si la zona ya la gestiona otro entorno (WAF, rate limiting y ajustes son
+      únicos por zona): `manage_zone_rules = false` en `cloudflare-edge`.
+- [ ] Frontends en Pages con dominio propio: módulo `cloudflare-pages` (ejemplo
+      en `envs/unaly-dev` de `bodas-dev`).
 
 Detalles: [`infra/terraform/README.md`](terraform/README.md).
 

@@ -86,3 +86,19 @@ variable "github_deploy" {
   })
   default = null
 }
+
+# El pool y la cuenta de despliegue tienen nombre fijo por proyecto de GCP y el
+# proveedor solo acepta UNA rama. Si otro proyecto de Core ya los usa en el mismo
+# proyecto de GCP (p. ej. Brío en core-502518 con brio-dev), el segundo usa
+# nombres propios y sus propios secretos del repo.
+variable "github_deploy_account_id" {
+  description = "Cuenta de servicio con la que despliega GitHub Actions."
+  type        = string
+  default     = "github-deploy"
+}
+
+variable "github_wif_pool_id" {
+  description = "Pool de Workload Identity Federation de GitHub (4-32 caracteres)."
+  type        = string
+  default     = "github"
+}

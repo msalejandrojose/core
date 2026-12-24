@@ -1,0 +1,35 @@
+name: Deploy Unaly web
+
+# Web pública de Unaly (apps/web: landing y confirmación de invitados /rsvp) a
+# Cloudflare Pages al hacer push a `bodas-dev` si toca la web. Proyecto
+# unaly-web, dominio unaly.ajly.online (Terraform, envs/unaly-dev).
+#
+# El build lee el blog de la API: hay que desplegar antes la API.
+#
+# No despliega en los push hasta que exista la infraestructura (terraform apply
+# en infra/terraform/envs/unaly-dev): la Variable del repo UNALY_DEPLOY_ENABLED
+# tiene que valer `true`. A mano (Run workflow) se puede lanzar siempre.
+on:
+  push:
+    branches: [bodas-dev]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-unaly-web.yml'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.UNALY_DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      pages_project: unaly-web
+      production_branch: bodas-dev
+      site_url: https://unaly.ajly.online
+      api_url: https://unaly-api.ajly.online
+    secrets: inherit

@@ -36,6 +36,15 @@ on:
         description: Ejecutar el job de seed aunque no hayan cambiado los seeds
         type: boolean
         default: false
+    # Con `secrets: inherit` llegan los del repo con estos nombres. Un proyecto
+    # que comparte proyecto de GCP con otro (y por tanto tiene su propio pool de
+    # WIF) pasa los suyos explícitamente, p. ej.
+    #   GCP_WIF_PROVIDER: ${{ secrets.UNALY_GCP_WIF_PROVIDER }}
+    secrets:
+      GCP_WIF_PROVIDER:
+        required: false
+      GCP_DEPLOY_SA:
+        required: false
 
 # Un despliegue detrás de otro, nunca dos migraciones a la vez.
 concurrency:
