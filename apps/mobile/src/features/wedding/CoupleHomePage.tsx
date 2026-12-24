@@ -24,6 +24,7 @@ import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { useAuthStore } from '@/store/auth.store';
+import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { pendingVotes, useBudget } from './budget';
 import { dueLabel, euros, personName } from './format';
@@ -110,6 +111,11 @@ export default function CoupleHomePage() {
     return (
       <Screen title="Inicio" end={end}>
         <ErrorState onRetry={() => void reloadWedding(true)} />
+        {readOfflineDay(user?.id) && (
+          <IonButton fill="outline" routerLink="/tabs/home/cronograma">
+            Ver el cronograma guardado
+          </IonButton>
+        )}
       </Screen>
     );
   }

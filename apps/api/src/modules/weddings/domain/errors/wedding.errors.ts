@@ -104,6 +104,15 @@ export class WeddingRsvpClosedError extends DomainError {
   }
 }
 
+export class WeddingDayLinkNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_DAY_LINK_NOT_FOUND',
+      'Este enlace no es válido o ya ha caducado. Pide uno nuevo a la organización.',
+    );
+  }
+}
+
 export class WeddingThreadNotFoundError extends DomainError {
   constructor(id: string) {
     super(

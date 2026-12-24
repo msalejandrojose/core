@@ -26,6 +26,7 @@ const taskInclude = {
 } satisfies Prisma.WeddingTaskInclude;
 const timelineInclude = {
   space: { select: { id: true, name: true } },
+  supplier: { select: { id: true, name: true } },
 } satisfies Prisma.WeddingTimelineItemInclude;
 const documentInclude = {
   file: {
@@ -84,6 +85,7 @@ const toTimeline = (r: TimelineRow): TimelineItem => ({
   startsAt: r.startsAt,
   endsAt: r.endsAt,
   space: r.space,
+  supplier: r.supplier,
   location: r.location,
   responsible: r.responsible,
   visibleToCouple: r.visibleToCouple,
@@ -241,14 +243,22 @@ export class PrismaWeddingPlanningRepository implements WeddingPlanningRepositor
     );
   }
 
-  async updateTimelineItem(id: string, data: Partial<TimelineItemData>) {
+  async updateTimelineItem(
+    id: string,
+    data: Partial<TimelineItemData>,
+    resetDelay = false,
+  ) {
     return toTimeline(
       await this.prisma.weddingTimelineItem.update({
         where: { id },
-        data,
+        data: { ...data, ...(resetDelay ? { delayMin: 0 } : {}) },
         include: timelineInclude,
       }),
     );
+  }
+
+  async supplierExists(id: string) {
+    return (await this.prisma.weddingSupplier.count({ where: { id } })) > 0;
   }
 
   async deleteTimelineItem(id: string) {

@@ -175,6 +175,11 @@ export class TimelineSpaceDto {
   @ApiProperty() name!: string;
 }
 
+export class TimelineSupplierDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'Foto Luz' }) name!: string;
+}
+
 export class TimelineItemDto {
   @ApiProperty() id!: string;
   @ApiProperty({ example: 'Ceremonia' }) title!: string;
@@ -185,6 +190,8 @@ export class TimelineItemDto {
     | null;
   @ApiProperty({ type: TimelineSpaceDto, nullable: true })
   space!: TimelineSpaceDto | null;
+  @ApiProperty({ type: TimelineSupplierDto, nullable: true })
+  supplier!: TimelineSupplierDto | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -204,6 +211,7 @@ export class TimelineItemDto {
       startsAt: i.startsAt.toISOString(),
       endsAt: iso(i.endsAt),
       space: i.space,
+      supplier: i.supplier,
       location: i.location,
       responsible: i.responsible,
       visibleToCouple: i.visibleToCouple,
@@ -243,6 +251,10 @@ export class TimelineInputDto {
   @IsOptional()
   @IsUUID()
   spaceId?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
