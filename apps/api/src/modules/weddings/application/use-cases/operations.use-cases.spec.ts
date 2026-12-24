@@ -441,7 +441,12 @@ describe('MessagesUseCases', () => {
     const { ops, msg } = setup();
     await msg.list(couple, {});
     expect(ops.listThreads).toHaveBeenCalledWith('novia', {
-      scope: { all: false, venueIds: [], coupleWeddingIds: ['w1'] },
+      scope: {
+        all: false,
+        venueIds: [],
+        coupleWeddingIds: ['w1'],
+        plannerWeddingIds: [],
+      },
       weddingId: undefined,
       venueId: undefined,
     });

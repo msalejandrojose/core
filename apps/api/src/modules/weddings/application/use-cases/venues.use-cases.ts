@@ -9,6 +9,7 @@ import {
 import {
   canEditVenue,
   canSeeVenue,
+  plannerCan,
   slugify,
   type VenueMemberRole,
   type WeddingActor,
@@ -59,7 +60,7 @@ export class VenuesUseCases {
     actor: WeddingActor,
     filter: { q?: string; isActive?: boolean },
   ): Promise<VenueListItem[]> {
-    if (actor.planner.read) return this.venues.list(filter);
+    if (plannerCan(actor, 'venues', 'READ')) return this.venues.list(filter);
     if (!actor.venues.length) return [];
     return this.venues.list({
       ...filter,
@@ -75,7 +76,8 @@ export class VenuesUseCases {
   }
 
   async create(actor: WeddingActor, input: VenueInput): Promise<VenueDetail> {
-    if (!actor.planner.write) throw new WeddingForbiddenError('venue.create');
+    if (!plannerCan(actor, 'venues', 'WRITE'))
+      throw new WeddingForbiddenError('venue.create');
     const data = this.clean(input);
     const id = await this.venues.create({
       ...data,
@@ -113,7 +115,7 @@ export class VenuesUseCases {
       isActive: input.isActive ?? current.isActive,
     });
     // La comisión y dar de baja la finca son cosa del organizador.
-    if (!actor.planner.write) {
+    if (!plannerCan(actor, 'venues', 'WRITE')) {
       data.commissionBps = current.commissionBps;
       data.isActive = current.isActive;
     }
@@ -131,7 +133,11 @@ export class VenuesUseCases {
     date: Date,
     exceptWeddingId?: string,
   ): Promise<VenueAvailabilityItem[]> {
-    if (!actor.planner.read)
+    // Al dar de alta o mover una boda se elige finca por fecha.
+    if (
+      !plannerCan(actor, 'weddings', 'WRITE') &&
+      !plannerCan(actor, 'venues', 'READ')
+    )
       throw new WeddingForbiddenError('venue.availability');
     const [venues, status] = await Promise.all([
       this.venues.list({ isActive: true }),
@@ -248,7 +254,7 @@ export class VenuesUseCases {
     userId: string,
   ): Promise<void> {
     await this.assertCanEdit(actor, venueId);
-    if (userId === actor.userId && !actor.planner.write) {
+    if (userId === actor.userId && !plannerCan(actor, 'venues', 'WRITE')) {
       throw new WeddingInvalidError('No puedes quitarte el acceso a ti mismo.');
     }
     await this.venues.removeMember(venueId, userId);

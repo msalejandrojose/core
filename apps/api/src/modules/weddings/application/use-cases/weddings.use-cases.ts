@@ -10,10 +10,14 @@ import {
 import {
   canSeeWedding,
   canSeeWeddingAmounts,
+  plannerCan,
+  plannerPermissions,
+  plannerSeesAll,
   primaryProfile,
   profilesOf,
   weddingScopeOf,
   weddingTitle,
+  type PlannerPermissions,
   type WeddingActor,
   type WeddingProfile,
   type WeddingStatus,
@@ -32,6 +36,10 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import {
+  WEDDING_TEAM_REPOSITORY,
+  type WeddingTeamRepositoryPort,
+} from '../ports/wedding-team-repository.port';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
 /** Días que la finca guarda una pre-reserva antes de liberarla. */
@@ -80,6 +88,8 @@ export interface WeddingContext {
   profiles: WeddingProfile[];
   primaryProfile: WeddingProfile | null;
   canManage: boolean;
+  /** Nivel del organizador por área y si ve todas las bodas. */
+  permissions: PlannerPermissions;
   venues: { id: string; name: string; role: 'MANAGER' | 'STAFF' }[];
   weddings: { id: string; title: string; date: Date | null }[];
 }
@@ -101,6 +111,8 @@ export class WeddingsUseCases {
     private readonly venues: WeddingVenueRepositoryPort,
     private readonly actors: WeddingActorResolver,
     private readonly magicLink: MagicLinkUseCase,
+    @Inject(WEDDING_TEAM_REPOSITORY)
+    private readonly team: WeddingTeamRepositoryPort,
   ) {}
 
   /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
@@ -124,7 +136,8 @@ export class WeddingsUseCases {
       },
       profiles: profilesOf(actor),
       primaryProfile: primaryProfile(actor),
-      canManage: actor.planner.write,
+      canManage: plannerCan(actor, 'weddings', 'WRITE'),
+      permissions: plannerPermissions(actor),
       venues: venues.map((v) => ({
         id: v.id,
         name: v.name,
@@ -169,7 +182,12 @@ export class WeddingsUseCases {
     actor: WeddingActor,
     input: CreateWeddingInput,
   ): Promise<WeddingDetail> {
-    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.create');
+    if (!plannerCan(actor, 'weddings', 'WRITE'))
+      throw new WeddingForbiddenError('wedding.create');
+    // Quien solo ve sus bodas la coordina por defecto, para no perderla de vista.
+    const coordinatorId = plannerSeesAll(actor)
+      ? input.coordinatorId
+      : (input.coordinatorId ?? actor.userId);
     const partnerAName = input.partnerAName.trim();
     const partnerBName = input.partnerBName.trim();
     if (!partnerAName || !partnerBName) {
@@ -212,7 +230,7 @@ export class WeddingsUseCases {
         date: input.date,
         status: 'INQUIRY',
         venueId: input.venueId,
-        coordinatorId: input.coordinatorId,
+        coordinatorId,
         packId: input.packId,
         estimatedGuests: input.estimatedGuests,
         budgetTargetCents: input.budgetTargetCents,
@@ -226,6 +244,8 @@ export class WeddingsUseCases {
       },
     );
 
+    if (!plannerSeesAll(actor) && coordinatorId !== actor.userId)
+      await this.team.addToWedding(id, actor.userId);
     if (couple)
       await this.sendCoupleInvite(couple.id, partnerAName, partnerBName);
     return (await this.weddings.findById(id))!;
@@ -236,7 +256,8 @@ export class WeddingsUseCases {
     id: string,
     input: UpdateWeddingInput,
   ): Promise<WeddingDetail> {
-    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.update');
+    if (!plannerCan(actor, 'weddings', 'WRITE', id))
+      throw new WeddingForbiddenError('wedding.update');
     const current = await this.weddings.findById(id);
     if (!current) throw new WeddingNotFoundError(id);
 
@@ -279,6 +300,11 @@ export class WeddingsUseCases {
       patch.estimatedGuests = input.estimatedGuests;
     if (input.budgetTargetCents !== undefined)
       patch.budgetTargetCents = input.budgetTargetCents;
+    // El pack y el presupuesto objetivo son cosa de quien lleva el dinero.
+    if (!plannerCan(actor, 'finance', 'WRITE', id)) {
+      delete patch.packId;
+      delete patch.budgetTargetCents;
+    }
     if (input.rsvpDeadline !== undefined)
       patch.rsvpDeadline = input.rsvpDeadline;
 
@@ -297,6 +323,14 @@ export class WeddingsUseCases {
       await this.assertDateFree(venueId, date, id);
 
     await this.weddings.update(id, patch);
+    // Si solo ve sus bodas y le pasa la coordinación a otra persona, sigue
+    // en el equipo de la boda.
+    if (
+      !plannerSeesAll(actor) &&
+      patch.coordinatorId !== undefined &&
+      patch.coordinatorId !== actor.userId
+    )
+      await this.team.addToWedding(id, actor.userId);
 
     // La reserva de la fecha sigue a la boda: confirmar la boda la confirma,
     // cancelarla o quitarle finca/fecha la libera, y moverla la traslada.
@@ -332,7 +366,8 @@ export class WeddingsUseCases {
     id: string,
     email: string | null,
   ): Promise<WeddingDetail> {
-    if (!actor.planner.write) throw new WeddingForbiddenError('wedding.invite');
+    if (!plannerCan(actor, 'weddings', 'WRITE', id))
+      throw new WeddingForbiddenError('wedding.invite');
     const wedding = await this.weddings.findById(id);
     if (!wedding) throw new WeddingNotFoundError(id);
     const target = email?.trim() || wedding.contactEmail;
@@ -360,12 +395,14 @@ export class WeddingsUseCases {
   }
 
   async packs(actor: WeddingActor): Promise<WeddingPack[]> {
-    if (!actor.planner.read) throw new WeddingForbiddenError('packs');
+    if (!plannerCan(actor, 'weddings', 'READ'))
+      throw new WeddingForbiddenError('packs');
     return this.weddings.listPacks();
   }
 
   async planners(actor: WeddingActor): Promise<WeddingPerson[]> {
-    if (!actor.planner.read) throw new WeddingForbiddenError('planners');
+    if (!plannerCan(actor, 'weddings', 'READ'))
+      throw new WeddingForbiddenError('planners');
     return this.weddings.listPlanners();
   }
 

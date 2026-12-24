@@ -55,12 +55,26 @@ export class ResolvePermissionUseCase {
     sectionCode: string,
     required: PermissionLevel,
   ): Promise<boolean> {
+    const level = await this.levelOf(userId, sectionCode);
+    if (level === null) return false;
+    return PermissionLevels.satisfies(level, required);
+  }
+
+  /**
+   * Nivel efectivo del usuario sobre la sección con el mismo algoritmo que
+   * `isAllowed`: `NONE` si hay un bloqueo explícito, `null` si no tiene
+   * ningún permiso (o la sección no existe).
+   */
+  async levelOf(
+    userId: string,
+    sectionCode: string,
+  ): Promise<PermissionLevel | null> {
     const section = await this.sections.findByCode(sectionCode);
     if (!section) {
       this.logger.warn(
         `Permission check for unknown section "${sectionCode}" — denied.`,
       );
-      return false;
+      return null;
     }
 
     const sectionPath = await this.sections.findAncestorsIncludingSelf(
@@ -78,14 +92,12 @@ export class ResolvePermissionUseCase {
     );
     for (const s of sectionPath) {
       const level = userPermBySection.get(s.id);
-      if (level !== undefined) {
-        return PermissionLevels.satisfies(level, required);
-      }
+      if (level !== undefined) return level;
     }
 
     // 2) Roles + herencia
     const directRoles = await this.roles.findRolesByUserId(userId);
-    if (directRoles.length === 0) return false;
+    if (directRoles.length === 0) return null;
 
     let bestLevel: PermissionLevel | null = null;
 
@@ -115,7 +127,7 @@ export class ResolvePermissionUseCase {
         for (const s of sectionPath) {
           const level = perRole.get(s.id);
           if (level !== undefined) {
-            if (level === 'NONE') return false; // bloqueo explícito
+            if (level === 'NONE') return 'NONE'; // bloqueo explícito
             bestLevel = PermissionLevels.max(bestLevel, level);
             break outer;
           }
@@ -123,7 +135,6 @@ export class ResolvePermissionUseCase {
       }
     }
 
-    if (bestLevel === null) return false;
-    return PermissionLevels.satisfies(bestLevel, required);
+    return bestLevel;
   }
 }

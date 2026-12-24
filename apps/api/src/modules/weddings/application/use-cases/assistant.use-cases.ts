@@ -24,6 +24,7 @@ import {
 } from '../../domain/services/reminders';
 import {
   canSeeWedding,
+  plannerCan,
   weddingScopeOf,
   type WeddingActor,
   type WeddingProfile,
@@ -127,7 +128,12 @@ export class AssistantUseCases {
     const w = await this.repo.weddingDetail(id);
     if (!w || !canSeeWedding(s.actor, { id, venueId: w.venue?.id ?? null }))
       throw new WeddingNotFoundError(id);
-    const amounts = s.view !== 'VENUE';
+    // En la vista de organizador, cada área según su rol.
+    const amounts =
+      s.view === 'COUPLE' ||
+      (s.view === 'PLANNER' && plannerCan(s.actor, 'finance', 'READ', id));
+    const guestDetail =
+      s.view !== 'PLANNER' || plannerCan(s.actor, 'guests', 'READ', id);
     const tasks = w.tasks.filter((t) =>
       s.view === 'PLANNER'
         ? true
@@ -150,8 +156,9 @@ export class AssistantUseCases {
         ninosYBebes: w.children,
       },
       menus: w.menus,
-      alergias: w.allergens,
-      invitadosConNotasDeDieta: w.dietaryNotes,
+      ...(guestDetail
+        ? { alergias: w.allergens, invitadosConNotasDeDieta: w.dietaryNotes }
+        : {}),
       tareasAbiertas: tasks.map((t) => ({
         tarea: t.title,
         responsable: t.responsible,
@@ -199,11 +206,17 @@ export class AssistantUseCases {
       };
     const to =
       optDate(call.args.hasta) ?? new Date(endOfMonth(s.today) + 'T00:00:00Z');
-    const rows = await this.repo.payments(weddingScopeOf(s.actor), {
-      from: optDate(call.args.desde),
-      to,
-      weddingId: optStr(call.args.bodaId),
-    });
+    const rows = (
+      await this.repo.payments(weddingScopeOf(s.actor), {
+        from: optDate(call.args.desde),
+        to,
+        weddingId: optStr(call.args.bodaId),
+      })
+    ).filter(
+      (p) =>
+        s.view !== 'PLANNER' ||
+        plannerCan(s.actor, 'finance', 'READ', p.wedding.id),
+    );
     const total = rows.reduce((acc, p) => acc + p.amountCents, 0);
     return {
       hoy: s.today,

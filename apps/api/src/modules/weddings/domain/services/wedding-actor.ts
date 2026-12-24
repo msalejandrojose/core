@@ -1,7 +1,10 @@
 // Quién es el usuario dentro de la herramienta de bodas y qué puede ver.
 //
 // Tres perfiles sobre el mismo `User` (ver el comentario del schema):
-// - Organizador: permiso sobre la sección `weddings` (roles de IAM). Ve todo.
+// - Organizador: permiso sobre la sección `weddings` (roles de IAM). Según su
+//   rol ve todas las bodas o solo las que coordina, y cada área (invitados,
+//   dinero, fincas, mensajes, equipo) puede tener otro nivel: ver
+//   `PlannerArea` y los roles de `team.ts`.
 // - Finca: miembro de una o varias fincas. Ve sus fincas y las bodas que se
 //   celebran en ellas, sin importes de la pareja.
 // - Novios: vinculados a su boda. Ven solo la suya.
@@ -12,9 +15,39 @@
 export type WeddingProfile = 'PLANNER' | 'VENUE' | 'COUPLE';
 export type VenueMemberRole = 'MANAGER' | 'STAFF';
 
+/**
+ * Áreas del organizador, cada una con su subsección de IAM bajo `weddings`
+ * (`weddings.guests`, `weddings.finance`…). `weddings` es la base: bodas,
+ * tareas, cronograma, documentos, menús y operativa.
+ */
+export type PlannerArea =
+  | 'weddings'
+  | 'guests'
+  | 'finance'
+  | 'venues'
+  | 'messages'
+  | 'team';
+export type AccessLevel = 'NONE' | 'READ' | 'WRITE';
+
+export interface PlannerAccess {
+  /** Nivel base sobre `weddings`: es organizador si al menos lee. */
+  read: boolean;
+  write: boolean;
+  /**
+   * Nivel por área cuando el rol lo cambia. Un área que no aparece usa el
+   * nivel base. Sin `areas`, el organizador tiene el nivel base en todo.
+   */
+  areas?: Partial<Record<PlannerArea, AccessLevel>>;
+  /**
+   * Si está, solo ve estas bodas (las que coordina o en las que colabora).
+   * Sin él, todas.
+   */
+  onlyWeddingIds?: string[];
+}
+
 export interface WeddingActor {
   userId: string;
-  planner: { read: boolean; write: boolean };
+  planner: PlannerAccess;
   venues: { venueId: string; role: VenueMemberRole }[];
   coupleWeddingIds: string[];
 }
@@ -36,12 +69,72 @@ export function primaryProfile(actor: WeddingActor): WeddingProfile | null {
   return profilesOf(actor)[0] ?? null;
 }
 
+const RANK: Record<AccessLevel, number> = { NONE: 0, READ: 1, WRITE: 2 };
+
+/** Nivel del organizador en un área, sin mirar de qué boda se trata. */
+export function plannerLevel(
+  actor: WeddingActor,
+  area: PlannerArea,
+): AccessLevel {
+  const p = actor.planner;
+  if (!p.read) return 'NONE';
+  return p.areas?.[area] ?? (p.write ? 'WRITE' : 'READ');
+}
+
+/** ¿El organizador lleva esta boda? (todas, o solo las suyas según el rol). */
+export function plannerCovers(actor: WeddingActor, weddingId: string): boolean {
+  const p = actor.planner;
+  if (!p.read) return false;
+  return !p.onlyWeddingIds || p.onlyWeddingIds.includes(weddingId);
+}
+
+/** ¿Ve todas las bodas, también las que no coordina? */
+export function plannerSeesAll(actor: WeddingActor): boolean {
+  return actor.planner.read && !actor.planner.onlyWeddingIds;
+}
+
+/**
+ * Permiso del organizador en un área. Con `weddingId`, además tiene que
+ * llevar esa boda; sin él (o `null`) es una acción que no es de una boda,
+ * como el catálogo de proveedores.
+ */
+export function plannerCan(
+  actor: WeddingActor,
+  area: PlannerArea,
+  need: 'READ' | 'WRITE',
+  weddingId?: string | null,
+): boolean {
+  if (RANK[plannerLevel(actor, area)] < RANK[need]) return false;
+  return weddingId == null || plannerCovers(actor, weddingId);
+}
+
+export interface PlannerPermissions {
+  allWeddings: boolean;
+  areas: Record<PlannerArea, AccessLevel>;
+}
+
+/** Lo que el front necesita para enseñar u ocultar menús y botones. */
+export function plannerPermissions(actor: WeddingActor): PlannerPermissions {
+  const areas = {} as Record<PlannerArea, AccessLevel>;
+  for (const a of [
+    'weddings',
+    'guests',
+    'finance',
+    'venues',
+    'messages',
+    'team',
+  ] as PlannerArea[])
+    areas[a] = plannerLevel(actor, a);
+  return { allWeddings: plannerSeesAll(actor), areas };
+}
+
 export function weddingScopeOf(actor: WeddingActor): WeddingScope {
-  if (actor.planner.read) return { all: true };
+  if (plannerSeesAll(actor)) return { all: true };
+  const own = actor.planner.read ? (actor.planner.onlyWeddingIds ?? []) : [];
   return {
     all: false,
     venueIds: actor.venues.map((v) => v.venueId),
-    weddingIds: actor.coupleWeddingIds,
+    weddingIds: [...new Set([...actor.coupleWeddingIds, ...own])],
   };
 }
 
@@ -53,19 +146,24 @@ export function venueRoleOf(
 }
 
 export function canSeeVenue(actor: WeddingActor, venueId: string): boolean {
-  return actor.planner.read || venueRoleOf(actor, venueId) !== null;
+  return (
+    plannerCan(actor, 'venues', 'READ') || venueRoleOf(actor, venueId) !== null
+  );
 }
 
 /** Editar la ficha y los espacios: organizador con escritura o gerente de la finca. */
 export function canEditVenue(actor: WeddingActor, venueId: string): boolean {
-  return actor.planner.write || venueRoleOf(actor, venueId) === 'MANAGER';
+  return (
+    plannerCan(actor, 'venues', 'WRITE') ||
+    venueRoleOf(actor, venueId) === 'MANAGER'
+  );
 }
 
 export function canSeeWedding(
   actor: WeddingActor,
   wedding: { id: string; venueId: string | null },
 ): boolean {
-  if (actor.planner.read) return true;
+  if (plannerCovers(actor, wedding.id)) return true;
   if (actor.coupleWeddingIds.includes(wedding.id)) return true;
   return (
     wedding.venueId !== null && venueRoleOf(actor, wedding.venueId) !== null
@@ -80,7 +178,10 @@ export function canSeeWeddingAmounts(
   actor: WeddingActor,
   weddingId: string,
 ): boolean {
-  return actor.planner.read || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'finance', 'READ', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
 
 /** "Finca El Olivar" → "finca-el-olivar". */

@@ -1,5 +1,10 @@
 // Fase 5: proveedores, presupuesto de la boda, pagos y facturación.
-import { venueRoleOf, type WeddingActor } from './wedding-actor';
+import {
+  plannerCan,
+  plannerSeesAll,
+  venueRoleOf,
+  type WeddingActor,
+} from './wedding-actor';
 
 export type QuoteStatus =
   | 'REQUESTED'
@@ -54,18 +59,22 @@ export const DEFAULT_SUPPLIER_CATEGORIES: { code: string; name: string }[] = [
 
 /** Catálogo de proveedores: solo el organizador. */
 export function canSeeSuppliers(actor: WeddingActor): boolean {
-  return actor.planner.read;
+  return plannerCan(actor, 'weddings', 'READ');
 }
+/** Dar de alta y editar proveedores: quien lleva el dinero (área finanzas). */
 export function canEditSuppliers(actor: WeddingActor): boolean {
-  return actor.planner.write;
+  return plannerCan(actor, 'finance', 'WRITE');
 }
 
 /** Presupuesto y pagos de una boda: organizador y novios; nunca la finca. */
 export function canSeeBudget(actor: WeddingActor, weddingId: string): boolean {
-  return actor.planner.read || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'finance', 'READ', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
-export function canEditBudget(actor: WeddingActor): boolean {
-  return actor.planner.write;
+export function canEditBudget(actor: WeddingActor, weddingId: string): boolean {
+  return plannerCan(actor, 'finance', 'WRITE', weddingId);
 }
 /** Votar entre presupuestos: los novios, si la partida tiene la votación abierta. */
 export function canVote(
@@ -80,7 +89,10 @@ export function canMarkPayment(
   actor: WeddingActor,
   weddingId: string,
 ): boolean {
-  return actor.planner.write || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'finance', 'WRITE', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
 
 /**
@@ -96,7 +108,7 @@ export function canSeeInvoice(
     venueId: string | null;
   },
 ): boolean {
-  if (actor.planner.read) return true;
+  if (plannerSeesInvoices(actor, inv.weddingId)) return true;
   if (inv.status === 'DRAFT') return false;
   if (inv.kind === 'VENUE_COMMISSION') {
     return (
@@ -107,8 +119,20 @@ export function canSeeInvoice(
     inv.weddingId !== null && actor.coupleWeddingIds.includes(inv.weddingId)
   );
 }
+/**
+ * El organizador con el área de finanzas: las de las bodas que lleva, y las
+ * que no son de una boda (comisiones) solo si ve todas las bodas.
+ */
+export function plannerSeesInvoices(
+  actor: WeddingActor,
+  weddingId: string | null,
+): boolean {
+  if (weddingId) return plannerCan(actor, 'finance', 'READ', weddingId);
+  return plannerCan(actor, 'finance', 'READ') && plannerSeesAll(actor);
+}
+/** Emitir y gestionar facturas: finanzas con escritura sobre todas las bodas. */
 export function canManageInvoices(actor: WeddingActor): boolean {
-  return actor.planner.write;
+  return plannerCan(actor, 'finance', 'WRITE') && plannerSeesAll(actor);
 }
 
 // ── Cálculos ─────────────────────────────────────────────────────────────

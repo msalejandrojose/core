@@ -1,7 +1,12 @@
 // Fase 6: la operativa de la finca (disponibilidad, personal, espacios de la
 // boda) y los mensajes entre las partes. Reglas puras, sin Nest ni Prisma.
 
-import { canEditVenue, venueRoleOf, type WeddingActor } from './wedding-actor';
+import {
+  plannerCan,
+  plannerSeesAll,
+  venueRoleOf,
+  type WeddingActor,
+} from './wedding-actor';
 
 export const MANUAL_DAY_STATUSES = ['AVAILABLE', 'HOLD', 'BLOCKED'] as const;
 export type ManualDayStatus = (typeof MANUAL_DAY_STATUSES)[number];
@@ -54,12 +59,16 @@ const isVenueMember = (actor: WeddingActor, w: WeddingRef) =>
 
 /** Personal asignado y espacios: los ven organizador, finca y novios (espacios). */
 export function canSeeOperations(actor: WeddingActor, w: WeddingRef): boolean {
-  return actor.planner.read || isVenueMember(actor, w);
+  return plannerCan(actor, 'weddings', 'READ', w.id) || isVenueMember(actor, w);
 }
 
 /** Asignar personal y reservar espacios: organizador o gerente de la finca. */
 export function canEditOperations(actor: WeddingActor, w: WeddingRef): boolean {
-  return w.venueId !== null && canEditVenue(actor, w.venueId);
+  if (w.venueId === null) return false;
+  return (
+    plannerCan(actor, 'weddings', 'WRITE', w.id) ||
+    venueRoleOf(actor, w.venueId) === 'MANAGER'
+  );
 }
 
 export interface TimeRange {
@@ -82,6 +91,19 @@ export interface ThreadRef {
   includesCouple: boolean;
 }
 
+/**
+ * El organizador con el área de mensajes, en los hilos de las bodas que lleva
+ * (los de una finca sin boda, solo si ve todas las bodas).
+ */
+export function plannerOnThread(
+  actor: WeddingActor,
+  weddingId: string | null,
+  need: 'READ' | 'WRITE',
+): boolean {
+  if (weddingId) return plannerCan(actor, 'messages', need, weddingId);
+  return plannerCan(actor, 'messages', need) && plannerSeesAll(actor);
+}
+
 /** El organizador ve todos; la finca y los novios, los hilos en los que están. */
 export function canSeeThread(actor: WeddingActor, t: ThreadRef): boolean {
   return roleInThread(actor, t) !== null;
@@ -95,7 +117,7 @@ export function roleInThread(
   actor: WeddingActor,
   t: ThreadRef,
 ): PartyRole | null {
-  if (actor.planner.read) return 'PLANNER';
+  if (plannerOnThread(actor, t.weddingId, 'READ')) return 'PLANNER';
   if (
     t.includesVenue &&
     t.venueId !== null &&
@@ -129,7 +151,7 @@ export function normalizeNewThread(
   t: NewThread,
 ): { ok: true; thread: ThreadRef } | { ok: false; reason: string } {
   const venueId = t.wedding ? t.wedding.venueId : t.venueId;
-  if (actor.planner.write) {
+  if (plannerOnThread(actor, t.wedding?.id ?? null, 'WRITE')) {
     if (t.includesCouple && !t.wedding)
       return {
         ok: false,

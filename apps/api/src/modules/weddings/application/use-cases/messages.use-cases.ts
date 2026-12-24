@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
+  WeddingForbiddenError,
   WeddingInvalidError,
   WeddingNotFoundError,
   WeddingThreadNotFoundError,
@@ -8,11 +9,14 @@ import {
 import {
   canSeeThread,
   normalizeNewThread,
+  plannerOnThread,
   roleInThread,
   type PartyRole,
 } from '../../domain/services/operations';
 import {
   canSeeWedding,
+  plannerCan,
+  plannerSeesAll,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
 import {
@@ -131,7 +135,12 @@ export class MessagesUseCases {
     threadId: string,
     input: MessageInput,
   ): Promise<ThreadView> {
-    const { role } = await this.visible(actor, threadId);
+    const { thread, role } = await this.visible(actor, threadId);
+    if (
+      role === 'PLANNER' &&
+      !plannerOnThread(actor, thread.weddingId, 'WRITE')
+    )
+      throw new WeddingForbiddenError('thread.post');
     const body = this.body(input.body);
     await this.assertFile(actor, input.fileId);
     await this.ops.addMessage(threadId, {
@@ -170,13 +179,17 @@ export class MessagesUseCases {
     query: { weddingId?: string; venueId?: string },
   ): ThreadFilter {
     return {
-      scope: actor.planner.read
-        ? { all: true }
-        : {
-            all: false,
-            venueIds: actor.venues.map((v) => v.venueId),
-            coupleWeddingIds: actor.coupleWeddingIds,
-          },
+      scope:
+        plannerCan(actor, 'messages', 'READ') && plannerSeesAll(actor)
+          ? { all: true }
+          : {
+              all: false,
+              venueIds: actor.venues.map((v) => v.venueId),
+              coupleWeddingIds: actor.coupleWeddingIds,
+              plannerWeddingIds: plannerCan(actor, 'messages', 'READ')
+                ? (actor.planner.onlyWeddingIds ?? [])
+                : [],
+            },
       weddingId: query.weddingId,
       venueId: query.venueId,
     };
@@ -198,7 +211,10 @@ export class MessagesUseCases {
     actor: WeddingActor,
     fileId: string | null | undefined,
   ) {
-    const owner = actor.planner.write ? undefined : actor.userId;
+    const owner =
+      plannerCan(actor, 'weddings', 'WRITE') && plannerSeesAll(actor)
+        ? undefined
+        : actor.userId;
     if (fileId && !(await this.ops.fileExists(fileId, owner)))
       throw new WeddingInvalidError('El archivo adjunto no existe.');
   }

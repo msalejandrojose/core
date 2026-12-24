@@ -16,6 +16,7 @@ import {
 import {
   canEditGuests,
   canSeeGuestContacts,
+  canSeeGuests,
   invitationText,
   whatsappNumber,
   whatsappUrl,
@@ -471,6 +472,13 @@ export class GuestsUseCases {
     ) {
       throw new WeddingNotFoundError(weddingId);
     }
+    if (
+      !canSeeGuests(actor, {
+        id: weddingId,
+        venueId: wedding.venue?.id ?? null,
+      })
+    )
+      throw new WeddingForbiddenError('guests.read');
     return wedding;
   }
 

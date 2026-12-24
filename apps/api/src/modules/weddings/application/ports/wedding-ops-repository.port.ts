@@ -133,10 +133,18 @@ export interface Message {
 }
 
 export interface ThreadFilter {
-  /** Hilos visibles: todos (organizador) o por fincas y bodas de novios. */
+  /**
+   * Hilos visibles: todos (organizador que ve todas las bodas) o por fincas,
+   * bodas de novios y bodas que lleva el organizador (todos sus hilos).
+   */
   scope:
     | { all: true }
-    | { all: false; venueIds: string[]; coupleWeddingIds: string[] };
+    | {
+        all: false;
+        venueIds: string[];
+        coupleWeddingIds: string[];
+        plannerWeddingIds?: string[];
+      };
   weddingId?: string;
   venueId?: string;
 }

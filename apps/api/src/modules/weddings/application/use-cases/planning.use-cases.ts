@@ -145,7 +145,7 @@ export class PlanningUseCases {
         canUpdateStatus: canUpdateTaskStatus(actor, ref, t),
       }));
     return {
-      canManage: canManageTasks(actor),
+      canManage: canManageTasks(actor, ref),
       phases,
       tasks: mine,
       progress: {
@@ -160,8 +160,8 @@ export class PlanningUseCases {
     actor: WeddingActor,
     weddingId: string,
   ): Promise<TasksView> {
-    const { wedding } = await this.visible(actor, weddingId);
-    this.assertManage(actor);
+    const { wedding, ref } = await this.visible(actor, weddingId);
+    this.assertManage(actor, ref);
     if ((await this.planning.listPhases(weddingId)).length) {
       throw new WeddingInvalidError(
         'Esta boda ya tiene plan. Añade las tareas a mano.',
@@ -193,8 +193,8 @@ export class PlanningUseCases {
   }
 
   async createPhase(actor: WeddingActor, weddingId: string, input: PhaseInput) {
-    await this.visible(actor, weddingId);
-    this.assertManage(actor);
+    const { ref } = await this.visible(actor, weddingId);
+    this.assertManage(actor, ref);
     const name = input.name.trim();
     if (!name) throw new WeddingInvalidError('Ponle nombre a la fase.');
     const count = (await this.planning.listPhases(weddingId)).length;
@@ -212,8 +212,8 @@ export class PlanningUseCases {
   ) {
     const phase = await this.planning.findPhase(phaseId);
     if (!phase) throw new WeddingInvalidError('No existe esa fase.');
-    await this.visible(actor, phase.weddingId);
-    this.assertManage(actor);
+    const { ref } = await this.visible(actor, phase.weddingId);
+    this.assertManage(actor, ref);
     const data: Partial<{
       name: string;
       monthsBefore: number | null;
@@ -233,8 +233,8 @@ export class PlanningUseCases {
   async deletePhase(actor: WeddingActor, phaseId: string) {
     const phase = await this.planning.findPhase(phaseId);
     if (!phase) throw new WeddingInvalidError('No existe esa fase.');
-    await this.visible(actor, phase.weddingId);
-    this.assertManage(actor);
+    const { ref } = await this.visible(actor, phase.weddingId);
+    this.assertManage(actor, ref);
     await this.planning.deletePhase(phaseId);
   }
 
@@ -244,7 +244,7 @@ export class PlanningUseCases {
     input: TaskInput,
   ): Promise<TaskView> {
     const { ref } = await this.visible(actor, weddingId);
-    this.assertManage(actor);
+    this.assertManage(actor, ref);
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Escribe la tarea.');
     if (input.phaseId) await this.assertPhase(input.phaseId, weddingId);
@@ -278,7 +278,7 @@ export class PlanningUseCases {
       throw new WeddingInvalidError('No existe esa tarea.');
 
     const onlyStatus = Object.keys(input).every((k) => k === 'status');
-    if (!canManageTasks(actor)) {
+    if (!canManageTasks(actor, ref)) {
       if (!onlyStatus || !canUpdateTaskStatus(actor, ref, task)) {
         throw new WeddingForbiddenError('tasks.write');
       }
@@ -316,8 +316,8 @@ export class PlanningUseCases {
   async deleteTask(actor: WeddingActor, taskId: string) {
     const task = await this.planning.findTask(taskId);
     if (!task) throw new WeddingInvalidError('No existe esa tarea.');
-    await this.visible(actor, task.weddingId);
-    this.assertManage(actor);
+    const { ref } = await this.visible(actor, task.weddingId);
+    this.assertManage(actor, ref);
     await this.planning.deleteTask(taskId);
   }
 
@@ -460,8 +460,9 @@ export class PlanningUseCases {
     return { wedding: wedding, ref };
   }
 
-  private assertManage(actor: WeddingActor) {
-    if (!canManageTasks(actor)) throw new WeddingForbiddenError('tasks.write');
+  private assertManage(actor: WeddingActor, ref: WeddingRef) {
+    if (!canManageTasks(actor, ref))
+      throw new WeddingForbiddenError('tasks.write');
   }
 
   private async assertPhase(phaseId: string, weddingId: string) {

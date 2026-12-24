@@ -4,7 +4,7 @@
 // invitación se manda al grupo y cada grupo tiene un enlace propio (token)
 // para confirmar en la web pública, persona a persona.
 
-import type { WeddingActor } from './wedding-actor';
+import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
 
 export type GuestAgeGroup = 'ADULT' | 'CHILD' | 'BABY';
 export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
@@ -18,9 +18,27 @@ export type InvitationStatus =
   | 'RESPONDED'
   | 'FAILED';
 
+/**
+ * Ver la lista de invitados y las invitaciones: organizador con el área de
+ * invitados, novios y la finca de la boda (sin contactos).
+ */
+export function canSeeGuests(
+  actor: WeddingActor,
+  w: { id: string; venueId: string | null },
+): boolean {
+  return (
+    plannerCan(actor, 'guests', 'READ', w.id) ||
+    actor.coupleWeddingIds.includes(w.id) ||
+    (w.venueId !== null && venueRoleOf(actor, w.venueId) !== null)
+  );
+}
+
 /** Editan la lista de invitados el organizador (escritura) y los novios. */
 export function canEditGuests(actor: WeddingActor, weddingId: string): boolean {
-  return actor.planner.write || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'guests', 'WRITE', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
 
 /**
@@ -31,7 +49,10 @@ export function canSeeGuestContacts(
   actor: WeddingActor,
   weddingId: string,
 ): boolean {
-  return actor.planner.read || actor.coupleWeddingIds.includes(weddingId);
+  return (
+    plannerCan(actor, 'guests', 'READ', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
 }
 
 /**

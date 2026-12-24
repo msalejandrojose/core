@@ -260,7 +260,7 @@ export class BudgetUseCases {
       .filter((p) => p.status === 'PAID')
       .reduce((n, p) => n + p.amountCents, 0);
     return {
-      canEdit: canEditBudget(actor),
+      canEdit: canEditBudget(actor, weddingId),
       canMarkPayments: canMarkPayment(actor, weddingId),
       targetCents: wedding.budgetTargetCents,
       totals: {
@@ -284,7 +284,7 @@ export class BudgetUseCases {
     input: BudgetItemInput,
   ) {
     await this.visible(actor, weddingId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, weddingId);
     const name = input.name.trim();
     if (!name) throw new WeddingInvalidError('Ponle nombre a la partida.');
     if (input.categoryId) await this.assertCategory(input.categoryId);
@@ -306,7 +306,7 @@ export class BudgetUseCases {
     input: Partial<BudgetItemInput> & { acceptedQuoteId?: string | null },
   ) {
     const item = await this.item(actor, itemId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, item.weddingId);
     const data: Partial<BudgetItemData> = {};
     if (input.name !== undefined) {
       const name = input.name.trim();
@@ -338,14 +338,14 @@ export class BudgetUseCases {
   }
 
   async deleteItem(actor: WeddingActor, itemId: string) {
-    await this.item(actor, itemId);
-    this.assertEdit(actor);
+    const item = await this.item(actor, itemId);
+    this.assertEdit(actor, item.weddingId);
     await this.finance.deleteBudgetItem(itemId);
   }
 
   async createQuote(actor: WeddingActor, itemId: string, input: QuoteInput) {
     const item = await this.item(actor, itemId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, item.weddingId);
     const data = await this.quoteData(input);
     const q = await this.finance.createQuote(item.id, data);
     if (data.status === 'ACCEPTED')
@@ -359,7 +359,7 @@ export class BudgetUseCases {
     input: Partial<QuoteInput>,
   ) {
     const quote = await this.quote(actor, quoteId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, quote.weddingId);
     const data: Partial<QuoteData> = {};
     if (input.title !== undefined) {
       const title = input.title.trim();
@@ -402,8 +402,8 @@ export class BudgetUseCases {
   }
 
   async deleteQuote(actor: WeddingActor, quoteId: string) {
-    await this.quote(actor, quoteId);
-    this.assertEdit(actor);
+    const quote = await this.quote(actor, quoteId);
+    this.assertEdit(actor, quote.weddingId);
     await this.finance.deleteQuote(quoteId);
   }
 
@@ -449,7 +449,7 @@ export class BudgetUseCases {
     input: PaymentInput,
   ) {
     await this.visible(actor, weddingId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, weddingId);
     const data = await this.paymentData(weddingId, input);
     return this.finance.createPayment(weddingId, data);
   }
@@ -466,7 +466,7 @@ export class BudgetUseCases {
       (k) => k === 'status' || k === 'payer',
     );
     if (
-      !canEditBudget(actor) &&
+      !canEditBudget(actor, payment.weddingId) &&
       !(onlyMark && canMarkPayment(actor, payment.weddingId))
     ) {
       throw new WeddingForbiddenError('payments.write');
@@ -505,7 +505,7 @@ export class BudgetUseCases {
     const payment = await this.finance.findPayment(paymentId);
     if (!payment) throw new WeddingInvalidError('No existe ese pago.');
     await this.visible(actor, payment.weddingId);
-    this.assertEdit(actor);
+    this.assertEdit(actor, payment.weddingId);
     await this.finance.deletePayment(paymentId);
   }
 
@@ -532,8 +532,9 @@ export class BudgetUseCases {
     return quote;
   }
 
-  private assertEdit(actor: WeddingActor) {
-    if (!canEditBudget(actor)) throw new WeddingForbiddenError('budget.write');
+  private assertEdit(actor: WeddingActor, weddingId: string) {
+    if (!canEditBudget(actor, weddingId))
+      throw new WeddingForbiddenError('budget.write');
   }
 
   private async assertCategory(id: string) {

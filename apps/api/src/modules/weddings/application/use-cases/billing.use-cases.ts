@@ -7,6 +7,7 @@ import {
 import {
   canManageInvoices,
   canSeeInvoice,
+  plannerSeesInvoices,
   commissionAmounts,
   DEFAULT_VAT_BPS,
   invoiceAmounts,
@@ -15,6 +16,7 @@ import {
   type InvoiceStatus,
 } from '../../domain/services/finance';
 import {
+  plannerCan,
   slugify,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
@@ -104,7 +106,8 @@ export class BillingUseCases {
   // ── Packs ──────────────────────────────────────────────────────────────
 
   async packs(actor: WeddingActor): Promise<Pack[]> {
-    if (!actor.planner.read) throw new WeddingForbiddenError('packs.read');
+    if (!plannerCan(actor, 'weddings', 'READ'))
+      throw new WeddingForbiddenError('packs.read');
     return this.finance.listPacks();
   }
 
@@ -152,8 +155,20 @@ export class BillingUseCases {
     actor: WeddingActor,
     filter: { kind?: InvoiceKind; status?: InvoiceStatus; weddingId?: string },
   ): Promise<Invoice[]> {
-    if (actor.planner.read)
+    if (plannerSeesInvoices(actor, null))
       return this.finance.listInvoices({ ...filter, only: null });
+    if (plannerCan(actor, 'finance', 'READ')) {
+      // Solo las bodas que lleva (y, si además es finca o novio, las suyas).
+      const all = await this.finance.listInvoices({ ...filter, only: null });
+      return all.filter((inv) =>
+        canSeeInvoice(actor, {
+          kind: inv.kind,
+          status: inv.status,
+          weddingId: inv.wedding?.id ?? null,
+          venueId: inv.venue?.id ?? null,
+        }),
+      );
+    }
     const venueIds = actor.venues
       .filter((v) => v.role === 'MANAGER')
       .map((v) => v.venueId);
