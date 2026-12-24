@@ -437,15 +437,15 @@ function TableShapeSvg({
       <text
         textAnchor="middle"
         dy={-2}
-        className="fill-foreground text-[11px] font-bold"
+        className="fill-foreground text-[13px] font-bold"
       >
         {t.name}
       </text>
       <text
         textAnchor="middle"
-        dy={11}
+        dy={12}
         className={cn(
-          'text-[10px] font-semibold',
+          'text-[12px] font-semibold',
           full ? 'fill-success' : 'fill-muted-foreground',
         )}
       >

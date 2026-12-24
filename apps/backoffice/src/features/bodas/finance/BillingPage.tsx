@@ -1,3 +1,4 @@
+import nunito from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url';
 import { Check, Pencil, Plus, Printer, Send, Trash2, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
@@ -716,7 +717,8 @@ function printInvoice(i: Invoice) {
     .write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(i.number ? `Factura ${i.number}` : 'Borrador')}</title>
 <style>
-body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#1F1B1A;margin:48px;font-size:14px}
+@font-face{font-family:Nunito;src:url('${new URL(nunito, location.href).href}');font-weight:200 1000}
+body{font-family:Nunito,system-ui,sans-serif;color:#1F1B1A;margin:48px;font-size:14px}
 h1{font-size:28px;margin:0 0 4px;color:#8C3B55}.muted{color:#6B6461;font-size:12px}
 .row{display:flex;justify-content:space-between;gap:24px}table{width:100%;border-collapse:collapse;margin-top:32px}
 td,th{padding:10px 0;border-bottom:1px solid #E6E1DC;text-align:left}th:last-child,td:last-child{text-align:right}
@@ -733,7 +735,7 @@ ${i.billToTaxId ? `<div>${esc(i.billToTaxId)}</div>` : ''}${i.billToAddress ? `<
 <div class="tot"><div><span>Base imponible</span><span>${formatEuros(i.subtotalCents)}</span></div>
 <div><span>IVA ${pct(i.vatBps)}</span><span>${formatEuros(i.vatCents)}</span></div>
 <div class="big"><span>Total</span><span>${formatEuros(i.totalCents)}</span></div></div>
-<script>window.onload=()=>window.print()</script></body></html>`);
+<script>window.onload=()=>document.fonts.ready.then(()=>window.print())</script></body></html>`);
   win.document.close();
 }
 

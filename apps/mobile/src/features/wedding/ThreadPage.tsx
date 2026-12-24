@@ -167,7 +167,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
         gap: 3,
       }}
     >
-      <span style={{ fontSize: 12, color: 'var(--core-muted)' }}>
+      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--core-muted)' }}>
         {mine ? '' : `${name} · ${ROLE_LABEL[m.authorRole]} · `}
         {dateTime(m.createdAt)}
       </span>
@@ -178,7 +178,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
           borderRadius: 18,
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere',
-          fontSize: 15,
+          fontSize: 'var(--fs-md)',
           lineHeight: 1.4,
           background: mine ? 'var(--ion-color-primary)' : 'var(--core-surface)',
           color: mine

@@ -12,7 +12,7 @@ export default function TimelinePage() {
     <Screen title="Cronograma" back="/tabs/home" onRefresh={reload}>
       <div role="status" style={{ display: 'contents' }}>
         {day && stale && (
-          <div className="bodas-card" style={{ fontSize: 14 }}>
+          <div className="bodas-card" style={{ fontSize: 'var(--fs-sm)' }}>
             <strong>Sin conexión.</strong> Es lo último que sabemos, de{' '}
             {dateTime(day.now)}. Se actualiza solo al volver.
           </div>
@@ -42,7 +42,7 @@ export default function TimelinePage() {
               key={i.id}
               style={{
                 display: 'grid',
-                gridTemplateColumns: '56px 16px 1fr',
+                gridTemplateColumns: '3.5rem 16px 1fr',
                 gap: 10,
               }}
             >
@@ -99,7 +99,9 @@ export default function TimelinePage() {
                   <Muted>Hasta las {hour(i.expectedEndsAt)}</Muted>
                 )}
                 {i.description && (
-                  <span style={{ fontSize: 14 }}>{i.description}</span>
+                  <span style={{ fontSize: 'var(--fs-sm)' }}>
+                    {i.description}
+                  </span>
                 )}
               </div>
             </li>
@@ -116,7 +118,7 @@ function Hour({ i }: { i: DayItem }) {
   const expected = hour(i.expectedStartsAt);
   return (
     <span style={{ display: 'grid', alignContent: 'start', paddingTop: 2 }}>
-      <strong style={{ fontSize: 15 }}>{expected}</strong>
+      <strong style={{ fontSize: 'var(--fs-md)' }}>{expected}</strong>
       {i.state !== 'DONE' && planned !== expected && (
         <Muted>
           <span className="sr-only">antes a las </span>

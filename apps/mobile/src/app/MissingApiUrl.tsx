@@ -30,17 +30,27 @@ export function MissingApiUrl() {
           gap: 10,
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 20, lineHeight: '26px' }}>
+        <h1 style={{ margin: 0, fontSize: '1.25rem', lineHeight: '26px' }}>
           Falta la dirección del servidor
         </h1>
         <p
-          style={{ margin: 0, fontSize: 15, lineHeight: 1.4, color: '#3a3a3c' }}
+          style={{
+            margin: 0,
+            fontSize: '0.9375rem',
+            lineHeight: 1.4,
+            color: '#3a3a3c',
+          }}
         >
           Este build se compiló sin <code>VITE_API_URL</code>, así que no sabe a
           qué API conectarse.
         </p>
         <p
-          style={{ margin: 0, fontSize: 14, lineHeight: 1.4, color: '#6c6c70' }}
+          style={{
+            margin: 0,
+            fontSize: '0.875rem',
+            lineHeight: 1.4,
+            color: '#6c6c70',
+          }}
         >
           Ponla en <code>apps/mobile/.env.production.local</code> (por ejemplo,
           la URL pública de la API, sin <code>/v1</code>), vuelve a compilar e

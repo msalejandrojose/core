@@ -176,13 +176,13 @@
   gap: 1px;
 }
 .island__title {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.33;
 }
 .island__desc {
-  font-size: 13px;
-  line-height: 17px;
+  font-size: 0.8125rem;
+  line-height: 1.31;
   color: rgba(235, 235, 245, 0.62);
   font-variant-numeric: tabular-nums;
 }

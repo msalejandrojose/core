@@ -77,7 +77,7 @@ export default function SupplierDay() {
     return () => window.removeEventListener('hashchange', change);
   }, []);
   return (
-    <div className="mx-auto min-h-svh max-w-[560px] font-['Plus_Jakarta_Sans_Variable',sans-serif] text-[#1F1B1A]">
+    <div className="mx-auto min-h-svh max-w-[560px] text-[#1F1B1A]">
       {token ? (
         <Live key={token} token={token} />
       ) : (
@@ -101,7 +101,7 @@ function Message({
 }) {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-3 px-7 text-center">
-      <h1 className="m-0 text-[26px] font-extrabold tracking-[-0.025em]">
+      <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.025em]">
         {title}
       </h1>
       <p className="m-0 max-w-sm text-base leading-relaxed text-[#3D3734]">
@@ -209,7 +209,7 @@ function Live({ token }: { token: string }) {
     <>
       <header className="flex flex-col gap-1.5 bg-[#8C3B55] px-6 pt-8 pb-6 text-white">
         <p className="m-0 text-sm font-semibold">{day.supplierName}</p>
-        <h1 className="m-0 text-[30px] leading-tight font-extrabold tracking-[-0.03em] text-balance">
+        <h1 className="m-0 text-[1.75rem] leading-tight font-extrabold tracking-[-0.03em] text-balance">
           {w.title}
         </h1>
         <p className="m-0 text-base">
@@ -226,7 +226,7 @@ function Live({ token }: { token: string }) {
       <main className="flex flex-col gap-6 px-5 pt-5 pb-12">
         <div role="status" className="empty:hidden">
           {offline && (
-            <p className="m-0 rounded-xl bg-[#FBEBCB] px-4 py-3 text-[15px] font-semibold text-[#5C3D05]">
+            <p className="m-0 rounded-xl bg-[#FBEBCB] px-4 py-3 text-base font-semibold text-[#5C3D05]">
               Sin conexión. Ves las horas de las {time(day.now)}; se actualizan
               solas al volver.
             </p>
@@ -326,7 +326,7 @@ const moved = (i: Item) =>
 function Hour({ i, big = false }: { i: Item; big?: boolean }) {
   return (
     <span className={`flex-none tabular-nums ${big ? 'w-24' : 'w-14'}`}>
-      <span className={`block font-extrabold ${big ? 'text-[32px] leading-none' : ''}`}>
+      <span className={`block font-extrabold ${big ? 'text-[1.75rem] leading-none' : ''}`}>
         {time(i.expectedStartsAt)}
       </span>
       {moved(i) && (

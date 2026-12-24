@@ -163,7 +163,7 @@ export default function RsvpForm() {
     return (
       <Screen>
         <div className="flex min-h-svh flex-col items-center justify-center gap-3 px-7 text-center">
-          <h1 className="m-0 text-[26px] font-extrabold tracking-[-0.025em]">
+          <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.025em]">
             Algo no ha ido bien
           </h1>
           <p className="m-0 max-w-sm text-base leading-relaxed text-[#3D3734]">
@@ -285,10 +285,10 @@ export default function RsvpForm() {
               <circle cx="9" cy="13" r="5.5" />
               <circle cx="15" cy="13" r="5.5" />
             </svg>
-            <div className="text-[13px] font-semibold tracking-[0.04em] opacity-85">
+            <div className="text-sm font-semibold tracking-[0.04em] opacity-85">
               Hola, {view.group.name}
             </div>
-            <h1 className="m-0 text-[44px] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance">
+            <h1 className="m-0 text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance">
               {w.coupleNames.replace(' y ', ' & ')}
             </h1>
             <p className="m-0 text-base leading-normal opacity-90">
@@ -305,11 +305,11 @@ export default function RsvpForm() {
             </p>
             {days !== null && days >= 0 && (
               <div className="mt-2 w-fit rounded-xl bg-white/15 px-3.5 py-2.5 text-center">
-                <div className="text-[22px] font-extrabold">
+                <div className="text-[1.75rem] font-extrabold">
                   {days === 0 ? '¡Hoy!' : days}
                 </div>
                 {days > 0 && (
-                  <div className="text-[11px] opacity-85">
+                  <div className="text-xs opacity-85">
                     {days === 1 ? 'día' : 'días'}
                   </div>
                 )}
@@ -374,7 +374,7 @@ export default function RsvpForm() {
               <path d="M5 12l5 5L20 7" />
             </svg>
           </div>
-          <h1 className="m-0 text-[28px] font-extrabold tracking-[-0.025em]">
+          <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.025em]">
             {going.length ? '¡Gracias!' : 'Gracias por avisarnos'}
           </h1>
           <p className="m-0 max-w-[320px] text-base leading-relaxed text-[#3D3734]">
@@ -420,7 +420,7 @@ export default function RsvpForm() {
                     details(g).map((d) => (
                       <div
                         key={d}
-                        className="text-[15px] break-words text-[#3D3734]"
+                        className="text-base break-words text-[#3D3734]"
                       >
                         {d}
                       </div>
@@ -429,7 +429,7 @@ export default function RsvpForm() {
               ))}
             </ul>
             {view.group.responseNote && (
-              <p className="m-0 mt-3 text-[15px] leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
+              <p className="m-0 mt-3 text-base leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
                 <span className="font-semibold">Vuestro mensaje:</span>{' '}
                 {view.group.responseNote}
               </p>
@@ -439,7 +439,7 @@ export default function RsvpForm() {
             <button
               type="button"
               onClick={() => setPhase('form')}
-              className="min-h-12 px-4 text-[15px] font-semibold text-[#8C3B55]"
+              className="min-h-12 px-4 text-base font-semibold text-[#8C3B55]"
             >
               Cambiar la respuesta
             </button>
@@ -487,7 +487,7 @@ export default function RsvpForm() {
             <div className="text-xs text-[#6B635E]">
               Boda de {w.coupleNames}
             </div>
-            <h1 className="m-0 text-[22px] font-extrabold tracking-[-0.02em]">
+            <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.02em]">
               Vuestra confirmación
             </h1>
           </div>
@@ -505,7 +505,7 @@ export default function RsvpForm() {
                 {g.firstName} {g.lastName ?? ''}
               </legend>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[17px] font-bold">
+                <span className="text-lg font-bold">
                   {g.firstName} {g.lastName ?? ''}
                 </span>
                 {g.ageGroup !== 'ADULT' && (
@@ -649,7 +649,7 @@ export default function RsvpForm() {
                     },
                   ])
                 }
-                className="min-h-12 rounded-xl border border-dashed border-[#C9BFB7] bg-white text-[15px] font-semibold text-[#3D3734]"
+                className="min-h-12 rounded-xl border border-dashed border-[#C9BFB7] bg-white text-base font-semibold text-[#3D3734]"
               >
                 Añadir acompañante
               </button>
@@ -717,7 +717,7 @@ export default function RsvpForm() {
 
 function Screen({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto min-h-svh w-full max-w-[480px] bg-[#F7F5F2] font-[Plus_Jakarta_Sans_Variable,system-ui,sans-serif] text-[#1F1B1A]">
+    <main className="mx-auto min-h-svh w-full max-w-[480px] bg-[#F7F5F2] text-[#1F1B1A]">
       {children}
     </main>
   );
@@ -737,7 +737,7 @@ function Choice({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`min-h-[52px] rounded-xl border text-[15px] font-bold ${
+      className={`min-h-[52px] rounded-xl border text-base font-bold ${
         on
           ? 'border-[#8C3B55] bg-[#8C3B55] text-white'
           : 'border-[#E7E2DC] bg-white text-[#1F1B1A]'

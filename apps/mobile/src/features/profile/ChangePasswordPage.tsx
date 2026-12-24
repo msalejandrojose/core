@@ -120,7 +120,7 @@ export default function ChangePasswordPage() {
               onIonInput={(e) => setConfirm(e.detail.value ?? '')}
             />
             {(localError || error) && (
-              <IonNote color="danger" style={{ fontSize: 14 }}>
+              <IonNote color="danger" style={{ fontSize: '0.875rem' }}>
                 {localError ?? error}
               </IonNote>
             )}

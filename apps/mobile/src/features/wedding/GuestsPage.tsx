@@ -31,6 +31,7 @@ import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
+import { Muted } from './ui';
 import { useMyWedding } from './use-my-wedding';
 import {
   parsePeople,
@@ -176,30 +177,15 @@ export default function GuestsPage() {
         ) : (
           <>
             <div style={{ padding: '16px 20px 8px' }}>
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 800,
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                {data.summary.attending}
-                <span
-                  style={{
-                    fontSize: 17,
-                    color: 'var(--core-muted)',
-                    fontWeight: 600,
-                  }}
-                >
-                  {' '}
-                  de {data.summary.guests} confirman
-                </span>
+              <div className="bodas-big">
+                {data.summary.attending}{' '}
+                <Muted>de {data.summary.guests} confirman</Muted>
               </div>
-              <IonNote>
+              <Muted>
                 {data.summary.pending} sin responder · {data.summary.declined}{' '}
                 no vienen · {data.summary.groupsInvited} de{' '}
                 {data.summary.groups} invitaciones enviadas
-              </IonNote>
+              </Muted>
             </div>
             <div style={{ padding: '8px 16px' }}>
               <IonSegment
@@ -239,10 +225,10 @@ export default function GuestsPage() {
                       className="bodas-group"
                       onClick={() => openGroup(g)}
                     >
-                      <IonLabel>
+                      <IonLabel className="ion-text-wrap">
                         <strong>{g.name}</strong>
                       </IonLabel>
-                      <IonNote slot="end" style={{ fontSize: 12 }}>
+                      <IonNote slot="end" style={{ fontSize: 'var(--fs-xs)' }}>
                         {g.respondedAt
                           ? 'Respondió'
                           : g.lastInvitation
@@ -258,10 +244,10 @@ export default function GuestsPage() {
                     </IonItem>
                     {guests.map((x) => (
                       <IonItem key={x.id} lines="inset">
-                        <IonLabel>
+                        <IonLabel className="ion-text-wrap">
                           {name(x)}
                           {x.ageGroup !== 'ADULT' && (
-                            <IonNote style={{ fontSize: 13 }}>
+                            <IonNote style={{ fontSize: 'var(--fs-sm)' }}>
                               {' '}
                               · {x.ageGroup === 'CHILD' ? 'niño/a' : 'bebé'}
                             </IonNote>

@@ -129,7 +129,12 @@ export default function PaymentsPage() {
                       slot="end"
                       style={{ textAlign: 'right', display: 'grid', gap: 4 }}
                     >
-                      <strong style={{ color: 'var(--ion-text-color)' }}>
+                      <strong
+                        style={{
+                          color: 'var(--ion-text-color)',
+                          fontSize: 'var(--fs-md)',
+                        }}
+                      >
                         {euros(p.amountCents)}
                       </strong>
                       <Pill tone={st.tone}>{st.label}</Pill>

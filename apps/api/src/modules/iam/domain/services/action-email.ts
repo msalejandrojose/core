@@ -30,7 +30,7 @@ export function renderActionEmail(email: ActionEmail): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>${title}</title>
 </head>
-<body style="margin:0;padding:0;background:#F7F5F2;font-family:'Plus Jakarta Sans',Arial,sans-serif;color:#1F1B1A">
+<body style="margin:0;padding:0;background:#F7F5F2;font-family:Nunito,Arial,sans-serif;color:#1F1B1A">
   <div style="max-width:560px;margin:40px auto;background:#FFFFFF;border:1px solid #E7E2DC;border-radius:18px;padding:36px">
     <h1 style="margin:0 0 12px;font-size:24px;font-weight:800;letter-spacing:-0.02em">${title}</h1>
     <p style="margin:0;font-size:15px;line-height:1.6;color:#3D3734">${intro}</p>

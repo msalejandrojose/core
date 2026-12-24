@@ -64,7 +64,7 @@ function NotificationRow({
       <IonLabel className="ion-text-wrap">
         <div
           style={{
-            fontSize: 16,
+            fontSize: '1rem',
             fontWeight: unread ? 550 : 450,
             color: 'var(--ion-text-color)',
           }}
@@ -73,7 +73,7 @@ function NotificationRow({
         </div>
         {notification.body ? (
           <div
-            style={{ fontSize: 14, color: 'var(--core-muted)', marginTop: 2 }}
+            style={{ fontSize: '0.875rem', color: 'var(--core-muted)', marginTop: 2 }}
           >
             {notification.body}
           </div>
@@ -81,7 +81,7 @@ function NotificationRow({
       </IonLabel>
       <span
         slot="end"
-        style={{ fontSize: 12, color: 'var(--core-muted)', flex: '0 0 auto' }}
+        style={{ fontSize: '0.75rem', color: 'var(--core-muted)', flex: '0 0 auto' }}
       >
         {relativeTime(notification.createdAt)}
       </span>

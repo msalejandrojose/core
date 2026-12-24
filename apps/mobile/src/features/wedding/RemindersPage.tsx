@@ -262,7 +262,7 @@ function NewReminder({
 
   const chip = (on: boolean) => ({
     font: 'inherit',
-    fontSize: 13,
+    fontSize: 'var(--fs-sm)',
     borderRadius: 999,
     padding: '0 14px',
     minHeight: 40,
@@ -301,7 +301,13 @@ function NewReminder({
           onIonInput={(e) => setTitle(e.detail.value ?? '')}
           placeholder="Recoger los trajes en la tintorería"
         />
-        <h3 style={{ fontSize: 14, fontWeight: 700, margin: '20px 0 8px' }}>
+        <h3
+          style={{
+            fontSize: 'var(--fs-sm)',
+            fontWeight: 700,
+            margin: '20px 0 8px',
+          }}
+        >
           Cuándo
         </h3>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -338,7 +344,13 @@ function NewReminder({
         )}
         {couple.length > 1 && (
           <>
-            <h3 style={{ fontSize: 14, fontWeight: 700, margin: '20px 0 8px' }}>
+            <h3
+              style={{
+                fontSize: 'var(--fs-sm)',
+                fontWeight: 700,
+                margin: '20px 0 8px',
+              }}
+            >
               A quién avisar
             </h3>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

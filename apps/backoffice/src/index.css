@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/nunito';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
@@ -9,7 +9,7 @@
 /*
  * Sistema visual del backoffice de bodas (rama bodas-dev) — el del prototipo
  * aprobado: fondo cálido #F7F5F2, tarjetas blancas, acento ciruela #8C3B55 y
- * tipografía Plus Jakarta Sans. Verde, ámbar y azul para estados.
+ * tipografía Nunito. Verde, ámbar y azul para estados.
  * Geist Mono se mantiene para IDs/códigos.
  */
 :root {
@@ -130,7 +130,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Nunito Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
 
   --radius-sm: calc(var(--radius) - 4px);

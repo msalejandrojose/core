@@ -86,7 +86,12 @@ export default function CoupleHomePage() {
         {unreadNotifications > 0 && (
           <IonBadge
             color="primary"
-            style={{ position: 'absolute', top: 2, right: 0, fontSize: 10 }}
+            style={{
+              position: 'absolute',
+              top: 2,
+              right: 0,
+              fontSize: 'var(--fs-xs)',
+            }}
           >
             {unreadNotifications}
           </IonBadge>
@@ -247,10 +252,10 @@ export default function CoupleHomePage() {
                 disabled={!t.canUpdateStatus}
                 onIonChange={() => void done(t.id)}
               />
-              <IonLabel className="ion-text-wrap">{t.title}</IonLabel>
-              <IonNote slot="end" style={{ fontSize: 12 }}>
-                {dueLabel(t.dueDate)}
-              </IonNote>
+              <IonLabel className="ion-text-wrap bodas-row">
+                <div>{t.title}</div>
+                <IonNote>{dueLabel(t.dueDate)}</IonNote>
+              </IonLabel>
             </IonItem>
           ))}
         </IonList>
@@ -317,10 +322,10 @@ function Tile({
         <span className="core-tint-icon">
           <IonIcon icon={icon} />
         </span>
-        <strong style={{ fontSize: 15 }}>{title}</strong>
+        <strong style={{ fontSize: 'var(--fs-md)' }}>{title}</strong>
         <span
           style={{
-            fontSize: 13,
+            fontSize: 'var(--fs-sm)',
             fontWeight: hot ? 700 : 500,
             color: hot ? 'var(--ion-color-primary)' : 'var(--core-muted)',
           }}

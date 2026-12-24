@@ -171,7 +171,7 @@ export default function AssistantPage() {
                   style={{
                     textAlign: 'left',
                     font: 'inherit',
-                    fontSize: 15,
+                    fontSize: 'var(--fs-md)',
                     fontWeight: 600,
                     color: 'inherit',
                     cursor: 'pointer',
@@ -203,7 +203,7 @@ export default function AssistantPage() {
                 gap: 8,
                 alignItems: 'center',
                 color: 'var(--core-muted)',
-                fontSize: 14,
+                fontSize: 'var(--fs-sm)',
               }}
             >
               <IonSpinner name="dots" /> Mirando vuestros datos…
@@ -232,7 +232,7 @@ export default function AssistantPage() {
                     flex: 'none',
                     border: '1px solid var(--core-border)',
                     font: 'inherit',
-                    fontSize: 13,
+                    fontSize: 'var(--fs-sm)',
                     padding: '6px 12px',
                     cursor: 'pointer',
                   }}
@@ -302,7 +302,7 @@ function Empty({ title, text }: { title: string; text: string }) {
       <span className="core-tint-icon" style={{ width: 48, height: 48 }}>
         <IonIcon icon={sparklesOutline} style={{ fontSize: 22 }} />
       </span>
-      <h2 className="core-title" style={{ margin: 0, fontSize: 22 }}>
+      <h2 className="core-title" style={{ margin: 0, fontSize: 'var(--fs-xl)' }}>
         {title}
       </h2>
       <p
@@ -310,7 +310,7 @@ function Empty({ title, text }: { title: string; text: string }) {
           margin: 0,
           textAlign: 'center',
           color: 'var(--core-muted)',
-          fontSize: 15,
+          fontSize: 'var(--fs-md)',
         }}
       >
         {text}
@@ -334,7 +334,7 @@ function Bubble({ m }: { m: AiMessage }) {
           maxWidth: mine ? '82%' : '100%',
           padding: mine ? '9px 13px' : '2px 0',
           borderRadius: 18,
-          fontSize: 15,
+          fontSize: 'var(--fs-md)',
           lineHeight: 1.45,
           background: mine ? 'var(--ion-color-primary)' : 'transparent',
           color: mine
@@ -394,7 +394,7 @@ function DraftCard({
     >
       <div
         style={{
-          fontSize: 12,
+          fontSize: 'var(--fs-xs)',
           fontWeight: 800,
           letterSpacing: '.06em',
           textTransform: 'uppercase',
@@ -403,7 +403,7 @@ function DraftCard({
       >
         {isMsg ? 'Mensaje para revisar' : 'Recordatorio para revisar'}
       </div>
-      <div style={{ fontSize: 13, color: 'var(--core-muted)' }}>
+      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--core-muted)' }}>
         {isMsg
           ? `Para: ${d.to ?? 'Organización'}`
           : `${d.dueAt ? dateTime(d.dueAt) : ''}${d.weddingTitle ? ` · ${d.weddingTitle}` : ''}`}
@@ -421,7 +421,7 @@ function DraftCard({
           }}
         />
       ) : (
-        <div style={{ fontSize: 15, whiteSpace: 'pre-wrap' }}>
+        <div style={{ fontSize: 'var(--fs-md)', whiteSpace: 'pre-wrap' }}>
           {isMsg ? d.body : d.title}
         </div>
       )}
@@ -456,7 +456,7 @@ function DraftCard({
       ) : (
         <div
           style={{
-            fontSize: 13,
+            fontSize: 'var(--fs-sm)',
             fontWeight: 700,
             color:
               d.status === 'DONE' ? 'var(--bodas-green)' : 'var(--core-muted)',

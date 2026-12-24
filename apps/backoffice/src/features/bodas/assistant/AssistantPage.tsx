@@ -162,7 +162,7 @@ export function AssistantPage() {
       >
         <Plus size={16} /> Nueva conversación
       </button>
-      <div className="text-muted-foreground px-2 pb-1 text-[11px] font-bold tracking-[0.08em] uppercase">
+      <div className="text-muted-foreground px-2 pb-1 text-xs font-bold tracking-[0.08em] uppercase">
         Recientes
       </div>
       {(conversations.data ?? []).map((c) => (

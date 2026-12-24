@@ -17,7 +17,7 @@
 }
 
 .core-form-label {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ion-text-color);
   padding-inline-start: 2px;
@@ -29,13 +29,13 @@
 
 .core-form-help {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--core-muted);
   padding-inline-start: 2px;
 }
 .core-form-error {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--ion-color-danger);
   padding-inline-start: 2px;
 }
@@ -97,7 +97,7 @@
   min-height: 44px;
 }
 .core-form-option ion-label {
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* Fila inline (toggle / checkbox único con label a la derecha). */
@@ -112,7 +112,7 @@
   min-height: 48px;
 }
 .core-form-inline .core-form-inline-label {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--ion-text-color);
 }
 
@@ -124,7 +124,7 @@
 }
 .core-form-paragraph {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--core-muted);
 }
 .core-form-divider {
@@ -147,7 +147,7 @@
   color: var(--ion-text-color);
   border-radius: 9999px;
   padding: 4px 10px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .core-form-chip button {
   display: grid;
@@ -166,7 +166,7 @@
   border: none;
   padding: 4px;
   color: var(--core-muted);
-  font-size: 26px;
+  font-size: 1.625rem;
   line-height: 1;
 }
 .core-form-stars button.on {
@@ -189,7 +189,7 @@
   justify-content: space-between;
 }
 .core-form-item-index {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--core-muted);
 }
 .core-form-grid2 {
@@ -212,7 +212,7 @@
   background: var(--core-surface-inset);
   border-radius: var(--core-radius-sm);
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .core-form-file span {
   overflow: hidden;

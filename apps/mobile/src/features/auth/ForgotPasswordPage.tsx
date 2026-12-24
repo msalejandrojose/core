@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
           onIonInput={(e) => setEmail(e.detail.value ?? '')}
         />
         {error && (
-          <IonNote color="danger" style={{ fontSize: 14 }}>
+          <IonNote color="danger" style={{ fontSize: '0.875rem' }}>
             {error}
           </IonNote>
         )}

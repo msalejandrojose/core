@@ -174,7 +174,7 @@ function VotingItem({
                 }}
               >
                 <div>
-                  <strong style={{ fontSize: 16 }}>
+                  <strong style={{ fontSize: 'var(--fs-md)' }}>
                     {q.supplier?.name ?? q.title}
                   </strong>
                   {q.supplier && (
@@ -193,7 +193,7 @@ function VotingItem({
                 >
                   <span
                     style={{
-                      fontSize: 24,
+                      fontSize: 'var(--fs-xl)',
                       fontWeight: 800,
                       letterSpacing: '-0.02em',
                     }}
@@ -212,7 +212,7 @@ function VotingItem({
                       display: 'grid',
                       gridTemplateColumns: 'auto 1fr',
                       gap: '2px 10px',
-                      fontSize: 13,
+                      fontSize: 'var(--fs-sm)',
                     }}
                   >
                     {q.highlights.map((h, k) => (
@@ -230,7 +230,7 @@ function VotingItem({
                 {q.votes.length > 0 && (
                   <div
                     style={{
-                      fontSize: 12,
+                      fontSize: 'var(--fs-xs)',
                       color: 'var(--ion-color-primary)',
                       fontWeight: 600,
                     }}

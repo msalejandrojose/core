@@ -14,7 +14,7 @@
   background: var(--ion-text-color);
   color: var(--ion-background-color);
   box-shadow: var(--core-elevation-2);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
 
   animation: core-offline-in 0.2s ease;

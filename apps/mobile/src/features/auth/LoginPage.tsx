@@ -94,7 +94,7 @@ export default function LoginPage() {
             />
 
             {errorMessage && (
-              <IonNote color="danger" style={{ fontSize: 14 }}>
+              <IonNote color="danger" style={{ fontSize: '0.875rem' }}>
                 {errorMessage}
               </IonNote>
             )}
@@ -134,7 +134,7 @@ export default function LoginPage() {
               gap: 12,
               margin: '24px 0',
               color: 'var(--core-muted)',
-              fontSize: 13,
+              fontSize: '0.8125rem',
             }}
           >
             <span

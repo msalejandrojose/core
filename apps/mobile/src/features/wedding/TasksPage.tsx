@@ -78,7 +78,7 @@ export default function TasksPage() {
             onClick={(e) => e.stopPropagation()}
             onIonChange={() => void toggle(t)}
           />
-          <IonLabel className="ion-text-wrap">
+          <IonLabel className="ion-text-wrap bodas-row">
             <div
               style={{
                 fontWeight: 600,
@@ -89,19 +89,17 @@ export default function TasksPage() {
             >
               {t.title}
             </div>
-            {open === t.id && t.description && (
-              <p style={{ marginTop: 4 }}>{t.description}</p>
-            )}
+            <IonNote>
+              {t.status === 'DONE' ? (
+                WHO[t.responsible]
+              ) : late ? (
+                <Pill tone="plum">{dueLabel(t.dueDate)}</Pill>
+              ) : (
+                dueLabel(t.dueDate)
+              )}
+            </IonNote>
+            {open === t.id && t.description && <p>{t.description}</p>}
           </IonLabel>
-          <IonNote slot="end" style={{ fontSize: 12, textAlign: 'right' }}>
-            {t.status === 'DONE' ? (
-              WHO[t.responsible]
-            ) : late ? (
-              <Pill tone="plum">{dueLabel(t.dueDate)}</Pill>
-            ) : (
-              dueLabel(t.dueDate)
-            )}
-          </IonNote>
         </IonItem>
       </div>
     );
