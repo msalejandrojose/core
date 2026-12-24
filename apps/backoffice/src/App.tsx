@@ -351,6 +351,11 @@ const SeatingPage = lazy(() =>
     default: m.SeatingPage,
   })),
 );
+const VenueDeliveriesPage = lazy(() =>
+  import('@/features/bodas/deliveries/DeliveriesPage').then((m) => ({
+    default: m.DeliveriesPage,
+  })),
+);
 const TasksPage = lazy(() =>
   import('@/features/bodas/planning/TasksPage').then((m) => ({
     default: m.TasksPage,
@@ -465,6 +470,10 @@ export default function App() {
               />
               <Route path="/bodas/:id/menus" element={<MenusPage />} />
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
+              <Route
+                path="/bodas/:id/entregas"
+                element={<VenueDeliveriesPage />}
+              />
               <Route path="/bodas/:id/tareas" element={<TasksPage />} />
               <Route path="/bodas/:id/cronograma" element={<TimelinePage />} />
               <Route path="/bodas/:id/directo" element={<DayPage />} />

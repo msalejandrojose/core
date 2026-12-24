@@ -23,6 +23,8 @@ import {
   Segmented,
   StatusPill,
 } from '../components/kit';
+import { useDeliveriesOverview } from '../deliveries/api';
+import { DeliveriesFlag } from '../deliveries/OverviewPanel';
 import { formatDay, formatEuros, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
@@ -60,6 +62,10 @@ export function WeddingsPage() {
     return () => clearTimeout(t);
   }, [q]);
 
+  const deliveries = useDeliveriesOverview(
+    isPlanner ? 'PLANNER' : 'VENUE',
+    !isPlanner || ctx.permissions.areas.guests !== 'NONE',
+  );
   const counts = useWeddingStatusCounts();
   const list = useWeddings({
     page,
@@ -173,7 +179,16 @@ export function WeddingsPage() {
                         className="flex items-center gap-3 font-semibold"
                       >
                         <Avatar text={initials(w.title)} />
-                        {w.title}
+                        <span>
+                          {w.title}
+                          <DeliveriesFlag
+                            items={
+                              deliveries.data?.find(
+                                (d) => d.wedding.id === w.id,
+                              )?.items
+                            }
+                          />
+                        </span>
                       </Link>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">

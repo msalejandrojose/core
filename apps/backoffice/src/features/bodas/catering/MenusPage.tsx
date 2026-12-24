@@ -1,5 +1,6 @@
 import {
   ChefHat,
+  FileSpreadsheet,
   Pencil,
   Plus,
   Printer,
@@ -8,16 +9,21 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { getApiErrorMessage } from '@/lib/api-error';
+import { toast } from '@/lib/toast';
 import type { WeddingDetail } from '../api';
 import { EmptyState, Panel, Pill, Segmented, Stat } from '../components/kit';
+import { KIND_LABEL as DELIVERY_LABEL, useDeliveries } from '../deliveries/api';
 import { formatDateTime, formatDayLong } from '../format';
 import { useGuests, type Guest } from '../guests/api';
 import { guestName, RSVP_META } from '../guests/model';
 import { WeddingShell } from '../guests/WeddingShell';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 import {
   COURSE_LABEL,
   euros,
@@ -28,12 +34,14 @@ import {
   useDishes,
   useKitchen,
   useSaveMenu,
+  useSeating,
   useSendToKitchen,
   useWeddingMenus,
   type Menu,
   type WeddingMenus,
 } from './api';
 import { MenuDialog, selectClass } from './dialogs';
+import { downloadKitchenExcel } from './kitchen-excel';
 
 type Section = 'menus' | 'invitados' | 'cocina';
 
@@ -43,7 +51,10 @@ export function MenusPage() {
 
 function Menus({ w }: { w: WeddingDetail }) {
   const { data, isLoading } = useWeddingMenus(w.id);
-  const [section, setSection] = useState<Section>('menus');
+  const [params] = useSearchParams();
+  const [section, setSection] = useState<Section>(
+    params.get('ver') === 'cocina' ? 'cocina' : 'menus',
+  );
 
   if (isLoading || !data) {
     return <Skeleton className="h-96 w-full rounded-[18px]" />;
@@ -433,20 +444,82 @@ function GuestMenuRow({
 // ── Hoja de cocina ───────────────────────────────────────────────────────
 
 function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
-  const { data: k, isLoading } = useKitchen(w.id);
+  const { view, ctx } = useOutletContext<BodasOutletContext>();
+  // El Excel lleva la lista entera: solo para quien ve los invitados.
+  const seesGuests =
+    view !== 'PLANNER' || ctx.permissions.areas.guests !== 'NONE';
+  const { data: k, isLoading, refetch, dataUpdatedAt } = useKitchen(w.id);
+  const seating = useSeating(w.id, seesGuests);
+  const deliveries = useDeliveries(w.id, seesGuests);
   const send = useSendToKitchen(w.id);
+  const [exporting, setExporting] = useState(false);
+  const changed = (deliveries.data?.items ?? []).filter(
+    (d) => d.changes.length > 0,
+  );
+  const allergies = deliveries.data?.items.find((d) => d.kind === 'ALLERGIES');
+  // Sin entregar, la lista de alergias puede cambiar sin que nadie avise.
+  const draft = !!allergies && !allergies.deliveredAt && !allergies.reopened;
+
+  /** Con lo último: un Excel con una alergia de menos es peor que ninguno. */
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      const [sheet, tables] = await Promise.all([
+        refetch({ throwOnError: true }),
+        seating.refetch({ throwOnError: true }),
+      ]);
+      if (sheet.data && tables.data)
+        downloadKitchenExcel(sheet.data, tables.data, draft);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo preparar el Excel'));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   if (isLoading || !k)
     return <Skeleton className="h-96 w-full rounded-[18px]" />;
 
   return (
     <div className="flex flex-col gap-4 print:gap-2">
+      {changed.length > 0 && (
+        <div className="bg-warning-soft flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm print:hidden">
+          <span className="flex-1">
+            Ha cambiado algo después de entregarlo (
+            {changed
+              .map((d) => DELIVERY_LABEL[d.kind].toLowerCase())
+              .join(', ')}
+            ). Esta hoja ya lo incluye.
+          </span>
+          <Link
+            to={`/bodas/${w.id}/entregas`}
+            className="text-primary font-semibold hover:underline"
+          >
+            Ver qué ha cambiado
+          </Link>
+        </div>
+      )}
+      {draft && (
+        <div className="bg-warning-soft rounded-xl px-4 py-3 text-sm">
+          <strong>Alergias sin entregar.</strong> Los novios aún no las han dado
+          por cerradas: pueden cambiar sin aviso.
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <div className="text-muted-foreground flex-1 text-sm">
           {k.sentToKitchenAt
             ? `Enviada a cocina el ${formatDateTime(k.sentToKitchenAt)}. Si cambia algo, vuelve a enviarla.`
             : 'Aún no se ha enviado a cocina.'}
         </div>
+        {seesGuests && (
+          <Button
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportExcel()}
+          >
+            <FileSpreadsheet /> Descargar Excel
+          </Button>
+        )}
         <Button variant="outline" onClick={() => window.print()}>
           <Printer /> Imprimir
         </Button>
@@ -479,6 +552,9 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
                 .filter(Boolean)
                 .join(' · ')}
             </div>
+            <div className="text-sm font-semibold">
+              Datos del {formatDateTime(new Date(dataUpdatedAt).toISOString())}
+            </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Pill tone="green">{k.totals.attending} confirmados</Pill>
@@ -490,7 +566,10 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
               <Pill tone="amber">{k.totals.withoutMenu} sin menú</Pill>
             )}
             {k.totals.conflicts > 0 && (
-              <Pill tone="plum">{k.totals.conflicts} conflictos</Pill>
+              <Pill tone="plum">
+                {k.totals.conflicts}{' '}
+                {k.totals.conflicts === 1 ? 'conflicto' : 'conflictos'}
+              </Pill>
             )}
           </div>
         </div>
@@ -569,19 +648,40 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
                         <div className="text-body">{a.dietaryNotes}</div>
                       )}
                     </td>
-                    <td
-                      className={cn(
-                        'py-2',
-                        a.conflicts.length && 'text-destructive font-semibold',
+                    <td className="py-2">
+                      {a.conflicts.length > 0 && (
+                        <div className="text-destructive font-semibold">
+                          {a.conflicts.join(', ')}
+                        </div>
                       )}
-                    >
-                      {a.conflicts.length ? a.conflicts.join(', ') : '—'}
+                      {a.unchecked && (
+                        <div className="text-warning font-semibold">
+                          Sin comprobar: {a.unchecked}
+                        </div>
+                      )}
+                      {!a.conflicts.length && !a.unchecked && 'Ninguno'}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+
+        {k.notes.length > 0 && (
+          <>
+            <h3 className="mt-2 font-extrabold">Mensajes al responder</h3>
+            <p className="text-muted-foreground text-sm">
+              Léelos: hay quien cuenta aquí una alergia y no la marca.
+            </p>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {k.notes.map((n) => (
+                <li key={n.groupName}>
+                  <strong>{n.groupName}:</strong> {n.note}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
     </div>

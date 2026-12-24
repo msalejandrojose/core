@@ -286,8 +286,9 @@ export function useSendToKitchen(weddingId: string) {
 
 // ── Mesas ────────────────────────────────────────────────────────────────
 
-export function useSeating(weddingId: string) {
+export function useSeating(weddingId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...weddingKey(weddingId), 'seating'],
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/weddings/{id}/seating', {
