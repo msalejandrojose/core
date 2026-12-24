@@ -267,57 +267,67 @@ export default function RsvpForm() {
     }
   }
 
+  // La portada: arriba en el móvil; en ordenador, media pantalla fija al lado.
+  const cover = (intro: boolean) => {
+    const Names = intro ? 'h1' : 'p';
+    return (
+    <header
+      className={`relative flex-col gap-3.5 overflow-hidden bg-[#8C3B55] px-7 pt-14 pb-10 text-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:justify-center lg:gap-5 lg:px-16 ${intro ? 'flex' : 'hidden'}`}
+    >
+      <svg
+        width="220"
+        height="220"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="rgba(255,255,255,0.12)"
+        strokeWidth="0.6"
+        aria-hidden="true"
+        className="absolute -top-8 -right-12 lg:-top-10 lg:-right-16 lg:size-[420px]"
+      >
+        <circle cx="9" cy="13" r="5.5" />
+        <circle cx="15" cy="13" r="5.5" />
+      </svg>
+      <div className="text-sm font-semibold tracking-[0.04em] opacity-85 lg:text-lg">
+        Hola, {view.group.name}
+      </div>
+      <Names className="m-0 text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance lg:text-[4rem]">
+        {w.coupleNames.replace(' y ', ' & ')}
+      </Names>
+      <p className="m-0 text-base leading-normal opacity-90 lg:text-xl">
+        {w.date
+          ? capitalize(longDate.format(parseDay(w.date)))
+          : 'Fecha por confirmar'}
+        {w.venueName && (
+          <>
+            <br />
+            {w.venueName}
+            {w.venueCity ? `, ${w.venueCity}` : ''}
+          </>
+        )}
+      </p>
+      {days !== null && days >= 0 && (
+        <div className="mt-2 w-fit rounded-xl bg-white/15 px-3.5 py-2.5 text-center">
+          <div className="text-[1.75rem] font-extrabold">
+            {days === 0 ? '¡Hoy!' : days}
+          </div>
+          {days > 0 && (
+            <div className="text-xs opacity-85">
+              {days === 1 ? 'día' : 'días'}
+            </div>
+          )}
+        </div>
+      )}
+    </header>
+    );
+  };
+
   if (phase === 'intro') {
     return (
-      <Screen>
-        <div className="flex min-h-svh flex-col">
-          <header className="relative flex flex-col gap-3.5 overflow-hidden bg-[#8C3B55] px-7 pt-14 pb-10 text-white">
-            <svg
-              width="220"
-              height="220"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="0.6"
-              aria-hidden="true"
-              className="absolute -top-8 -right-12"
-            >
-              <circle cx="9" cy="13" r="5.5" />
-              <circle cx="15" cy="13" r="5.5" />
-            </svg>
-            <div className="text-sm font-semibold tracking-[0.04em] opacity-85">
-              Hola, {view.group.name}
-            </div>
-            <h1 className="m-0 text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance">
-              {w.coupleNames.replace(' y ', ' & ')}
-            </h1>
-            <p className="m-0 text-base leading-normal opacity-90">
-              {w.date
-                ? capitalize(longDate.format(parseDay(w.date)))
-                : 'Fecha por confirmar'}
-              {w.venueName && (
-                <>
-                  <br />
-                  {w.venueName}
-                  {w.venueCity ? `, ${w.venueCity}` : ''}
-                </>
-              )}
-            </p>
-            {days !== null && days >= 0 && (
-              <div className="mt-2 w-fit rounded-xl bg-white/15 px-3.5 py-2.5 text-center">
-                <div className="text-[1.75rem] font-extrabold">
-                  {days === 0 ? '¡Hoy!' : days}
-                </div>
-                {days > 0 && (
-                  <div className="text-xs opacity-85">
-                    {days === 1 ? 'día' : 'días'}
-                  </div>
-                )}
-              </div>
-            )}
-          </header>
-          <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-8">
-            <p className="m-0 text-base leading-relaxed text-[#3D3734]">
+      <Screen wide>
+        <div className="flex min-h-svh flex-col lg:contents">
+          {cover(true)}
+          <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-8 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[480px] lg:justify-center lg:gap-6 lg:py-12">
+            <p className="m-0 text-base leading-relaxed text-[#3D3734] lg:text-xl">
               Nos haría muchísima ilusión que nos acompañarais.
               {w.rsvpDeadline && (
                 <>
@@ -335,7 +345,7 @@ export default function RsvpForm() {
               type="button"
               disabled={!view.isOpen}
               onClick={() => setPhase('form')}
-              className="mt-auto min-h-[52px] rounded-[14px] bg-[#8C3B55] text-base font-bold text-white disabled:opacity-50"
+              className="mt-auto min-h-[52px] lg:mt-0 rounded-[14px] bg-[#8C3B55] text-base font-bold text-white disabled:opacity-50"
             >
               Confirmar asistencia
             </button>
@@ -359,7 +369,8 @@ export default function RsvpForm() {
         g.needsBus && 'Usará el autobús',
       ].filter(Boolean) as string[];
     return (
-      <Screen>
+      <Screen wide>
+        {cover(false)}
         <div className="flex min-h-svh flex-col items-center justify-center gap-4 px-7 py-10 text-center">
           <div className="flex size-20 items-center justify-center rounded-full bg-[#E4F0E9]">
             <svg
@@ -453,7 +464,8 @@ export default function RsvpForm() {
 
   // phase === 'form'
   return (
-    <Screen>
+    <Screen wide>
+      {cover(false)}
       <form
         onSubmit={submit}
         onKeyDown={(e) => {
@@ -461,7 +473,7 @@ export default function RsvpForm() {
           if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
             e.preventDefault();
         }}
-        className="flex flex-col gap-6 px-6 pt-6 pb-10"
+        className="flex flex-col gap-6 px-6 pt-6 pb-10 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[560px] lg:justify-center lg:py-12"
         noValidate
       >
         <div className="flex items-center gap-3">
@@ -715,9 +727,18 @@ export default function RsvpForm() {
   );
 }
 
-function Screen({ children }: { children: ReactNode }) {
+/** `wide`: en ordenador, dos mitades (portada y respuestas). */
+function Screen({
+  wide = false,
+  children,
+}: {
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <main className="mx-auto min-h-svh w-full max-w-[480px] bg-[#F7F5F2] text-[#1F1B1A]">
+    <main
+      className={`mx-auto min-h-svh w-full max-w-[480px] bg-[#F7F5F2] text-[#1F1B1A] ${wide ? 'lg:grid lg:max-w-none lg:grid-cols-2' : ''}`}
+    >
       {children}
     </main>
   );

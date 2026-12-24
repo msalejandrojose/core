@@ -62,7 +62,7 @@ export default function TabsShell() {
   }, [refreshUnread, refreshMessages]);
 
   return (
-    <IonTabs>
+    <IonTabs className="bodas-shell">
       <IonRouterOutlet>
         <Route exact path="/tabs/home" component={CoupleHomePage} />
         <Route exact path="/tabs/home/s/:code" component={SectionScreen} />
@@ -103,7 +103,7 @@ export default function TabsShell() {
         <Route render={() => <Redirect to="/tabs/home" />} />
       </IonRouterOutlet>
 
-      <IonTabBar slot="bottom">
+      <IonTabBar slot="bottom" className="bodas-nav">
         <IonTabButton tab="home" href="/tabs/home">
           <IonIcon icon={homeOutline} aria-hidden="true" />
           <IonLabel>Inicio</IonLabel>

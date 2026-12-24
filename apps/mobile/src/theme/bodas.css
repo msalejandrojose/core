@@ -293,6 +293,93 @@ ion-tab-button {
   margin-inline-start: 10px;
 }
 
+.bodas-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ---- Ordenador: menú a la izquierda y contenido en una columna centrada ---- */
+@media (min-width: 900px) {
+  .bodas-shell {
+    /* Hueco a cada lado para que la columna mida 760 px. */
+    --side: max(0px, (100% - 760px) / 2);
+    flex-direction: row-reverse !important;
+  }
+  .bodas-shell ion-content {
+    --padding-start: var(--side);
+    --padding-end: var(--side);
+  }
+  .bodas-shell ion-content.ion-padding {
+    --padding-start: max(16px, var(--side));
+    --padding-end: max(16px, var(--side));
+  }
+  .bodas-shell ion-toolbar {
+    --padding-start: var(--side);
+    --padding-end: var(--side);
+  }
+  .bodas-shell ion-fab {
+    right: calc(max(0px, (100% - 760px) / 2) + 10px);
+  }
+  .bodas-tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .bodas-nav {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    /* Ionic fuerza content-box: el relleno se descuenta a mano. */
+    width: 208px;
+    height: calc(100% - 40px);
+    padding: 20px 12px;
+    border-top: 0;
+    border-right: 1px solid var(--core-border);
+  }
+  .bodas-nav::before {
+    content: 'Unaly';
+    padding: 0 14px 16px;
+    text-align: start;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ion-color-primary);
+  }
+  .bodas-nav ion-tab-button {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    height: 48px;
+    border-radius: 12px;
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+  .bodas-nav ion-tab-button:hover {
+    background: var(--core-surface-inset);
+  }
+  .bodas-nav ion-tab-button.tab-selected {
+    background: var(--bodas-plum-soft);
+  }
+  .bodas-nav ion-tab-button::part(native) {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 14px;
+  }
+  .bodas-nav ion-tab-button ion-icon {
+    margin: 0 12px 0 0;
+    font-size: 22px;
+  }
+  .bodas-nav ion-tab-button ion-label {
+    margin: 0;
+    font-size: inherit;
+  }
+  .bodas-nav ion-tab-button ion-badge {
+    position: static;
+    margin-inline-start: auto;
+  }
+}
+
 /* Solo para lectores de pantalla. */
 .sr-only {
   position: absolute;

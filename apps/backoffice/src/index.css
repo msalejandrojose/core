@@ -179,6 +179,14 @@
   --color-brand-purple: var(--brand-purple);
 }
 
+/* Con sitio para el menú entero, texto a 15 px y datos secundarios a 13. */
+@media (min-width: 1280px) {
+  :root {
+    --text-sm: 0.9375rem;
+    --text-xs: 0.8125rem;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
