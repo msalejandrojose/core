@@ -9,7 +9,6 @@ import {
   IonIcon,
   IonInput,
   IonItem,
-  IonItemDivider,
   IonItemGroup,
   IonLabel,
   IonList,
@@ -25,11 +24,13 @@ import {
   IonTitle,
   IonToolbar,
   useIonActionSheet,
+  useIonAlert,
 } from '@ionic/react';
-import { add } from 'ionicons/icons';
+import { add, ellipsisHorizontal } from 'ionicons/icons';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
+import { apiMessage } from './format';
 import { useMyWedding } from './use-my-wedding';
 import {
   parsePeople,
@@ -56,11 +57,12 @@ export default function GuestsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
   const [sheet] = useIonActionSheet();
+  const [alert] = useIonAlert();
 
   async function sendWhatsapp(group: GuestGroup) {
     if (!weddingId) return;
     const reminder = !!group.lastInvitation;
-    const { data: res } = await apiClient.POST(
+    const { data: res, error: err } = await apiClient.POST(
       '/weddings/{id}/invitations/send',
       {
         params: { path: { id: weddingId } },
@@ -69,8 +71,39 @@ export default function GuestsPage() {
     );
     const r = res?.[0];
     if (r?.whatsappUrl) window.open(r.whatsappUrl, '_blank');
-    else toast.warning(r?.reason ?? 'No se pudo preparar el mensaje');
+    else
+      toast.warning(
+        r?.reason ?? apiMessage(err, 'No se pudo preparar el mensaje'),
+      );
+    if (!err) void reload();
+  }
+
+  async function remove(group: GuestGroup) {
+    const { error: err } = await apiClient.DELETE('/guest-groups/{groupId}', {
+      params: { path: { groupId: group.id } },
+    });
+    if (err) {
+      toast.error(apiMessage(err, 'No se pudo borrar'));
+      return;
+    }
+    toast.success(`${group.name}: borrado`);
     void reload();
+  }
+
+  function confirmDelete(group: GuestGroup) {
+    const n = group.guests.length;
+    void alert({
+      header: `¿Borrar ${group.name}?`,
+      message: `${n === 1 ? 'Se borrará 1 persona' : `Se borrarán ${n} personas`} con sus respuestas y alergias, y su enlace dejará de funcionar. No se puede deshacer.`,
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Borrar',
+          role: 'destructive',
+          handler: () => void remove(group),
+        },
+      ],
+    });
   }
 
   function openGroup(group: GuestGroup) {
@@ -102,13 +135,7 @@ export default function GuestsPage() {
         {
           text: 'Borrar grupo',
           role: 'destructive',
-          handler: () => {
-            void apiClient
-              .DELETE('/guest-groups/{groupId}', {
-                params: { path: { groupId: group.id } },
-              })
-              .then(() => reload());
-          },
+          handler: () => confirmDelete(group),
         },
         { text: 'Cancelar', role: 'cancel' },
       ],
@@ -205,11 +232,16 @@ export default function GuestsPage() {
               <IonList inset>
                 {groups.map(({ g, guests }) => (
                   <IonItemGroup key={g.id}>
-                    <IonItemDivider
+                    <IonItem
+                      button
+                      detail={false}
+                      lines="full"
+                      className="bodas-group"
                       onClick={() => openGroup(g)}
-                      style={{ cursor: 'pointer' }}
                     >
-                      <IonLabel>{g.name}</IonLabel>
+                      <IonLabel>
+                        <strong>{g.name}</strong>
+                      </IonLabel>
                       <IonNote slot="end" style={{ fontSize: 12 }}>
                         {g.respondedAt
                           ? 'Respondió'
@@ -217,7 +249,13 @@ export default function GuestsPage() {
                             ? 'Enviada'
                             : 'Sin enviar'}
                       </IonNote>
-                    </IonItemDivider>
+                      <IonIcon
+                        slot="end"
+                        icon={ellipsisHorizontal}
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">Opciones</span>
+                    </IonItem>
                     {guests.map((x) => (
                       <IonItem key={x.id} lines="inset">
                         <IonLabel>
@@ -308,7 +346,7 @@ function AddGroupModal({
     });
     setSaving(false);
     if (error) {
-      toast.error('No se pudo añadir');
+      toast.error(apiMessage(error, 'No se pudo añadir'));
       return;
     }
     toast.success('Familia añadida');

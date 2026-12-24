@@ -46,7 +46,7 @@ export function MyWeddingCard({
         gap: 6,
       }}
     >
-      <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.8 }}>
+      <span style={{ fontSize: 13, fontWeight: 600 }}>
         Vuestra boda
       </span>
       <strong style={{ fontSize: 24, letterSpacing: '-0.02em' }}>
@@ -59,12 +59,12 @@ export function MyWeddingCard({
           {days === 0 ? '¡Es hoy!' : `${days} días`}
         </span>
       )}
-      <span style={{ fontSize: 15, opacity: 0.9 }}>
+      <span style={{ fontSize: 15 }}>
         {w.date ? longDate.format(parseDay(w.date)) : 'Fecha por decidir'}
         {w.venue ? ` · ${w.venue.name}` : ''}
       </span>
       {w.coordinator && (
-        <span style={{ fontSize: 14, opacity: 0.8 }}>
+        <span style={{ fontSize: 14 }}>
           Os acompaña{' '}
           {[w.coordinator.firstName, w.coordinator.lastName]
             .filter(Boolean)
@@ -73,7 +73,7 @@ export function MyWeddingCard({
       )}
       {progress && progress.total > 0 && (
         <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.85 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>
             Preparación al {Math.round((progress.done / progress.total) * 100)}{' '}
             %
           </span>
@@ -81,7 +81,7 @@ export function MyWeddingCard({
             style={{
               height: 6,
               borderRadius: 999,
-              background: 'rgba(255,255,255,.25)',
+              background: 'rgba(127,127,127,.45)',
               overflow: 'hidden',
             }}
           >
@@ -89,7 +89,7 @@ export function MyWeddingCard({
               style={{
                 width: `${(progress.done / progress.total) * 100}%`,
                 height: '100%',
-                background: '#fff',
+                background: 'currentColor',
               }}
             />
           </div>

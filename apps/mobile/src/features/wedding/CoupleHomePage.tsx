@@ -23,11 +23,12 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
+import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { pendingVotes, useBudget } from './budget';
-import { dueLabel, euros, personName } from './format';
+import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useDocuments, useTasks } from './data';
@@ -138,10 +139,25 @@ export default function CoupleHomePage() {
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
-    await apiClient.PATCH('/wedding-tasks/{taskId}', {
+    const before = tasks.data;
+    if (!before) return;
+    // Sale de la lista ya y, si no se guarda, vuelve.
+    tasks.setData({
+      ...before,
+      tasks: before.tasks.map((t) =>
+        t.id === taskId ? { ...t, status: 'DONE' } : t,
+      ),
+    });
+    const { error } = await apiClient.PATCH('/wedding-tasks/{taskId}', {
       params: { path: { taskId } },
       body: { status: 'DONE' },
     });
+    if (error) {
+      tasks.setData(before);
+      toast.warning(apiMessage(error, 'No se pudo actualizar la tarea'));
+      return;
+    }
+    toast.success('¡Hecho!');
     void tasks.reload();
   }
 

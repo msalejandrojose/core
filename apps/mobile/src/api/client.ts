@@ -16,6 +16,25 @@ const baseUrl = API_BASE_URL;
 const NO_REFRESH_ON_401 = ['/auth/change-password', '/auth/login', '/auth/refresh'];
 
 /**
+ * `fetch` que, sin red, responde un error normal en vez de lanzar: las
+ * pantallas ya tratan los errores de la API, y una excepción las dejaba
+ * «guardando» para siempre sin avisar.
+ */
+export async function safeFetch(request: Request): Promise<Response> {
+  try {
+    return await fetch(request);
+  } catch {
+    return new Response(
+      JSON.stringify({
+        code: 'NETWORK_ERROR',
+        message: 'No hay conexión. Comprobad la red y probad otra vez.',
+      }),
+      { status: 503, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+}
+
+/**
  * `fetch` con sesión que se renueva sola: si una llamada con token vuelve 401
  * (el JWT de 60 min caducó), cambia el refresh token por un par nuevo y la
  * repite una vez. Solo cierra sesión si la API dice que la sesión ya no vale;
@@ -23,7 +42,7 @@ const NO_REFRESH_ON_401 = ['/auth/change-password', '/auth/login', '/auth/refres
  */
 async function sessionFetch(request: Request): Promise<Response> {
   const retry = request.clone();
-  const response = await fetch(request);
+  const response = await safeFetch(request);
   const sentToken = request.headers.get('Authorization');
   if (
     response.status !== 401 ||
@@ -44,7 +63,7 @@ async function sessionFetch(request: Request): Promise<Response> {
   if (outcome === 'offline') return response;
 
   retry.headers.set('Authorization', `Bearer ${getAuthToken()}`);
-  return fetch(retry);
+  return safeFetch(retry);
 }
 
 /**

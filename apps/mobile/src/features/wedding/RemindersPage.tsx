@@ -57,11 +57,24 @@ export default function RemindersPage() {
   });
 
   async function toggle(r: Reminder) {
+    const before = list.data;
+    if (!before) return;
+    // Se marca ya y, si no se guarda, vuelve a como estaba.
+    list.setData({
+      ...before,
+      reminders: before.reminders.map((x) =>
+        x.id === r.id ? { ...x, done: !r.done } : x,
+      ),
+    });
     const res = await apiClient.PUT('/wedding-reminders/{id}/done', {
       params: { path: { id: r.id }, query: { view: 'COUPLE' } },
       body: { done: !r.done },
     });
-    if (res.error) toast.warning('No se pudo actualizar');
+    if (res.error) {
+      list.setData(before);
+      toast.warning(apiMessage(res.error, 'No se pudo actualizar'));
+      return;
+    }
     void list.reload();
   }
 

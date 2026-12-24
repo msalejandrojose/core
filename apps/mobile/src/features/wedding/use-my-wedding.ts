@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { components } from '@core/api-client';
 import { create } from 'zustand';
 import { apiClient } from '@/api/client';
+import { useAuthStore } from '@/store/auth.store';
 
 export type MyWedding = components['schemas']['WeddingDetailDto'];
 
@@ -29,24 +30,27 @@ export const useWeddingStore = create<WeddingStore>((set, get) => ({
     const current = get();
     if (current.loading) return current.loading;
     if (!force && current.state.status === 'ok') return Promise.resolve();
+    const userId = useAuthStore.getState().user?.id;
+    // Si se cambia de cuenta con la carga en marcha, su resultado no vale.
+    const store = (state: State) => {
+      if (useAuthStore.getState().user?.id === userId) set({ state });
+    };
     const run = (async () => {
       try {
         const ctx = await apiClient.GET('/weddings/me');
-        if (!ctx.data) return set({ state: { status: 'error' } });
+        if (!ctx.data) return store({ status: 'error' });
         const id = ctx.data.profiles.includes('COUPLE')
           ? ctx.data.weddings[0]?.id
           : undefined;
-        if (!id) return set({ state: { status: 'none' } });
+        if (!id) return store({ status: 'none' });
         const { data } = await apiClient.GET('/weddings/{id}', {
           params: { path: { id } },
         });
-        set({
-          state: data ? { status: 'ok', wedding: data } : { status: 'error' },
-        });
+        store(data ? { status: 'ok', wedding: data } : { status: 'error' });
       } catch {
-        set({ state: { status: 'error' } });
+        store({ status: 'error' });
       } finally {
-        set({ loading: null });
+        if (useAuthStore.getState().user?.id === userId) set({ loading: null });
       }
     })();
     set({ loading: run });
@@ -54,12 +58,19 @@ export const useWeddingStore = create<WeddingStore>((set, get) => ({
   },
 }));
 
+/** Al salir o cambiar de cuenta no queda nada de la boda anterior. */
+useAuthStore.subscribe((now, before) => {
+  if (before.user && now.user?.id !== before.user.id)
+    useWeddingStore.setState({ state: { status: 'loading' }, loading: null });
+});
+
 export function useMyWedding(): State {
   const state = useWeddingStore((s) => s.state);
   const load = useWeddingStore((s) => s.load);
+  const userId = useAuthStore((s) => s.user?.id);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, userId]);
   return state;
 }
 

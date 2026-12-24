@@ -33,7 +33,7 @@ export default function ThreadPage() {
   const me = useAuthStore((s) => s.user?.id);
   const refreshUnread = useUnreadMessages((s) => s.refresh);
   const [data, setData] = useState<ThreadDetail | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'offline' | 'missing' | null>(null);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const content = useRef<HTMLIonContentElement>(null);
@@ -47,9 +47,9 @@ export default function ThreadPage() {
       if (!active) return;
       if (res.data) {
         setData(res.data);
-        setError(false);
+        setError(null);
         void refreshUnread();
-      } else setError(true);
+      } else setError(res.response.status >= 500 ? 'offline' : 'missing');
     };
     void load();
     const timer = window.setInterval(() => void load(), 15_000);
@@ -86,7 +86,7 @@ export default function ThreadPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/mensajes" text="" />
+            <IonBackButton defaultHref="/tabs/mensajes" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>
             {t ? t.subject || t.wedding?.title || 'Conversación' : 'Mensajes'}
@@ -94,9 +94,15 @@ export default function ThreadPage() {
         </IonToolbar>
       </IonHeader>
       <IonContent ref={content}>
-        <div style={{ padding: 16, display: 'grid', gap: 12 }}>
-          {error ? (
+        <div style={{ padding: 16,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 12,
+          }}>
+          {error === 'missing' ? (
             <ErrorState message="No encontramos esta conversación." />
+          ) : !data && error === 'offline' ? (
+            <ErrorState message="No hay conexión. Se cargará sola al volver." />
           ) : !data ? (
             <SkeletonList rows={4} />
           ) : (
@@ -154,7 +160,12 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
       : ROLE_LABEL[m.authorRole];
   return (
     <div
-      style={{ display: 'grid', justifyItems: mine ? 'end' : 'start', gap: 3 }}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        justifyItems: mine ? 'end' : 'start',
+        gap: 3,
+      }}
     >
       <span style={{ fontSize: 12, color: 'var(--core-muted)' }}>
         {mine ? '' : `${name} · ${ROLE_LABEL[m.authorRole]} · `}
@@ -166,6 +177,7 @@ function Bubble({ m, mine }: { m: Message; mine: boolean }) {
           padding: '9px 13px',
           borderRadius: 18,
           whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
           fontSize: 15,
           lineHeight: 1.4,
           background: mine ? 'var(--ion-color-primary)' : 'var(--core-surface)',

@@ -125,6 +125,10 @@ export class TeamUseCases {
       throw new WeddingInvalidError(
         'Esa cuenta está desactivada. Reactívala en Ajustes avanzados › Usuarios.',
       );
+    // Invitar a quien ya está cambia su rol: mismas reglas que `changeRole`.
+    const current = await this.team.findMember(user.id);
+    if (user.id === actor.userId || (current && inTeam(current)))
+      await this.editable(actor, user.id);
     if ((await this.venues.membershipsOf(user.id)).length)
       throw new WeddingInvalidError(
         'Ese email ya entra como equipo de una finca. Usa otro para el equipo organizador.',

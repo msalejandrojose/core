@@ -5,7 +5,7 @@ import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { useBudget, type BudgetItem, type Quote } from './budget';
-import { euros } from './format';
+import { apiMessage, euros } from './format';
 import { openStoredFile } from './files';
 import { Muted, Pill, Screen, SectionTitle } from './ui';
 import { useWeddingId } from './use-my-wedding';
@@ -31,7 +31,7 @@ export default function BudgetPage() {
           params: { path: { quoteId: q.id } },
         });
     setBusy(false);
-    if (res.error || !res.data) toast.warning('No se pudo guardar el voto');
+    if (res.error || !res.data) toast.warning(apiMessage(res.error, 'No se pudo guardar el voto'));
     else {
       setData(res.data);
       if (on) toast.success('Voto guardado');

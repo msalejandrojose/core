@@ -145,7 +145,7 @@ export function EntityDetail({
                 Cancelar
               </IonButton>
             ) : (
-              <IonBackButton defaultHref={backHref} text="" />
+              <IonBackButton defaultHref={backHref} text="" aria-label="Volver" />
             )}
           </IonButtons>
 

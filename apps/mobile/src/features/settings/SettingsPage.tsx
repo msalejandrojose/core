@@ -41,7 +41,7 @@ export default function SettingsPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" />
+            <IonBackButton defaultHref="/tabs/home" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>Ajustes</IonTitle>
         </IonToolbar>

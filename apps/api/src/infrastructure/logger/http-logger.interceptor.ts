@@ -1,3 +1,4 @@
+import { redactUrl } from '../../shared/http/redact-url';
 import {
   type CallHandler,
   type ExecutionContext,
@@ -23,7 +24,7 @@ export class HttpLoggerInterceptor implements NestInterceptor {
     const res = http.getResponse<Response>();
     const startedAt = Date.now();
     const { method, originalUrl, url } = req;
-    const path = originalUrl || url;
+    const path = redactUrl(originalUrl || url);
 
     const write = (statusCode: number) =>
       this.logger.http({

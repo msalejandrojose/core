@@ -1,4 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   fetchRsvp,
   RsvpError,
@@ -56,6 +63,9 @@ function daysUntil(value: string): number {
   return Math.round((parseDay(value).getTime() - utcToday) / 86_400_000);
 }
 
+const list = (names: string[]) =>
+  new Intl.ListFormat('es', { type: 'conjunction' }).format(names);
+
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function readToken(): string {
@@ -71,6 +81,12 @@ export default function RsvpForm() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [view, setView] = useState<RsvpView | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [canRetry, setCanRetry] = useState(false);
+  /** Ha intentado enviar: a partir de aquí se señala lo que falta. */
+  const [tried, setTried] = useState(false);
+  /** Lo cargado, para saber si hay cambios sin enviar. */
+  const [initial, setInitial] = useState('');
+  const leaving = useRef<HTMLDialogElement>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [plusOnes, setPlusOnes] = useState<PlusOne[]>([]);
   const [note, setNote] = useState('');
@@ -89,42 +105,50 @@ export default function RsvpForm() {
         allergenIds: g.allergenIds,
       };
     }
+    const p = v.guests
+      .filter((g) => g.isPlusOne)
+      .map((g, i) => ({
+        key: i,
+        firstName: g.firstName,
+        lastName: g.lastName ?? '',
+        ageGroup: g.ageGroup,
+        dietaryNotes: g.dietaryNotes ?? '',
+        allergenIds: g.allergenIds,
+      }));
+    const n = v.group.responseNote ?? '';
     setAnswers(a);
-    setPlusOnes(
-      v.guests
-        .filter((g) => g.isPlusOne)
-        .map((g, i) => ({
-          key: i,
-          firstName: g.firstName,
-          lastName: g.lastName ?? '',
-          ageGroup: g.ageGroup,
-          dietaryNotes: g.dietaryNotes ?? '',
-          allergenIds: g.allergenIds,
-        })),
-    );
-    setNote(v.group.responseNote ?? '');
+    setPlusOnes(p);
+    setNote(n);
+    setInitial(JSON.stringify([a, p, n]));
+    setTried(false);
+    setError('');
   }
 
-  useEffect(() => {
+  const start = useCallback(() => {
     if (!token) {
       setLoadError('Falta el código de la invitación en el enlace.');
       setPhase('error');
       return;
     }
+    setPhase('loading');
     fetchRsvp(token)
       .then((v) => {
         load(v);
         setPhase(v.group.respondedAt ? 'done' : 'intro');
       })
       .catch((err: unknown) => {
+        const wrongLink = err instanceof RsvpError && err.status === 404;
+        setCanRetry(!wrongLink);
         setLoadError(
-          err instanceof RsvpError && err.status === 404
+          wrongLink
             ? 'Este enlace de invitación no es válido. Pide a los novios que te lo vuelvan a enviar.'
             : 'No hemos podido cargar la invitación. Revisa tu conexión e inténtalo de nuevo.',
         );
         setPhase('error');
       });
   }, [token]);
+
+  useEffect(start, [start]);
 
   if (phase === 'loading') {
     return (
@@ -145,6 +169,15 @@ export default function RsvpForm() {
           <p className="m-0 max-w-sm text-base leading-relaxed text-[#3D3734]">
             {loadError}
           </p>
+          {canRetry && (
+            <button
+              type="button"
+              onClick={start}
+              className="mt-2 min-h-[52px] rounded-[14px] bg-[#8C3B55] px-6 text-base font-bold text-white"
+            >
+              Reintentar
+            </button>
+          )}
         </div>
       </Screen>
     );
@@ -157,18 +190,41 @@ export default function RsvpForm() {
   const setAnswer = (id: string, patch: Partial<Answer>) =>
     setAnswers((a) => ({ ...a, [id]: { ...a[id], ...patch } }));
 
+  const unanswered = invited.filter((g) => answers[g.id]?.attending == null);
+  const unnamed = anyAttending
+    ? plusOnes.filter((p) => !p.firstName.trim())
+    : [];
+  // Se recalcula al responder: el aviso desaparece solo cuando ya no falta nada.
+  const missing = !tried
+    ? ''
+    : unanswered.length
+      ? invited.length === 1
+        ? 'Dinos si vienes o no.'
+        : `Falta la respuesta de ${list(unanswered.map((g) => g.firstName))}.`
+      : unnamed.length
+        ? 'Escribe el nombre de cada acompañante.'
+        : '';
+  const dirty = JSON.stringify([answers, plusOnes, note]) !== initial;
+
+  function leave() {
+    leaving.current?.close();
+    load(view!);
+    setPhase(view!.group.respondedAt ? 'done' : 'intro');
+    window.scrollTo({ top: 0 });
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (invited.some((g) => answers[g.id]?.attending == null)) {
-      setError(
-        invited.length === 1
-          ? 'Dinos si vienes o no.'
-          : 'Dinos si viene o no cada persona.',
-      );
-      return;
-    }
-    if (plusOnes.some((p) => !p.firstName.trim())) {
-      setError('Escribe el nombre de cada acompañante.');
+    setTried(true);
+    const first = unanswered[0]
+      ? `[data-guest="${unanswered[0].id}"] button`
+      : unnamed[0]
+        ? `[data-plus="${unnamed[0].key}"] input`
+        : null;
+    if (first) {
+      const el = document.querySelector<HTMLElement>(first);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: 'center' });
       return;
     }
     setError('');
@@ -291,6 +347,17 @@ export default function RsvpForm() {
 
   if (phase === 'done') {
     const going = view.guests.filter((g) => g.rsvpStatus === 'ATTENDING');
+    const details = (g: RsvpView['guests'][number]) =>
+      [
+        g.allergenIds.length > 0 &&
+          `Alergias: ${list(
+            view.allergens
+              .filter((a) => g.allergenIds.includes(a.id))
+              .map((a) => a.name.toLowerCase()),
+          )}`,
+        g.dietaryNotes && `Menú: ${g.dietaryNotes}`,
+        g.needsBus && 'Usará el autobús',
+      ].filter(Boolean) as string[];
     return (
       <Screen>
         <div className="flex min-h-svh flex-col items-center justify-center gap-4 px-7 py-10 text-center">
@@ -315,18 +382,59 @@ export default function RsvpForm() {
               ? `Tenemos ${going.length === 1 ? 'tu sitio reservado' : `${going.length} sitios reservados`}. Os escribiremos unos días antes con todos los detalles.`
               : 'Os echaremos de menos. Si cambian vuestros planes, podéis volver a este enlace y cambiar la respuesta.'}
           </p>
-          {going.length > 0 && (
-            <ul className="m-0 w-full max-w-[320px] list-none rounded-2xl border border-[#E7E2DC] bg-white px-4 py-1 text-left">
-              {going.map((g) => (
+          {going.length > 0 && (w.date || w.venueName) && (
+            <p className="m-0 max-w-[320px] text-base font-semibold">
+              {[
+                w.date && capitalize(longDate.format(parseDay(w.date))),
+                [w.venueName, w.venueCity].filter(Boolean).join(', '),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+          <section className="w-full max-w-[360px] text-left">
+            <h2 className="m-0 mb-2 text-base font-bold">
+              Lo que habéis respondido
+            </h2>
+            <ul className="m-0 list-none rounded-2xl border border-[#E7E2DC] bg-white px-4 py-1">
+              {view.guests.map((g) => (
                 <li
                   key={g.id}
-                  className="border-b border-[#F1EEEA] py-3 text-[15px] font-semibold last:border-b-0"
+                  className="border-b border-[#F1EEEA] py-3 text-base last:border-b-0"
                 >
-                  {g.firstName} {g.lastName ?? ''}
+                  <div className="flex justify-between gap-3">
+                    <span className="min-w-0 font-semibold break-words">
+                      {g.firstName} {g.lastName ?? ''}
+                    </span>
+                    <span
+                      className={`flex-none font-semibold ${g.rsvpStatus === 'ATTENDING' ? 'text-[#2F6B4F]' : 'text-[#6B635E]'}`}
+                    >
+                      {g.rsvpStatus === 'ATTENDING'
+                        ? 'Viene'
+                        : g.rsvpStatus === 'DECLINED'
+                          ? 'No viene'
+                          : 'Sin respuesta'}
+                    </span>
+                  </div>
+                  {g.rsvpStatus === 'ATTENDING' &&
+                    details(g).map((d) => (
+                      <div
+                        key={d}
+                        className="text-[15px] break-words text-[#3D3734]"
+                      >
+                        {d}
+                      </div>
+                    ))}
                 </li>
               ))}
             </ul>
-          )}
+            {view.group.responseNote && (
+              <p className="m-0 mt-3 text-[15px] leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
+                <span className="font-semibold">Vuestro mensaje:</span>{' '}
+                {view.group.responseNote}
+              </p>
+            )}
+          </section>
           {view.isOpen ? (
             <button
               type="button"
@@ -348,13 +456,18 @@ export default function RsvpForm() {
     <Screen>
       <form
         onSubmit={submit}
+        onKeyDown={(e) => {
+          // «Intro» en un campo no envía la confirmación entera a medias.
+          if (e.key === 'Enter' && e.target instanceof HTMLInputElement)
+            e.preventDefault();
+        }}
         className="flex flex-col gap-6 px-6 pt-6 pb-10"
         noValidate
       >
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setPhase(view.group.respondedAt ? 'done' : 'intro')}
+            onClick={() => (dirty ? leaving.current?.showModal() : leave())}
             aria-label="Volver"
             className="flex size-11 items-center justify-center rounded-full border border-[#E7E2DC] bg-white"
           >
@@ -385,7 +498,8 @@ export default function RsvpForm() {
           return (
             <fieldset
               key={g.id}
-              className="m-0 flex flex-col gap-3 rounded-2xl border border-[#E7E2DC] bg-white p-4"
+              data-guest={g.id}
+              className={`m-0 flex flex-col gap-3 rounded-2xl border bg-white p-4 ${tried && a.attending == null ? 'border-2 border-[#8C3B55]' : 'border-[#E7E2DC]'}`}
             >
               <legend className="sr-only">
                 {g.firstName} {g.lastName ?? ''}
@@ -414,6 +528,11 @@ export default function RsvpForm() {
                   No podré ir
                 </Choice>
               </div>
+              {tried && a.attending == null && (
+                <p className="m-0 text-sm font-semibold text-[#8C3B55]">
+                  Falta esta respuesta
+                </p>
+              )}
               {a.attending && (
                 <>
                   <Allergens
@@ -457,6 +576,7 @@ export default function RsvpForm() {
             {plusOnes.map((p, i) => (
               <div
                 key={p.key}
+                data-plus={p.key}
                 className="flex flex-col gap-3 rounded-2xl border border-[#E7E2DC] bg-white p-4"
               >
                 <div className="grid grid-cols-2 gap-2.5">
@@ -549,11 +669,9 @@ export default function RsvpForm() {
           />
         </label>
 
-        {error && (
-          <div role="alert" className="text-sm font-semibold text-[#8C3B55]">
-            {error}
-          </div>
-        )}
+        <div role="alert" className="text-base font-semibold text-[#8C3B55] empty:hidden">
+          {missing || error}
+        </div>
         <button
           type="submit"
           disabled={sending}
@@ -562,6 +680,37 @@ export default function RsvpForm() {
           {sending ? 'Enviando…' : 'Enviar confirmación'}
         </button>
       </form>
+      <dialog
+        ref={leaving}
+        aria-labelledby="salir-titulo"
+        className="m-auto w-[min(100%-2.5rem,360px)] rounded-2xl border-0 bg-white p-5 text-[#1F1B1A] backdrop:bg-black/50"
+      >
+        <h2 id="salir-titulo" className="m-0 text-xl font-extrabold">
+          Aún no lo habéis enviado
+        </h2>
+        <p className="m-0 mt-2 text-base leading-relaxed text-[#3D3734]">
+          {view.group.respondedAt
+            ? 'Si salís ahora, vale lo que respondisteis la última vez.'
+            : 'Si salís ahora, los novios no recibirán vuestra respuesta.'}
+        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => leaving.current?.close()}
+            className="min-h-[52px] rounded-[14px] bg-[#8C3B55] text-base font-bold text-white"
+          >
+            Seguir respondiendo
+          </button>
+          <button
+            type="button"
+            onClick={leave}
+            className="min-h-12 rounded-[14px] text-base font-semibold text-[#8C3B55]"
+          >
+            Salir sin enviar
+          </button>
+        </div>
+      </dialog>
     </Screen>
   );
 }

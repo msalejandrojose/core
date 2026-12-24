@@ -77,7 +77,11 @@ export default function AssistantPage() {
       }),
     ]);
     setConvId(id);
-    setMessages(m.data ?? []);
+    if (!m.data) {
+      toast.warning(apiMessage(m.error, 'No se pudo cargar la conversación'));
+      return;
+    }
+    setMessages(m.data);
     setDrafts(d.data ?? []);
   }
 
@@ -131,7 +135,7 @@ export default function AssistantPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" />
+            <IonBackButton defaultHref="/tabs/home" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>Pregunta a Unaly</IonTitle>
           <IonButtons slot="end">
@@ -142,7 +146,11 @@ export default function AssistantPage() {
         </IonToolbar>
       </IonHeader>
       <IonContent ref={content}>
-        <div style={{ padding: 16, display: 'grid', gap: 14 }}>
+        <div style={{ padding: 16,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 14,
+          }}>
           {unavailable ? (
             <Empty
               title="El asistente aún no está activado"
@@ -314,7 +322,13 @@ function Empty({ title, text }: { title: string; text: string }) {
 function Bubble({ m }: { m: AiMessage }) {
   const mine = m.role === 'USER';
   return (
-    <div style={{ display: 'grid', justifyItems: mine ? 'end' : 'start' }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        justifyItems: mine ? 'end' : 'start',
+      }}
+    >
       <div
         style={{
           maxWidth: mine ? '82%' : '100%',
@@ -327,6 +341,7 @@ function Bubble({ m }: { m: AiMessage }) {
             ? 'var(--ion-color-primary-contrast)'
             : 'var(--ion-text-color)',
           whiteSpace: mine ? 'pre-wrap' : undefined,
+          overflowWrap: 'anywhere',
         }}
       >
         {mine ? m.content : <RichText text={m.content} />}

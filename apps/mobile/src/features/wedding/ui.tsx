@@ -50,7 +50,7 @@ export function Screen({
         <IonToolbar>
           {back && (
             <IonButtons slot="start">
-              <IonBackButton defaultHref={back} text="" />
+              <IonBackButton defaultHref={back} text="" aria-label="Volver" />
             </IonButtons>
           )}
           <IonTitle>{title}</IonTitle>

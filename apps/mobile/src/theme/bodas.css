@@ -55,6 +55,18 @@
   --bodas-blue: #2f5a8c;
   --bodas-blue-soft: #e6edf5;
 
+  /* Textos secundarios de Ionic: por defecto se quedan en 2-3:1. */
+  --ion-text-color-step-600: #6b635e;
+  --ion-text-color-step-650: #6b635e;
+  --ion-background-color-step-100: #ffffff;
+  --ion-overlay-background-color: #ffffff;
+  --ion-tab-bar-color: #6b635e;
+  --ion-color-medium: #6b635e;
+  --ion-color-medium-rgb: 107, 99, 94;
+  --ion-color-medium-shade: #5e5753;
+  --ion-color-medium-tint: #7a736e;
+  --bodas-plum: #8c3b55;
+
   --core-font-sans:
     'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
@@ -92,7 +104,7 @@
 }
 .bodas-pill--plum {
   background: var(--bodas-plum-soft);
-  color: var(--ion-color-primary);
+  color: var(--bodas-plum);
 }
 .bodas-pill--green {
   background: var(--bodas-green-soft);
@@ -145,6 +157,32 @@
     --bodas-green: #7fbf9c;
     --bodas-amber: #d6a05a;
     --bodas-blue: #8fb3dc;
+    /* Avisos y menús: sin esto salían en blanco con el texto casi blanco. */
+    --ion-overlay-background-color: #2a2724;
+    --ion-background-color-step-100: #2a2724;
+    --ion-text-color-step-150: #dedad4;
+    --ion-text-color-step-600: #a29a94;
+    --ion-text-color-step-650: #a29a94;
+    --ion-tab-bar-color: #a29a94;
+    --ion-color-medium: #a29a94;
+    --ion-color-medium-rgb: 162, 154, 148;
+    --ion-color-medium-contrast: #1c1b19;
+    --ion-color-medium-contrast-rgb: 28, 27, 25;
+    --ion-color-medium-shade: #8f8882;
+    --ion-color-medium-tint: #aba49f;
+    --ion-color-success: #7fbf9c;
+    --ion-color-success-rgb: 127, 191, 156;
+    --ion-color-success-contrast: #1c1b19;
+    --ion-color-success-contrast-rgb: 28, 27, 25;
+    --ion-color-success-shade: #70a889;
+    --ion-color-success-tint: #8cc5a6;
+    --ion-color-warning: #d6a05a;
+    --ion-color-warning-rgb: 214, 160, 90;
+    --ion-color-warning-contrast: #1c1b19;
+    --ion-color-warning-contrast-rgb: 28, 27, 25;
+    --ion-color-warning-shade: #bc8d4f;
+    --ion-color-warning-tint: #daaa6b;
+    --bodas-plum: #dda3b5;
   }
 }
 :root.dark,
@@ -165,6 +203,43 @@
   --bodas-green: #7fbf9c;
   --bodas-amber: #d6a05a;
   --bodas-blue: #8fb3dc;
+  /* Avisos y menús: sin esto salían en blanco con el texto casi blanco. */
+  --ion-overlay-background-color: #2a2724;
+  --ion-background-color-step-100: #2a2724;
+  --ion-text-color-step-150: #dedad4;
+  --ion-text-color-step-600: #a29a94;
+  --ion-text-color-step-650: #a29a94;
+  --ion-tab-bar-color: #a29a94;
+  --ion-color-medium: #a29a94;
+  --ion-color-medium-rgb: 162, 154, 148;
+  --ion-color-medium-contrast: #1c1b19;
+  --ion-color-medium-contrast-rgb: 28, 27, 25;
+  --ion-color-medium-shade: #8f8882;
+  --ion-color-medium-tint: #aba49f;
+  --ion-color-success: #7fbf9c;
+  --ion-color-success-rgb: 127, 191, 156;
+  --ion-color-success-contrast: #1c1b19;
+  --ion-color-success-contrast-rgb: 28, 27, 25;
+  --ion-color-success-shade: #70a889;
+  --ion-color-success-tint: #8cc5a6;
+  --ion-color-warning: #d6a05a;
+  --ion-color-warning-rgb: 214, 160, 90;
+  --ion-color-warning-contrast: #1c1b19;
+  --ion-color-warning-contrast-rgb: 28, 27, 25;
+  --ion-color-warning-shade: #bc8d4f;
+  --ion-color-warning-tint: #daaa6b;
+  --bodas-plum: #dda3b5;
+}
+
+/* Cabecera de una familia: es un botón, con el aspecto de separador. */
+.bodas-group {
+  --background: var(--core-surface-inset);
+  --min-height: 48px;
+}
+.bodas-group ion-icon {
+  color: var(--core-muted);
+  font-size: 18px;
+  margin-inline-start: 10px;
 }
 
 /* Solo para lectores de pantalla. */

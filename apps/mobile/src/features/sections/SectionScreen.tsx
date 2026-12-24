@@ -36,7 +36,7 @@ export default function SectionScreen() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" />
+            <IonBackButton defaultHref="/tabs/home" text="" aria-label="Volver" />
           </IonButtons>
           <IonTitle>{node?.name ?? 'Sección'}</IonTitle>
         </IonToolbar>
