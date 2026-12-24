@@ -36,6 +36,10 @@ on:
         description: Ejecutar el job de seed aunque no hayan cambiado los seeds
         type: boolean
         default: false
+      deploy_env:
+        description: Entorno (DEPLOY_ENV de deploy.sh), p. ej. `pro` = project.pro.env y cloudrun.pro.env.yaml. Vacío = project.env.
+        type: string
+        default: ''
     # Con `secrets: inherit` llegan los del repo con estos nombres. Un proyecto
     # que comparte proyecto de GCP con otro (y por tanto tiene su propio pool de
     # WIF) pasa los suyos explícitamente, p. ej.
@@ -48,7 +52,7 @@ on:
 
 # Un despliegue detrás de otro, nunca dos migraciones a la vez.
 concurrency:
-  group: deploy-api-${{ github.ref_name }}
+  group: deploy-api-${{ github.ref_name }}-${{ inputs.deploy_env }}
   cancel-in-progress: false
 
 permissions:
@@ -120,6 +124,7 @@ jobs:
 
       - name: Build and push image
         env:
+          DEPLOY_ENV: ${{ inputs.deploy_env }}
           FORCE_DEPS: ${{ inputs.force_deps && '1' || '' }}
         run: apps/api/deploy/deploy.sh build
 
@@ -148,6 +153,7 @@ jobs:
 
       - name: Migrate and seed (if needed) and deploy
         env:
+          DEPLOY_ENV: ${{ inputs.deploy_env }}
           FORCE_MIGRATE: ${{ inputs.force_migrate && '1' || '' }}
           FORCE_SEED: ${{ inputs.force_seed && '1' || '' }}
         run: apps/api/deploy/deploy.sh release

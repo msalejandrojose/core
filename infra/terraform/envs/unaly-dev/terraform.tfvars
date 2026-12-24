@@ -20,8 +20,8 @@ storage_bucket = "unaly-archivos"
 # Dominio de pruebas compartido con Brío. Para pasar a un dominio propio de
 # Unaly: cambiar la zona y los hostnames de aquí, y entonces manage_zone_rules = true.
 cloudflare_zone_name = "ajly.online"
-# Un solo nivel bajo la zona (Universal SSL no cubre *.unaly.ajly.online).
-api_hostname = "unaly-api.ajly.online"
+# Un solo nivel bajo la zona (Universal SSL no cubre *.unaly-dev.ajly.online).
+api_hostname = "unaly-dev-api.ajly.online"
 # Los rulesets y ajustes de ajly.online los gestiona brio-dev.
 manage_zone_rules = false
 
@@ -33,7 +33,7 @@ cloudflare_account_id = "626a57498855074bf118c6a2912ee847"
 enforce_edge_origin = true
 
 pages_sites = {
-  backoffice = { project = "unaly-backoffice", hostname = "unaly-admin.ajly.online" }
-  app        = { project = "unaly-app", hostname = "unaly-app.ajly.online" }
-  web        = { project = "unaly-web", hostname = "unaly.ajly.online" }
+  backoffice = { project = "unaly-backoffice", hostname = "unaly-dev-admin.ajly.online" }
+  app        = { project = "unaly-app", hostname = "unaly-dev-app.ajly.online" }
+  web        = { project = "unaly-web", hostname = "unaly-dev.ajly.online" }
 }

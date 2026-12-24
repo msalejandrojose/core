@@ -11,6 +11,7 @@
 #   apps/api/deploy/deploy.sh release    # migra y siembra (si hace falta) y despliega la imagen ya construida de este commit
 #   apps/api/deploy/deploy.sh migrate    # construye y aplica las migraciones pendientes, sin desplegar
 #   apps/api/deploy/deploy.sh secrets    # sube apps/api/.env.cloudrun como nueva versión del secreto y redespliega
+#   DEPLOY_ENV=pro apps/api/deploy/deploy.sh …   # lo mismo contra otro entorno (project.pro.env, cloudrun.pro.env.yaml, .env.cloudrun.pro)
 #   apps/api/deploy/deploy.sh seed       # ejecuta los seeds (catálogo, IAM, agentes) contra la BBDD de producción (a mano, siempre)
 #
 # FORCE_DEPS=1 reconstruye la base de dependencias aunque ya exista (p. ej. para
@@ -37,11 +38,21 @@ set -euo pipefail
 
 # Configuración del proyecto. Lo que ya venga en el entorno manda sobre el
 # fichero (project.env usa `: "${VAR:=valor}"`).
-PROJECT_ENV="$(cd "$(dirname "$0")" && pwd)/project.env"
-if [ -f "$PROJECT_ENV" ]; then
-  # shellcheck source=/dev/null
-  . "$PROJECT_ENV"
+#
+# Varios entornos en la misma rama (p. ej. dev y pro): DEPLOY_ENV=pro lee antes
+# project.pro.env, que manda sobre project.env, y toma las variables de Cloud
+# Run de cloudrun.pro.env.yaml y los secretos de apps/api/.env.cloudrun.pro.
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+ENV_SUFFIX="${DEPLOY_ENV:+.${DEPLOY_ENV}}"
+if [ -n "${DEPLOY_ENV:-}" ] && [ ! -f "$DEPLOY_DIR/project${ENV_SUFFIX}.env" ]; then
+  echo "✖ DEPLOY_ENV=${DEPLOY_ENV} pero no existe deploy/project${ENV_SUFFIX}.env" >&2; exit 1
 fi
+for f in "$DEPLOY_DIR/project${ENV_SUFFIX}.env" "$DEPLOY_DIR/project.env"; do
+  if [ -f "$f" ]; then
+    # shellcheck source=/dev/null
+    . "$f"
+  fi
+done
 PROJECT="${PROJECT:?Falta PROJECT (proyecto de GCP): copia deploy/project.env.example a deploy/project.env}"
 REGION="${REGION:-europe-west1}"
 SERVICE="${SERVICE:?Falta SERVICE (nombre del servicio de Cloud Run, p. ej. miapp-api): ver deploy/project.env.example}"
@@ -56,6 +67,8 @@ SA="${SERVICE}@${PROJECT}.iam.gserviceaccount.com"
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 API="$ROOT/apps/api"
+CLOUDRUN_ENV_FILE="$API/deploy/cloudrun${ENV_SUFFIX}.env.yaml"
+SECRETS_FILE="$API/.env.cloudrun${ENV_SUFFIX}"
 # IMAGE_TAG lo fija el workflow para que el job de build y el de release usen la
 # misma etiqueta (git puede alargar el hash corto si el historial es completo).
 TAG="${IMAGE_TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}"
@@ -94,11 +107,11 @@ ensure_base() {
 }
 
 push_secret() {
-  [ -f "$API/.env.cloudrun" ] || { echo "Falta $API/.env.cloudrun"; exit 1; }
+  [ -f "$SECRETS_FILE" ] || { echo "Falta $SECRETS_FILE"; exit 1; }
   if "${G[@]}" secrets describe "$SECRET" >/dev/null 2>&1; then
-    "${G[@]}" secrets versions add "$SECRET" --data-file "$API/.env.cloudrun"
+    "${G[@]}" secrets versions add "$SECRET" --data-file "$SECRETS_FILE"
   else
-    "${G[@]}" secrets create "$SECRET" --replication-policy automatic --data-file "$API/.env.cloudrun"
+    "${G[@]}" secrets create "$SECRET" --replication-policy automatic --data-file "$SECRETS_FILE"
   fi
   "${G[@]}" secrets add-iam-policy-binding "$SECRET" \
     --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor >/dev/null
@@ -206,7 +219,7 @@ deploy() {
   fi
   "${G[@]}" run deploy "$SERVICE" --region "$REGION" --image "$image" \
     --service-account "$SA" \
-    --env-vars-file "$API/deploy/cloudrun.env.yaml" \
+    --env-vars-file "$CLOUDRUN_ENV_FILE" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
     --allow-unauthenticated \
     --cpu 1 --memory 512Mi --cpu-boost \
@@ -263,7 +276,7 @@ seed() {
   for s in $SEEDS; do cmd="${cmd:+$cmd && }node dist/seeds/${s}.js"; done
   "${G[@]}" run jobs deploy "${SERVICE}-seed" --region "$REGION" --image "$image" \
     --service-account "$SA" \
-    --env-vars-file "$API/deploy/cloudrun.env.yaml" \
+    --env-vars-file "$CLOUDRUN_ENV_FILE" \
     --set-secrets "/secrets/.env=${SECRET}:latest" \
     --command sh \
     --args=-c,"$cmd" \

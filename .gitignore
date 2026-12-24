@@ -69,6 +69,7 @@ android/app/build/
 
 # Secretos de despliegue (Cloud Run)
 .env.cloudrun
+.env.cloudrun.*
 
 # Cachés del plugin de diseño impeccable (hook.cache.json); el skill está en .claude/skills/impeccable
 .impeccable/

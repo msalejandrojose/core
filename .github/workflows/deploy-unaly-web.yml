@@ -2,7 +2,7 @@ name: Deploy Unaly web
 
 # Web pública de Unaly (apps/web: landing y confirmación de invitados /rsvp) a
 # Cloudflare Pages al hacer push a `bodas-dev` si toca la web. Proyecto
-# unaly-web, dominio unaly.ajly.online (Terraform, envs/unaly-dev).
+# unaly-web, dominio unaly-dev.ajly.online (Terraform, envs/unaly-dev).
 #
 # El build lee el blog de la API: hay que desplegar antes la API.
 #
@@ -30,6 +30,6 @@ jobs:
     with:
       pages_project: unaly-web
       production_branch: bodas-dev
-      site_url: https://unaly.ajly.online
-      api_url: https://unaly-api.ajly.online
+      site_url: https://unaly-dev.ajly.online
+      api_url: https://unaly-dev-api.ajly.online
     secrets: inherit

@@ -15,14 +15,14 @@ locals {
 }
 
 resource "google_project_service" "apis" {
-  for_each = toset([
+  for_each = toset(concat([
     "run.googleapis.com",
     "cloudbuild.googleapis.com",
     "artifactregistry.googleapis.com",
     "secretmanager.googleapis.com",
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
-  ])
+  ], var.extra_apis))
 
   project            = var.project
   service            = each.value
@@ -281,10 +281,44 @@ resource "google_project_iam_member" "deployer" {
   member  = "serviceAccount:${google_service_account.deployer["this"].email}"
 }
 
+# En un proyecto de GCP nuevo el bucket de `gcloud builds submit` aún no existe
+# (lo crearía el primer build): se crea aquí para poder darle permisos.
+resource "google_storage_bucket" "cloudbuild" {
+  count = var.create_cloudbuild_bucket ? 1 : 0
+
+  project                     = var.project
+  name                        = "${var.project}_cloudbuild"
+  location                    = "US"
+  uniform_bucket_level_access = true
+
+  lifecycle_rule {
+    condition {
+      age = 30
+    }
+    action {
+      type = "Delete"
+    }
+  }
+}
+
+# La cuenta con la que corre Cloud Build (la de Compute por defecto). En
+# proyectos nuevos de una organización ya no recibe Editor automáticamente.
+resource "google_project_iam_member" "build_sa" {
+  for_each = var.grant_build_sa_roles ? toset([
+    "roles/logging.logWriter",
+    "roles/artifactregistry.writer",
+    "roles/storage.objectViewer",
+  ]) : toset([])
+
+  project = var.project
+  role    = each.value
+  member  = "serviceAccount:${local.build_sa}"
+}
+
 resource "google_storage_bucket_iam_member" "deployer_cloudbuild" {
   for_each = local.deployer_set
 
-  bucket = "${var.project}_cloudbuild"
+  bucket = var.create_cloudbuild_bucket ? google_storage_bucket.cloudbuild[0].name : "${var.project}_cloudbuild"
   role   = "roles/storage.admin"
   member = "serviceAccount:${google_service_account.deployer["this"].email}"
 }
