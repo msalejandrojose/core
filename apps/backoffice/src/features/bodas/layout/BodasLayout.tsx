@@ -261,7 +261,7 @@ function TopNav({
   }
 
   return (
-    <header className="bg-card sticky top-0 z-30 border-b">
+    <header className="bg-card sticky top-0 z-30 border-b print:hidden">
       <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 py-2.5 lg:gap-5 lg:px-10 lg:pt-3.5 lg:pb-0">
         <button
           type="button"

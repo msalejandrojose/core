@@ -132,6 +132,10 @@ export interface WeddingCateringRepositoryPort {
 
   // Invitados para cocina y plano
   listSeatGuests(weddingId: string): Promise<SeatGuest[]>;
+  /** Mensajes que han dejado los grupos al responder. */
+  listResponseNotes(
+    weddingId: string,
+  ): Promise<{ groupName: string; note: string }[]>;
   assignMenus(
     assignments: { guestId: string; menuId: string }[],
   ): Promise<void>;

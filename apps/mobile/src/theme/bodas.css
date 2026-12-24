@@ -293,10 +293,89 @@ ion-tab-button {
   margin-inline-start: 10px;
 }
 
+.bodas-diet {
+  color: var(--ion-text-color) !important;
+  font-weight: 600;
+}
+/* En iOS los campos salen sin recuadro y parecen texto fijo. */
+.bodas-form .core-field {
+  padding-inline: 14px;
+  border: 1px solid color-mix(in srgb, var(--core-muted) 60%, transparent);
+  border-radius: var(--core-radius-md);
+  --padding-start: 0;
+}
+/* ion-input anula el margen de fuera: el suyo va por variable. */
+.bodas-form ion-input.core-field {
+  --padding-start: 14px;
+  --padding-end: 14px;
+}
+.bodas-filter {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--core-muted) 60%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.bodas-filter[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-weight: 700;
+}
+.bodas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bodas-chips legend {
+  padding: 0 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-chips button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--core-muted) 60%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.bodas-chips button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-weight: 700;
+}
+
 .bodas-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+/* Con un número impar, la última ocupa la fila entera. */
+.bodas-tiles > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.bodas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.bodas-actions ion-button {
+  margin: 0;
+}
+.bodas-actions ion-button[fill='clear'] {
+  --padding-start: 8px;
+  --padding-end: 8px;
 }
 
 /* ---- Ordenador: menú a la izquierda y contenido en una columna centrada ---- */
@@ -323,6 +402,9 @@ ion-tab-button {
   }
   .bodas-tiles {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .bodas-tiles > :last-child:nth-child(odd) {
+    grid-column: auto;
   }
   .bodas-nav {
     flex: none;

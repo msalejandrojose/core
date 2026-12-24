@@ -51,6 +51,7 @@ interface Row {
   origin: 'MANUAL' | 'ASSISTANT' | 'AUTO';
   audience: Audience | null;
   reminder: Reminder | null;
+  link: string | null;
 }
 
 /**
@@ -83,6 +84,7 @@ export function RemindersPage() {
       origin: r.origin,
       audience: r.audience,
       reminder: r,
+      link: null as string | null,
     })),
     ...(list.data?.auto ?? []).map((a) => ({
       key: a.key,
@@ -91,6 +93,7 @@ export function RemindersPage() {
       group: a.group,
       wedding: a.wedding.title,
       to: a.kind === 'RSVP' ? 'Invitados pendientes' : 'Novios',
+      link: a.kind === 'DELIVERY' ? `/bodas/${a.wedding.id}/entregas` : null,
       origin: 'AUTO' as const,
       audience: null,
       reminder: null,
@@ -208,7 +211,13 @@ export function RemindersPage() {
                             done && 'text-muted-foreground line-through',
                           )}
                         >
-                          {r.title}
+                          {r.link ? (
+                            <Link to={r.link} className="hover:underline">
+                              {r.title}
+                            </Link>
+                          ) : (
+                            r.title
+                          )}
                         </div>
                         <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                           <span
@@ -275,6 +284,10 @@ export function RemindersPage() {
               <li>
                 <strong>Invitados sin confirmar</strong> cuando la fecha límite
                 del RSVP cae en los próximos 7 días.
+              </li>
+              <li>
+                <strong>Entregas a la finca</strong> (invitados, menús, alergias
+                y mesas) que vencen en los próximos 7 días o ya vencidas.
               </li>
             </ul>
           </Panel>

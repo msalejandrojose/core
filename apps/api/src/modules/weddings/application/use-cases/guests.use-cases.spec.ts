@@ -11,6 +11,7 @@ import type {
   WeddingDetail,
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import type { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestsUseCases } from './guests.use-cases';
 import { RsvpUseCases } from './rsvp.use-cases';
 
@@ -120,11 +121,14 @@ function setup(w = wedding(), groups = [group()]) {
     get: (k: string) =>
       k === 'RSVP_PUBLIC_URL' ? 'https://bodas.test/rsvp' : undefined,
   } as unknown as ConfigService;
+  const guestsChanged = jest.fn(async () => undefined);
+  const deliveries = { guestsChanged } as unknown as DeliveriesUseCases;
   return {
     repo,
     mailer,
-    guests: new GuestsUseCases(repo, weddings, mailer, config),
-    rsvp: new RsvpUseCases(repo, weddings),
+    guestsChanged,
+    guests: new GuestsUseCases(repo, weddings, mailer, config, deliveries),
+    rsvp: new RsvpUseCases(repo, weddings, deliveries),
   };
 }
 

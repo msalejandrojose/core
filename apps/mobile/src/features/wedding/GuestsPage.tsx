@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   IonButton,
   IonButtons,
@@ -27,11 +28,14 @@ import {
   useIonAlert,
 } from '@ionic/react';
 import { add, ellipsisHorizontal } from 'ionicons/icons';
+import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
+import { GuestModal } from './GuestModal';
 import { Muted } from './ui';
+import { useLoad } from './use-load';
 import { useMyWedding } from './use-my-wedding';
 import {
   parsePeople,
@@ -41,13 +45,20 @@ import {
   type GuestGroup,
 } from './use-guests';
 
-type Filter = 'all' | 'PENDING' | 'ATTENDING' | 'DECLINED';
+type Filter = 'all' | 'PENDING' | 'ATTENDING' | 'DECLINED' | 'NOMENU';
+type Menus = components['schemas']['WeddingMenusDto'];
 
 const name = (g: Pick<Guest, 'firstName' | 'lastName'>) =>
   [g.firstName, g.lastName].filter(Boolean).join(' ');
 
+const dietOf = (g: Guest) =>
+  [...g.allergens.map((a) => a.name), g.dietaryNotes]
+    .filter(Boolean)
+    .join(', ');
+
 /**
- * Lista de invitados de los novios: por familias, con su respuesta. Pueden
+ * Lista de invitados de los novios: por familias, con su respuesta y sus
+ * alergias. Al tocar a una persona se abre su ficha para corregirlas. Pueden
  * añadir grupos y mandar a cada uno su invitación por WhatsApp o copiar el
  * enlace para enviarlo por donde quieran.
  */
@@ -57,6 +68,26 @@ export default function GuestsPage() {
   const { data, error, reload } = useGuests(weddingId);
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{
+    guest: Guest;
+    groupName: string;
+  } | null>(null);
+  const menus = useLoad<Menus>(weddingId, () =>
+    apiClient.GET('/weddings/{id}/menus', {
+      params: { path: { id: weddingId! } },
+    }),
+  );
+  const menuName = new Map(menus.data?.menus.map((m) => [m.id, m.name]));
+  // Desde Entregas se llega ya con lo que falta: ?ver=PENDING o ?ver=NOMENU.
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    const ver = new URLSearchParams(search).get('ver');
+    if (
+      pathname.endsWith('/invitados') &&
+      (ver === 'PENDING' || ver === 'NOMENU')
+    )
+      setFilter(ver);
+  }, [pathname, search]);
   const [sheet] = useIonActionSheet();
   const [alert] = useIonAlert();
 
@@ -143,12 +174,23 @@ export default function GuestsPage() {
     });
   }
 
+  // Los bebés pueden no llevar menú, y quien no viene no lo necesita.
+  const needsMenu = (x: Guest) =>
+    x.rsvpStatus !== 'DECLINED' &&
+    x.ageGroup !== 'BABY' &&
+    !menuName.has(x.menuId ?? '');
+  const withoutMenu = menuName.size
+    ? (data?.groups.flatMap((g) => g.guests).filter(needsMenu).length ?? 0)
+    : 0;
+
   const groups =
     data?.groups
       .map((g) => ({
         g,
         guests: g.guests.filter(
-          (x) => filter === 'all' || x.rsvpStatus === filter,
+          (x) =>
+            filter === 'all' ||
+            (filter === 'NOMENU' ? needsMenu(x) : x.rsvpStatus === filter),
         ),
       }))
       .filter(({ guests }) => guests.length > 0) ?? [];
@@ -205,7 +247,26 @@ export default function GuestsPage() {
                   <IonLabel>No</IonLabel>
                 </IonSegmentButton>
               </IonSegment>
+              {(withoutMenu > 0 || filter === 'NOMENU') && (
+                <button
+                  type="button"
+                  className="bodas-filter"
+                  aria-pressed={filter === 'NOMENU'}
+                  onClick={() =>
+                    setFilter(filter === 'NOMENU' ? 'all' : 'NOMENU')
+                  }
+                >
+                  Sin menú · {withoutMenu}
+                </button>
+              )}
             </div>
+            {data.groups.length > 0 && groups.length === 0 && (
+              <EmptyState
+                title="Nadie en este filtro"
+                actionLabel="Ver a todos"
+                onAction={() => setFilter('all')}
+              />
+            )}
 
             {data.groups.length === 0 ? (
               <EmptyState
@@ -215,7 +276,8 @@ export default function GuestsPage() {
                 onAction={() => setAdding(true)}
               />
             ) : (
-              <IonList inset>
+              // Hueco para que el botón de añadir no tape la última fila.
+              <IonList inset style={{ marginBottom: 88 }}>
                 {groups.map(({ g, guests }) => (
                   <IonItemGroup key={g.id}>
                     <IonItem
@@ -243,7 +305,17 @@ export default function GuestsPage() {
                       <span className="sr-only">Opciones</span>
                     </IonItem>
                     {guests.map((x) => (
-                      <IonItem key={x.id} lines="inset">
+                      <IonItem
+                        key={x.id}
+                        lines="inset"
+                        button={data.canEdit}
+                        detail={data.canEdit}
+                        onClick={
+                          data.canEdit
+                            ? () => setEditing({ guest: x, groupName: g.name })
+                            : undefined
+                        }
+                      >
                         <IonLabel className="ion-text-wrap">
                           {name(x)}
                           {x.ageGroup !== 'ADULT' && (
@@ -252,6 +324,13 @@ export default function GuestsPage() {
                               · {x.ageGroup === 'CHILD' ? 'niño/a' : 'bebé'}
                             </IonNote>
                           )}
+                          {dietOf(x) && (
+                            <p className="bodas-diet">{dietOf(x)}</p>
+                          )}
+                          {x.rsvpStatus !== 'DECLINED' &&
+                            menuName.has(x.menuId ?? '') && (
+                              <p>{menuName.get(x.menuId!)}</p>
+                            )}
                         </IonLabel>
                         <IonNote
                           slot="end"
@@ -285,6 +364,15 @@ export default function GuestsPage() {
           </IonFab>
         )}
 
+        {weddingId && (
+          <GuestModal
+            guest={editing?.guest ?? null}
+            groupName={editing?.groupName}
+            weddingId={weddingId}
+            onClose={() => setEditing(null)}
+            onSaved={() => void reload()}
+          />
+        )}
         {weddingId && (
           <AddGroupModal
             isOpen={adding}
@@ -359,7 +447,7 @@ function AddGroupModal({
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        <div style={{ display: 'grid', gap: 14 }}>
+        <div className="bodas-form" style={{ display: 'grid', gap: 14 }}>
           <IonInput
             className="core-field"
             label="Nombre del grupo"

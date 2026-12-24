@@ -22,7 +22,7 @@ const guestInclude = {
 const groupInclude = {
   guests: {
     include: guestInclude,
-    orderBy: [{ isPlusOne: 'asc' }, { createdAt: 'asc' }],
+    orderBy: [{ isPlusOne: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   },
   invitations: {
     where: { status: { not: 'DRAFT' } },

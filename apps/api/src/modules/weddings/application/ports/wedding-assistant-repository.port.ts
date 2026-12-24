@@ -50,7 +50,7 @@ export interface ReminderVisibility {
 /** Aviso que sale solo de los datos (pagos, firmas, RSVP). */
 export interface AutoItem {
   key: string;
-  kind: 'PAYMENT' | 'SIGNATURE' | 'RSVP';
+  kind: 'PAYMENT' | 'SIGNATURE' | 'RSVP' | 'DELIVERY';
   title: string;
   dueAt: Date;
   wedding: { id: string; title: string };

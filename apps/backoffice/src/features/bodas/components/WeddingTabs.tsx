@@ -31,7 +31,12 @@ export function WeddingTabs({ id }: { id: string }) {
         ]
       : []),
     { to: `/bodas/${id}/menus`, label: 'Menús' },
-    ...(guests ? [{ to: `/bodas/${id}/mesas`, label: 'Mesas' }] : []),
+    ...(guests
+      ? [
+          { to: `/bodas/${id}/mesas`, label: 'Mesas' },
+          { to: `/bodas/${id}/entregas`, label: 'Entregas' },
+        ]
+      : []),
     { to: `/bodas/${id}/tareas`, label: 'Tareas' },
     { to: `/bodas/${id}/cronograma`, label: 'Cronograma' },
     { to: `/bodas/${id}/directo`, label: 'En directo' },
@@ -49,7 +54,7 @@ export function WeddingTabs({ id }: { id: string }) {
     <nav
       ref={nav}
       aria-label="Secciones de la boda"
-      className="flex gap-1 overflow-x-auto border-b"
+      className="flex gap-1 overflow-x-auto border-b print:hidden"
     >
       {tabs.map((t) => (
         <NavLink

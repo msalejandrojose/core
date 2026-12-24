@@ -137,11 +137,12 @@ export function Muted({ children }: { children: ReactNode }) {
   );
 }
 
-export function Progress({ value }: { value: number }) {
+export function Progress({ value, label }: { value: number; label?: string }) {
   return (
     <div
       className="bodas-progress"
       role="progressbar"
+      aria-label={label}
       aria-valuenow={Math.round(value * 100)}
     >
       <span style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />

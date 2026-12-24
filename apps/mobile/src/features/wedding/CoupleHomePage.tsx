@@ -14,6 +14,7 @@ import {
   documentTextOutline,
   alarmOutline,
   gridOutline,
+  paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
   settingsOutline,
@@ -32,6 +33,7 @@ import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useDocuments, useTasks } from './data';
+import { deliveriesHint, useDeliveries } from './deliveries';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
@@ -49,6 +51,7 @@ export default function CoupleHomePage() {
   const tasks = useTasks(weddingId);
   const budget = useBudget(weddingId);
   const docs = useDocuments(weddingId);
+  const deliveries = useDeliveries(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -64,13 +67,20 @@ export default function CoupleHomePage() {
       tasks.reload(),
       budget.reload(),
       docs.reload(),
+      deliveries.reload(),
       seating.reload(),
       threads.reload(),
     ]);
 
   useIonViewWillEnter(() => {
     if (weddingId)
-      void Promise.all([tasks.reload(), budget.reload(), threads.reload()]);
+      void Promise.all([
+        tasks.reload(),
+        budget.reload(),
+        threads.reload(),
+        deliveries.reload(),
+        seating.reload(),
+      ]);
   });
 
   const end = (
@@ -141,6 +151,7 @@ export default function CoupleHomePage() {
   const unseated = (seating.data?.guests ?? []).filter(
     (g) => g.rsvpStatus !== 'DECLINED' && !g.tableId,
   ).length;
+  const toDeliver = deliveriesHint(deliveries.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -201,6 +212,13 @@ export default function CoupleHomePage() {
               : '…'
           }
           hot={unseated > 0}
+        />
+        <Tile
+          to="/tabs/home/entregas"
+          icon={paperPlaneOutline}
+          title="Entregas"
+          hint={deliveries.error ? 'A la finca' : toDeliver.text}
+          hot={toDeliver.hot}
         />
         <Tile
           to="/tabs/home/documentos"

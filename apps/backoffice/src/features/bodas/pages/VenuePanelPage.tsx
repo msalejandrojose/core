@@ -19,6 +19,7 @@ import {
   initials,
   personName,
 } from '../format';
+import { DeliveriesOverviewPanel } from '../deliveries/OverviewPanel';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Inicio del portal de la finca: próximas bodas y pre-reservas. Sin importes. */
@@ -72,6 +73,8 @@ export function VenuePanelPage() {
           hint="Fechas bloqueadas sin confirmar"
         />
       </div>
+
+      <DeliveriesOverviewPanel />
 
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
         <Panel title="Próximas bodas" padded={false}>

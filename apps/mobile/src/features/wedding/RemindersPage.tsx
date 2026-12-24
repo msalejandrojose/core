@@ -167,7 +167,9 @@ export default function RemindersPage() {
                         ? '/tabs/pagos'
                         : a.kind === 'SIGNATURE'
                           ? '/tabs/home/documentos'
-                          : '/tabs/invitados'
+                          : a.kind === 'DELIVERY'
+                            ? '/tabs/home/entregas'
+                            : '/tabs/invitados'
                     }
                     detail
                   >
