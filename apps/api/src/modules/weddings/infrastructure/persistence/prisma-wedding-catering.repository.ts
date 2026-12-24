@@ -263,6 +263,19 @@ export class PrismaWeddingCateringRepository implements WeddingCateringRepositor
     }));
   }
 
+  async listResponseNotes(
+    weddingId: string,
+  ): Promise<{ groupName: string; note: string }[]> {
+    const rows = await this.prisma.weddingGuestGroup.findMany({
+      where: { weddingId, responseNote: { not: null } },
+      select: { name: true, responseNote: true },
+      orderBy: { name: 'asc' },
+    });
+    return rows
+      .filter((r) => r.responseNote?.trim())
+      .map((r) => ({ groupName: r.name, note: r.responseNote!.trim() }));
+  }
+
   async assignMenus(assignments: { guestId: string; menuId: string }[]) {
     await this.prisma.$transaction(
       assignments.map((a) =>

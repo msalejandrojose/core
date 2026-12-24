@@ -155,9 +155,21 @@ export class KitchenAdaptationDto {
     description: 'Platos de su menú con alguno de sus alérgenos.',
   })
   conflicts!: string[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Por qué no se ha podido comprobar contra los platos (sin menú, menú vacío o una indicación escrita). `null` si está comprobado.',
+  })
+  unchecked!: string | null;
   @ApiProperty({ enum: ['PENDING', 'ATTENDING'] }) rsvpStatus!:
     | 'PENDING'
     | 'ATTENDING';
+}
+
+export class KitchenNoteDto {
+  @ApiProperty() groupName!: string;
+  @ApiProperty() note!: string;
 }
 
 export class KitchenSheetDto {
@@ -172,6 +184,11 @@ export class KitchenSheetDto {
   @ApiProperty({ type: [KitchenMenuDto] }) menus!: KitchenMenuDto[];
   @ApiProperty({ type: [KitchenAdaptationDto] })
   adaptations!: KitchenAdaptationDto[];
+  @ApiProperty({
+    type: [KitchenNoteDto],
+    description: 'Mensajes escritos al responder la invitación.',
+  })
+  notes!: KitchenNoteDto[];
 
   static from(s: KitchenSheet): KitchenSheetDto {
     return { ...s, date: day(s.date), sentToKitchenAt: iso(s.sentToKitchenAt) };

@@ -49,6 +49,11 @@ import {
 import { PrismaWeddingDayRepository } from './infrastructure/persistence/prisma-wedding-day.repository';
 import { WEDDING_DAY_REPOSITORY } from './application/ports/wedding-day-repository.port';
 import { DayUseCases } from './application/use-cases/day.use-cases';
+import { WeddingDeliveriesController } from './infrastructure/http/wedding-deliveries.controller';
+import { PrismaWeddingDeliveryRepository } from './infrastructure/persistence/prisma-wedding-delivery.repository';
+import { WEDDING_DELIVERY_REPOSITORY } from './application/ports/wedding-delivery-repository.port';
+import { DeliveryNoticeScheduler } from './infrastructure/scheduler/delivery-notice.scheduler';
+import { DeliveriesUseCases } from './application/use-cases/deliveries.use-cases';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -69,6 +74,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Asistente de IA (un agente por vista, con herramientas que solo leen o
  * dejan borradores) y recordatorios con avisos automáticos.
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
+ * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
@@ -86,6 +92,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingTeamController,
     WeddingDayController,
     SupplierDayController,
+    WeddingDeliveriesController,
   ],
   providers: [
     {
@@ -97,6 +104,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     TeamUseCases,
     { provide: WEDDING_DAY_REPOSITORY, useClass: PrismaWeddingDayRepository },
     DayUseCases,
+    {
+      provide: WEDDING_DELIVERY_REPOSITORY,
+      useClass: PrismaWeddingDeliveryRepository,
+    },
+    DeliveriesUseCases,
+    DeliveryNoticeScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

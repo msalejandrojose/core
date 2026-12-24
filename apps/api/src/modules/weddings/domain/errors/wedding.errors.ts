@@ -104,6 +104,15 @@ export class WeddingRsvpClosedError extends DomainError {
   }
 }
 
+export class WeddingDeliveryOutdatedError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_DELIVERY_OUTDATED',
+      'Ha cambiado algo más mientras lo mirabas. Revísalo y vuelve a marcarlo.',
+    );
+  }
+}
+
 export class WeddingDayLinkNotFoundError extends DomainError {
   constructor() {
     super(

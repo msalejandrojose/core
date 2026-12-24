@@ -44,6 +44,8 @@ import {
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 
+import { DeliveriesUseCases } from './deliveries.use-cases';
+
 /** Máximo de grupos por importación (una boda grande ronda los 150). */
 export const MAX_IMPORT_GROUPS = 500;
 
@@ -116,6 +118,7 @@ export class GuestsUseCases {
     private readonly weddings: WeddingRepositoryPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
+    private readonly deliveries: DeliveriesUseCases,
   ) {}
 
   /** Enlace público de confirmación del grupo. */
@@ -152,6 +155,7 @@ export class GuestsUseCases {
   ) {
     await this.editableWedding(actor, weddingId);
     const group = await this.insertGroup(weddingId, input);
+    await this.deliveries.guestsChanged(weddingId);
     return this.present(group, true);
   }
 
@@ -173,6 +177,7 @@ export class GuestsUseCases {
       const created = await this.insertGroup(weddingId, g);
       guests += created.guests.length;
     }
+    await this.deliveries.guestsChanged(weddingId);
     return { groups: groups.length, guests };
   }
 
@@ -203,6 +208,7 @@ export class GuestsUseCases {
   async deleteGroup(actor: WeddingActor, groupId: string): Promise<void> {
     const group = await this.editableGroup(actor, groupId);
     await this.guests.deleteGroup(group.id);
+    await this.deliveries.guestsChanged(group.weddingId);
   }
 
   /** Invalida el enlace anterior del grupo (p. ej. si se reenvió a quien no era). */
@@ -219,11 +225,13 @@ export class GuestsUseCases {
     input: GuestInput,
   ): Promise<Guest> {
     const group = await this.editableGroup(actor, groupId);
-    return this.guests.addGuest(
+    const guest = await this.guests.addGuest(
       group.weddingId,
       group.id,
       this.guestData(input),
     );
+    await this.deliveries.guestsChanged(group.weddingId);
+    return guest;
   }
 
   async updateGuest(
@@ -261,7 +269,9 @@ export class GuestsUseCases {
       }
       data.menuId = input.menuId;
     }
-    return this.guests.updateGuest(guestId, data);
+    const updated = await this.guests.updateGuest(guestId, data);
+    await this.deliveries.guestsChanged(guest.weddingId);
+    return updated;
   }
 
   async deleteGuest(actor: WeddingActor, guestId: string): Promise<void> {
@@ -270,6 +280,7 @@ export class GuestsUseCases {
       throw new WeddingGuestNotFoundError(guestId);
     }
     await this.guests.deleteGuest(guestId);
+    await this.deliveries.guestsChanged(guest.weddingId);
   }
 
   /**

@@ -289,6 +289,8 @@ model User {
   weddingCouples          WeddingCouple[]
   weddingTeams            WeddingTeamMember[]
   weddingDayEvents        WeddingDayEvent[]          @relation("WeddingDayEventUser")
+  weddingDeliveries       WeddingDelivery[]          @relation("WeddingDeliveryUser")
+  weddingDeliveriesSeen   WeddingDelivery[]          @relation("WeddingDeliveryAcknowledger")
   weddingQuoteVotes       WeddingQuoteVote[]
   weddingTasks            WeddingTask[]              @relation("WeddingTaskAssignee")
   weddingDocsUploaded     WeddingDocument[]          @relation("WeddingDocumentUploader")
@@ -3079,6 +3081,7 @@ model Wedding {
   threads       WeddingThread[]
   invoices      WeddingInvoice[]
   reminders     WeddingReminder[]
+  deliveries    WeddingDelivery[]
 
   @@index([date])
   @@index([venueId, date])
@@ -3534,6 +3537,47 @@ model WeddingDayLink {
 
   @@unique([weddingId, supplierId])
   @@map("wedding_day_link")
+}
+
+// ---------------------------------------------------------------------------
+// Entregas a la finca
+// ---------------------------------------------------------------------------
+
+enum WeddingDeliveryKind {
+  GUESTS
+  MENUS
+  ALLERGIES
+  TABLES
+}
+
+/// Lo que los novios cierran para la finca. Sin fila, la entrega está
+/// pendiente y con la fecha límite por defecto (ver `deliveries.ts`).
+model WeddingDelivery {
+  id               String              @id @default(uuid()) @db.Char(36)
+  weddingId        String              @map("wedding_id") @db.Char(36)
+  kind             WeddingDeliveryKind
+  /// Fecha límite puesta a mano; `null` = la que toca por la fecha de la boda.
+  dueDate          DateTime?           @map("due_date") @db.Date
+  deliveredAt      DateTime?           @map("delivered_at")
+  deliveredById    String?             @map("delivered_by_id") @db.Char(36)
+  /// Foto de lo entregado, para saber qué ha cambiado después.
+  snapshot         Json?
+  /// Cuándo dio la finca por vistos los últimos cambios.
+  acknowledgedAt   DateTime?           @map("acknowledged_at")
+  acknowledgedById String?             @map("acknowledged_by_id") @db.Char(36)
+  /// Cuándo se avisó por email de cambios que la finca aún no ha visto.
+  changeNotifiedAt DateTime?           @map("change_notified_at")
+  /// Huella de lo que había al avisar: si luego cambia algo más, otro aviso.
+  notifiedRevision String?             @map("notified_revision") @db.VarChar(16)
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  wedding        Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  deliveredBy    User?   @relation("WeddingDeliveryUser", fields: [deliveredById], references: [id], onDelete: SetNull)
+  acknowledgedBy User?   @relation("WeddingDeliveryAcknowledger", fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  @@unique([weddingId, kind])
+  @@map("wedding_delivery")
 }
 
 // ---------------------------------------------------------------------------

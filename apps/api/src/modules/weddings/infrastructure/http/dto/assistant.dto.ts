@@ -94,10 +94,11 @@ class AutoWeddingDto {
 
 export class AutoReminderDto {
   @ApiProperty({ example: 'payment:…' }) key!: string;
-  @ApiProperty({ enum: ['PAYMENT', 'SIGNATURE', 'RSVP'] }) kind!:
+  @ApiProperty({ enum: ['PAYMENT', 'SIGNATURE', 'RSVP', 'DELIVERY'] }) kind!:
     | 'PAYMENT'
     | 'SIGNATURE'
-    | 'RSVP';
+    | 'RSVP'
+    | 'DELIVERY';
   @ApiProperty() title!: string;
   @ApiProperty({ format: 'date-time' }) dueAt!: string;
   @ApiProperty({ enum: GROUPS }) group!: ReminderGroup;

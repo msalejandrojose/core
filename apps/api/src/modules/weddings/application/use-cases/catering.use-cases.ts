@@ -100,8 +100,12 @@ export interface KitchenSheet {
     allergens: string[];
     dietaryNotes: string | null;
     conflicts: string[];
+    /** Por qué no basta con mirar `conflicts`; `null` si está comprobado. */
+    unchecked: string | null;
     rsvpStatus: 'PENDING' | 'ATTENDING';
   }[];
+  /** Lo que han escrito al responder: a veces cuentan ahí una alergia. */
+  notes: { groupName: string; note: string }[];
 }
 
 const clean = (v: string | null | undefined): string | null => {
@@ -352,10 +356,11 @@ export class CateringUseCases {
   }
 
   private async buildKitchen(wedding: WeddingDetail): Promise<KitchenSheet> {
-    const [menus, guests, tables] = await Promise.all([
+    const [menus, guests, tables, notes] = await Promise.all([
       this.catering.listMenus({ weddingId: wedding.id }),
       this.catering.listSeatGuests(wedding.id),
       this.catering.listTables(wedding.id),
+      this.catering.listResponseNotes(wedding.id),
     ]);
     const coming = guests.filter((g) => g.rsvpStatus !== 'DECLINED');
     const menuById = new Map(menus.map((m) => [m.id, m]));
@@ -384,11 +389,21 @@ export class CateringUseCases {
                 })),
               })
             : [],
+          unchecked: uncheckedReason(g, menu?.dishes.length ?? null),
           rsvpStatus: g.rsvpStatus as 'PENDING' | 'ATTENDING',
         };
-      });
+      })
+      .sort(
+        (a, b) =>
+          Number(!a.tableName) - Number(!b.tableName) ||
+          (a.tableName ?? '').localeCompare(b.tableName ?? '', 'es', {
+            numeric: true,
+          }) ||
+          a.name.localeCompare(b.name, 'es'),
+      );
 
     return {
+      notes,
       weddingTitle: wedding.title,
       date: wedding.date,
       venueName: wedding.venue?.name ?? null,
@@ -523,6 +538,27 @@ export class CateringUseCases {
   }
 }
 
+/**
+ * Un hueco en "platos a adaptar" se lee como "no hay que adaptar nada". Si no
+ * se ha podido cruzar con los platos, hay que decirlo.
+ */
+function uncheckedReason(
+  g: { allergens: unknown[]; dietaryNotes: string | null },
+  dishes: number | null,
+): string | null {
+  if (dishes === null) return 'sin menú asignado';
+  if (dishes === 0) return 'el menú no tiene platos';
+  return g.dietaryNotes ? 'leer su indicación' : null;
+}
+
+const reviewText = (a: KitchenSheet['adaptations'][number]): string =>
+  [
+    a.conflicts.length ? `revisar: ${a.conflicts.join(', ')}` : null,
+    a.unchecked ? `sin comprobar: ${a.unchecked}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 // ── Hoja de cocina por email ─────────────────────────────────────────────
 
 function kitchenText(s: KitchenSheet): string {
@@ -541,8 +577,15 @@ function kitchenText(s: KitchenSheet): string {
     'Adaptaciones:',
     ...s.adaptations.map(
       (a) =>
-        `- ${a.name}${a.tableName ? ` (${a.tableName})` : ''}: ${[...a.allergens, a.dietaryNotes].filter(Boolean).join(', ')}${a.conflicts.length ? ` ⚠ revisar: ${a.conflicts.join(', ')}` : ''}`,
+        `- ${a.name}${a.tableName ? ` (${a.tableName})` : ''}: ${[...a.allergens, a.dietaryNotes].filter(Boolean).join(', ')}${reviewText(a) ? ` ⚠ ${reviewText(a)}` : ''}`,
     ),
+    ...(s.notes.length
+      ? [
+          '',
+          'Mensajes al responder:',
+          ...s.notes.map((n) => `- ${n.groupName}: ${n.note}`),
+        ]
+      : []),
   ];
   return lines.join('\n');
 }
@@ -565,7 +608,7 @@ function kitchenHtml(s: KitchenSheet): string {
   const rows = s.adaptations
     .map(
       (a) =>
-        `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e([...a.allergens, a.dietaryNotes].filter(Boolean).join(', '))}${a.conflicts.length ? `<br><strong style="color:#8C3B55">Revisar: ${e(a.conflicts.join(', '))}</strong>` : ''}</td></tr>`,
+        `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e([...a.allergens, a.dietaryNotes].filter(Boolean).join(', '))}${reviewText(a) ? `<br><strong style="color:#8C3B55">${e(reviewText(a))}</strong>` : ''}</td></tr>`,
     )
     .join('');
   return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Arial,sans-serif;color:#1F1B1A">
@@ -576,5 +619,6 @@ function kitchenHtml(s: KitchenSheet): string {
 ${menus}
 <h2 style="margin:28px 0 8px;font-size:18px">Alergias y adaptaciones (${s.adaptations.length})</h2>
 <table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;color:#6B635E"><th style="padding:6px 8px">Invitado</th><th style="padding:6px 8px">Mesa</th><th style="padding:6px 8px">Menú</th><th style="padding:6px 8px">Necesita</th></tr></thead><tbody>${rows}</tbody></table>
+${s.notes.length ? `<h2 style="margin:28px 0 8px;font-size:18px">Mensajes al responder</h2><ul style="margin:0;padding-left:18px">${s.notes.map((n) => `<li><strong>${e(n.groupName)}</strong>: ${e(n.note)}</li>`).join('')}</ul>` : ''}
 </div></body></html>`;
 }

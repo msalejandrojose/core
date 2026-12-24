@@ -697,6 +697,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'El plazo para confirmar ya ha terminado.',
   },
+  WEDDING_DELIVERY_OUTDATED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Ha cambiado algo más mientras lo mirabas.',
+  },
   WEDDING_DAY_LINK_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',

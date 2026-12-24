@@ -35,6 +35,7 @@ import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { DeliveriesUseCases } from './deliveries.use-cases';
 
 export interface ReminderView extends ReminderRow {
   group: ReminderGroup;
@@ -72,6 +73,7 @@ export class RemindersUseCases {
     private readonly repo: WeddingAssistantRepositoryPort,
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
+    private readonly deliveries: DeliveriesUseCases,
   ) {}
 
   /** Actor limitado a una vista; falla si no tiene ese perfil. */
@@ -100,20 +102,26 @@ export class RemindersUseCases {
         group: reminderGroup(r.dueAt, !!r.doneAt, now, timeZone),
         canEdit: canEditReminder(actor, this.ref(r)),
       }));
+    const until = zonedToUtc(
+      addDays(localDate(now, timeZone), 7),
+      23,
+      59,
+      timeZone,
+    );
     const auto =
       view === 'VENUE'
         ? []
-        : await this.repo.autoItems(weddingScopeOf(actor), {
-            amounts: true,
-            signerId: view === 'COUPLE' ? actor.userId : null,
-            now,
-            until: zonedToUtc(
-              addDays(localDate(now, timeZone), 7),
-              23,
-              59,
-              timeZone,
-            ),
-          });
+        : (
+            await Promise.all([
+              this.repo.autoItems(weddingScopeOf(actor), {
+                amounts: true,
+                signerId: view === 'COUPLE' ? actor.userId : null,
+                now,
+                until,
+              }),
+              this.deliveries.dueSoon(actor, until, now),
+            ])
+          ).flat();
     return {
       reminders,
       auto: auto.map((a) => ({

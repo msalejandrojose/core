@@ -20,6 +20,8 @@ import {
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 
+import { DeliveriesUseCases } from './deliveries.use-cases';
+
 /** Lo que ve un invitado al abrir su enlace: sin datos internos de la boda. */
 export interface RsvpView {
   wedding: {
@@ -86,6 +88,7 @@ export class RsvpUseCases {
     private readonly guests: WeddingGuestRepositoryPort,
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
+    private readonly deliveries: DeliveriesUseCases,
   ) {}
 
   async view(token: string): Promise<RsvpView> {
@@ -189,6 +192,7 @@ export class RsvpUseCases {
       plusOneData,
       clean(input.note),
     );
+    await this.deliveries.guestsChanged(group.weddingId);
     return this.view(token);
   }
 
