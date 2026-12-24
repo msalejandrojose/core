@@ -29,6 +29,7 @@ interface Answer {
 
 interface PlusOne {
   key: number;
+  id?: string;
   firstName: string;
   lastName: string;
   ageGroup: AgeGroup;
@@ -109,6 +110,7 @@ export default function RsvpForm() {
       .filter((g) => g.isPlusOne)
       .map((g, i) => ({
         key: i,
+        id: g.id,
         firstName: g.firstName,
         lastName: g.lastName ?? '',
         ageGroup: g.ageGroup,
@@ -243,11 +245,11 @@ export default function RsvpForm() {
         }),
         plusOnes: anyAttending
           ? plusOnes.map((p) => ({
+              id: p.id,
               firstName: p.firstName.trim(),
               lastName: p.lastName.trim() || null,
               ageGroup: p.ageGroup,
               dietaryNotes: p.dietaryNotes.trim() || null,
-              needsBus: false,
               allergenIds: p.allergenIds,
             }))
           : [],

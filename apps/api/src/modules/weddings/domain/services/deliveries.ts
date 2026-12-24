@@ -212,9 +212,9 @@ export function progressOf(
 }
 
 /**
- * Qué ha cambiado desde la foto. Al volver a responder, los acompañantes se
- * crean de nuevo con otro id: se emparejan por nombre dentro de su grupo, para
- * no decir que una persona se ha ido y ha llegado.
+ * Qué ha cambiado desde la foto. A quien se quita y se vuelve a añadir tiene
+ * otro id: se empareja por nombre dentro de su grupo, para no decir que una
+ * persona se ha ido y ha llegado.
  */
 export function changesOf(
   kind: DeliveryKind,

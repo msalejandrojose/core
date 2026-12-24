@@ -13,7 +13,7 @@ import type {
 } from '../ports/wedding-repository.port';
 import type { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestsUseCases } from './guests.use-cases';
-import { RsvpUseCases } from './rsvp.use-cases';
+import { RsvpUseCases, type RsvpSubmitInput } from './rsvp.use-cases';
 
 const WEDDING = 'w1';
 
@@ -282,8 +282,97 @@ describe('RsvpUseCases', () => {
         needsBus: false,
       }),
     ]);
-    expect(plusOnes[0]).toMatchObject({ firstName: 'Luis', isPlusOne: true });
+    expect(plusOnes[0]).toMatchObject({
+      guestId: null,
+      data: { firstName: 'Luis', isPlusOne: true, menuId: null },
+    });
     expect(note).toBe('¡Allí estaremos!');
+  });
+
+  describe('al volver a responder con acompañantes', () => {
+    const luis = {
+      ...guest('luis', 'Luis'),
+      isPlusOne: true,
+      menuId: 'vegano',
+      tableId: 'mesa-1',
+      seatNumber: 3,
+      notes: 'Trona',
+      needsBus: true,
+      dietaryNotes: 'Vegano',
+      allergens: [{ id: 'al-gluten', code: 'gluten', name: 'Gluten' }],
+    };
+    const eva = { ...guest('eva', 'Eva'), isPlusOne: true, menuId: 'olivar' };
+    type PlusOnes = NonNullable<RsvpSubmitInput['plusOnes']>;
+    const answer = async (plusOnes: PlusOnes) => {
+      const s = setup(wedding(), [
+        group({
+          allowedPlusOnes: 2,
+          guests: [guest('a', 'Ana'), luis, eva],
+        }),
+      ]);
+      await s.rsvp.submit('tok', {
+        guests: [{ id: 'a', attending: true }],
+        plusOnes,
+      });
+      return s.repo.applyRsvp.mock.calls[0][3];
+    };
+
+    it('siguen siendo las mismas personas, con lo que ya tenían', async () => {
+      const sent = await answer([
+        { id: 'eva', firstName: 'Eva' },
+        { id: 'luis', firstName: 'Luis', lastName: 'Gil' },
+      ]);
+      expect(sent.map((p) => p.guestId)).toEqual(['eva', 'luis']);
+      expect(sent[1].data).toMatchObject({
+        lastName: 'Gil',
+        menuId: 'vegano',
+        notes: 'Trona',
+        needsBus: true,
+        dietaryNotes: 'Vegano',
+        allergenIds: ['al-gluten'],
+      });
+    });
+
+    it('lo que sí se responde, se cambia', async () => {
+      const [p] = await answer([
+        {
+          id: 'luis',
+          firstName: 'Luis',
+          dietaryNotes: null,
+          needsBus: false,
+          allergenIds: [],
+        },
+      ]);
+      expect(p.data).toMatchObject({
+        dietaryNotes: null,
+        needsBus: false,
+        allergenIds: [],
+      });
+    });
+
+    it('sin id se reconoce por el nombre, una sola vez', async () => {
+      const sent = await answer([
+        { firstName: ' luis ', lastName: 'García' },
+        { firstName: 'Luis', lastName: 'García' },
+      ]);
+      expect(sent.map((p) => p.guestId)).toEqual(['luis', null]);
+    });
+
+    it('el id manda sobre el nombre', async () => {
+      const sent = await answer([
+        { firstName: 'Luis', lastName: 'García' },
+        { id: 'luis', firstName: 'Marcos' },
+      ]);
+      expect(sent.map((p) => p.guestId)).toEqual([null, 'luis']);
+    });
+
+    it('no toca a nadie que no sea acompañante del grupo', async () => {
+      const [p, q] = await answer([
+        { id: 'a', firstName: 'Otra' },
+        { id: 'de-otra-boda', firstName: 'Nadie' },
+      ]);
+      expect([p.guestId, q.guestId]).toEqual([null, null]);
+    });
   });
 
   it('no deja responder fuera de plazo', async () => {

@@ -497,6 +497,14 @@ export class RsvpGuestAnswerDto {
 }
 
 export class RsvpPlusOneDto {
+  @ApiPropertyOptional({
+    description:
+      'El acompañante de la respuesta anterior: conserva su menú y su mesa.',
+  })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty()
   @IsString()
   @MaxLength(100)

@@ -101,6 +101,12 @@ export interface GuestSummary {
   groupsResponded: number;
 }
 
+/** Acompañante de la respuesta: `guestId` si ya estaba, null si es nuevo. */
+export interface RsvpPlusOne {
+  guestId: string | null;
+  data: GuestData;
+}
+
 export interface RsvpAnswer {
   guestId: string;
   rsvpStatus: Exclude<RsvpStatus, 'PENDING'>;
@@ -148,14 +154,15 @@ export interface WeddingGuestRepositoryPort {
   markOpened(groupId: string): Promise<void>;
   /**
    * Guarda la respuesta del grupo en una transacción: respuestas por persona,
-   * acompañantes (sustituye los anteriores) y nota. Marca el grupo como
-   * respondido y sus invitaciones como RESPONDED.
+   * acompañantes y nota. Los acompañantes que siguen conservan su menú, su
+   * mesa y los datos que llevan los novios; los que no vienen en la lista se
+   * borran. Marca el grupo como respondido y sus invitaciones como RESPONDED.
    */
   applyRsvp(
     groupId: string,
     weddingId: string,
     answers: RsvpAnswer[],
-    plusOnes: GuestData[],
+    plusOnes: RsvpPlusOne[],
     note: string | null,
   ): Promise<void>;
 }
