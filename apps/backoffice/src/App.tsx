@@ -356,6 +356,11 @@ const TasksPage = lazy(() =>
     default: m.TasksPage,
   })),
 );
+const DayPage = lazy(() =>
+  import('@/features/bodas/day/DayPage').then((m) => ({
+    default: m.DayPage,
+  })),
+);
 const TimelinePage = lazy(() =>
   import('@/features/bodas/planning/TimelinePage').then((m) => ({
     default: m.TimelinePage,
@@ -462,6 +467,7 @@ export default function App() {
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
               <Route path="/bodas/:id/tareas" element={<TasksPage />} />
               <Route path="/bodas/:id/cronograma" element={<TimelinePage />} />
+              <Route path="/bodas/:id/directo" element={<DayPage />} />
               <Route path="/bodas/:id/documentos" element={<DocumentsPage />} />
               <Route path="/bodas/:id/presupuesto" element={<BudgetPage />} />
               <Route path="/bodas/:id/operativa" element={<OperationsPage />} />

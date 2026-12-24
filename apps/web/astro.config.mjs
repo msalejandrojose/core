@@ -9,8 +9,8 @@ export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || 'https://aj.es',
   integrations: [
     react(),
-    // La confirmación de bodas va por enlace privado: fuera del sitemap.
-    sitemap({ filter: (page) => !page.includes('/rsvp') }),
+    // Confirmación de bodas y horario de proveedores van por enlace privado: fuera del sitemap.
+    sitemap({ filter: (page) => !/\/(rsvp|proveedor)/.test(page) }),
   ],
   vite: {
     plugins: [tailwindcss()],

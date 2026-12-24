@@ -42,6 +42,13 @@ import { WeddingActorResolver } from './application/use-cases/wedding-actor.reso
 import { WeddingsUseCases } from './application/use-cases/weddings.use-cases';
 import { WeddingVenuesController } from './infrastructure/http/wedding-venues.controller';
 import { WeddingsController } from './infrastructure/http/weddings.controller';
+import {
+  SupplierDayController,
+  WeddingDayController,
+} from './infrastructure/http/wedding-day.controller';
+import { PrismaWeddingDayRepository } from './infrastructure/persistence/prisma-wedding-day.repository';
+import { WEDDING_DAY_REPOSITORY } from './application/ports/wedding-day-repository.port';
+import { DayUseCases } from './application/use-cases/day.use-cases';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -61,6 +68,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
  * Asistente de IA (un agente por vista, con herramientas que solo leen o
  * dejan borradores) y recordatorios con avisos automáticos.
+ * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
@@ -76,6 +84,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingOperationsController,
     WeddingAssistantController,
     WeddingTeamController,
+    WeddingDayController,
+    SupplierDayController,
   ],
   providers: [
     {
@@ -85,6 +95,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     { provide: WEDDING_REPOSITORY, useClass: PrismaWeddingRepository },
     { provide: WEDDING_TEAM_REPOSITORY, useClass: PrismaWeddingTeamRepository },
     TeamUseCases,
+    { provide: WEDDING_DAY_REPOSITORY, useClass: PrismaWeddingDayRepository },
+    DayUseCases,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

@@ -288,6 +288,7 @@ model User {
   weddingsCoordinated     Wedding[]                  @relation("WeddingCoordinator")
   weddingCouples          WeddingCouple[]
   weddingTeams            WeddingTeamMember[]
+  weddingDayEvents        WeddingDayEvent[]          @relation("WeddingDayEventUser")
   weddingQuoteVotes       WeddingQuoteVote[]
   weddingTasks            WeddingTask[]              @relation("WeddingTaskAssignee")
   weddingDocsUploaded     WeddingDocument[]          @relation("WeddingDocumentUploader")
@@ -3072,6 +3073,8 @@ model Wedding {
   taskPhases    WeddingTaskPhase[]
   tasks         WeddingTask[]
   timelineItems WeddingTimelineItem[]
+  dayEvents     WeddingDayEvent[]
+  dayLinks      WeddingDayLink[]
   documents     WeddingDocument[]
   threads       WeddingThread[]
   invoices      WeddingInvoice[]
@@ -3294,6 +3297,8 @@ model WeddingSupplier {
   category      WeddingSupplierCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   quotes        WeddingQuote[]
   timelineItems WeddingTimelineItem[]
+  dayEvents     WeddingDayEvent[]
+  dayLinks      WeddingDayLink[]
 
   @@index([categoryId])
   @@map("wedding_supplier")
@@ -3464,16 +3469,71 @@ model WeddingTimelineItem {
   responsible     WeddingPartyRole?
   visibleToCouple Boolean           @default(true) @map("visible_to_couple")
   visibleToGuests Boolean           @default(false) @map("visible_to_guests")
+  /// El día de la boda: cuándo empezó y acabó de verdad, y cuánto se ha
+  /// movido respecto al plan (`startsAt` no cambia).
+  startedAt       DateTime?         @map("started_at")
+  finishedAt      DateTime?         @map("finished_at")
+  delayMin        Int               @default(0) @map("delay_min")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
-  wedding  Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
-  space    WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: SetNull)
-  supplier WeddingSupplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  quote    WeddingQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  dayEvents WeddingDayEvent[]
+  wedding   Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  space     WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  supplier  WeddingSupplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  quote     WeddingQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
 
   @@index([weddingId, startsAt])
   @@map("wedding_timeline_item")
+}
+
+enum WeddingDayEventType {
+  START
+  FINISH
+  REOPEN
+  DELAY
+  SUPPLIER_ARRIVED
+}
+
+/// Lo que pasa el día de la boda, en orden. El `id` lo pone el dispositivo:
+/// si reenvía lo que guardó sin cobertura, no se aplica dos veces.
+model WeddingDayEvent {
+  id         String              @id @db.Char(36)
+  weddingId  String              @map("wedding_id") @db.Char(36)
+  type       WeddingDayEventType
+  itemId     String?             @map("item_id") @db.Char(36)
+  supplierId String?             @map("supplier_id") @db.Char(36)
+  userId     String?             @map("user_id") @db.Char(36)
+  /// Nombre del momento o del proveedor cuando pasó.
+  label      String              @db.VarChar(160)
+  minutes    Int?
+  /// Hora del dispositivo (puede llegar más tarde, sin cobertura).
+  at         DateTime
+  createdAt  DateTime            @default(now()) @map("created_at")
+
+  wedding  Wedding              @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  item     WeddingTimelineItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  supplier WeddingSupplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  user     User?                @relation("WeddingDayEventUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, at])
+  @@map("wedding_day_event")
+}
+
+/// Enlace de un proveedor para seguir el día de una boda, sin cuenta.
+model WeddingDayLink {
+  id         String    @id @default(uuid()) @db.Char(36)
+  weddingId  String    @map("wedding_id") @db.Char(36)
+  supplierId String    @map("supplier_id") @db.Char(36)
+  token      String    @unique @db.VarChar(64)
+  arrivedAt  DateTime? @map("arrived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  wedding  Wedding         @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  supplier WeddingSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([weddingId, supplierId])
+  @@map("wedding_day_link")
 }
 
 // ---------------------------------------------------------------------------

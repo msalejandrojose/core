@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { clearOfflineDay } from '@/lib/offline-day';
 import { capacitorStorage } from '@/lib/storage';
 
 /**
@@ -52,8 +53,10 @@ export const useAuthStore = create<AuthState>()(
         set({ token, user, refreshToken, isAuthenticated: true }),
       setTokens: (token, refreshToken) => set({ token, refreshToken }),
       setUser: (user) => set({ user }),
-      logout: () =>
-        set({ token: null, refreshToken: null, user: null, isAuthenticated: false }),
+      logout: () => {
+        clearOfflineDay();
+        set({ token: null, refreshToken: null, user: null, isAuthenticated: false });
+      },
       setHasHydrated: (value) => set({ hasHydrated: value }),
     }),
     {

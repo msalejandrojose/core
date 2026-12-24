@@ -697,6 +697,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'El plazo para confirmar ya ha terminado.',
   },
+  WEDDING_DAY_LINK_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace no es válido o ya ha caducado.',
+  },
   WEDDING_THREAD_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',

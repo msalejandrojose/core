@@ -1,30 +1,26 @@
-import type { components } from '@core/api-client';
-import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
-import { hour } from './format';
-import { Muted, Screen } from './ui';
-import { useLoad } from './use-load';
-import { useWeddingId } from './use-my-wedding';
+import { dateTime, hour } from './format';
+import { Muted, Pill, Screen } from './ui';
+import { useDay, type DayItem } from './use-day';
 
-type Timeline = components['schemas']['TimelineDto'];
-
-/** El día de la boda, hora a hora. */
+/** El día de la boda, hora a hora y con los cambios del momento. */
 export default function TimelinePage() {
-  const weddingId = useWeddingId();
-  const { data, error, reload, loading } = useLoad<Timeline>(weddingId, () =>
-    apiClient.GET('/weddings/{id}/timeline', {
-      params: { path: { id: weddingId! } },
-    }),
-  );
-  const items = [...(data?.items ?? [])].sort((a, b) =>
-    a.startsAt.localeCompare(b.startsAt),
-  );
+  const { day, stale, reload, none } = useDay();
+  const items = day?.items ?? [];
 
   return (
     <Screen title="Cronograma" back="/tabs/home" onRefresh={reload}>
-      {error ? (
+      <div role="status" style={{ display: 'contents' }}>
+        {day && stale && (
+          <div className="bodas-card" style={{ fontSize: 14 }}>
+            <strong>Sin conexión.</strong> Es lo último que sabemos, de{' '}
+            {dateTime(day.now)}. Se actualiza solo al volver.
+          </div>
+        )}
+      </div>
+      {!day && stale ? (
         <ErrorState onRetry={() => void reload()} />
-      ) : loading || !data ? (
+      ) : !day && !none ? (
         <SkeletonList rows={5} />
       ) : items.length === 0 ? (
         <EmptyState
@@ -50,9 +46,7 @@ export default function TimelinePage() {
                 gap: 10,
               }}
             >
-              <strong style={{ fontSize: 15, paddingTop: 2 }}>
-                {hour(i.startsAt)}
-              </strong>
+              <Hour i={i} />
               <span
                 style={{
                   position: 'relative',
@@ -65,7 +59,10 @@ export default function TimelinePage() {
                     width: 10,
                     height: 10,
                     borderRadius: 999,
-                    background: 'var(--ion-color-primary)',
+                    background:
+                      i.state === 'DONE'
+                        ? 'var(--core-border)'
+                        : 'var(--ion-color-primary)',
                     marginTop: 6,
                     zIndex: 1,
                   }}
@@ -83,11 +80,24 @@ export default function TimelinePage() {
                 )}
               </span>
               <div style={{ paddingBottom: 18, display: 'grid', gap: 2 }}>
-                <strong>{i.title}</strong>
+                <span
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '2px 8px',
+                  }}
+                >
+                  <strong>{i.title}</strong>
+                  {i.state === 'LIVE' && <Pill tone="plum">Ahora</Pill>}
+                  {i.state === 'DONE' && <Pill>Terminado</Pill>}
+                </span>
                 {(i.space || i.location) && (
                   <Muted>{i.space?.name ?? i.location}</Muted>
                 )}
-                {i.endsAt && <Muted>Hasta las {hour(i.endsAt)}</Muted>}
+                {i.expectedEndsAt && i.state !== 'DONE' && (
+                  <Muted>Hasta las {hour(i.expectedEndsAt)}</Muted>
+                )}
                 {i.description && (
                   <span style={{ fontSize: 14 }}>{i.description}</span>
                 )}
@@ -97,5 +107,22 @@ export default function TimelinePage() {
         </ol>
       )}
     </Screen>
+  );
+}
+
+/** Hora prevista; si se ha movido, también la que había en el plan. */
+function Hour({ i }: { i: DayItem }) {
+  const planned = hour(i.startsAt);
+  const expected = hour(i.expectedStartsAt);
+  return (
+    <span style={{ display: 'grid', alignContent: 'start', paddingTop: 2 }}>
+      <strong style={{ fontSize: 15 }}>{expected}</strong>
+      {i.state !== 'DONE' && planned !== expected && (
+        <Muted>
+          <span className="sr-only">antes a las </span>
+          <s>{planned}</s>
+        </Muted>
+      )}
+    </span>
   );
 }

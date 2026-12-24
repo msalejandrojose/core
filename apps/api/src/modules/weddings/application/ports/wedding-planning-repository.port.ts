@@ -69,6 +69,7 @@ export interface TimelineItem {
   startsAt: Date;
   endsAt: Date | null;
   space: { id: string; name: string } | null;
+  supplier: { id: string; name: string } | null;
   location: string | null;
   responsible: PartyRole | null;
   visibleToCouple: boolean;
@@ -81,6 +82,7 @@ export interface TimelineItemData {
   startsAt: Date;
   endsAt: Date | null;
   spaceId: string | null;
+  supplierId: string | null;
   location: string | null;
   responsible: PartyRole | null;
   visibleToCouple: boolean;
@@ -176,11 +178,14 @@ export interface WeddingPlanningRepositoryPort {
     weddingId: string,
     data: TimelineItemData,
   ): Promise<TimelineItem>;
+  /** `resetDelay`: la hora nueva ya es la buena, sin retraso acumulado. */
   updateTimelineItem(
     id: string,
     data: Partial<TimelineItemData>,
+    resetDelay?: boolean,
   ): Promise<TimelineItem>;
   deleteTimelineItem(id: string): Promise<void>;
+  supplierExists(id: string): Promise<boolean>;
 
   // Calendario
   calendar(

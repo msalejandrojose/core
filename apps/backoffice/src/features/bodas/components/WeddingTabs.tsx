@@ -1,10 +1,23 @@
-import { NavLink, useOutletContext } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation, useOutletContext } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Pestañas de la boda (como en el prototipo). Se irán sumando por fases. */
 export function WeddingTabs({ id }: { id: string }) {
   const { view, ctx } = useOutletContext<BodasOutletContext>();
+  const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  // En el móvil no caben todas: la activa siempre a la vista.
+  useEffect(() => {
+    const el = nav.current;
+    const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && active)
+      el.scrollLeft =
+        active.offsetLeft -
+        el.offsetLeft -
+        (el.clientWidth - active.clientWidth) / 2;
+  }, [pathname]);
   // Como organizador, cada área según el rol (Finanzas no ve invitados…).
   const areas = ctx.permissions.areas;
   const planner = view === 'PLANNER';
@@ -21,6 +34,7 @@ export function WeddingTabs({ id }: { id: string }) {
     ...(guests ? [{ to: `/bodas/${id}/mesas`, label: 'Mesas' }] : []),
     { to: `/bodas/${id}/tareas`, label: 'Tareas' },
     { to: `/bodas/${id}/cronograma`, label: 'Cronograma' },
+    { to: `/bodas/${id}/directo`, label: 'En directo' },
     { to: `/bodas/${id}/documentos`, label: 'Documentos' },
     { to: `/bodas/${id}/operativa`, label: 'Operativa' },
     ...(!planner || areas.messages !== 'NONE'
@@ -33,6 +47,7 @@ export function WeddingTabs({ id }: { id: string }) {
   ];
   return (
     <nav
+      ref={nav}
       aria-label="Secciones de la boda"
       className="flex gap-1 overflow-x-auto border-b"
     >

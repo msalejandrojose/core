@@ -16,6 +16,7 @@ import {
   type TaskStatus,
   type WeddingRef,
 } from '../../domain/services/planning';
+import { canSeeSuppliers } from '../../domain/services/finance';
 import {
   canSeeWedding,
   weddingScopeOf,
@@ -68,6 +69,8 @@ export interface TimelineInput {
   startsAt: string;
   endsAt?: string | null;
   spaceId?: string | null;
+  /** Quién lo hace. Solo lo elige quien ve el catálogo de proveedores. */
+  supplierId?: string | null;
   location?: string | null;
   responsible?: PartyRole | null;
   visibleToCouple?: boolean;
@@ -353,6 +356,7 @@ export class PlanningUseCases {
       throw new WeddingForbiddenError('timeline.write');
     const data = this.timelineData(input);
     if (data.spaceId) await this.assertSpace(wedding, data.spaceId);
+    if (data.supplierId) await this.assertSupplier(actor, data.supplierId);
     return this.planning.createTimelineItem(weddingId, data);
   }
 
@@ -378,6 +382,10 @@ export class PlanningUseCases {
           : (item.endsAt?.toISOString() ?? null),
       spaceId:
         input.spaceId !== undefined ? input.spaceId : (item.space?.id ?? null),
+      supplierId:
+        input.supplierId !== undefined
+          ? input.supplierId
+          : (item.supplier?.id ?? null),
       location: input.location !== undefined ? input.location : item.location,
       responsible:
         input.responsible !== undefined ? input.responsible : item.responsible,
@@ -387,7 +395,16 @@ export class PlanningUseCases {
     if (merged.spaceId && merged.spaceId !== item.space?.id) {
       await this.assertSpace(wedding, merged.spaceId);
     }
-    return this.planning.updateTimelineItem(itemId, merged);
+    if (merged.supplierId !== (item.supplier?.id ?? null))
+      await this.assertSupplier(actor, merged.supplierId);
+    // Quien cambia la hora a mano dice la definitiva: el retraso que llevara no
+    // se le suma encima. Al minuto, que es lo que manda el formulario.
+    const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+    return this.planning.updateTimelineItem(
+      itemId,
+      merged,
+      minute(merged.startsAt) !== minute(item.startsAt),
+    );
   }
 
   async deleteTimelineItem(actor: WeddingActor, itemId: string) {
@@ -442,6 +459,7 @@ export class PlanningUseCases {
       startsAt,
       endsAt,
       spaceId: input.spaceId ?? null,
+      supplierId: input.supplierId ?? null,
       location: clean(input.location),
       responsible: input.responsible ?? null,
       visibleToCouple: input.visibleToCouple ?? true,
@@ -478,6 +496,13 @@ export class PlanningUseCases {
         'Solo se pueden asignar tareas al equipo organizador.',
       );
     }
+  }
+
+  private async assertSupplier(actor: WeddingActor, supplierId: string | null) {
+    if (!canSeeSuppliers(actor))
+      throw new WeddingForbiddenError('timeline.supplier');
+    if (supplierId && !(await this.planning.supplierExists(supplierId)))
+      throw new WeddingInvalidError('No existe ese proveedor.');
   }
 
   private async assertSpace(wedding: WeddingDetail, spaceId: string) {

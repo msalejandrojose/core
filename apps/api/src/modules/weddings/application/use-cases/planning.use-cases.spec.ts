@@ -173,3 +173,64 @@ describe('PlanningUseCases.updateTask', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('PlanningUseCases.updateTimelineItem', () => {
+  const item = {
+    id: 'i1',
+    weddingId: 'w1',
+    title: 'Cóctel',
+    description: null,
+    startsAt: new Date('2027-06-12T17:00:00Z'),
+    endsAt: null,
+    space: null,
+    supplier: { id: 's1', name: 'Foto Luz' },
+    location: null,
+    responsible: null,
+    visibleToCouple: true,
+    visibleToGuests: false,
+  };
+  function setup() {
+    const planning = {
+      findTimelineItem: jest.fn(async () => item),
+      updateTimelineItem: jest.fn(async () => item),
+      supplierExists: jest.fn(async (id: string) => id === 's2'),
+    } as unknown as WeddingPlanningRepositoryPort;
+    const weddings = {
+      findById: jest.fn(async () => ({ id: 'w1', venue: { id: 'v1' } })),
+    } as unknown as WeddingRepositoryPort;
+    const uc = new PlanningUseCases(
+      planning,
+      weddings,
+      {} as WeddingVenueRepositoryPort,
+    );
+    return { uc, planning };
+  }
+
+  it('cambiar la hora quita el retraso acumulado; cambiar otra cosa, no', async () => {
+    const { uc, planning } = setup();
+    await uc.updateTimelineItem(planner, 'i1', { title: 'Aperitivo' });
+    await uc.updateTimelineItem(planner, 'i1', {
+      startsAt: '2027-06-12T17:30:00Z',
+    });
+    const reset = (planning.updateTimelineItem as jest.Mock).mock.calls.map(
+      (c: unknown[]) => c[2],
+    );
+    expect(reset).toEqual([false, true]);
+  });
+
+  it('la gerencia de la finca edita sin perder el proveedor, pero no lo elige', async () => {
+    const { uc, planning } = setup();
+    await uc.updateTimelineItem(manager, 'i1', { title: 'Aperitivo' });
+    expect(planning.updateTimelineItem).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ supplierId: 's1' }),
+      false,
+    );
+    await expect(
+      uc.updateTimelineItem(manager, 'i1', { supplierId: 's2' }),
+    ).rejects.toMatchObject({ code: 'WEDDING_FORBIDDEN' });
+    await expect(
+      uc.updateTimelineItem(planner, 'i1', { supplierId: 'nadie' }),
+    ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+});

@@ -166,3 +166,13 @@
   --bodas-amber: #d6a05a;
   --bodas-blue: #8fb3dc;
 }
+
+/* Solo para lectores de pantalla. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -8,6 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,8 +25,10 @@ import { Textarea } from '@/components/ui/textarea';
 import type { WeddingDetail } from '../api';
 import { selectClass } from '../catering/dialogs';
 import { EmptyState, fieldClass, Panel, Pill } from '../components/kit';
+import { useSuppliers } from '../finance/api';
 import { formatDayLong } from '../format';
 import { WeddingShell } from '../guests/WeddingShell';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
 import {
   PARTY_LABEL,
@@ -137,6 +140,11 @@ function Schedule({ w }: { w: WeddingDetail }) {
                             {i.space?.name ?? i.location}
                           </span>
                         )}
+                        {i.supplier && (
+                          <span className="text-muted-foreground text-sm">
+                            {i.supplier.name}
+                          </span>
+                        )}
                         {i.description && (
                           <p className="text-body text-sm">{i.description}</p>
                         )}
@@ -200,6 +208,9 @@ function TimelineDialog({
   onClose: () => void;
 }) {
   const save = useSaveTimelineItem(w.id);
+  const { ctx } = useOutletContext<BodasOutletContext>();
+  // El catálogo de proveedores es del equipo organizador: la finca no lo ve.
+  const planner = ctx.profiles.includes('PLANNER');
   const last = data.items[data.items.length - 1];
   const [f, setF] = useState({
     title: item?.title ?? '',
@@ -210,6 +221,7 @@ function TimelineDialog({
     end: item?.endsAt ? time(item.endsAt) : '',
     where: item?.space?.id ?? (item?.location ? 'other' : ''),
     location: item?.location ?? '',
+    supplierId: item?.supplier?.id ?? '',
     responsible: (item?.responsible ?? '') as PartyRole | '',
     visibleToCouple: item?.visibleToCouple ?? true,
     visibleToGuests: item?.visibleToGuests ?? false,
@@ -233,6 +245,7 @@ function TimelineDialog({
           endsAt: endsAt?.toISOString() ?? null,
           spaceId: isSpace ? f.where : null,
           location: f.where === 'other' ? f.location.trim() || null : null,
+          ...(planner ? { supplierId: f.supplierId || null } : {}),
           responsible: f.responsible || null,
           visibleToCouple: f.visibleToCouple,
           visibleToGuests: f.visibleToGuests,
@@ -327,6 +340,13 @@ function TimelineDialog({
               </select>
             </Field>
           </div>
+          {planner && (
+            <SupplierField
+              value={f.supplierId}
+              current={item?.supplier ?? null}
+              onChange={(supplierId) => setF({ ...f, supplierId })}
+            />
+          )}
           {f.where === 'other' && (
             <Field label="Lugar">
               <Input
@@ -380,5 +400,37 @@ function TimelineDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SupplierField({
+  value,
+  current,
+  onChange,
+}: {
+  value: string;
+  current: { id: string; name: string } | null;
+  onChange: (id: string) => void;
+}) {
+  const { data } = useSuppliers({});
+  const list = (data ?? []).filter((s) => s.isActive || s.id === value);
+  return (
+    <Field label="Proveedor (opcional)">
+      <select
+        className={selectClass}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">Ninguno</option>
+        {current && !list.some((s) => s.id === current.id) && (
+          <option value={current.id}>{current.name}</option>
+        )}
+        {list.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
