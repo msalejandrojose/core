@@ -10,6 +10,7 @@ import type {
   GuestSummary,
   InvitationRecord,
   RsvpAnswer,
+  RsvpPlusOne,
   WeddingGuestRepositoryPort,
 } from '../../application/ports/wedding-guest-repository.port';
 
@@ -338,7 +339,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     groupId: string,
     weddingId: string,
     answers: RsvpAnswer[],
-    plusOnes: GuestData[],
+    plusOnes: RsvpPlusOne[],
     note: string | null,
   ): Promise<void> {
     const now = new Date();
@@ -358,10 +359,45 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
           },
         });
       }
-      await tx.weddingGuest.deleteMany({ where: { groupId, isPlusOne: true } });
-      for (const p of plusOnes) {
-        await tx.weddingGuest.create({
-          data: { ...guestCreate(weddingId, p), groupId },
+      await tx.weddingGuest.deleteMany({
+        where: {
+          groupId,
+          isPlusOne: true,
+          id: { notIn: plusOnes.flatMap((p) => p.guestId ?? []) },
+        },
+      });
+      const kept = new Set(
+        (
+          await tx.weddingGuest.findMany({
+            where: { groupId, isPlusOne: true },
+            select: { id: true },
+          })
+        ).map((g) => g.id),
+      );
+      for (const { guestId, data: p } of plusOnes) {
+        // Si los novios lo han quitado mientras tanto, se crea de nuevo.
+        if (!guestId || !kept.has(guestId)) {
+          await tx.weddingGuest.create({
+            data: { ...guestCreate(weddingId, p), groupId },
+          });
+          continue;
+        }
+        // Ni menú, ni mesa, ni contacto, ni notas: eso no se responde aquí.
+        await tx.weddingGuest.update({
+          where: { id: guestId },
+          data: {
+            firstName: p.firstName,
+            lastName: p.lastName,
+            ageGroup: p.ageGroup,
+            rsvpStatus: p.rsvpStatus,
+            respondedAt: now,
+            dietaryNotes: p.dietaryNotes,
+            needsBus: p.needsBus,
+            allergens: {
+              deleteMany: {},
+              create: p.allergenIds.map((allergenId) => ({ allergenId })),
+            },
+          },
         });
       }
       await tx.weddingGuestGroup.update({

@@ -43,11 +43,12 @@ export interface RsvpAnswer {
 }
 
 export interface RsvpPlusOne {
+  /** Si ya venía en la respuesta anterior: conserva su menú y su mesa. */
+  id?: string;
   firstName: string;
   lastName: string | null;
   ageGroup: AgeGroup;
   dietaryNotes: string | null;
-  needsBus: boolean;
   allergenIds: string[];
 }
 

@@ -13,6 +13,7 @@ import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
   type GuestData,
+  type Guest,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
 import {
@@ -60,7 +61,10 @@ export interface RsvpSubmitInput {
     needsBus?: boolean;
     allergenIds?: string[];
   }[];
+  /** Lo que no venga de un acompañante que ya estaba, se queda como estaba. */
   plusOnes?: {
+    /** El de la respuesta anterior; sin él, es alguien nuevo. */
+    id?: string;
     firstName: string;
     lastName?: string | null;
     ageGroup?: GuestAgeGroup;
@@ -75,6 +79,31 @@ const clean = (v: string | null | undefined): string | null => {
   const t = v?.trim();
   return t ? t : null;
 };
+
+const nameOf = (g: { firstName: string; lastName?: string | null }) =>
+  [g.firstName, g.lastName]
+    .map((x) => x?.trim())
+    .filter(Boolean)
+    .join(' ')
+    .toLocaleLowerCase('es');
+
+/**
+ * Quién era ya cada acompañante, para no perder su menú ni su mesa: primero
+ * por su id y, si no lo trae (se quitó y se volvió a poner, o la página es
+ * antigua), por su nombre. Cada uno se usa una sola vez.
+ */
+function matchPlusOnes(
+  before: Guest[],
+  now: NonNullable<RsvpSubmitInput['plusOnes']>,
+): (Guest | null)[] {
+  const free = [...before];
+  const take = (test: (g: Guest) => boolean) => {
+    const i = free.findIndex(test);
+    return i < 0 ? null : free.splice(i, 1)[0];
+  };
+  const byId = now.map((p) => (p.id ? take((g) => g.id === p.id) : null));
+  return now.map((p, i) => byId[i] ?? take((g) => nameOf(g) === nameOf(p)));
+}
 
 /**
  * Confirmación de asistencia desde la web pública, con el enlace del grupo.
@@ -155,25 +184,39 @@ export class RsvpUseCases {
     const validAllergens = (ids: string[] | undefined) =>
       (ids ?? []).filter((id) => allergenIds.has(id));
 
-    const plusOneData: GuestData[] = plusOnes.map((p) => {
+    const before = matchPlusOnes(
+      group.guests.filter((g) => g.isPlusOne),
+      plusOnes,
+    );
+    const plusOneData = plusOnes.map((p, i) => {
+      const was = before[i];
       const firstName = p.firstName.trim();
       if (!firstName) {
         throw new WeddingInvalidError('Escribe el nombre del acompañante.');
       }
-      return {
+      const or = <T>(sent: T | undefined, old: T | undefined, none: T): T =>
+        sent !== undefined ? sent : (old ?? none);
+      const data: GuestData = {
         firstName,
-        lastName: clean(p.lastName),
-        email: null,
-        phone: null,
-        ageGroup: p.ageGroup ?? 'ADULT',
+        lastName: clean(or(p.lastName, was?.lastName, null)),
+        email: was?.email ?? null,
+        phone: was?.phone ?? null,
+        ageGroup: or(p.ageGroup, was?.ageGroup, 'ADULT'),
         isPlusOne: true,
         rsvpStatus: 'ATTENDING',
-        dietaryNotes: clean(p.dietaryNotes),
-        needsBus: p.needsBus ?? false,
-        notes: null,
-        allergenIds: validAllergens(p.allergenIds),
-        menuId: null,
+        dietaryNotes: clean(or(p.dietaryNotes, was?.dietaryNotes, null)),
+        needsBus: or(p.needsBus, was?.needsBus, false),
+        notes: was?.notes ?? null,
+        allergenIds: validAllergens(
+          or(
+            p.allergenIds,
+            was?.allergens.map((a) => a.id),
+            [],
+          ),
+        ),
+        menuId: was?.menuId ?? null,
       };
+      return { guestId: was?.id ?? null, data };
     });
 
     await this.guests.applyRsvp(
