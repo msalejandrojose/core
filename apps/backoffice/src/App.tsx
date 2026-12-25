@@ -376,6 +376,11 @@ const InvitationsPage = lazy(() =>
     default: m.InvitationsPage,
   })),
 );
+const AlbumPage = lazy(() =>
+  import('@/features/bodas/album/AlbumPage').then((m) => ({
+    default: m.AlbumPage,
+  })),
+);
 const MenusPage = lazy(() =>
   import('@/features/bodas/catering/MenusPage').then((m) => ({
     default: m.MenusPage,
@@ -523,6 +528,7 @@ export default function App() {
                 path="/bodas/:id/invitaciones"
                 element={<InvitationsPage />}
               />
+              <Route path="/bodas/:id/album" element={<AlbumPage />} />
               <Route path="/bodas/:id/menus" element={<MenusPage />} />
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
               <Route

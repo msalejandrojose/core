@@ -393,7 +393,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       async (tx) => {
         const weddingId = id;
         const where = { weddingId };
-        const [docs, messages, quotes, payments, couple] = await Promise.all([
+        const [docs, messages, quotes, payments] = await Promise.all([
           tx.weddingDocument.findMany({
             where,
             select: {
@@ -413,7 +413,6 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             where: { weddingId, receiptFileId: { not: null } },
             select: { receiptFileId: true },
           }),
-          tx.weddingCouple.findMany({ where, select: { userId: true } }),
         ]);
         const files = new Set(
           [
@@ -459,28 +458,22 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingMenu.deleteMany({ where });
         await tx.weddingStaffAssignment.deleteMany({ where });
         await tx.weddingSpaceBooking.deleteMany({ where });
-        await tx.weddingCouple.deleteMany({ where });
-
-        // Las cuentas de los novios que no tengan otra boda.
-        const users = (
-          await tx.user.findMany({
-            where: {
-              id: { in: couple.map((c) => c.userId) },
-              userType: 'APP',
-              weddingCouples: { none: {} },
-              weddingVenueMemberships: { none: {} },
-              weddingSupplierMemberships: { none: {} },
-            },
-            select: { id: true },
-          })
-        ).map((u) => u.id);
-        if (users.length) {
-          const own = await tx.storedFile.findMany({
-            where: { ownerUserId: { in: users } },
-            select: { id: true },
+        // El álbum tiene su propio plazo, si queda algo en él.
+        const album = opts.all
+          ? null
+          : await tx.weddingAlbum.findFirst({
+              where: { weddingId, purgedAt: null, photos: { some: {} } },
+              select: { id: true },
+            });
+        if (!album) {
+          await tx.weddingAlbumGuest.deleteMany({
+            where: { album: { weddingId } },
           });
-          for (const f of own) files.add(f.id);
-          await tx.user.deleteMany({ where: { id: { in: users } } });
+          await tx.weddingAlbum.updateMany({
+            where: { weddingId, purgedAt: null },
+            data: { purgedAt: opts.at },
+          });
+          for (const f of await this.eraseCouple(tx, id)) files.add(f);
         }
 
         await tx.weddingFilePurge.createMany({
@@ -507,6 +500,55 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       },
       { timeout: 60_000, maxWait: 10_000 },
     );
+  }
+
+  async eraseCoupleLeft(weddingId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const erased = await tx.wedding.count({
+        where: { id: weddingId, dataErasedAt: { not: null } },
+      });
+      if (!erased) return;
+      const files = await this.eraseCouple(tx, weddingId);
+      await tx.weddingFilePurge.createMany({
+        data: files.map((fileId) => ({ fileId })),
+        skipDuplicates: true,
+      });
+    });
+  }
+
+  /**
+   * Los novios de una boda y sus cuentas, si no tienen otra. Devuelve los
+   * ficheros de esas cuentas, que hay que poner en la cola de borrado.
+   */
+  private async eraseCouple(
+    tx: Prisma.TransactionClient,
+    weddingId: string,
+  ): Promise<string[]> {
+    const where = { weddingId };
+    const couple = await tx.weddingCouple.findMany({
+      where,
+      select: { userId: true },
+    });
+    await tx.weddingCouple.deleteMany({ where });
+    const users = (
+      await tx.user.findMany({
+        where: {
+          id: { in: couple.map((c) => c.userId) },
+          userType: 'APP',
+          weddingCouples: { none: {} },
+          weddingVenueMemberships: { none: {} },
+          weddingSupplierMemberships: { none: {} },
+        },
+        select: { id: true },
+      })
+    ).map((u) => u.id);
+    if (!users.length) return [];
+    const own = await tx.storedFile.findMany({
+      where: { ownerUserId: { in: users } },
+      select: { id: true },
+    });
+    await tx.user.deleteMany({ where: { id: { in: users } } });
+    return own.map((f) => f.id);
   }
 
   purgeableFiles(limit: number) {

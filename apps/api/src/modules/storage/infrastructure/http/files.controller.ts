@@ -1,3 +1,4 @@
+import { extname } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -171,6 +172,9 @@ export class FilesController {
     }
     const key = this.localDiskAdapter.verifyRawToken(token);
     const buffer = await this.localDiskAdapter.get(key);
+    // Como en `view`: que valga en un <img> de otro origen (web, app).
+    res.type(extname(key) || 'application/octet-stream');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.send(buffer);
   }
 

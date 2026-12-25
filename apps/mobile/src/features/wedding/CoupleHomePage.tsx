@@ -15,6 +15,7 @@ import {
   alarmOutline,
   globeOutline,
   gridOutline,
+  imagesOutline,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
@@ -31,6 +32,7 @@ import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { AppointmentList } from './AppointmentList';
 import { useAppointments } from './appointments';
+import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
@@ -62,6 +64,7 @@ export default function CoupleHomePage() {
   const deliveries = useDeliveries(weddingId);
   const portal = usePortal(weddingId);
   const appointments = useAppointments(weddingId);
+  const album = useAlbum(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -79,6 +82,7 @@ export default function CoupleHomePage() {
       docs.reload(),
       deliveries.reload(),
       portal.reload(),
+      album.reload(),
       seating.reload(),
       threads.reload(),
       appointments.reload(),
@@ -93,6 +97,7 @@ export default function CoupleHomePage() {
         threads.reload(),
         deliveries.reload(),
         portal.reload(),
+        album.reload(),
         seating.reload(),
         appointments.reload(),
       ]);
@@ -170,6 +175,7 @@ export default function CoupleHomePage() {
     (g) => g.rsvpStatus !== 'DECLINED' && !g.tableId,
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
+  const albumNow = albumHint(album.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -243,6 +249,13 @@ export default function CoupleHomePage() {
           icon={globeOutline}
           title="Web de invitados"
           hint={portalHint(portal.data)}
+        />
+        <Tile
+          to="/tabs/home/album"
+          icon={imagesOutline}
+          title="Álbum de los invitados"
+          hint={albumNow.text}
+          hot={albumNow.hot}
         />
         <Tile
           to="/tabs/home/documentos"
