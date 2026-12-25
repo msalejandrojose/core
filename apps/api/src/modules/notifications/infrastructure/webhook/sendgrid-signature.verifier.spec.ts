@@ -24,6 +24,14 @@ describe('SendgridSignatureVerifier', () => {
     expect(verifier.verify('cualquier cosa')).toBe(true);
   });
 
+  it('sin clave configurada y en producción, rechaza todo', () => {
+    const verifier = new SendgridSignatureVerifier(undefined, true);
+    expect(verifier.enabled).toBe(false);
+    expect(verifier.verify('cualquier cosa', 'firma', '1700000000')).toBe(
+      false,
+    );
+  });
+
   it('acepta una firma válida', () => {
     const verifier = new SendgridSignatureVerifier(publicKeyBase64);
     const timestamp = '1700000000';

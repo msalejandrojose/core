@@ -92,11 +92,13 @@ import {
     },
     {
       // Verificador de firma del webhook de SendGrid. Sin
-      // `SENDGRID_WEBHOOK_PUBLIC_KEY` la verificación queda desactivada (dev/CI).
+      // `SENDGRID_WEBHOOK_PUBLIC_KEY` la verificación queda desactivada en
+      // dev/CI y en producción se rechaza todo.
       provide: SENDGRID_SIGNATURE_VERIFIER,
       useFactory: (config: ConfigService) =>
         new SendgridSignatureVerifier(
           config.get<string>('SENDGRID_WEBHOOK_PUBLIC_KEY'),
+          config.get<string>('NODE_ENV') === 'production',
         ),
       inject: [ConfigService],
     },

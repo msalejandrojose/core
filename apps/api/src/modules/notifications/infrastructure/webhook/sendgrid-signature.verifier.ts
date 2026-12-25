@@ -14,20 +14,28 @@ export const SENDGRID_TIMESTAMP_HEADER =
 // (prime256v1) el payload `timestamp + cuerpo_crudo` y publica una clave pública
 // (base64 DER/SPKI) en la config del webhook.
 //
-// Si no se configura `SENDGRID_WEBHOOK_PUBLIC_KEY`, la verificación queda
-// DESACTIVADA (dev/CI): `verify` acepta todo, igual que el patrón del cipher
-// nulo. En producción, definir la clave para rechazar payloads no firmados.
+// Si no se configura `SENDGRID_WEBHOOK_PUBLIC_KEY`, en dev/CI la verificación
+// queda DESACTIVADA (`verify` acepta todo, igual que el patrón del cipher
+// nulo). En producción (`rejectUnsigned`) se rechaza todo: sin clave nadie
+// puede demostrar que el aviso viene de SendGrid.
 export class SendgridSignatureVerifier {
   private readonly key?: KeyObject;
   private readonly logger = new Logger('notifications.sendgrid.webhook');
 
-  constructor(publicKeyBase64?: string) {
+  constructor(
+    publicKeyBase64?: string,
+    private readonly rejectUnsigned = false,
+  ) {
     if (publicKeyBase64) {
       this.key = createPublicKey({
         key: Buffer.from(publicKeyBase64, 'base64'),
         format: 'der',
         type: 'spki',
       });
+    } else if (rejectUnsigned) {
+      this.logger.warn(
+        'SENDGRID_WEBHOOK_PUBLIC_KEY no definida — en producción se rechazan todos los avisos del webhook.',
+      );
     } else {
       this.logger.warn(
         'SENDGRID_WEBHOOK_PUBLIC_KEY no definida — la firma del webhook NO se verifica.',
@@ -40,7 +48,7 @@ export class SendgridSignatureVerifier {
   }
 
   verify(rawBody: string, signature?: string, timestamp?: string): boolean {
-    if (!this.key) return true; // verificación desactivada
+    if (!this.key) return !this.rejectUnsigned; // sin clave: abierto en dev, cerrado en producción
     if (!signature || !timestamp) return false;
     try {
       const verifier = createVerify('sha256');
