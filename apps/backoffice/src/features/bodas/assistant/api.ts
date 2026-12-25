@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
-import type { BodasView, WorkView } from '../layout/view-store';
+import type { BodasView, WorkView } from '../layout/views';
 
 type S = components['schemas'];
 export type Reminder = S['ReminderDto'];

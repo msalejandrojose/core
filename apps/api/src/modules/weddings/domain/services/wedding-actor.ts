@@ -26,12 +26,7 @@ export type VenueMemberRole = 'MANAGER' | 'STAFF';
  * tareas, cronograma, documentos, menús y operativa.
  */
 export type PlannerArea =
-  | 'weddings'
-  | 'guests'
-  | 'finance'
-  | 'venues'
-  | 'messages'
-  | 'team';
+  'weddings' | 'guests' | 'finance' | 'venues' | 'messages' | 'team';
 export type AccessLevel = 'NONE' | 'READ' | 'WRITE';
 
 export interface PlannerAccess {
@@ -61,8 +56,7 @@ export interface WeddingActor {
 
 /** Filtro de bodas visibles: todas, o las de unas fincas o ids concretos. */
 export type WeddingScope =
-  | { all: true }
-  | { all: false; venueIds: string[]; weddingIds: string[] };
+  { all: true } | { all: false; venueIds: string[]; weddingIds: string[] };
 
 export function profilesOf(actor: WeddingActor): WeddingProfile[] {
   const out: WeddingProfile[] = [];
@@ -118,6 +112,8 @@ export function plannerCan(
 
 export interface PlannerPermissions {
   allWeddings: boolean;
+  /** Las bodas que lleva; `null` si las ve todas. */
+  weddingIds: string[] | null;
   areas: Record<PlannerArea, AccessLevel>;
 }
 
@@ -133,7 +129,9 @@ export function plannerPermissions(actor: WeddingActor): PlannerPermissions {
     'team',
   ] as PlannerArea[])
     areas[a] = plannerLevel(actor, a);
-  return { allWeddings: plannerSeesAll(actor), areas };
+  const allWeddings = plannerSeesAll(actor);
+  const own = actor.planner.read ? (actor.planner.onlyWeddingIds ?? []) : [];
+  return { allWeddings, weddingIds: allWeddings ? null : own, areas };
 }
 
 export function weddingScopeOf(actor: WeddingActor): WeddingScope {
