@@ -267,3 +267,24 @@ export class WeddingDataRequestNotFoundError extends DomainError {
     super('WEDDING_DATA_REQUEST_NOT_FOUND', 'No existe esa petición.', { id });
   }
 }
+
+export class WeddingSurveyLinkError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_SURVEY_LINK',
+      'Este enlace ya no vale. Abre el último correo que te llegó.',
+    );
+  }
+}
+
+export class WeddingSurveyClosedError extends DomainError {
+  constructor(message = 'La encuesta ya está cerrada.') {
+    super('WEDDING_SURVEY_CLOSED', message);
+  }
+}
+
+export class WeddingReviewNotFoundError extends DomainError {
+  constructor() {
+    super('WEDDING_REVIEW_NOT_FOUND', 'Esa reseña ya no está.');
+  }
+}

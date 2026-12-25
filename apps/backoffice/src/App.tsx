@@ -481,6 +481,21 @@ const LegalPage = lazy(() =>
     default: m.LegalPage,
   })),
 );
+const SurveyAnswersPage = lazy(() =>
+  import('@/features/bodas/surveys/AnswersPage').then((m) => ({
+    default: m.SurveyAnswersPage,
+  })),
+);
+const SurveyQuestionsPage = lazy(() =>
+  import('@/features/bodas/surveys/QuestionsPage').then((m) => ({
+    default: m.SurveyQuestionsPage,
+  })),
+);
+const WeddingSurveyPage = lazy(() =>
+  import('@/features/bodas/surveys/WeddingSurveyPage').then((m) => ({
+    default: m.WeddingSurveyPage,
+  })),
+);
 const VenuesPage = lazy(() =>
   import('@/features/bodas/venues/VenuesPage').then((m) => ({
     default: m.VenuesPage,
@@ -552,6 +567,15 @@ export default function App() {
               <Route path="/proveedores" element={<SuppliersPage />} />
               <Route path="/facturacion" element={<BillingPage />} />
               <Route path="/equipo" element={<TeamPage />} />
+              <Route path="/encuestas" element={<SurveyAnswersPage />} />
+              <Route
+                path="/encuestas/preguntas"
+                element={<SurveyQuestionsPage />}
+              />
+              <Route
+                path="/encuestas/bodas/:weddingId"
+                element={<WeddingSurveyPage />}
+              />
               <Route path="/legal" element={<LegalPage />} />
               <Route path="/citas" element={<AppointmentsPage />} />
               <Route path="/agentes" element={<AgentsGuard />}>

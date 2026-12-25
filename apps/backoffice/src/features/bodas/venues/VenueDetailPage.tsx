@@ -52,6 +52,7 @@ import { AgendaPanel } from '../appointments/AgendaPanel';
 import { CartaTab } from '../catering/CartaTab';
 import { AvailabilityTab } from '../operations/AvailabilityTab';
 import { StaffTab } from '../operations/StaffTab';
+import { ReviewsTab } from '../surveys/ReviewsTab';
 import { VenueFormDialog } from './VenueFormDialog';
 
 type Tab =
@@ -60,6 +61,7 @@ type Tab =
   | 'disponibilidad'
   | 'carta'
   | 'personal'
+  | 'resenas'
   | 'equipo'
   | 'bodas';
 
@@ -126,6 +128,7 @@ export function VenueDetailPage() {
           { value: 'disponibilidad', label: 'Disponibilidad' },
           { value: 'carta', label: 'Carta' },
           { value: 'personal', label: 'Personal' },
+          { value: 'resenas', label: 'Reseñas' },
           ...(canEdit
             ? [
                 {
@@ -159,6 +162,7 @@ export function VenueDetailPage() {
       )}
       {tab === 'carta' && <CartaTab venueId={venue.id} canEdit={canEdit} />}
       {tab === 'personal' && <StaffTab venueId={venue.id} canEdit={canEdit} />}
+      {tab === 'resenas' && <ReviewsTab venueId={venue.id} />}
       {tab === 'equipo' && canEdit && <VenueTeam venue={venue} />}
       {tab === 'bodas' && <VenueWeddings venueId={venue.id} />}
     </>

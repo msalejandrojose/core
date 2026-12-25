@@ -52,12 +52,14 @@ export interface WeddingSiteRepositoryPort {
   /** `false` si ya la usa otra boda. */
   setSlug(weddingId: string, slug: string): Promise<boolean>;
 
-  /** Todo lo que la web tiene en el almacenamiento, portada incluida. */
+  /** Todo lo que la web tiene en el almacenamiento: portada, fotos y regalos. */
   fileKeys(weddingId: string): Promise<string[]>;
   photos(weddingId: string): Promise<SitePhoto[]>;
   /** Al final de la galería. */
   addPhoto(weddingId: string, photo: SitePhoto): Promise<void>;
   updatePhoto(id: string, data: { caption: string | null }): Promise<void>;
+  /** Foto de portada, si la web está publicada. */
+  publishedCover(weddingId: string): Promise<string | null>;
   /** La primera es la que sale en grande. */
   movePhotoFirst(weddingId: string, id: string): Promise<void>;
   deletePhoto(id: string): Promise<void>;

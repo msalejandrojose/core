@@ -137,4 +137,17 @@ describe('validateFormAnswers', () => {
     const res = validateFormAnswers(schema, { ...valid, extra: 'ignórame' });
     expect(res.valid).toBe(true);
   });
+
+  it('valida las estrellas', () => {
+    const stars: PersistedFormSchema = {
+      version: 1,
+      fields: [{ key: 'nota', type: 'rating', required: true }],
+    };
+    const error = (nota: unknown) =>
+      validateFormAnswers(stars, { nota }).errors['nota'];
+    expect(error(5)).toBeUndefined();
+    for (const wrong of [0, 6, 3.5, '4', true])
+      expect(error(wrong)).toMatch(/de 1 a 5/);
+    expect(error(undefined)).toMatch(/obligatorio/);
+  });
 });

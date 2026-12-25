@@ -14,6 +14,8 @@ import {
   documentTextOutline,
   alarmOutline,
   globeOutline,
+  heartOutline,
+  giftOutline,
   gridOutline,
   imagesOutline,
   paperPlaneOutline,
@@ -40,9 +42,17 @@ import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
+import { giftsHint, useGifts } from './gifts';
 import { deliveriesHint, useDeliveries } from './deliveries';
 import { useOnboarding } from './onboarding';
 import { siteHint, useSite } from './site';
+import {
+  feedbackHint,
+  isSurveyPending,
+  useFeedback,
+  useSurvey,
+} from './survey';
+import { SurveyCard } from './SurveyCard';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
@@ -69,6 +79,9 @@ export default function CoupleHomePage() {
   const site = useSite(weddingId);
   const album = useAlbum(weddingId);
   const steps = useOnboarding(weddingId);
+  const survey = useSurvey(weddingId);
+  const feedback = useFeedback(weddingId);
+  const gifts = useGifts(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -87,6 +100,9 @@ export default function CoupleHomePage() {
       deliveries.reload(),
       site.reload(),
       album.reload(),
+      survey.reload(),
+      feedback.reload(),
+      gifts.reload(),
       seating.reload(),
       threads.reload(),
       appointments.reload(),
@@ -103,6 +119,9 @@ export default function CoupleHomePage() {
         deliveries.reload(),
         site.reload(),
         album.reload(),
+        survey.reload(),
+        feedback.reload(),
+        gifts.reload(),
         seating.reload(),
         appointments.reload(),
         steps.reload(),
@@ -183,6 +202,7 @@ export default function CoupleHomePage() {
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
   const albumNow = albumHint(album.data);
+  const giftsNow = giftsHint(gifts.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -233,6 +253,7 @@ export default function CoupleHomePage() {
           )}
         </>
       )}
+      {isSurveyPending(survey.data) && <SurveyCard survey={survey.data} />}
 
       <div className="bodas-tiles">
         <Tile
@@ -275,11 +296,24 @@ export default function CoupleHomePage() {
           hint={siteHint(site.data)}
         />
         <Tile
+          to="/tabs/home/regalos"
+          icon={giftOutline}
+          title="Regalos"
+          hint={giftsNow.text}
+          hot={giftsNow.hot}
+        />
+        <Tile
           to="/tabs/home/album"
           icon={imagesOutline}
           title="Álbum de los invitados"
           hint={albumNow.text}
           hot={albumNow.hot}
+        />
+        <Tile
+          to="/tabs/home/mensajes-invitados"
+          icon={heartOutline}
+          title="Mensajes de la boda"
+          hint={feedbackHint(feedback.data)}
         />
         <Tile
           to="/tabs/home/documentos"

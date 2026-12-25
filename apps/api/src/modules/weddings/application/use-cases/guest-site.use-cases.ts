@@ -27,6 +27,7 @@ import {
   type GuestAgeGroup,
   type RsvpStatus,
 } from '../../domain/services/guests';
+import { missingFor } from '../../domain/services/gifts';
 import { guestName } from '../../domain/services/history';
 import {
   menuPicking,
@@ -49,6 +50,10 @@ import {
   WEDDING_DELIVERY_REPOSITORY,
   type WeddingDeliveryRepositoryPort,
 } from '../ports/wedding-delivery-repository.port';
+import {
+  WEDDING_GIFT_REPOSITORY,
+  type WeddingGiftRepositoryPort,
+} from '../ports/wedding-gift-repository.port';
 import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
@@ -145,7 +150,10 @@ export interface MySiteView {
   menus: PortalMenuView[];
   allergens: AllergenRef[];
   picking: MenuPicking & { enabled: boolean };
+  /** El texto de los novios; con la lista de regalos, sobra. */
   gifts: string | null;
+  /** Los novios tienen lista de regalos. */
+  hasGiftList: boolean;
   contact: PortalInfo['contact'];
   /** Su enlace para responder; `null` en el ejemplo. */
   rsvpUrl: string | null;
@@ -184,6 +192,8 @@ export class GuestSiteUseCases {
     private readonly deliveries: WeddingDeliveryRepositoryPort,
     @Inject(WEDDING_ALBUM_REPOSITORY)
     private readonly albums: WeddingAlbumRepositoryPort,
+    @Inject(WEDDING_GIFT_REPOSITORY)
+    private readonly giftLists: WeddingGiftRepositoryPort,
     @Inject(PASSWORD_HASHER) private readonly passwords: PasswordHasherPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly portal: GuestPortalUseCases,
@@ -391,6 +401,14 @@ export class GuestSiteUseCases {
     return this.mine(slug, { session }, now);
   }
 
+  /** Quién abre la web, para lo que va en otras páginas: los regalos. */
+  async visit(slug: string, visitor: SiteVisitor) {
+    const { site, wedding, isPreview } = await this.open(slug, visitor);
+    const account = await this.accountOf(site, visitor);
+    const group = account && (await this.guests.findGroup(account.groupId));
+    return { site, wedding, isPreview, account, group };
+  }
+
   // ── Ayudas ─────────────────────────────────────────────────────────────
 
   private async build(
@@ -400,13 +418,15 @@ export class GuestSiteUseCases {
     now: Date,
     owner: { account: GuestAccount; group: GuestGroup } | null,
   ): Promise<MySiteView> {
-    const [info, picking, menus, allergens, album] = await Promise.all([
-      this.portal.info(wedding, people, now),
-      this.picking(site, wedding, now),
-      this.catering.listMenus({ weddingId: wedding.id }),
-      this.guests.listAllergens(),
-      this.albums.find(wedding.id),
-    ]);
+    const [info, picking, menus, allergens, album, hasGiftList] =
+      await Promise.all([
+        this.portal.info(wedding, people, now),
+        this.picking(site, wedding, now),
+        this.catering.listMenus({ weddingId: wedding.id }),
+        this.guests.listAllergens(),
+        this.albums.find(wedding.id),
+        this.hasGiftList(wedding.id),
+      ]);
     const over = weddingOver(wedding.date, now);
     const attending = info?.attending ?? null;
     const enabled = site.guestsPickMenu && !over;
@@ -446,7 +466,8 @@ export class GuestSiteUseCases {
       menus: menus.filter((m) => used.has(m.id)).map(publicMenu),
       allergens,
       picking: { ...picking, enabled },
-      gifts: attending?.gifts ?? null,
+      gifts: hasGiftList ? null : (attending?.gifts ?? null),
+      hasGiftList,
       contact: info?.contact ?? null,
       rsvpUrl: owner && rsvpPublicUrl(this.config, owner.group.rsvpToken),
       rsvpOpen: rsvpOpen(wedding.rsvpDeadline, now) && !over,
@@ -455,6 +476,14 @@ export class GuestSiteUseCases {
           ? this.albumFiles.publicUrl('album', album.token)
           : null,
     };
+  }
+
+  private async hasGiftList(weddingId: string): Promise<boolean> {
+    const [settings, gifts] = await Promise.all([
+      this.giftLists.settings(weddingId),
+      this.giftLists.gifts(weddingId),
+    ]);
+    return missingFor(settings, gifts) === null;
   }
 
   private async picking(site: Site, wedding: WeddingDetail, now: Date) {

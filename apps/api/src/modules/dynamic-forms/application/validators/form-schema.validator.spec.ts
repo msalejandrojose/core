@@ -117,4 +117,12 @@ describe('validateFormSchema', () => {
       validateFormSchema(schema([{ key: 'x', type: 'textarea', rows: 0 }])),
     ).toMatch(/rows/);
   });
+
+  it('valida el número de estrellas', () => {
+    const stars = (max?: number) =>
+      validateFormSchema(schema([{ key: 'x', type: 'rating', max }]));
+    expect(stars()).toBeNull();
+    expect(stars(5)).toBeNull();
+    expect(stars(1)).toMatch(/entre 2 y 10/);
+  });
 });

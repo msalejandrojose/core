@@ -68,8 +68,7 @@
   --bodas-plum: #8c3b55;
 
   --core-font-sans:
-    'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
-    sans-serif;
+    'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --core-font-serif: var(--core-font-sans);
 
   /* Los seis tamaños de la app. En rem: crecen con la letra del móvil. */
@@ -854,6 +853,255 @@ div.bodas-look {
 .bodas-legal-item {
   display: list-item;
   margin-left: 20px !important;
+}
+
+/* ---- Encuesta y reseña tras la boda ---- */
+
+.bodas-question {
+  display: grid;
+  gap: 8px;
+}
+.bodas-question > strong {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.bodas-question ion-textarea {
+  --padding-start: 14px;
+  --padding-end: 14px;
+  border: 1px solid #d9d2ca;
+  border-radius: 12px;
+  background: var(--core-surface);
+}
+.bodas-stars {
+  display: flex;
+  margin: -4px 0 0 -6px;
+}
+.bodas-stars button {
+  width: 48px;
+  height: 48px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+}
+.bodas-stars svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+  fill: #ffffff;
+  stroke: #8a8079;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.bodas-stars .is-on svg {
+  fill: #d9a441;
+  stroke: #a9772b;
+}
+.bodas-choice {
+  display: grid;
+  gap: 8px;
+}
+.bodas-choice button {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid #d9d2ca;
+  border-radius: 12px;
+  background: var(--core-surface);
+  color: var(--ion-text-color);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+.bodas-choice button[aria-pressed='true'] {
+  border-color: var(--bodas-plum);
+  box-shadow: inset 0 0 0 1px var(--bodas-plum);
+  background: var(--bodas-plum-soft);
+  font-weight: 800;
+}
+.bodas-small {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.bodas-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-top: 24px;
+  border-radius: 999px;
+  background: var(--bodas-green-soft);
+  color: var(--bodas-green);
+  font-size: 28px;
+}
+.bodas-survey {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--bodas-plum);
+  color: #ffffff;
+}
+.bodas-survey > span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+.bodas-survey strong {
+  font-size: var(--fs-lg);
+}
+.bodas-survey ion-icon {
+  font-size: 20px;
+}
+.bodas-quote {
+  margin: 0;
+}
+.bodas-quote blockquote {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bodas-quote figcaption {
+  margin-top: 8px;
+  color: var(--core-muted);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-footer {
+  padding: 8px 16px 12px;
+  background: var(--core-surface);
+  border-top: 1px solid var(--core-border);
+}
+/* ---- Lista de regalos ---- */
+.bodas-gift-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.bodas-gift-totals > div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--core-border);
+}
+.bodas-gift-totals strong {
+  display: block;
+  font-size: clamp(22px, 1.75rem, 34px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.bodas-gift-totals [data-pending],
+.bodas-gift-asked {
+  color: var(--bodas-amber);
+}
+.bodas-gift-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-lg);
+}
+.bodas-gift-head :last-child {
+  white-space: nowrap;
+}
+.bodas-gift-asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-gift-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.bodas-gift-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bodas-gift-buttons ion-button {
+  margin: 0;
+}
+.bodas-gift-rows {
+  padding-block: 0;
+}
+.bodas-gift-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+}
+.bodas-gift-rows > div + div {
+  border-top: 1px solid var(--core-border);
+}
+.bodas-gift-rows button {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 9rem;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-gift-rows button strong {
+  display: block;
+}
+.bodas-gift-rows .bodas-gift-message {
+  flex: 1 0 100%;
+}
+.bodas-gift-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bodas-gift-kinds button {
+  padding: 14px;
+  border: 2px solid var(--core-border);
+  border-radius: 14px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-gift-kinds button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+}
+.bodas-gift-kinds :is(strong, span) {
+  display: block;
+}
+.bodas-gift-kinds span {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.bodas-gift-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bodas-gift-photo > :nth-last-child(2) {
+  flex: 1 1 9rem;
+}
+.bodas-gift-photo img {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.bodas-gift-bizum ion-item {
+  --background: transparent;
+  --padding-start: 0;
+  --inner-padding-end: 0;
+  --inner-border-width: 0;
 }
 
 /* Primeros pasos de los novios */

@@ -126,6 +126,14 @@ function validateField(field: unknown, i: number): string | null {
     }
   }
 
+  // Estrellas.
+  if (type === 'rating' && f['max'] !== undefined) {
+    const max = f['max'];
+    if (!isPositiveInt(max) || (max as number) < 2 || (max as number) > 10) {
+      return `fields[${i}].max debe ser un entero entre 2 y 10`;
+    }
+  }
+
   // Filas del textarea.
   if (type === 'textarea' && f['rows'] !== undefined) {
     if (!isPositiveInt(f['rows'])) {
