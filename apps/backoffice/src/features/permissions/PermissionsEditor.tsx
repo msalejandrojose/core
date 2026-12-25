@@ -292,7 +292,7 @@ export function PermissionsEditor({
   );
 }
 
-const TRI_COL = 'w-[132px]';
+const TRI_COL = 'w-[148px]';
 
 const TRI_WORD: Record<Tri, string> = {
   deny: 'denegado',
@@ -345,7 +345,7 @@ function SectionRow({
         isGroup && 'bg-muted/40',
       )}
     >
-      <div className="min-w-0 flex-[1_1_200px]">
+      <div className="min-w-0 flex-[1_1_200px] @4xl:basis-[120px]">
         <div
           className={cn('text-base', isGroup ? 'font-extrabold' : 'font-bold')}
         >
@@ -388,7 +388,7 @@ function SectionRow({
             return (
               <div
                 key={r}
-                className="flex items-center gap-3 @4xl:w-[132px] @4xl:justify-center"
+                className="flex items-center gap-3 @4xl:w-[148px] @4xl:justify-center"
               >
                 <span
                   aria-hidden="true"
@@ -564,7 +564,7 @@ function SpecialRow({
         <div className="text-muted-foreground text-[13px]">{source}</div>
       </div>
       {user ? (
-        <div className="flex w-full items-center @4xl:w-[132px] @4xl:justify-center">
+        <div className="flex w-full items-center @4xl:w-[148px] @4xl:justify-center">
           <TriState
             label={p.name}
             value={specialTri(grant)}

@@ -9,8 +9,8 @@ const ON: Record<Tri, string> = {
 };
 
 /**
- * Un permiso de una persona: denegado, lo que diga su rol o aceptado. El centro
- * dice qué le toca si hereda. En ancho, solo los iconos; en móvil, con palabras.
+ * Un permiso de una persona: denegado, lo que diga su rol o aceptado. En ancho,
+ * denegar y aceptar son iconos; en móvil, palabras.
  */
 export function TriState({
   label,
@@ -21,12 +21,11 @@ export function TriState({
 }: {
   label: string;
   value: Tri;
-  /** Lo que tendría heredando. */
+  /** Lo que tendría heredando, para el aviso al pasar por encima. */
   inherits: boolean;
   disabled?: boolean;
   onPick: (tri: Tri) => void;
 }) {
-  const word = inherits ? 'Sí' : 'No';
   const options: { tri: Tri; name: string; body: React.ReactNode }[] = [
     {
       tri: 'deny',
@@ -40,13 +39,8 @@ export function TriState({
     },
     {
       tri: 'inherit',
-      name: `Heredar: ${word.toLowerCase()}`,
-      body: (
-        <>
-          <span className="hidden @4xl:inline">{word}</span>
-          <span className="@4xl:hidden">Hereda: {word.toLowerCase()}</span>
-        </>
-      ),
+      name: `Heredar: ${inherits ? 'sí' : 'no'}`,
+      body: 'Heredar',
     },
     {
       tri: 'allow',
@@ -80,7 +74,8 @@ export function TriState({
             disabled={disabled}
             onClick={() => onPick(tri)}
             className={cn(
-              'flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-full px-1 text-sm whitespace-nowrap transition-colors disabled:cursor-default motion-reduce:transition-none @4xl:min-h-9 @4xl:w-[38px] @4xl:flex-none',
+              'flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-full px-1 text-sm whitespace-nowrap transition-colors disabled:cursor-default motion-reduce:transition-none @4xl:min-h-9 @4xl:flex-none',
+              tri === 'inherit' ? '@4xl:w-[68px]' : '@4xl:w-[34px]',
               on
                 ? cn('font-extrabold', ON[tri])
                 : 'text-muted-foreground font-semibold',
@@ -101,9 +96,6 @@ export function TriLegend() {
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 border-t px-4 py-2.5 text-[13px] @4xl:px-6">
       <span className="hidden items-center gap-1.5 @4xl:inline-flex">
         <X className="text-destructive size-4" strokeWidth={2.5} /> Denegar
-      </span>
-      <span className="hidden items-center gap-1.5 @4xl:inline-flex">
-        <b className="text-foreground font-extrabold">Sí / No</b> Lo que hereda
       </span>
       <span className="hidden items-center gap-1.5 @4xl:inline-flex">
         <Check className="text-primary size-4" strokeWidth={2.5} /> Aceptar
