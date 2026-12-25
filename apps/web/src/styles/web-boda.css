@@ -1,12 +1,7 @@
-/* La web de cada boda (/boda/<nombre>), en tres estilos. */
-@import '@fontsource/josefin-sans/600.css';
-@import '@fontsource/marcellus/400.css';
-@import '@fontsource/poiret-one/400.css';
+/* La web de cada boda (/boda/<nombre>), en tres estilos: cambian
+   los colores y el dibujo. La letra es Nunito, como en todo Unaly. */
 
 .wb {
-  --font: 'Josefin Sans', 'Century Gothic', sans-serif;
-  --weight: 600;
-  --stroke: 0;
   --bg: #fbf7f8;
   --card: #ffffff;
   --ink: #3a1522;
@@ -34,8 +29,6 @@
   line-height: 1.55;
 }
 .wb[data-style='OLIVE'] {
-  --font: Marcellus, 'Gill Sans', sans-serif;
-  --weight: 400;
   --bg: #f6f8f1;
   --ink: #232b1b;
   --soft: #566049;
@@ -55,9 +48,6 @@
 }
 .wb[data-style='NIGHT'] {
   color-scheme: dark;
-  --font: 'Poiret One', 'Century Gothic', sans-serif;
-  --weight: 400;
-  --stroke: 0.7px;
   --bg: #141a2c;
   --card: #1d2540;
   --ink: #f3efe4;
@@ -127,9 +117,8 @@
 .wb-names,
 .wb-hour,
 .wb-bar__mark {
-  font-family: var(--font);
-  font-weight: var(--weight);
-  -webkit-text-stroke: var(--stroke) currentColor;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 .wb-title {
   font-size: clamp(36px, 5vw, 60px);
@@ -140,10 +129,8 @@
 .wb-names {
   font-size: clamp(40px, min(13.5vw, calc(150vw / var(--letters, 8))), 164px);
   line-height: 0.95;
-  letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: break-word;
-  -webkit-text-stroke: 0;
 }
 .wb-button {
   display: inline-flex;
@@ -296,7 +283,7 @@ body:has(.wb-center) {
 }
 .wb-bar .wb-bar__mark {
   font-size: 24px;
-  font-weight: var(--weight);
+  font-weight: 800;
   white-space: nowrap;
 }
 .wb-bar nav {

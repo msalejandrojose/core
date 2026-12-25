@@ -6,7 +6,7 @@ import type { DjMusic, DjSong } from '../../lib/supplier-day';
 // variables: hay modo oscuro para la cabina.
 
 const card = 'rounded-2xl border border-(--line) bg-(--card)';
-const title = 'm-0 text-lg font-black';
+const title = 'm-0 text-lg font-extrabold';
 const HOUR = 3_600_000;
 
 const time = (iso: string) =>
@@ -70,14 +70,14 @@ export default function SupplierMusic({
         )}
         {rows.length > 0 && (
           <section>
-            <h2 className="m-0 mb-2 text-xl font-black">Momentos</h2>
+            <h2 className="m-0 mb-2 text-xl font-extrabold">Momentos</h2>
             <ul className={`m-0 list-none px-[18px] py-0 ${card}`}>
               {rows.map((m, i) => (
                 <li
                   key={i}
                   className="flex gap-3.5 border-t border-(--line) py-3.5 first:border-t-0"
                 >
-                  <span className="w-14 flex-none text-lg font-black tabular-nums">
+                  <span className="w-14 flex-none text-lg font-extrabold tabular-nums">
                     {m.at && time(m.at)}
                   </span>
                   <div className="min-w-0 flex-1 break-words">
@@ -129,7 +129,7 @@ function Requests({
     <section className="min-w-0 flex-[1.5_1_320px]">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 className="m-0 text-xl font-black">Peticiones</h2>
+          <h2 className="m-0 text-xl font-extrabold">Peticiones</h2>
           <p role="status" className="m-0 text-[15px] text-(--soft)">
             {songs.length === 1 ? '1 canción' : `${songs.length} canciones`}
             {played > 0 &&

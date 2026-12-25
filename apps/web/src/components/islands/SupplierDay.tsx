@@ -320,7 +320,7 @@ function Live({
                   onClick={() => setTab(id)}
                   className={`min-h-12 rounded-t-xl border-0 px-5 text-base ${
                     shown === id
-                      ? `bg-(--bg) font-black ${isDark ? 'text-(--ink)' : 'text-(--accent)'}`
+                      ? `bg-(--bg) font-extrabold ${isDark ? 'text-(--ink)' : 'text-(--accent)'}`
                       : 'bg-transparent font-bold text-white'
                   }`}
                 >

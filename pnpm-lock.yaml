@@ -417,15 +417,6 @@ importers:
       '@fontsource-variable/nunito':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/josefin-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/marcellus':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/poiret-one':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@ionic/react':
         specifier: ^8.5.0
         version: 8.8.13(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -554,15 +545,6 @@ importers:
         specifier: ^5.0.0
         version: 5.2.8
       '@fontsource-variable/nunito':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/josefin-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/marcellus':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/poiret-one':
         specifier: ^5.3.1
         version: 5.3.1
       astro:
@@ -2286,15 +2268,6 @@ packages:
 
   '@fontsource-variable/nunito@5.3.1':
     resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
-
-  '@fontsource/josefin-sans@5.3.1':
-    resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
-
-  '@fontsource/marcellus@5.3.1':
-    resolution: {integrity: sha512-Fb/9aP5tbrWsHyv7NtNsxFsISNGzYqDREtQgB3OXTT//gtr6tZoNl9+PD0keraTcuQfClmKYypz56MDn3PZMTg==}
-
-  '@fontsource/poiret-one@5.3.1':
-    resolution: {integrity: sha512-7Z6eXNe48NnhnxRvql/0aD2cW1XnOdJJrPFvjwwpVEneMXBt7a4E9Lo2zoc+vW2IzVo9o/30lAuKjU9CRXh+cA==}
 
   '@hono/node-server@1.19.11':
     resolution: {integrity: sha512-dr8/3zEaB+p0D2n/IUrlPF1HZm586qgJNXK1a9fhg/PzdtkK7Ksd5l312tJX2yBuALqDYBlG20QEbayqPyxn+g==}
@@ -12413,12 +12386,6 @@ snapshots:
   '@fontsource-variable/inter@5.2.8': {}
 
   '@fontsource-variable/nunito@5.3.1': {}
-
-  '@fontsource/josefin-sans@5.3.1': {}
-
-  '@fontsource/marcellus@5.3.1': {}
-
-  '@fontsource/poiret-one@5.3.1': {}
 
   '@hono/node-server@1.19.11(hono@4.12.25)':
     dependencies:

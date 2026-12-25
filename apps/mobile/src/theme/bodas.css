@@ -856,27 +856,22 @@ ion-tab-button {
 .bodas-radio::part(label) {
   white-space: normal;
 }
-/* Los colores y la letra de cada estilo: los mismos que en la web. */
+/* Los colores de cada estilo: los mismos que en la web. */
 .bodas-look {
   display: grid;
   overflow: hidden;
   border-radius: 16px;
   background: #f4cdbd;
   color: #3a1522;
-  font-family: 'Josefin Sans', sans-serif;
-  font-weight: 600;
+  font-weight: 800;
 }
 .bodas-look[data-style='OLIVE'] {
   background: #d5e4e6;
   color: #232b1b;
-  font-family: Marcellus, sans-serif;
-  font-weight: 400;
 }
 .bodas-look[data-style='NIGHT'] {
   background: #1e2748;
   color: #f3efe4;
-  font-family: 'Poiret One', sans-serif;
-  font-weight: 400;
 }
 div.bodas-look {
   padding: 28px 20px;
@@ -890,7 +885,6 @@ div.bodas-look {
 }
 .bodas-look > span {
   margin-top: 12px;
-  font-family: var(--core-font-sans);
   font-size: var(--fs-md);
   font-weight: 600;
 }
