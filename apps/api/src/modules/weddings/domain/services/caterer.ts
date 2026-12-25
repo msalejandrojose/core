@@ -53,6 +53,14 @@ export function catererCanOpen(
   now: Date,
 ): boolean {
   if (!w.caterer || !actor.catererIds?.includes(w.caterer.id)) return false;
+  return inCatererWindow(w, now);
+}
+
+/** ¿Es una boda que su catering puede ver ahora mismo? */
+export function inCatererWindow(
+  w: { status: WeddingStatus; date: Date | null },
+  now: Date,
+): boolean {
   if (!CATERER_WEDDING_STATUSES.includes(w.status)) return false;
   return !w.date || w.date.toISOString().slice(0, 10) >= catererSince(now);
 }

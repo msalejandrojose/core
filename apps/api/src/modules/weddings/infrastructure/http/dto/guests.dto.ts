@@ -484,6 +484,10 @@ export class RsvpGroupDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   respondedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) responseNote!: string | null;
+  @ApiProperty({
+    description: 'Ya consintió que se guarden sus alergias y dietas.',
+  })
+  healthConsent!: boolean;
 }
 
 export class RsvpGuestDto {
@@ -662,6 +666,14 @@ export class RsvpSubmitDto {
   @IsString()
   @MaxLength(1000)
   note?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Obligatorio en `true` si alguien indica alergias, dieta o embarazo.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  healthConsent?: boolean;
 
   @ApiPropertyOptional({
     description:

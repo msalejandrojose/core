@@ -11,6 +11,7 @@ import VerifyEmailPage from '@/features/auth/VerifyEmailPage';
 import MagicLinkPage from '@/features/auth/MagicLinkPage';
 import MagicLinkRequestPage from '@/features/auth/MagicLinkRequestPage';
 import TabsShell from '@/app/TabsShell';
+import { LegalGateModal } from '@/features/wedding/LegalGateModal';
 import { ErrorBoundary, OfflineBanner } from '@/components/ux';
 
 /**
@@ -111,6 +112,8 @@ export default function App() {
             />
           </IonRouterOutlet>
         </IonReactRouter>
+        {/* Tapa la app mientras falte aceptar las condiciones. */}
+        {isAuthenticated && <LegalGateModal />}
         <OfflineBanner />
         {/* Avisos de arriba: salen de la Dynamic Island / notch (un único host). */}
         <IslandToaster />

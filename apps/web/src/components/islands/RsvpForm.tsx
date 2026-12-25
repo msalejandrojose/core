@@ -18,6 +18,7 @@ import {
   type Diet,
   type RsvpView,
 } from '../../lib/rsvp';
+import DataRequestDialog from './DataRequestDialog';
 import { keepOffline } from '../../lib/offline';
 import { Details, Section } from './GuestPortal';
 
@@ -280,6 +281,8 @@ export default function RsvpForm() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [plusOnes, setPlusOnes] = useState<PlusOne[]>([]);
   const [note, setNote] = useState('');
+  /** Permiso para guardar alergias, dieta y embarazo. */
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -305,6 +308,7 @@ export default function RsvpForm() {
     setAnswers(a);
     setPlusOnes(p);
     setNote(n);
+    setConsent(v.group.healthConsent);
     setInitial(JSON.stringify(draft));
     setTried(false);
     setError('');
@@ -476,6 +480,14 @@ export default function RsvpForm() {
       name: p.firstName.trim() || `quien ${solo ? 'te' : 'os'} acompaña`,
     })),
   ];
+  // Son datos de salud: hace falta su permiso para guardarlos.
+  const health =
+    invited.some((g) => {
+      const a = answers[g.id];
+      return a?.attending && anySpecial(a);
+    }) ||
+    (anyAttending && plusOnes.some(anySpecial));
+  const noConsent = health && !consent;
   // Se recalcula al responder: el aviso desaparece solo cuando ya no falta nada.
   const missing = !tried
     ? ''
@@ -487,7 +499,9 @@ export default function RsvpForm() {
         ? `Falta el nombre de quien ${solo ? 'te' : 'os'} acompaña.`
         : vague.length
           ? `Falta decir si ${list(vague.map((v) => v.name))} ${vague.length === 1 ? 'tiene' : 'tienen'} alguna alergia o menú especial.`
-          : '';
+          : noConsent
+            ? `${solo ? 'Marca' : 'Marcad'} la casilla para que podamos guardar los datos de salud y dieta.`
+            : '';
 
   function closeForm(v: RsvpView, fromBack = false) {
     load(v);
@@ -522,7 +536,9 @@ export default function RsvpForm() {
         ? `[data-plus="${unnamed[0].key}"] input`
         : vague[0]
           ? `${vague[0].at} [data-special] button`
-          : null;
+          : noConsent
+            ? '[data-consent] input'
+            : null;
     if (first) {
       const el = document.querySelector<HTMLElement>(first);
       el?.focus({ preventScroll: true });
@@ -551,6 +567,7 @@ export default function RsvpForm() {
             }))
           : [],
         note: note.trim() || null,
+        healthConsent: health && consent,
         version: view!.version,
       });
       setUpdated(answered(view!));
@@ -580,6 +597,7 @@ export default function RsvpForm() {
       setAnswers(a);
       setPlusOnes(p);
       setNote(n);
+      setConsent(consent || v.group.healthConsent);
       setError(
         solo
           ? 'Alguien ha cambiado esta respuesta mientras la rellenabas. La hemos juntado con lo tuyo: revísala y vuelve a enviarla.'
@@ -589,6 +607,17 @@ export default function RsvpForm() {
       setError('No se ha podido enviar. Inténtalo de nuevo.');
     }
   }
+
+  const yourData = !view.isPreview && !offline && (
+    <DataRequestDialog
+      token={token}
+      solo={solo}
+      people={view.guests.map((g) => ({
+        id: g.id,
+        name: [g.firstName, g.lastName].filter(Boolean).join(' '),
+      }))}
+    />
+  );
 
   // La portada: arriba en el móvil; en ordenador, media pantalla fija al lado.
   const cover = (on: 'intro' | 'portal' | 'form') => {
@@ -684,6 +713,7 @@ export default function RsvpForm() {
               </button>
             )}
             <Details view={view} token={token} />
+            {yourData}
           </div>
         </div>
       </Screen>
@@ -746,6 +776,7 @@ export default function RsvpForm() {
                   : 'Guardad este enlace: si algo cambia, lo veréis aquí.'}
               </p>
             )}
+            {yourData}
           </div>
         </Screen>
       );
@@ -776,6 +807,7 @@ export default function RsvpForm() {
             {change}
             {!view.isOpen && !view.isOver && <Closed solo={solo} />}
           </Section>
+          {yourData}
         </div>
       </Screen>
     );
@@ -1051,6 +1083,25 @@ export default function RsvpForm() {
           />
         </label>
 
+        {health && (
+          <label
+            data-consent
+            className={`flex cursor-pointer items-start gap-3 rounded-2xl border bg-white p-4 text-base leading-relaxed ${tried && noConsent ? 'border-2 border-[#8C3B55]' : 'border-[#E7E2DC]'}`}
+          >
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="m-0 mt-0.5 size-[22px] flex-none accent-[#8C3B55]"
+            />
+            <span>
+              Acepto que guardéis los datos de salud y dieta que he indicado.
+              Solo los verán los novios, la organización, la finca y el
+              catering, para preparar la comida.
+            </span>
+          </label>
+        )}
+
         <div
           role="alert"
           className="text-base font-semibold text-[#8C3B55] empty:hidden"
@@ -1064,6 +1115,14 @@ export default function RsvpForm() {
         >
           {sending ? 'Enviando…' : 'Enviar respuesta'}
         </button>
+        <a
+          href="/legal/privacidad"
+          target="_blank"
+          rel="noreferrer"
+          className="-mt-3 min-h-11 content-center text-center text-sm text-[#6B635E] underline"
+        >
+          Cómo cuidamos {solo ? 'tus' : 'vuestros'} datos
+        </a>
       </form>
       <dialog
         ref={leaving}

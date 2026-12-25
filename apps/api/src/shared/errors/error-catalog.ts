@@ -712,10 +712,55 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'Este enlace no es válido o ya ha caducado.',
   },
+  WEDDING_ALBUM_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace del álbum no es válido.',
+  },
+  WEDDING_ALBUM_GUEST_NOT_FOUND: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Escribe tu nombre para entrar en el álbum.',
+  },
+  WEDDING_ALBUM_CLOSED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'El álbum ya no acepta fotos nuevas.',
+  },
+  WEDDING_ALBUM_PHOTO_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Esa foto ya no está en el álbum.',
+  },
+  WEDDING_ALBUM_FULL: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'No caben más fotos en el álbum.',
+  },
+  WEDDING_ALBUM_DOWNLOAD_EXPIRED: {
+    httpStatus: 410,
+    level: 'info',
+    defaultMessage: 'Este enlace de descarga ya no vale.',
+  },
   WEDDING_THREAD_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',
     defaultMessage: 'No existe esa conversación o no estás en ella.',
+  },
+  WEDDING_LEGAL_PENDING: {
+    httpStatus: 403,
+    level: 'info',
+    defaultMessage: 'Antes de seguir, acepta las condiciones y la privacidad.',
+  },
+  WEDDING_LEGAL_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este texto aún no está publicado.',
+  },
+  WEDDING_DATA_REQUEST_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa petición.',
   },
   WEDDING_STAFF_NOT_FOUND: {
     httpStatus: 404,

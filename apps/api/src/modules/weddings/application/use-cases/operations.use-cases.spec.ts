@@ -21,6 +21,7 @@ import type {
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import { MessagesUseCases } from './messages.use-cases';
 import { OperationsUseCases } from './operations.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 
 const W = { id: 'w1', venueId: 'v1' };
 const NOW = new Date('2026-06-01T10:00:00Z');
@@ -196,9 +197,15 @@ function setup() {
   return {
     ops,
     uc: new OperationsUseCases(ops, weddings, venues),
-    msg: new MessagesUseCases(ops, weddings, {
-      issue: () => 'tok',
-    } as unknown as FileViewTokenService),
+    msg: new MessagesUseCases(
+      ops,
+      weddings,
+      { issue: () => 'tok' } as unknown as FileViewTokenService,
+      {
+        message: jest.fn(),
+        threadRead: jest.fn(),
+      } as unknown as NoticesUseCases,
+    ),
   };
 }
 

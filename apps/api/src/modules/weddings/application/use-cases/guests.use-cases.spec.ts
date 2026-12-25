@@ -15,6 +15,8 @@ import type {
   WeddingDetail,
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 import type { DeliveriesUseCases } from './deliveries.use-cases';
 import type { GuestPortalUseCases } from './guest-portal.use-cases';
 import { GuestsUseCases } from './guests.use-cases';
@@ -68,6 +70,7 @@ function group(over: Partial<GuestGroup> = {}): GuestGroup {
     allowedPlusOnes: 1,
     respondedAt: null,
     responseNote: null,
+    healthConsentAt: null,
     detailsSentAt: null,
     createdAt: new Date(),
     guests: [guest('a', 'Ana'), guest('b', 'Pedro')],
@@ -112,6 +115,7 @@ function setup(w = wedding(), groups = [group()]) {
       async (t: string) => groups.find((g) => g.rsvpToken === t) ?? null,
     ),
     summary: jest.fn(async () => ({})),
+    menuNames: jest.fn(async () => new Map()),
     listAllergens: jest.fn(async () => [
       { id: 'al-gluten', code: 'gluten', name: 'Gluten' },
     ]),
@@ -133,6 +137,12 @@ function setup(w = wedding(), groups = [group()]) {
   } as unknown as ConfigService;
   const guestsChanged = jest.fn(async () => undefined);
   const deliveries = { guestsChanged } as unknown as DeliveriesUseCases;
+  const record = jest.fn<Promise<void>, Parameters<HistoryUseCases['record']>>(
+    async () => undefined,
+  );
+  const history = { record } as unknown as HistoryUseCases;
+  const answered = jest.fn(async () => undefined);
+  const notices = { rsvp: answered } as unknown as NoticesUseCases;
   const portal = {
     weddingIdByPreview: async (t: string) => (t === 'demo' ? WEDDING : null),
     info: async () => null,
@@ -148,8 +158,24 @@ function setup(w = wedding(), groups = [group()]) {
     repo,
     mailer,
     guestsChanged,
-    guests: new GuestsUseCases(repo, weddings, mailer, config, deliveries),
-    rsvp: new RsvpUseCases(repo, weddings, deliveries, portal),
+    record,
+    answered,
+    guests: new GuestsUseCases(
+      repo,
+      weddings,
+      mailer,
+      config,
+      deliveries,
+      history,
+    ),
+    rsvp: new RsvpUseCases(
+      repo,
+      weddings,
+      deliveries,
+      history,
+      notices,
+      portal,
+    ),
   };
 }
 
@@ -339,8 +365,10 @@ describe('RsvpUseCases', () => {
       ],
       plusOnes: [{ firstName: 'Luis' }],
       note: '¡Allí estaremos!',
+      healthConsent: true,
     });
-    const [groupId, , answers, plusOnes, note] = repo.applyRsvp.mock.calls[0];
+    const [groupId, , answers, plusOnes, note, consent] =
+      repo.applyRsvp.mock.calls[0];
     expect(groupId).toBe('g1');
     expect(answers).toEqual([
       expect.objectContaining({
@@ -360,6 +388,43 @@ describe('RsvpUseCases', () => {
       data: { firstName: 'Luis', isPlusOne: true, menuId: null },
     });
     expect(note).toBe('¡Allí estaremos!');
+    expect(consent).toBe(true);
+  });
+
+  it('no guarda alergias sin consentimiento, y sin alergias no lo pide', async () => {
+    const { rsvp, repo } = setup();
+    const answer = (dietaryNotes: string | null) =>
+      rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true, dietaryNotes },
+          { id: 'b', attending: false },
+        ],
+      });
+    await expect(answer('Celíaca')).rejects.toMatchObject({
+      code: 'WEDDING_INVALID',
+    });
+    expect(repo.applyRsvp).not.toHaveBeenCalled();
+    await answer(null);
+    expect(repo.applyRsvp.mock.calls[0][5]).toBe(false);
+  });
+
+  it.each([
+    { diet: 'VEGAN' as const },
+    { isPregnant: true },
+    { severeAllergy: true },
+  ])('también pide consentimiento para %j', async (needs) => {
+    const { rsvp, repo } = setup();
+    const input = {
+      guests: [
+        { id: 'a', attending: true, ...needs },
+        { id: 'b', attending: false },
+      ],
+    };
+    await expect(rsvp.submit('tok', input)).rejects.toMatchObject({
+      code: 'WEDDING_INVALID',
+    });
+    await rsvp.submit('tok', { ...input, healthConsent: true });
+    expect(repo.applyRsvp.mock.calls[0][5]).toBe(true);
   });
 
   describe('al volver a responder con acompañantes', () => {
@@ -386,6 +451,7 @@ describe('RsvpUseCases', () => {
       await s.rsvp.submit('tok', {
         guests: [{ id: 'a', attending: true }],
         plusOnes,
+        healthConsent: true,
       });
       return s.repo.applyRsvp.mock.calls[0][3];
     };
@@ -433,6 +499,7 @@ describe('RsvpUseCases', () => {
         }),
       ]);
       await s.rsvp.submit('tok', {
+        healthConsent: true,
         guests: [
           { id: 'a', attending: true },
           { id: 'b', attending: false },
@@ -442,6 +509,7 @@ describe('RsvpUseCases', () => {
       expect(a).toMatchObject({ severeAllergy: true, diet: 'VEGAN' });
       expect(b).toMatchObject({ severeAllergy: false, isPregnant: false });
       await s.rsvp.submit('tok', {
+        healthConsent: true,
         guests: [
           { id: 'a', attending: true, severeAllergy: false, diet: null },
           { id: 'b', attending: false },
@@ -521,7 +589,7 @@ describe('RsvpUseCases', () => {
         version,
       }),
     ).rejects.toMatchObject({ code: 'WEDDING_RSVP_CHANGED' });
-    expect(repo.applyRsvp.mock.calls[0][5]).toBe(version);
+    expect(repo.applyRsvp.mock.calls[0][6]).toBe(version);
   });
 
   it('un cambio de dieta, embarazo o alergia grave cuenta como otra respuesta', () => {

@@ -58,6 +58,8 @@ export interface GuestGroup {
   allowedPlusOnes: number;
   respondedAt: Date | null;
   responseNote: string | null;
+  /** Consentimiento para tratar alergias y dietas. */
+  healthConsentAt: Date | null;
   /** Última vez que se les mandaron los detalles. */
   detailsSentAt: Date | null;
   createdAt: Date;
@@ -159,6 +161,8 @@ export interface WeddingGuestRepositoryPort {
   summary(weddingId: string): Promise<GuestSummary>;
   /** ¿El menú es de esa boda? (para asignarlo a un invitado). */
   menuBelongsTo(menuId: string, weddingId: string): Promise<boolean>;
+  /** Nombre de cada menú de la boda, por id. */
+  menuNames(weddingId: string): Promise<Map<string, string>>;
   listAllergens(): Promise<AllergenRef[]>;
 
   recordInvitation(data: InvitationRecord): Promise<void>;
@@ -179,6 +183,7 @@ export interface WeddingGuestRepositoryPort {
     answers: RsvpAnswer[],
     plusOnes: RsvpPlusOne[],
     note: string | null,
+    healthConsent: boolean,
     version?: string,
   ): Promise<boolean>;
 }

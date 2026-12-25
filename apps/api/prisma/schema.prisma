@@ -303,6 +303,13 @@ model User {
   weddingRemindersFor        WeddingReminder[]          @relation("WeddingReminderAssignee")
   weddingRemindersDone       WeddingReminder[]          @relation("WeddingReminderDoneBy")
   weddingAssistantDrafts     WeddingAssistantDraft[]
+  weddingLegalPublished      WeddingLegalDocument[]
+  weddingLegalAcceptances    WeddingLegalAcceptance[]
+  weddingDataRequests        WeddingDataRequest[]
+  weddingChanges             WeddingChange[]
+  weddingNotices             WeddingNotice[]
+  weddingNoticePreference    WeddingNoticePreference?
+  weddingVenueNotes          WeddingVenueNote[]
 
   @@map("user")
 }
@@ -429,13 +436,15 @@ model StoredFile {
   owner User? @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
 
   // Bodas
-  weddingVenueCovers     WeddingVenue[]             @relation("WeddingVenueCover")
-  weddingQuotes          WeddingQuote[]             @relation("WeddingQuoteFile")
-  weddingPaymentReceipts WeddingPayment[]           @relation("WeddingPaymentReceipt")
-  weddingDocuments       WeddingDocument[]          @relation("WeddingDocumentFile")
-  weddingSignedFiles     WeddingDocumentSignature[] @relation("WeddingSignedFile")
-  weddingMessageFiles    WeddingMessage[]           @relation("WeddingMessageFile")
-  weddingInvoicePdfs     WeddingInvoice[]           @relation("WeddingInvoicePdf")
+  weddingVenueCovers     WeddingVenue[]              @relation("WeddingVenueCover")
+  weddingQuotes          WeddingQuote[]              @relation("WeddingQuoteFile")
+  weddingPaymentReceipts WeddingPayment[]            @relation("WeddingPaymentReceipt")
+  weddingDocuments       WeddingDocument[]           @relation("WeddingDocumentFile")
+  weddingSignedFiles     WeddingDocumentSignature[]  @relation("WeddingSignedFile")
+  weddingMessageFiles    WeddingMessage[]            @relation("WeddingMessageFile")
+  weddingInvoicePdfs     WeddingInvoice[]            @relation("WeddingInvoicePdf")
+  weddingAgreements      WeddingProcessorAgreement[]
+  weddingFilePurge       WeddingFilePurge?
 
   @@map("stored_file")
 }
@@ -2830,8 +2839,8 @@ model WeddingVenue {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  municipality Municipality?              @relation(fields: [municipalityId], references: [id], onDelete: SetNull)
-  coverFile    StoredFile?                @relation("WeddingVenueCover", fields: [coverFileId], references: [id], onDelete: SetNull)
+  municipality Municipality?               @relation(fields: [municipalityId], references: [id], onDelete: SetNull)
+  coverFile    StoredFile?                 @relation("WeddingVenueCover", fields: [coverFileId], references: [id], onDelete: SetNull)
   members      WeddingVenueMember[]
   spaces       WeddingVenueSpace[]
   availability WeddingVenueAvailability[]
@@ -2841,6 +2850,7 @@ model WeddingVenue {
   weddings     Wedding[]
   invoices     WeddingInvoice[]
   threads      WeddingThread[]
+  agreements   WeddingProcessorAgreement[]
 
   @@index([municipalityId])
   @@map("wedding_venue")
@@ -3064,6 +3074,11 @@ model Wedding {
   /// Slug de la web pública de RSVP.
   publicSlug        String?       @unique @map("public_slug") @db.VarChar(120)
   notes             String?       @db.Text
+  /// En la papelera: nadie la ve hasta que se restaura o se elimina.
+  deletedAt         DateTime?     @map("deleted_at")
+  deletedReason     String?       @map("deleted_reason") @db.VarChar(200)
+  /// Cuándo se borraron invitados, mensajes, adjuntos… (ver `legal.ts`).
+  dataErasedAt      DateTime?     @map("data_erased_at")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
@@ -3095,9 +3110,15 @@ model Wedding {
   deliveries      WeddingDelivery[]
   catererReceipts WeddingCatererReceipt[]
   guestPortal     WeddingGuestPortal?
+  album           WeddingAlbum?
+  dataRequests    WeddingDataRequest[]
+  changes         WeddingChange[]
+  notices         WeddingNotice[]
+  venueNote       WeddingVenueNote?
 
   @@index([catererId])
   @@index([date])
+  @@index([deletedAt])
   @@index([venueId, date])
   @@index([status])
   @@map("wedding")
@@ -3171,6 +3192,8 @@ model WeddingGuestGroup {
   respondedAt     DateTime?        @map("responded_at")
   /// Mensaje libre de la respuesta ("¡Allí estaremos!").
   responseNote    String?          @map("response_note") @db.Text
+  /// Consentimiento para tratar alergias y dietas (datos de salud).
+  healthConsentAt DateTime?        @map("health_consent_at")
   /// Última vez que se les mandaron los detalles (no es una invitación).
   detailsSentAt   DateTime?        @map("details_sent_at")
   createdAt       DateTime         @default(now()) @map("created_at")
@@ -3215,6 +3238,7 @@ model WeddingGuest {
   menu      WeddingMenu?           @relation(fields: [menuId], references: [id], onDelete: SetNull)
   table     WeddingTable?          @relation(fields: [tableId], references: [id], onDelete: SetNull)
   allergens WeddingGuestAllergen[]
+  requests  WeddingDataRequest[]
 
   @@unique([tableId, seatNumber])
   @@index([weddingId, rsvpStatus])
@@ -3317,7 +3341,7 @@ model WeddingSupplier {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  category        WeddingSupplierCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category        WeddingSupplierCategory     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   quotes          WeddingQuote[]
   timelineItems   WeddingTimelineItem[]
   dayEvents       WeddingDayEvent[]
@@ -3326,6 +3350,7 @@ model WeddingSupplier {
   members         WeddingSupplierMember[]
   cateredWeddings Wedding[]
   receipts        WeddingCatererReceipt[]
+  agreements      WeddingProcessorAgreement[]
   threads         WeddingThread[]
 
   @@index([categoryId])
@@ -3608,6 +3633,8 @@ model WeddingDelivery {
   /// Fecha límite puesta a mano; `null` = la que toca por la fecha de la boda.
   dueDate          DateTime?           @map("due_date") @db.Date
   deliveredAt      DateTime?           @map("delivered_at")
+  /// La primera vez: no cambia al reabrir. Desde aquí ve el catering el historial.
+  firstDeliveredAt DateTime?           @map("first_delivered_at")
   deliveredById    String?             @map("delivered_by_id") @db.Char(36)
   /// Foto de lo entregado, para saber qué ha cambiado después.
   snapshot         Json?
@@ -3887,10 +3914,400 @@ model WeddingAssistantDraft {
 }
 
 // ---------------------------------------------------------------------------
+// Álbum de fotos de los invitados
+// ---------------------------------------------------------------------------
+
+enum WeddingAlbumPhotoStatus {
+  /// La ven los invitados.
+  VISIBLE
+  /// Recién subida, con «revisar antes de publicar» activado.
+  PENDING
+  /// Alguien ha pedido quitarla: nadie la ve hasta que decidan los novios.
+  REPORTED
+  /// La han ocultado los novios.
+  HIDDEN
+}
+
+/// Álbum que llenan los invitados desde un QR, sin cuenta. Los ficheros van al
+/// storage con su clave aquí (no son `StoredFile`): se borran de verdad, y
+/// `/files/:id/view` no puede servirlos.
+model WeddingAlbum {
+  id              String    @id @default(uuid()) @db.Char(36)
+  weddingId       String    @unique @map("wedding_id") @db.Char(36)
+  /// Enlace del QR. Corto para poder escribirlo a mano; se puede cambiar.
+  token           String    @unique @db.VarChar(64)
+  acceptsPhotos   Boolean   @default(true) @map("accepts_photos")
+  reviewFirst     Boolean   @default(false) @map("review_first")
+  guestsSeeAll    Boolean   @default(true) @map("guests_see_all")
+  /// Cuándo dejaron los novios que la organización vea las fotos; `null` = no.
+  plannerAccessAt DateTime? @map("planner_access_at")
+  /// Último email a los novios por fotos que revisar.
+  reviewNoticeAt  DateTime? @map("review_notice_at")
+  /// Avisos de que se va a borrar.
+  monthNoticeAt   DateTime? @map("month_notice_at")
+  weekNoticeAt    DateTime? @map("week_notice_at")
+  /// Ya se han borrado las fotos.
+  purgedAt        DateTime? @map("purged_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  wedding Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guests  WeddingAlbumGuest[]
+  photos  WeddingAlbumPhoto[]
+
+  @@map("wedding_album")
+}
+
+/// Quien entra en el álbum: solo su nombre. No se enlaza con `WeddingGuest`.
+model WeddingAlbumGuest {
+  id        String   @id @default(uuid()) @db.Char(36)
+  albumId   String   @map("album_id") @db.Char(36)
+  name      String   @db.VarChar(80)
+  /// SHA-256 de la clave que guarda su móvil para reconocerle.
+  keyHash   String   @unique @map("key_hash") @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  album  WeddingAlbum        @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photos WeddingAlbumPhoto[]
+
+  @@index([albumId])
+  @@map("wedding_album_guest")
+}
+
+model WeddingAlbumPhoto {
+  id           String                  @id @default(uuid()) @db.Char(36)
+  albumId      String                  @map("album_id") @db.Char(36)
+  guestId      String                  @map("guest_id") @db.Char(36)
+  /// La pone el móvil: si reintenta una subida, no se duplica.
+  clientId     String                  @map("client_id") @db.Char(36)
+  storageKey   String                  @map("storage_key") @db.VarChar(255)
+  thumbKey     String                  @map("thumb_key") @db.VarChar(255)
+  /// Foto y miniatura.
+  sizeBytes    Int                     @map("size_bytes")
+  width        Int
+  height       Int
+  status       WeddingAlbumPhotoStatus @default(VISIBLE)
+  favorite     Boolean                 @default(false)
+  /// Quién pidió quitarla. Nunca se enseña a nadie: solo evita que la misma
+  /// persona lo repita cuando los novios ya han decidido.
+  reportedById String?                 @map("reported_by_id") @db.Char(36)
+  createdAt    DateTime                @default(now()) @map("created_at")
+
+  album WeddingAlbum      @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  guest WeddingAlbumGuest @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@unique([guestId, clientId])
+  @@index([albumId, status, createdAt])
+  @@index([guestId, createdAt])
+  @@map("wedding_album_photo")
+}
+
+// ---------------------------------------------------------------------------
+// Legal y protección de datos
+// ---------------------------------------------------------------------------
+
+enum WeddingLegalKind {
+  /// Condiciones de uso (se aceptan al entrar).
+  TERMS
+  /// Política de privacidad (se acepta al entrar).
+  PRIVACY
+  /// Aviso legal.
+  NOTICE
+  /// Acuerdo de encargo de tratamiento con las fincas.
+  DPA
+  /// Conservación y borrado de datos.
+  RETENTION
+}
+
+/// Datos del titular y plazo de borrado. Una sola fila (`id` = 1).
+model WeddingLegalSettings {
+  id             Int       @id @default(1)
+  ownerName      String?   @map("owner_name") @db.VarChar(200)
+  taxId          String?   @map("tax_id") @db.VarChar(20)
+  address        String?   @db.VarChar(300)
+  privacyEmail   String?   @map("privacy_email") @db.VarChar(255)
+  jurisdiction   String?   @db.VarChar(300)
+  hosting        String?   @db.VarChar(600)
+  /// Días tras la boda para borrar los datos; `null` = borrado apagado.
+  retentionDays  Int?      @map("retention_days")
+  /// Desde cuándo vale ese plazo: nada se borra hasta una semana después.
+  retentionSince DateTime? @map("retention_since")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  @@map("wedding_legal_settings")
+}
+
+/// Versión de un texto legal. Sin `publishedAt` es el borrador.
+model WeddingLegalDocument {
+  id            String           @id @default(uuid()) @db.Char(36)
+  kind          WeddingLegalKind
+  version       Int
+  /// Texto que se edita, con huecos ({{titular}}…).
+  source        String           @db.Text
+  /// Texto publicado, con los huecos ya rellenos. No se cambia nunca.
+  text          String?          @db.Text
+  publishedAt   DateTime?        @map("published_at")
+  publishedById String?          @map("published_by_id") @db.Char(36)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  publishedBy User?                    @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  acceptances WeddingLegalAcceptance[]
+
+  @@unique([kind, version])
+  @@map("wedding_legal_document")
+}
+
+/// Quién aceptó qué versión y cuándo. Guarda el email porque es la prueba
+/// de la aceptación aunque la cuenta se borre.
+model WeddingLegalAcceptance {
+  id         String   @id @default(uuid()) @db.Char(36)
+  documentId String   @map("document_id") @db.Char(36)
+  userId     String?  @map("user_id") @db.Char(36)
+  email      String   @db.VarChar(255)
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.VarChar(500)
+  acceptedAt DateTime @default(now()) @map("accepted_at")
+
+  document WeddingLegalDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  user     User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([documentId, userId])
+  @@index([userId])
+  @@map("wedding_legal_acceptance")
+}
+
+/// Acuerdo de encargo de tratamiento de una finca o de un catering (uno de los
+/// dos), por versión del texto.
+model WeddingProcessorAgreement {
+  id         String    @id @default(uuid()) @db.Char(36)
+  venueId    String?   @map("venue_id") @db.Char(36)
+  supplierId String?   @map("supplier_id") @db.Char(36)
+  version    Int
+  sentAt     DateTime? @map("sent_at")
+  signedAt   DateTime? @map("signed_at") @db.Date
+  signerName String?   @map("signer_name") @db.VarChar(200)
+  fileId     String?   @map("file_id") @db.Char(36)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  venue    WeddingVenue?    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  supplier WeddingSupplier? @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  file     StoredFile?      @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@unique([venueId, version])
+  @@unique([supplierId, version])
+  @@map("wedding_processor_agreement")
+}
+
+enum WeddingDataRequestKind {
+  ACCESS
+  RECTIFY
+  ERASE
+}
+
+enum WeddingDataRequestStatus {
+  OPEN
+  DONE
+  REJECTED
+}
+
+/// Petición de un invitado o una pareja sobre sus datos (un mes de plazo).
+model WeddingDataRequest {
+  id           String                   @id @default(uuid()) @db.Char(36)
+  kind         WeddingDataRequestKind
+  status       WeddingDataRequestStatus @default(OPEN)
+  name         String                   @db.VarChar(200)
+  email        String?                  @db.VarChar(255)
+  message      String?                  @db.Text
+  weddingId    String?                  @map("wedding_id") @db.Char(36)
+  guestId      String?                  @map("guest_id") @db.Char(36)
+  dueDate      DateTime                 @map("due_date") @db.Date
+  resolvedAt   DateTime?                @map("resolved_at")
+  resolvedById String?                  @map("resolved_by_id") @db.Char(36)
+  /// Qué se hizo, para poder demostrarlo.
+  resolution   String?                  @db.VarChar(500)
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  wedding    Wedding?      @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+  guest      WeddingGuest? @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  resolvedBy User?         @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueDate])
+  @@map("wedding_data_request")
+}
+
+/// Ficheros que ya no usa nadie y hay que quitar del almacenamiento. Si el
+/// borrado falla, se queda aquí y se vuelve a intentar.
+model WeddingFilePurge {
+  fileId    String   @id @map("file_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  file StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_file_purge")
+}
+
+// ---------------------------------------------------------------------------
+// Historial de cambios y avisos
+// ---------------------------------------------------------------------------
+
+enum WeddingChangeRole {
+  PLANNER
+  VENUE
+  CATERING
+  COUPLE
+  /// Un invitado, desde su enlace de confirmación.
+  GUEST
+}
+
+enum WeddingChangeSection {
+  /// Fecha, finca, estado y coordinación.
+  WEDDING
+  GUESTS
+  /// Alergias y dietas.
+  DIET
+  MENUS
+  SEATING
+  DELIVERIES
+  /// Quién puede entrar en la boda.
+  ACCESS
+}
+
+enum WeddingChangeKind {
+  CHANGE
+  DELIVERY
+  /// Alguien se ha bajado datos (Excel de cocina, historial).
+  DOWNLOAD
+}
+
+/// Cada cambio de una boda: quién, cuándo, con qué perfil y qué había antes.
+/// Guarda nombres y alergias de invitados: se borra con los datos de la boda.
+model WeddingChange {
+  id        String               @id @default(uuid()) @db.Char(36)
+  weddingId String               @map("wedding_id") @db.Char(36)
+  userId    String?              @map("user_id") @db.Char(36)
+  /// Nombre en el momento del cambio; sigue ahí aunque se borre la cuenta.
+  actorName String               @map("actor_name") @db.VarChar(200)
+  role      WeddingChangeRole
+  section   WeddingChangeSection
+  kind      WeddingChangeKind    @default(CHANGE)
+  /// "cambió la respuesta de Sofía Ortega": va detrás del nombre.
+  action    String               @db.VarChar(500)
+  before    String?              @db.VarChar(500)
+  after     String?              @db.VarChar(500)
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, createdAt])
+  @@map("wedding_change")
+}
+
+enum WeddingNoticeTopic {
+  /// Se entrega una sección a la finca.
+  DELIVERED
+  /// Algo cambia después de entregarlo.
+  CHANGED
+  /// Se acerca un plazo sin entregar.
+  DEADLINE
+  MESSAGE
+  /// Aviso que la finca deja fijado para los novios.
+  VENUE_NOTE
+  /// Pago vencido (solo organización).
+  PAYMENT
+  /// Un grupo ha respondido a la invitación (solo novios).
+  RSVP
+}
+
+enum WeddingNoticeEmail {
+  NONE
+  PENDING
+  SENT
+}
+
+/// Aviso para una persona. Uno por asunto (`key`): si vuelve a pasar algo del
+/// mismo asunto se actualiza y vuelve a estar sin leer.
+model WeddingNotice {
+  id          String             @id @default(uuid()) @db.Char(36)
+  userId      String             @map("user_id") @db.Char(36)
+  weddingId   String?            @map("wedding_id") @db.Char(36)
+  topic       WeddingNoticeTopic
+  /// Con qué perfil lo recibe: decide a qué aplicación llevan los enlaces.
+  audience    WeddingAuthorRole
+  key         String             @map("notice_key") @db.VarChar(120)
+  title       String             @db.VarChar(200)
+  body        String             @db.VarChar(500)
+  path        String             @db.VarChar(200)
+  important   Boolean            @default(false)
+  /// Huella de lo que cuenta, para no repetir el mismo aviso.
+  revision    String?            @db.VarChar(16)
+  /// La persona lo quiere en la aplicación; si no, solo va por email.
+  inApp       Boolean            @default(true) @map("in_app")
+  readAt      DateTime?          @map("read_at")
+  emailStatus WeddingNoticeEmail @default(NONE) @map("email_status")
+  emailedAt   DateTime?          @map("emailed_at")
+  /// Última vez que pasó.
+  happenedAt  DateTime           @default(now()) @map("happened_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wedding Wedding? @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, happenedAt])
+  @@index([emailStatus, happenedAt])
+  @@map("wedding_notice")
+}
+
+enum WeddingDeadlineLead {
+  SEVEN_AND_TWO
+  TWO
+  SAME_DAY
+}
+
+enum WeddingNoticeEmailMode {
+  NOW
+  /// Un resumen al día, a las 8:00.
+  DAILY
+}
+
+/// Cómo quiere enterarse cada persona. Sin fila, las opciones por defecto.
+model WeddingNoticePreference {
+  userId       String                 @id @map("user_id") @db.Char(36)
+  /// `{ [topic]: { inApp, email } }`; lo que falte, por defecto.
+  topics       Json
+  deadlineLead WeddingDeadlineLead    @default(SEVEN_AND_TWO) @map("deadline_lead")
+  emailMode    WeddingNoticeEmailMode @default(NOW) @map("email_mode")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_notice_preference")
+}
+
+/// Aviso de la finca fijado arriba de los avisos de los novios.
+model WeddingVenueNote {
+  weddingId   String   @id @map("wedding_id") @db.Char(36)
+  body        String   @db.VarChar(1000)
+  authorId    String?  @map("author_id") @db.Char(36)
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@map("wedding_venue_note")
+}
+
+// ---------------------------------------------------------------------------
 // Catering con cuenta propia
 // ---------------------------------------------------------------------------
 
-/// Con qué papel se escribe un mensaje: las partes de la boda y el catering.
+/// Con qué papel se escribe un mensaje o se recibe un aviso: las partes de la
+/// boda y el catering.
 enum WeddingAuthorRole {
   PLANNER
   VENUE

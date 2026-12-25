@@ -20,8 +20,10 @@ import type {
   WeddingPack,
   WeddingPerson,
 } from '../../../application/ports/wedding-repository.port';
+import type { LegalGate } from '../../../application/use-cases/legal.use-cases';
 import type { WeddingContext } from '../../../application/use-cases/weddings.use-cases';
 import { WEDDING_STATUSES } from '../../../domain/services/wedding-actor';
+import { LegalGateDto } from './legal.dto';
 import { dateOnly } from './venues.dto';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -156,6 +158,13 @@ export class WeddingDetailDto extends WeddingListItemDto {
   spaceBookings!: WeddingSpaceBookingDto[];
   @ApiProperty({ type: WeddingVenueHoldDto, nullable: true })
   venueHold!: WeddingVenueHoldDto | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Cuándo se borraron los datos por el plazo de conservación.',
+  })
+  dataErasedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
 
   static fromDetail(w: WeddingDetail): WeddingDetailDto {
@@ -177,6 +186,7 @@ export class WeddingDetailDto extends WeddingListItemDto {
       guestsPending: w.guestsPending,
       spaceBookings: w.spaceBookings,
       venueHold: w.venueHold,
+      dataErasedAt: w.dataErasedAt,
       updatedAt: w.updatedAt,
     };
   }
@@ -261,15 +271,17 @@ export class WeddingContextDto {
   venues!: WeddingContextVenueDto[];
   @ApiProperty({ type: [WeddingContextWeddingDto] })
   weddings!: WeddingContextWeddingDto[];
+  @ApiProperty({ type: LegalGateDto }) legal!: LegalGateDto;
   @ApiProperty({
     type: [WeddingCatererRefDto],
     description: 'Caterings en cuyo equipo está.',
   })
   caterers!: WeddingCatererRefDto[];
 
-  static from(c: WeddingContext): WeddingContextDto {
+  static from(c: WeddingContext, legal: LegalGate): WeddingContextDto {
     return {
       ...c,
+      legal: LegalGateDto.from(legal),
       user: WeddingPersonDto.from(c.user),
       weddings: c.weddings.map((w) => ({ ...w, date: dateOnly(w.date) })),
     };

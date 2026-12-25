@@ -11,6 +11,7 @@ import type {
   WeddingDetail,
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import type { HistoryUseCases } from './history.use-cases';
 import {
   GuestPortalUseCases,
   type PortalGuest,
@@ -137,7 +138,9 @@ function setup(portal: Portal | null = texts, moments: PortalMoment[] = []) {
       k === 'RSVP_PUBLIC_URL' ? 'https://bodas.test/rsvp' : undefined,
   } as unknown as ConfigService;
   return {
-    uc: new GuestPortalUseCases(repo, catering, weddings, config),
+    uc: new GuestPortalUseCases(repo, catering, weddings, config, {
+      record: jest.fn(),
+    } as unknown as HistoryUseCases),
     update,
     setMoments,
   };

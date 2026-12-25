@@ -12,7 +12,11 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { colorPaletteOutline, personOutline } from 'ionicons/icons';
+import {
+  colorPaletteOutline,
+  personOutline,
+  shieldCheckmarkOutline,
+} from 'ionicons/icons';
 import { useTranslation } from 'react-i18next';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useAuthStore } from '@/store/auth.store';
@@ -77,7 +81,7 @@ export default function SettingsPage() {
               <IonItem
                 button
                 detail
-                lines="none"
+                lines="inset"
                 routerLink="/tabs/settings/appearance"
                 routerDirection="forward"
               >
@@ -89,6 +93,23 @@ export default function SettingsPage() {
                   <IonIcon icon={colorPaletteOutline} />
                 </span>
                 <IonLabel>{t('settings.appearance')}</IonLabel>
+              </IonItem>
+
+              <IonItem
+                button
+                detail
+                lines="none"
+                routerLink="/tabs/settings/datos"
+                routerDirection="forward"
+              >
+                <span
+                  slot="start"
+                  className="core-tint-icon"
+                  aria-hidden="true"
+                >
+                  <IonIcon icon={shieldCheckmarkOutline} />
+                </span>
+                <IonLabel>Vuestros datos</IonLabel>
               </IonItem>
             </IonList>
           </>

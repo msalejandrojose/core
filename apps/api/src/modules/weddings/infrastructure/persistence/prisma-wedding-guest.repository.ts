@@ -88,6 +88,7 @@ function toGroup(r: GroupRow): GuestGroup {
     allowedPlusOnes: r.allowedPlusOnes,
     respondedAt: r.respondedAt,
     responseNote: r.responseNote,
+    healthConsentAt: r.healthConsentAt,
     detailsSentAt: r.detailsSentAt,
     createdAt: r.createdAt,
     guests: r.guests.map(toGuest),
@@ -335,6 +336,14 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     return n > 0;
   }
 
+  async menuNames(weddingId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.weddingMenu.findMany({
+      where: { weddingId },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((m) => [m.id, m.name]));
+  }
+
   async listAllergens(): Promise<AllergenRef[]> {
     return this.prisma.weddingAllergen.findMany({
       select: { id: true, code: true, name: true },
@@ -371,6 +380,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     answers: RsvpAnswer[],
     plusOnes: RsvpPlusOne[],
     note: string | null,
+    healthConsent: boolean,
     version?: string,
   ): Promise<boolean> {
     const now = new Date();
@@ -450,7 +460,11 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       }
       await tx.weddingGuestGroup.update({
         where: { id: groupId },
-        data: { respondedAt: now, responseNote: note },
+        data: {
+          respondedAt: now,
+          responseNote: note,
+          healthConsentAt: healthConsent ? now : null,
+        },
       });
       await tx.weddingInvitation.updateMany({
         where: { groupId, status: { in: ['SENT', 'DELIVERED', 'OPENED'] } },
