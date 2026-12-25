@@ -66,6 +66,25 @@ async function sessionFetch(request: Request): Promise<Response> {
   return safeFetch(retry);
 }
 
+let legalPending: () => void = () => {};
+
+/** Qué hacer cuando la API pide aceptar antes unos textos legales nuevos. */
+export function onLegalPending(handler: () => void) {
+  legalPending = handler;
+}
+
+async function appFetch(request: Request): Promise<Response> {
+  const response = await sessionFetch(request);
+  if (response.status === 403) {
+    const body = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { code?: string } | null;
+    if (body?.code === 'WEDDING_LEGAL_PENDING') legalPending();
+  }
+  return response;
+}
+
 /**
  * Cliente HTTP tipado contra el OpenAPI de `@core/api` (openapi-fetch).
  * Inyecta `Authorization: Bearer <token>` leyendo el auth store y renueva la
@@ -78,5 +97,5 @@ async function sessionFetch(request: Request): Promise<Response> {
 export const apiClient = createApiClient({
   baseUrl,
   getToken: getAuthToken,
-  fetch: sessionFetch,
+  fetch: appFetch,
 });

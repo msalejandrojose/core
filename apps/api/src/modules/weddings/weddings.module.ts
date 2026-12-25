@@ -58,6 +58,11 @@ import { PrismaWeddingDeliveryRepository } from './infrastructure/persistence/pr
 import { WEDDING_DELIVERY_REPOSITORY } from './application/ports/wedding-delivery-repository.port';
 import { DeliveryNoticeScheduler } from './infrastructure/scheduler/delivery-notice.scheduler';
 import { DeliveriesUseCases } from './application/use-cases/deliveries.use-cases';
+import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
+import { LegalUseCases } from './application/use-cases/legal.use-cases';
+import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
+import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
+import { DataRetentionScheduler } from './infrastructure/scheduler/data-retention.scheduler';
 import { WEDDING_HISTORY_REPOSITORY } from './application/ports/wedding-history-repository.port';
 import { WEDDING_NOTICE_REPOSITORY } from './application/ports/wedding-notice-repository.port';
 import { HistoryUseCases } from './application/use-cases/history.use-cases';
@@ -97,6 +102,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
+ * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
+ * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
 @Module({
   imports: [IamModule, MailerModule, StorageModule, AgentsModule],
@@ -115,6 +122,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingDayController,
     SupplierDayController,
     WeddingDeliveriesController,
+    WeddingLegalController,
     WeddingHistoryController,
     WeddingNoticesController,
     WeddingCatererController,
@@ -135,6 +143,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     DeliveriesUseCases,
     DeliveryNoticeScheduler,
+    {
+      provide: WEDDING_LEGAL_REPOSITORY,
+      useClass: PrismaWeddingLegalRepository,
+    },
+    LegalUseCases,
+    DataRetentionScheduler,
     {
       provide: WEDDING_HISTORY_REPOSITORY,
       useClass: PrismaWeddingHistoryRepository,

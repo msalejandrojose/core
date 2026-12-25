@@ -110,6 +110,7 @@ export class PrismaWeddingCatererRepository implements WeddingCatererRepositoryP
     return this.prisma.wedding.findMany({
       where: {
         catererId: { in: supplierIds },
+        deletedAt: null,
         status: { in: CATERER_WEDDING_STATUSES },
         OR: [{ date: null }, { date: { gte: from } }],
       },
@@ -121,7 +122,7 @@ export class PrismaWeddingCatererRepository implements WeddingCatererRepositoryP
 
   async findWedding(id: string): Promise<CatererWedding | null> {
     return this.prisma.wedding.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       select: weddingSelect,
     });
   }
@@ -174,6 +175,7 @@ export class PrismaWeddingCatererRepository implements WeddingCatererRepositoryP
     return this.prisma.wedding.findMany({
       where: {
         status: 'BOOKED',
+        deletedAt: null,
         date: { gte: from },
         caterer: activeCaterer,
         deliveries: { some: { snapshot: { not: Prisma.DbNull } } },

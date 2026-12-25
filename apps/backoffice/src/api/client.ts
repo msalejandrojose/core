@@ -27,7 +27,7 @@ export const apiClient = createApiClient({
 });
 
 apiClient.use({
-  onResponse({ response }) {
+  async onResponse({ response }) {
     if (response.status === 401) {
       useAuthStore.getState().logout();
       queryClient.clear();
@@ -37,6 +37,16 @@ apiClient.use({
           window.location.pathname + window.location.search,
         );
       }
+    }
+    if (response.status === 403) {
+      // Se han publicado textos legales nuevos con la sesión abierta: al
+      // recargar el perfil sale la pantalla para aceptarlos.
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if ((body as { code?: string } | null)?.code === 'WEDDING_LEGAL_PENDING')
+        void queryClient.invalidateQueries({ queryKey: ['weddings', 'me'] });
     }
     return response;
   },

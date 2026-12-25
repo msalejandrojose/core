@@ -185,3 +185,6 @@ export function noticeEmail(weddings: string[]): {
     intro: `Hay algo nuevo${where}. Por privacidad, el detalle se ve al entrar.`,
   };
 }
+
+/** Asunto del aviso de que un grupo ha respondido. */
+export const rsvpKey = (groupId: string) => `rsvp:${groupId}`;

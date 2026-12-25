@@ -21,6 +21,11 @@ import type { PartyRole } from '../../domain/services/operations';
 /** Rol que lo ve todo en bodas y el de administración de la plataforma. */
 const ADMIN_ROLES = ['organizador', 'admin'];
 
+/** Los avisos de una boda en la papelera no se ven ni se envían. */
+const LIVE_NOTICE = {
+  OR: [{ weddingId: null }, { wedding: { deletedAt: null } }],
+} satisfies Prisma.WeddingNoticeWhereInput;
+
 const activeUser = { select: { id: true, email: true, isActive: true } };
 
 @Injectable()
@@ -29,7 +34,7 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
 
   async parties(weddingId: string): Promise<WeddingParties | null> {
     const w = await this.prisma.wedding.findUnique({
-      where: { id: weddingId },
+      where: { id: weddingId, deletedAt: null },
       select: {
         id: true,
         title: true,
@@ -153,6 +158,7 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
       where: {
         userId,
         inApp: true,
+        ...LIVE_NOTICE,
         ...(page.unreadOnly ? { readAt: null } : {}),
       },
       orderBy: [{ happenedAt: 'desc' }, { id: 'desc' }],
@@ -174,7 +180,7 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
 
   unread(userId: string): Promise<number> {
     return this.prisma.weddingNotice.count({
-      where: { userId, inApp: true, readAt: null },
+      where: { userId, inApp: true, readAt: null, ...LIVE_NOTICE },
     });
   }
 
@@ -233,6 +239,7 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
       where: {
         emailStatus: 'PENDING',
         readAt: null,
+        ...LIVE_NOTICE,
         happenedAt: { gte: since },
         user: { isActive: true },
         ...(userIds ? { userId: { in: userIds } } : {}),
@@ -285,7 +292,7 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
       where: {
         status: { in: ['PENDING', 'OVERDUE'] },
         dueDate: { gte: from, lt: before },
-        wedding: { status: { not: 'CANCELLED' } },
+        wedding: { deletedAt: null, status: { not: 'CANCELLED' } },
       },
       select: {
         id: true,

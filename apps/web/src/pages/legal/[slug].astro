@@ -1,0 +1,137 @@
+---
+import Seo from '../../components/Seo.astro';
+import LegalDocument from '../../components/islands/LegalDocument';
+import { LEGAL_PAGES } from '../../lib/legal';
+import '../../styles/globals.css';
+import '../../styles/bodas.css';
+
+export function getStaticPaths() {
+  return LEGAL_PAGES.map((page) => ({ params: { slug: page.slug }, props: { page } }));
+}
+const { page } = Astro.props;
+---
+
+<!-- Textos legales de Unaly. Siempre en claro; el acuerdo se imprime para firmarlo. -->
+<!doctype html>
+<html lang="es" class="bodas" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F7F5F2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title={`${page.title} · Unaly`} description={`${page.title} de Unaly.`} />
+  </head>
+  <body>
+    <main class="legal">
+      <a href="/" class="legal__home"
+        ><img src="/brand/unaly-logo.svg" alt="Unaly" width="91" height="28" /></a
+      >
+      <h1>{page.title}</h1>
+      <LegalDocument kind={page.kind} client:only="react" />
+      <nav aria-label="Textos legales">
+        {
+          LEGAL_PAGES.map((p) => (
+            <a href={`/legal/${p.slug}`} aria-current={p.slug === page.slug ? 'page' : undefined}>
+              {p.title}
+            </a>
+          ))
+        }
+      </nav>
+    </main>
+    <style is:global>
+      body {
+        margin: 0;
+        background: #f7f5f2;
+        color: #1f1b1a;
+      }
+      .legal {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 4rem;
+        font-size: 1rem;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+      }
+      .legal__home {
+        display: inline-block;
+        padding: 0.5rem 0;
+      }
+      .legal h1 {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 2rem;
+        line-height: 1.15;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+      }
+      .legal h2 {
+        margin: 2rem 0 0.5rem;
+        font-size: 1.2rem;
+        font-weight: 800;
+      }
+      .legal p {
+        margin: 0 0 0.75rem;
+      }
+      .legal__item {
+        display: list-item;
+        list-style: disc;
+        margin-left: 1.25rem !important;
+      }
+      .legal__version {
+        color: #6b635e;
+      }
+      .legal__button {
+        min-height: 48px;
+        margin-top: 1rem;
+        padding: 0 1.25rem;
+        border: 1px solid #e7e2dc;
+        border-radius: 14px;
+        background: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .legal__sign {
+        display: none;
+      }
+      .legal nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin-top: 3rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e7e2dc;
+      }
+      .legal nav a {
+        padding: 0.5rem 0;
+        color: #8c3b55;
+        font-weight: 600;
+      }
+      .legal nav a[aria-current] {
+        color: #6b635e;
+        text-decoration: none;
+      }
+      @media print {
+        body {
+          background: #fff;
+        }
+        .legal {
+          max-width: none;
+          padding: 0;
+          font-size: 11pt;
+        }
+        .legal nav,
+        .legal__button {
+          display: none;
+        }
+        .legal__sign {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 2rem;
+          margin-top: 2rem;
+          padding-bottom: 7rem;
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </body>
+</html>

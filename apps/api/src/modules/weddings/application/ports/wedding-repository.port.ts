@@ -55,6 +55,8 @@ export interface WeddingDetail extends WeddingListItem {
   }[];
   /** Reserva de la fecha en la finca (provisional o firme), si la hay. */
   venueHold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
+  /** Cuándo se borraron sus invitados, mensajes y adjuntos. */
+  dataErasedAt: Date | null;
   updatedAt: Date;
 }
 

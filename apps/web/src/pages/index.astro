@@ -433,6 +433,11 @@ const tables: [number, number][] = [
             <label class="join__consent">
               <input type="checkbox" name="consent" required /> Acepto que me contactéis por email.
             </label>
+            <p class="join__privacy">
+              Usamos tu email solo para esto. Lo explica la <a href="/legal/privacidad"
+                >política de privacidad</a
+              >.
+            </p>
             <p class="join__msg" role="status" aria-live="polite"></p>
           </form>
         </div>
@@ -446,6 +451,9 @@ const tables: [number, number][] = [
           <a href="#novios">Novios</a>
           <a href="#fincas">Fincas</a>
           <a href="#precios">Precios</a>
+          <a href="/legal/aviso-legal">Aviso legal</a>
+          <a href="/legal/privacidad">Privacidad</a>
+          <a href="/legal/condiciones">Condiciones</a>
         </nav>
         <small>© {new Date().getFullYear()} {BRAND}. Hecho para bodas sin sobresaltos.</small>
       </div>
@@ -1385,6 +1393,11 @@ const tables: [number, number][] = [
         outline-offset: 1px;
         border-color: var(--plum);
       }
+      .join__privacy {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
       .join__consent {
         display: flex;
         gap: 0.5rem;
@@ -1428,7 +1441,8 @@ const tables: [number, number][] = [
       }
       .foot__nav {
         display: flex;
-        gap: 1.5rem;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.5rem;
         font-size: 0.9rem;
       }
       .foot__nav a {

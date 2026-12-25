@@ -30,6 +30,7 @@ import {
   joinNames,
   leadFor,
   noticeEmail,
+  rsvpKey,
   TOPIC_AREA,
   topicsFor,
   withDefaults,
@@ -462,7 +463,7 @@ export class NoticesUseCases {
         {
           topic: 'RSVP',
           weddingId,
-          key: `rsvp:${group.id}`,
+          key: rsvpKey(group.id),
           title: `${group.name}: respuesta recibida`,
           body: coming
             ? coming === total
