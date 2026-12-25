@@ -45,6 +45,7 @@ import { coupleAppUrl } from './album.links';
 
 /** Entre dos emails a los novios por fotos que alguien pide quitar. */
 const REVIEW_NOTICE_GAP_MS = 3600_000;
+const COVER_PHOTOS = 6;
 
 export interface GuestAlbumView {
   id: string;
@@ -60,6 +61,8 @@ export interface GuestAlbumView {
   guests: number;
   /** Quién es, si su móvil ya entró. */
   me: { name: string; photos: number } | null;
+  /** Miniaturas para la portada, mientras no se ha entrado. */
+  cover: string[];
 }
 
 export interface GuestPhotoView {
@@ -78,6 +81,8 @@ export interface GuestPhotoView {
 export interface AlbumPosterView {
   coupleNames: string;
   date: Date | null;
+  /** El cartel no invita a mirar las de los demás si no se pueden ver. */
+  guestsSeeAll: boolean;
   url: string;
   qr: AlbumQr;
 }
@@ -113,9 +118,10 @@ export class GuestAlbumUseCases {
   ): Promise<GuestAlbumView> {
     const { album, wedding } = await this.load(token);
     const guest = await this.guestOf(album, key);
-    const [stats, mine] = await Promise.all([
+    const [stats, mine, cover] = await Promise.all([
       album.guestsSeeAll ? this.albums.stats(album.id) : null,
       guest ? this.albums.countPhotos(album.id, { guestId: guest.id }) : 0,
+      album.guestsSeeAll && !guest ? this.cover(album) : [],
     ]);
     return {
       id: album.id,
@@ -129,6 +135,7 @@ export class GuestAlbumUseCases {
       photos: stats?.byStatus.VISIBLE ?? 0,
       guests: stats?.guests ?? 0,
       me: guest ? { name: guest.name, photos: mine } : null,
+      cover,
     };
   }
 
@@ -138,6 +145,7 @@ export class GuestAlbumUseCases {
     return {
       coupleNames: namesOf(wedding),
       date: wedding.date,
+      guestsSeeAll: album.guestsSeeAll,
       url,
       qr: this.files.qr(url),
     };
@@ -303,6 +311,17 @@ export class GuestAlbumUseCases {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────
+
+  private async cover(album: Album): Promise<string[]> {
+    const { items } = await this.albums.photos(
+      album.id,
+      { status: ['VISIBLE'] },
+      { limit: COVER_PHOTOS },
+    );
+    return Promise.all(
+      items.map(async (p) => (await this.files.urls(p)).thumbUrl),
+    );
+  }
 
   /** Un fallo del correo no deshace nada: la foto ya está oculta. */
   private async notifyCouple(

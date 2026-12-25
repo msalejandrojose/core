@@ -185,6 +185,8 @@ export class GuestAlbumDto {
   @ApiProperty() guests!: number;
   @ApiProperty({ type: GuestAlbumMeDto, nullable: true })
   me!: GuestAlbumMeDto | null;
+  @ApiProperty({ type: [String], description: 'Solo si aún no ha entrado.' })
+  cover!: string[];
 
   static from(v: GuestAlbumView): GuestAlbumDto {
     return {
@@ -199,6 +201,7 @@ export class GuestAlbumDto {
 export class AlbumPosterDto {
   @ApiProperty() coupleNames!: string;
   @ApiProperty(date) date!: string | null;
+  @ApiProperty() guestsSeeAll!: boolean;
   @ApiProperty() url!: string;
   @ApiProperty({ type: AlbumQrDto }) qr!: AlbumQrDto;
 
