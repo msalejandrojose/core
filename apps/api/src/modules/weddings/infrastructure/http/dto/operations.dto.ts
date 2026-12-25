@@ -35,7 +35,7 @@ import { WeddingPersonDto } from './weddings.dto';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
-const PARTY = ['PLANNER', 'VENUE', 'COUPLE'] as const;
+const PARTY = ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'] as const;
 type Party = (typeof PARTY)[number];
 
 class RefDto {
@@ -326,6 +326,12 @@ export class ThreadDto {
   @ApiProperty({ type: String, nullable: true }) subject!: string | null;
   @ApiProperty() includesVenue!: boolean;
   @ApiProperty() includesCouple!: boolean;
+  @ApiProperty({
+    type: RefDto,
+    nullable: true,
+    description: 'Catering que está en la conversación.',
+  })
+  caterer!: RefDto | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastMessageAt!: string | null;
   @ApiProperty({ type: LastMessageDto, nullable: true })
@@ -346,6 +352,7 @@ export class ThreadDto {
       subject: t.subject,
       includesVenue: t.includesVenue,
       includesCouple: t.includesCouple,
+      caterer: t.caterer,
       lastMessageAt: iso(t.lastMessageAt),
       lastMessage: t.lastMessage
         ? {
@@ -445,4 +452,5 @@ export class NewThreadDto extends MessageInputDto {
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() includesVenue?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() includesCouple?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() includesCaterer?: boolean;
 }

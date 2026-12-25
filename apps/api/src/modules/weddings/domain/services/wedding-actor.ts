@@ -1,6 +1,6 @@
 // Quién es el usuario dentro de la herramienta de bodas y qué puede ver.
 //
-// Tres perfiles sobre el mismo `User` (ver el comentario del schema):
+// Cuatro perfiles sobre el mismo `User` (ver el comentario del schema):
 // - Organizador: permiso sobre la sección `weddings` (roles de IAM). Según su
 //   rol ve todas las bodas o solo las que coordina, y cada área (invitados,
 //   dinero, fincas, mensajes, equipo) puede tener otro nivel: ver
@@ -8,11 +8,16 @@
 // - Finca: miembro de una o varias fincas. Ve sus fincas y las bodas que se
 //   celebran en ellas, sin importes de la pareja.
 // - Novios: vinculados a su boda. Ven solo la suya.
+// - Catering: miembro de un proveedor de catering. No entra en `canSeeWedding`
+//   ni en `weddingScopeOf`: tiene sus propias rutas (`caterer.ts`) con lo que
+//   hace falta en cocina de las bodas que le asignan, y nada más.
 //
 // Un mismo usuario puede tener varios perfiles (p. ej. el admin probando como
 // finca); la vista por defecto la elige el front con `primaryProfile`.
 
-export type WeddingProfile = 'PLANNER' | 'VENUE' | 'COUPLE';
+export type WeddingProfile = 'PLANNER' | 'VENUE' | 'COUPLE' | 'CATERER';
+/** Vistas con asistente y recordatorios: el catering solo consulta. */
+export type AssistantView = Exclude<WeddingProfile, 'CATERER'>;
 export type VenueMemberRole = 'MANAGER' | 'STAFF';
 
 /**
@@ -50,6 +55,8 @@ export interface WeddingActor {
   planner: PlannerAccess;
   venues: { venueId: string; role: VenueMemberRole }[];
   coupleWeddingIds: string[];
+  /** Proveedores de catering en cuyo equipo está. */
+  catererIds?: string[];
 }
 
 /** Filtro de bodas visibles: todas, o las de unas fincas o ids concretos. */
@@ -62,6 +69,7 @@ export function profilesOf(actor: WeddingActor): WeddingProfile[] {
   if (actor.planner.read) out.push('PLANNER');
   if (actor.venues.length) out.push('VENUE');
   if (actor.coupleWeddingIds.length) out.push('COUPLE');
+  if (actor.catererIds?.length) out.push('CATERER');
   return out;
 }
 

@@ -366,7 +366,12 @@ export class CateringUseCases {
     return { sheet, emailedTo };
   }
 
-  private async buildKitchen(wedding: WeddingDetail): Promise<KitchenSheet> {
+  /** Sin permisos: los comprueba quien la pide (también la usa el catering). */
+  async buildKitchen(
+    wedding: Pick<WeddingDetail, 'id' | 'title' | 'date'> & {
+      venue: { name: string } | null;
+    },
+  ): Promise<KitchenSheet> {
     const [menus, guests, tables, notes] = await Promise.all([
       this.catering.listMenus({ weddingId: wedding.id }),
       this.catering.listSeatGuests(wedding.id),

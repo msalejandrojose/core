@@ -9,6 +9,7 @@ export type Message = components['schemas']['MessageDto'];
 export const ROLE_LABEL: Record<Message['authorRole'], string> = {
   PLANNER: 'Organización',
   VENUE: 'Finca',
+  CATERER: 'Catering',
   COUPLE: 'Vosotros',
 };
 

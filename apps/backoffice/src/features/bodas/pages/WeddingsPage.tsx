@@ -26,7 +26,11 @@ import {
 import { useDeliveriesOverview } from '../deliveries/api';
 import { DeliveriesFlag } from '../deliveries/OverviewPanel';
 import { formatDay, formatEuros, initials, personName } from '../format';
-import type { BodasOutletContext } from '../layout/BodasLayout';
+import type {
+  BodasOutletContext,
+  SharedOutletContext,
+} from '../layout/BodasLayout';
+import { HOME } from '../layout/view-store';
 
 type Filter = 'active' | 'INQUIRY' | 'BOOKED' | 'past' | 'CANCELLED' | 'all';
 
@@ -41,8 +45,8 @@ const FILTERS: Record<Filter, { label: string; status?: WeddingStatus[] }> = {
 
 /** "/" del backoffice de bodas: cada perfil a su pantalla de inicio. */
 export function BodasHome() {
-  const { view } = useOutletContext<BodasOutletContext>();
-  return <Navigate to={view === 'PLANNER' ? '/bodas' : '/finca'} replace />;
+  const { view } = useOutletContext<SharedOutletContext>();
+  return <Navigate to={HOME[view]} replace />;
 }
 
 export function WeddingsPage() {

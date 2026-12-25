@@ -283,24 +283,26 @@ model User {
   aiRequests      AiRequest[]
 
   // Bodas
-  weddingVenueMemberships WeddingVenueMember[]
-  weddingVenueStaff       WeddingVenueStaff[]        @relation("WeddingVenueStaffUser")
-  weddingsCoordinated     Wedding[]                  @relation("WeddingCoordinator")
-  weddingCouples          WeddingCouple[]
-  weddingTeams            WeddingTeamMember[]
-  weddingDayEvents        WeddingDayEvent[]          @relation("WeddingDayEventUser")
-  weddingDeliveries       WeddingDelivery[]          @relation("WeddingDeliveryUser")
-  weddingDeliveriesSeen   WeddingDelivery[]          @relation("WeddingDeliveryAcknowledger")
-  weddingQuoteVotes       WeddingQuoteVote[]
-  weddingTasks            WeddingTask[]              @relation("WeddingTaskAssignee")
-  weddingDocsUploaded     WeddingDocument[]          @relation("WeddingDocumentUploader")
-  weddingSignatures       WeddingDocumentSignature[] @relation("WeddingDocumentSigner")
-  weddingMessages         WeddingMessage[]           @relation("WeddingMessageAuthor")
-  weddingThreadReads      WeddingThreadRead[]        @relation("WeddingThreadReader")
-  weddingRemindersCreated WeddingReminder[]          @relation("WeddingReminderCreator")
-  weddingRemindersFor     WeddingReminder[]          @relation("WeddingReminderAssignee")
-  weddingRemindersDone    WeddingReminder[]          @relation("WeddingReminderDoneBy")
-  weddingAssistantDrafts  WeddingAssistantDraft[]
+  weddingVenueMemberships    WeddingVenueMember[]
+  weddingVenueStaff          WeddingVenueStaff[]        @relation("WeddingVenueStaffUser")
+  weddingsCoordinated        Wedding[]                  @relation("WeddingCoordinator")
+  weddingCouples             WeddingCouple[]
+  weddingTeams               WeddingTeamMember[]
+  weddingSupplierMemberships WeddingSupplierMember[]
+  weddingCatererReceipts     WeddingCatererReceipt[]
+  weddingDayEvents           WeddingDayEvent[]          @relation("WeddingDayEventUser")
+  weddingDeliveries          WeddingDelivery[]          @relation("WeddingDeliveryUser")
+  weddingDeliveriesSeen      WeddingDelivery[]          @relation("WeddingDeliveryAcknowledger")
+  weddingQuoteVotes          WeddingQuoteVote[]
+  weddingTasks               WeddingTask[]              @relation("WeddingTaskAssignee")
+  weddingDocsUploaded        WeddingDocument[]          @relation("WeddingDocumentUploader")
+  weddingSignatures          WeddingDocumentSignature[] @relation("WeddingDocumentSigner")
+  weddingMessages            WeddingMessage[]           @relation("WeddingMessageAuthor")
+  weddingThreadReads         WeddingThreadRead[]        @relation("WeddingThreadReader")
+  weddingRemindersCreated    WeddingReminder[]          @relation("WeddingReminderCreator")
+  weddingRemindersFor        WeddingReminder[]          @relation("WeddingReminderAssignee")
+  weddingRemindersDone       WeddingReminder[]          @relation("WeddingReminderDoneBy")
+  weddingAssistantDrafts     WeddingAssistantDraft[]
 
   @@map("user")
 }
@@ -3053,6 +3055,8 @@ model Wedding {
   /// Coordinador principal del equipo organizador.
   coordinatorId     String?       @map("coordinator_id") @db.Char(36)
   packId            String?       @map("pack_id") @db.Char(36)
+  /// Catering de la boda: su equipo ve lo que hace falta para cocina.
+  catererId         String?       @map("caterer_id") @db.Char(36)
   estimatedGuests   Int?          @map("estimated_guests")
   budgetTargetCents Int?          @map("budget_target_cents")
   /// Fecha límite para responder al RSVP.
@@ -3063,33 +3067,36 @@ model Wedding {
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
 
-  venue         WeddingVenue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
-  coordinator   User?                      @relation("WeddingCoordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
-  pack          WeddingPack?               @relation(fields: [packId], references: [id], onDelete: SetNull)
-  couple        WeddingCouple[]
-  team          WeddingTeamMember[]
-  spaceBookings WeddingSpaceBooking[]
-  availability  WeddingVenueAvailability[]
-  staff         WeddingStaffAssignment[]
-  menus         WeddingMenu[]
-  guestGroups   WeddingGuestGroup[]
-  guests        WeddingGuest[]
-  invitations   WeddingInvitation[]
-  tables        WeddingTable[]
-  budgetItems   WeddingBudgetItem[]
-  payments      WeddingPayment[]
-  taskPhases    WeddingTaskPhase[]
-  tasks         WeddingTask[]
-  timelineItems WeddingTimelineItem[]
-  dayEvents     WeddingDayEvent[]
-  dayLinks      WeddingDayLink[]
-  documents     WeddingDocument[]
-  threads       WeddingThread[]
-  invoices      WeddingInvoice[]
-  reminders     WeddingReminder[]
-  deliveries    WeddingDelivery[]
-  guestPortal   WeddingGuestPortal?
+  venue           WeddingVenue?              @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  coordinator     User?                      @relation("WeddingCoordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
+  pack            WeddingPack?               @relation(fields: [packId], references: [id], onDelete: SetNull)
+  caterer         WeddingSupplier?           @relation(fields: [catererId], references: [id], onDelete: SetNull)
+  couple          WeddingCouple[]
+  team            WeddingTeamMember[]
+  spaceBookings   WeddingSpaceBooking[]
+  availability    WeddingVenueAvailability[]
+  staff           WeddingStaffAssignment[]
+  menus           WeddingMenu[]
+  guestGroups     WeddingGuestGroup[]
+  guests          WeddingGuest[]
+  invitations     WeddingInvitation[]
+  tables          WeddingTable[]
+  budgetItems     WeddingBudgetItem[]
+  payments        WeddingPayment[]
+  taskPhases      WeddingTaskPhase[]
+  tasks           WeddingTask[]
+  timelineItems   WeddingTimelineItem[]
+  dayEvents       WeddingDayEvent[]
+  dayLinks        WeddingDayLink[]
+  documents       WeddingDocument[]
+  threads         WeddingThread[]
+  invoices        WeddingInvoice[]
+  reminders       WeddingReminder[]
+  deliveries      WeddingDelivery[]
+  catererReceipts WeddingCatererReceipt[]
+  guestPortal     WeddingGuestPortal?
 
+  @@index([catererId])
   @@index([date])
   @@index([venueId, date])
   @@index([status])
@@ -3310,11 +3317,16 @@ model WeddingSupplier {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  category      WeddingSupplierCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  quotes        WeddingQuote[]
-  timelineItems WeddingTimelineItem[]
-  dayEvents     WeddingDayEvent[]
-  dayLinks      WeddingDayLink[]
+  category        WeddingSupplierCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  quotes          WeddingQuote[]
+  timelineItems   WeddingTimelineItem[]
+  dayEvents       WeddingDayEvent[]
+  dayLinks        WeddingDayLink[]
+  /// Solo catering: quién entra, qué bodas lleva y qué ha visto.
+  members         WeddingSupplierMember[]
+  cateredWeddings Wedding[]
+  receipts        WeddingCatererReceipt[]
+  threads         WeddingThread[]
 
   @@index([categoryId])
   @@map("wedding_supplier")
@@ -3681,28 +3693,32 @@ model WeddingThread {
   /// Partes que ven el hilo: organizador siempre; finca y/o novios.
   includesVenue  Boolean   @default(false) @map("includes_venue")
   includesCouple Boolean   @default(false) @map("includes_couple")
+  /// Catering que está en el hilo; `null` si no hay ninguno.
+  catererId      String?   @map("caterer_id") @db.Char(36)
   lastMessageAt  DateTime? @map("last_message_at")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
   wedding  Wedding?            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   venue    WeddingVenue?       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  caterer  WeddingSupplier?    @relation(fields: [catererId], references: [id], onDelete: SetNull)
   messages WeddingMessage[]
   reads    WeddingThreadRead[]
 
   @@index([weddingId, lastMessageAt])
   @@index([venueId, lastMessageAt])
+  @@index([catererId, lastMessageAt])
   @@map("wedding_thread")
 }
 
 model WeddingMessage {
-  id         String           @id @default(uuid()) @db.Char(36)
-  threadId   String           @map("thread_id") @db.Char(36)
-  authorId   String?          @map("author_id") @db.Char(36)
-  authorRole WeddingPartyRole @map("author_role")
-  body       String           @db.Text
-  fileId     String?          @map("file_id") @db.Char(36)
-  createdAt  DateTime         @default(now()) @map("created_at")
+  id         String            @id @default(uuid()) @db.Char(36)
+  threadId   String            @map("thread_id") @db.Char(36)
+  authorId   String?           @map("author_id") @db.Char(36)
+  authorRole WeddingAuthorRole @map("author_role")
+  body       String            @db.Text
+  fileId     String?           @map("file_id") @db.Char(36)
+  createdAt  DateTime          @default(now()) @map("created_at")
 
   thread WeddingThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User?         @relation("WeddingMessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
@@ -3868,4 +3884,52 @@ model WeddingAssistantDraft {
 
   @@index([userId, conversationId, createdAt])
   @@map("wedding_assistant_draft")
+}
+
+// ---------------------------------------------------------------------------
+// Catering con cuenta propia
+// ---------------------------------------------------------------------------
+
+/// Con qué papel se escribe un mensaje: las partes de la boda y el catering.
+enum WeddingAuthorRole {
+  PLANNER
+  VENUE
+  COUPLE
+  CATERER
+}
+
+/// Persona de un proveedor de catering con acceso a sus bodas.
+model WeddingSupplierMember {
+  supplierId String   @map("supplier_id") @db.Char(36)
+  userId     String   @map("user_id") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  supplier WeddingSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([supplierId, userId])
+  @@index([userId])
+  @@map("wedding_supplier_member")
+}
+
+/// Lo que el catering ha visto de cada entrega. Va aparte de lo que ve la
+/// finca: que una lo dé por visto no puede esconder un cambio a la otra.
+model WeddingCatererReceipt {
+  weddingId        String              @map("wedding_id") @db.Char(36)
+  supplierId       String              @map("supplier_id") @db.Char(36)
+  kind             WeddingDeliveryKind
+  /// Foto de lo último que ha visto; `null` si aún no lo ha abierto.
+  snapshot         Json?
+  seenAt           DateTime?           @map("seen_at")
+  seenById         String?             @map("seen_by_id") @db.Char(36)
+  /// Último aviso por email y huella de lo que había entonces.
+  notifiedAt       DateTime?           @map("notified_at")
+  notifiedRevision String?             @map("notified_revision") @db.VarChar(16)
+
+  wedding  Wedding         @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  supplier WeddingSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  seenBy   User?           @relation(fields: [seenById], references: [id], onDelete: SetNull)
+
+  @@id([weddingId, supplierId, kind])
+  @@map("wedding_caterer_receipt")
 }
