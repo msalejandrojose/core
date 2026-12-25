@@ -90,6 +90,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
         status: true,
         holdUntil: true,
         weddingId: true,
+        offerId: true,
         notes: true,
       },
       orderBy: { date: 'asc' },
@@ -105,6 +106,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
         status: true,
         holdUntil: true,
         weddingId: true,
+        offerId: true,
         notes: true,
       },
     });
@@ -117,7 +119,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
     if (current) {
       await this.prisma.weddingVenueAvailability.update({
         where: { id: current.id },
-        data: { ...data, weddingId: null },
+        data: { ...data, weddingId: null, offerId: null },
       });
     } else {
       await this.prisma.weddingVenueAvailability.create({

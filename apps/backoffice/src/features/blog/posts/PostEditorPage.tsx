@@ -165,7 +165,7 @@ function PostEditorForm({ post }: { post?: PostDetail }) {
             >
               <ArrowLeft size={16} />
             </Button>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-extrabold tracking-tight">
               {isEdit ? 'Editar post' : 'Nuevo post'}
             </h1>
             {post && <PostStatusBadge status={post.status} />}

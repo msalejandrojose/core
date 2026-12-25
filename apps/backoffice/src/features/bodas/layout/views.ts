@@ -49,7 +49,8 @@ export function viewFor(
   if (pathname === '/mensajes' && areas.messages === 'NONE')
     return venue ? 'VENUE' : 'CATERER';
   if (!venue) return 'PLANNER';
-  if (pathname === '/finca') return 'VENUE';
+  if (pathname === '/finca' || pathname.startsWith('/presupuestos'))
+    return 'VENUE';
   if (pathname === '/facturacion' && areas.finance === 'NONE') return 'VENUE';
   if (pathname.startsWith('/fincas/') && areas.venues === 'NONE')
     return 'VENUE';

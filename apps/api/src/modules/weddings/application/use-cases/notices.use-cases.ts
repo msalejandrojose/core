@@ -558,6 +558,48 @@ export class NoticesUseCases {
     });
   }
 
+  /**
+   * La pareja ha respondido a un presupuesto: a la gerencia de la finca. Si es
+   * la finca quien pide que se dé de alta la boda, a los administradores.
+   */
+  async offer(
+    offer: { id: string; coupleNames: string; venueName: string },
+    what: 'INTERESTED' | 'MESSAGE' | 'SIGNED' | 'TOLD',
+    managers: string[],
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('presupuesto', async () => {
+      const told = what === 'TOLD';
+      const venue = told ? [] : managers;
+      const ids = venue.length ? venue : await this.notices.admins();
+      const title = {
+        INTERESTED: `A ${offer.coupleNames} les interesa el presupuesto`,
+        MESSAGE: `Mensaje de ${offer.coupleNames}`,
+        SIGNED: `${offer.coupleNames} han firmado`,
+        TOLD: 'Hay una boda firmada por dar de alta',
+      }[what];
+      await this.send(
+        ids.map((userId) => ({
+          userId,
+          audience: venue.length ? 'VENUE' : 'PLANNER',
+        })),
+        {
+          topic: 'OFFER',
+          weddingId: null,
+          key: `offer:${offer.id}`,
+          title,
+          body: told
+            ? `${offer.coupleNames} · ${offer.venueName}`
+            : `Presupuesto de ${offer.venueName}`,
+          important: what === 'SIGNED' || told,
+          revision: null,
+        },
+        () => `/presupuestos/${offer.id}`,
+        now,
+      );
+    });
+  }
+
   // ── Aviso fijado de la finca ──────────────────────────────────────────
 
   async venueNote(

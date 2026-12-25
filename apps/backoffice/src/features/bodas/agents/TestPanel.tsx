@@ -160,7 +160,7 @@ export function TestPanel({
                 type="button"
                 disabled={test.isPending || !!blocked}
                 onClick={() => void ask(q)}
-                className="bg-card hover:border-primary min-h-11 rounded-[10px] border px-3.5 py-2 text-left text-[14.5px] font-medium disabled:opacity-60"
+                className="bg-card hover:border-primary min-h-11 rounded-[10px] border px-3.5 py-2 text-left text-[15px] font-medium disabled:opacity-60"
               >
                 {q}
               </button>
@@ -266,7 +266,7 @@ function Answer({
           </span>
         </div>
       ))}
-      <p className="text-muted-foreground text-[13.5px]">
+      <p className="text-muted-foreground text-[13px]">
         {used ? `Ha usado: ${used}` : 'No ha consultado datos'}
       </p>
     </>

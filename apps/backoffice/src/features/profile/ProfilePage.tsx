@@ -14,7 +14,7 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold">Mi perfil</h1>
+      <h1 className="text-2xl font-extrabold">Mi perfil</h1>
 
       {isLoading || !user ? (
         <Skeleton className="h-64 w-full" />

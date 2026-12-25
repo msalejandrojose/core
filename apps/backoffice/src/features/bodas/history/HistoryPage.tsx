@@ -231,7 +231,7 @@ function Change({ c }: { c: HistoryChange }) {
       />
       <div className="min-w-0 flex-1 text-sm leading-normal break-words">
         <strong className="font-bold">{c.actorName}</strong>{' '}
-        <Pill tone={role.tone} className="px-2 py-0.5 text-[11px]">
+        <Pill tone={role.tone} className="px-2 py-0.5 text-[12px]">
           {c.role === 'GUEST' ? 'Invitado' : role.label}
         </Pill>{' '}
         {c.action}

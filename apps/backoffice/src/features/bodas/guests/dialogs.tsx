@@ -509,7 +509,7 @@ export function ImportDialog({
             cálculo o de una nota.
           </DialogDescription>
         </DialogHeader>
-        <div className="bg-background text-body rounded-[10px] px-3.5 py-3 font-mono text-[13px] leading-relaxed">
+        <div className="bg-background text-body rounded-[10px] px-3.5 py-3 text-[13px] leading-relaxed">
           Familia Ortega: Isabel Ortega, Lucas Ortega (niño) | 612 448 901
           <br />
           Pedro Navarro | pedro.n@correo.es
@@ -522,7 +522,7 @@ export function ImportDialog({
           onChange={(e) => setText(e.target.value)}
           placeholder="Pega aquí la lista"
           aria-label="Lista de invitados"
-          className="rounded-[10px] font-mono text-[13px]"
+          className="rounded-[10px] text-[15px]"
         />
         {parsed.length > 0 && (
           <div className="text-sm">

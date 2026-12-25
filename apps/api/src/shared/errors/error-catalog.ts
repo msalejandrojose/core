@@ -727,6 +727,21 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'La encuesta ya está cerrada.',
   },
+  WEDDING_OFFER_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Ese presupuesto ya no existe.',
+  },
+  WEDDING_OFFER_LINK: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace del presupuesto no es válido.',
+  },
+  WEDDING_OFFER_CHANGED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'El presupuesto ha cambiado.',
+  },
   WEDDING_REVIEW_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',

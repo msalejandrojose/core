@@ -13,6 +13,15 @@ import {
   WeddingAppointmentsController,
 } from './infrastructure/http/wedding-appointments.controller';
 import { PrismaWeddingAppointmentRepository } from './infrastructure/persistence/prisma-wedding-appointment.repository';
+import { WEDDING_OFFER_REPOSITORY } from './application/ports/wedding-offer-repository.port';
+import { CoupleOfferUseCases } from './application/use-cases/couple-offer.use-cases';
+import { OffersUseCases } from './application/use-cases/offers.use-cases';
+import {
+  CoupleOfferController,
+  WeddingOffersController,
+} from './infrastructure/http/wedding-offers.controller';
+import { PrismaWeddingOfferRepository } from './infrastructure/persistence/prisma-wedding-offer.repository';
+import { OfferPrivacyScheduler } from './infrastructure/scheduler/offer-privacy.scheduler';
 import { AppointmentPrivacyScheduler } from './infrastructure/scheduler/appointment-privacy.scheduler';
 import { AgentsModule } from '../agents/agents.module';
 import { IamModule } from '../iam/iam.module';
@@ -170,6 +179,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  * Primeros pasos de cada perfil, que se marcan solos (`onboarding.ts`).
+ * Presupuestos de la finca a parejas sin boda aquí, con firma opcional.
  * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
  * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
@@ -217,8 +227,17 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingHistoryController,
     WeddingNoticesController,
     WeddingCatererController,
+    WeddingOffersController,
+    CoupleOfferController,
   ],
   providers: [
+    {
+      provide: WEDDING_OFFER_REPOSITORY,
+      useClass: PrismaWeddingOfferRepository,
+    },
+    OffersUseCases,
+    CoupleOfferUseCases,
+    OfferPrivacyScheduler,
     {
       provide: WEDDING_VENUE_REPOSITORY,
       useClass: PrismaWeddingVenueRepository,
