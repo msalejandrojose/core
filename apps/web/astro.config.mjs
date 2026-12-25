@@ -5,15 +5,16 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 
 /**
- * `/boda/<nombre>` es siempre la misma página. Publicada lo hace
+ * `/boda/<nombre>` es siempre la misma página, y `/resenas/<finca>`, otra. Publicada lo hace
  * `public/_redirects`; en local, esto.
  * @type {import('vite').Plugin}
  */
-const weddingSites = {
-  name: 'web-de-cada-boda',
+const pagesByName = {
+  name: 'paginas-por-nombre',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       if (req.url?.startsWith('/boda/')) req.url = '/web-boda/';
+      if (req.url?.startsWith('/resenas/')) req.url = '/resenas-finca/';
       next();
     });
   },
@@ -26,11 +27,11 @@ export default defineConfig({
     react(),
     // Las páginas de cada boda van por enlace privado: fuera del sitemap.
     sitemap({
-      filter: (page) => !/\/(rsvp|proveedor|album|web-boda)/.test(page),
+      filter: (page) => !/\/(rsvp|proveedor|album|web-boda|encuesta|resenas-finca)/.test(page),
     }),
   ],
   vite: {
-    plugins: [tailwindcss(), weddingSites],
+    plugins: [tailwindcss(), pagesByName],
   },
   // i18n preparado: es (default) + en. Activar routing cuando haya contenido real.
   // i18n: {

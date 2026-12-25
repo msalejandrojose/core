@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeft, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -171,7 +171,7 @@ export function FormDetailPage() {
         </div>
 
         <div className="flex gap-2">
-          {mode === 'view' && (
+          {mode === 'view' && !form?.managedBy && (
             <Button variant="outline" onClick={enterEdit}>
               <Pencil size={14} />
               Editar
@@ -198,6 +198,19 @@ export function FormDetailPage() {
           )}
         </div>
       </div>
+
+      {form?.managedBy && (
+        <p className="border-border bg-muted/40 text-muted-foreground rounded-md border px-4 py-3 text-sm">
+          Estas preguntas se cambian en{' '}
+          <Link
+            to="/encuestas/preguntas"
+            className="text-foreground font-medium underline"
+          >
+            Encuestas
+          </Link>
+          .
+        </p>
+      )}
 
       <Tabs defaultValue="definicion">
         <TabsList>

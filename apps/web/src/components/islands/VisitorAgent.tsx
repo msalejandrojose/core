@@ -74,13 +74,21 @@ function saved(): { token?: string; turns: Turn[] } {
   }
 }
 
+/** La finca de «Pedir una visita», en /resenas/<finca>. */
+const wantedVenue = () =>
+  new URLSearchParams(window.location.search).get('visita')?.slice(0, 120) ?? '';
+
 export default function VisitorAgent() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [open, setOpen] = useState<boolean | null>(null); // null: aún no se ha abierto
 
   useEffect(() => {
     call<Agent[]>('ai/agents?audience=PUBLIC&placement=home')
-      .then((list) => setAgent(list[0] ?? null))
+      .then((list) => {
+        setAgent(list[0] ?? null);
+        // Desde las reseñas de una finca llega ya abierto.
+        if (wantedVenue()) setOpen(true);
+      })
       .catch(() => undefined); // Sin API, la página sigue igual.
   }, []);
 
@@ -106,7 +114,10 @@ function Panel({ agent, onClose }: { agent: Agent; onClose: () => void }) {
   const [token, setToken] = useState<string | undefined>(() => saved().token);
   const [turns, setTurns] = useState<Turn[]>(() => saved().turns);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => {
+    const venue = wantedVenue();
+    return venue ? `Queremos visitar ${venue}` : '';
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const log = useRef<HTMLDivElement>(null);

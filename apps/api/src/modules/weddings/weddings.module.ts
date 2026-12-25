@@ -82,6 +82,23 @@ import { AlbumEraser } from './application/use-cases/album-eraser';
 import { AlbumFiles } from './application/use-cases/album-files';
 import { AlbumUseCases } from './application/use-cases/album.use-cases';
 import { GuestAlbumUseCases } from './application/use-cases/guest-album.use-cases';
+import { DynamicFormsModule } from '../dynamic-forms/dynamic-forms.module';
+import { WEDDING_SURVEY_REPOSITORY } from './application/ports/wedding-survey-repository.port';
+import { CoupleSurveyUseCases } from './application/use-cases/couple-survey.use-cases';
+import { GuestSurveyUseCases } from './application/use-cases/guest-survey.use-cases';
+import { SurveyAdminUseCases } from './application/use-cases/survey-admin.use-cases';
+import { SurveyMailUseCases } from './application/use-cases/survey-mail.use-cases';
+import { VenueReviewsUseCases } from './application/use-cases/venue-reviews.use-cases';
+import { SurveyTokenService } from './infrastructure/http/survey-token.service';
+import {
+  CoupleSurveyController,
+  GuestSurveyController,
+  PublicVenueReviewsController,
+  VenueReviewsController,
+  WeddingSurveysController,
+} from './infrastructure/http/wedding-surveys.controller';
+import { PrismaWeddingSurveyRepository } from './infrastructure/persistence/prisma-wedding-survey.repository';
+import { SurveyMailScheduler } from './infrastructure/scheduler/survey-mail.scheduler';
 import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
 import { LegalUseCases } from './application/use-cases/legal.use-cases';
 import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
@@ -143,6 +160,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Web de cada boda, con cuenta y contraseña para lo de cada invitado.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Álbum de los invitados: fotos desde un QR, sin cuenta, durante seis meses.
+ * Encuestas tras la boda, con las preguntas en formularios dinámicos, y reseñas
+ * públicas de las fincas.
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
@@ -156,6 +175,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     StorageModule,
     AgentsModule,
     LeadsModule,
+    DynamicFormsModule,
     JwtModule.register({}),
   ],
   controllers: [
@@ -182,6 +202,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingAlbumController,
     AlbumDownloadController,
     GuestAlbumController,
+    CoupleSurveyController,
+    GuestSurveyController,
+    VenueReviewsController,
+    PublicVenueReviewsController,
+    WeddingSurveysController,
     WeddingLegalController,
     WeddingHistoryController,
     WeddingNoticesController,
@@ -213,6 +238,17 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     AlbumUseCases,
     GuestAlbumUseCases,
     AlbumExpiryScheduler,
+    {
+      provide: WEDDING_SURVEY_REPOSITORY,
+      useClass: PrismaWeddingSurveyRepository,
+    },
+    SurveyTokenService,
+    CoupleSurveyUseCases,
+    GuestSurveyUseCases,
+    SurveyAdminUseCases,
+    SurveyMailUseCases,
+    VenueReviewsUseCases,
+    SurveyMailScheduler,
     {
       provide: WEDDING_LEGAL_REPOSITORY,
       useClass: PrismaWeddingLegalRepository,

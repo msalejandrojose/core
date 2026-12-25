@@ -13,6 +13,8 @@ export interface AnswersValidationResult {
   errors: Record<string, string>;
 }
 
+/** Estrellas de un campo `rating` sin `max`. */
+const DEFAULT_STARS = 5;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -113,6 +115,19 @@ function validateAnswer(
       }
       if (typeof field.max === 'number' && num > field.max) {
         return `debe ser menor o igual que ${field.max}`;
+      }
+      return null;
+    }
+
+    case 'rating': {
+      const max = field.max ?? DEFAULT_STARS;
+      if (
+        typeof value !== 'number' ||
+        !Number.isInteger(value) ||
+        value < 1 ||
+        value > max
+      ) {
+        return `debe ser una nota de 1 a ${max}`;
       }
       return null;
     }

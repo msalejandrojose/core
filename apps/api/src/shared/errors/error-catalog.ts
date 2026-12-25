@@ -204,6 +204,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'Formulario no encontrado.',
   },
+  FORM_MANAGED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Este formulario se cambia en otra pantalla.',
+  },
   FORM_INSTANCE_NOT_FOUND: {
     httpStatus: 404,
     level: 'warn',
@@ -711,6 +716,21 @@ export const ERROR_CATALOG = {
     httpStatus: 404,
     level: 'info',
     defaultMessage: 'Este enlace no es válido o ya ha caducado.',
+  },
+  WEDDING_SURVEY_LINK: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace de la encuesta no es válido.',
+  },
+  WEDDING_SURVEY_CLOSED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'La encuesta ya está cerrada.',
+  },
+  WEDDING_REVIEW_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Esa reseña ya no está.',
   },
   WEDDING_ALBUM_NOT_FOUND: {
     httpStatus: 404,

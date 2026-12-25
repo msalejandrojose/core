@@ -58,6 +58,8 @@ export interface WeddingSiteRepositoryPort {
   /** Al final de la galería. */
   addPhoto(weddingId: string, photo: SitePhoto): Promise<void>;
   updatePhoto(id: string, data: { caption: string | null }): Promise<void>;
+  /** Foto de portada, si la web está publicada. */
+  publishedCover(weddingId: string): Promise<string | null>;
   /** La primera es la que sale en grande. */
   movePhotoFirst(weddingId: string, id: string): Promise<void>;
   deletePhoto(id: string): Promise<void>;

@@ -36,6 +36,8 @@ export interface FormDto {
   description: string | null;
   schema: FormSchemaJson;
   status: FormStatus;
+  /** Función que lo gestiona: se edita allí, no en el constructor. */
+  managedBy: string | null;
   createdById: string | null;
   createdAt: string;
   updatedAt: string;

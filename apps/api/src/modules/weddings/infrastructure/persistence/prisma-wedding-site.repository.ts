@@ -67,6 +67,14 @@ export class PrismaWeddingSiteRepository implements WeddingSiteRepositoryPort {
     return { ...site, slug: wedding.publicSlug! };
   }
 
+  async publishedCover(weddingId: string): Promise<string | null> {
+    const row = await this.prisma.weddingSite.findFirst({
+      where: { weddingId, publishedAt: { not: null } },
+      select: { coverKey: true },
+    });
+    return row?.coverKey ?? null;
+  }
+
   async update(weddingId: string, data: SitePatch): Promise<void> {
     await this.prisma.weddingSite.update({ where: { weddingId }, data });
   }

@@ -88,7 +88,7 @@ export function FieldEditorPanel({
         />
       </div>
 
-      {field.type !== 'checkbox' && (
+      {field.type !== 'checkbox' && field.type !== 'rating' && (
         <div className="grid gap-2">
           <Label htmlFor="field-placeholder">Placeholder</Label>
           <Input
@@ -173,6 +173,21 @@ export function FieldEditorPanel({
               }
             />
           </div>
+        </div>
+      )}
+
+      {field.type === 'rating' && (
+        <div className="grid gap-2">
+          <Label htmlFor="field-stars">Número de estrellas</Label>
+          <Input
+            id="field-stars"
+            type="number"
+            min={2}
+            max={10}
+            placeholder="5"
+            value={field.max ?? ''}
+            onChange={(e) => update({ max: numberOrUndefined(e.target.value) })}
+          />
         </div>
       )}
 
