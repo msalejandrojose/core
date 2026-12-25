@@ -41,8 +41,7 @@ import {
 
 // Recordatorios (organizador, finca y novios) y lo que propone el asistente
 // de IA, que no se ejecuta hasta que la persona lo confirma aquí. El chat
-// con el asistente va por `/ai/agents/{code}/chat` (unaly-organizador,
-// unaly-finca, unaly-novios).
+// con cada agente va por `/ai/agents/{code}/chat`.
 @ApiTags('wedding-assistant')
 @Auth()
 @Controller()
@@ -173,7 +172,7 @@ export class WeddingAssistantController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Confirmar un borrador: envía el mensaje o guarda el recordatorio (con los cambios que se hayan hecho)',
+      'Confirmar un borrador (con los cambios que se hayan hecho): envía el mensaje, guarda el recordatorio o pide la cita',
   })
   @ApiOkResponse({ type: AssistantDraftDto })
   async confirm(
@@ -186,6 +185,7 @@ export class WeddingAssistantController {
         body: body.body,
         title: body.title,
         dueAt: body.dueAt ? new Date(body.dueAt) : undefined,
+        startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
       }),
     );
   }

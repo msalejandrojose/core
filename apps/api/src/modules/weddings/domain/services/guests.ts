@@ -4,6 +4,7 @@
 // invitación se manda al grupo y cada grupo tiene un enlace propio (token)
 // para confirmar en la web pública, persona a persona.
 
+import { createHash } from 'node:crypto';
 import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
 
 export type GuestAgeGroup = 'ADULT' | 'CHILD' | 'BABY';
@@ -11,12 +12,7 @@ export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 export type GuestSide = 'PARTNER_A' | 'PARTNER_B' | 'BOTH';
 export type InvitationChannel = 'WHATSAPP' | 'EMAIL' | 'SMS' | 'PAPER';
 export type InvitationStatus =
-  | 'DRAFT'
-  | 'SENT'
-  | 'DELIVERED'
-  | 'OPENED'
-  | 'RESPONDED'
-  | 'FAILED';
+  'DRAFT' | 'SENT' | 'DELIVERED' | 'OPENED' | 'RESPONDED' | 'FAILED';
 
 /**
  * Ver la lista de invitados y las invitaciones: organizador con el área de
@@ -88,7 +84,8 @@ export function formatWeddingDate(date: Date | null): string | null {
 }
 
 export interface InvitationText {
-  groupName: string;
+  /** Nombres de pila del grupo. El nombre del grupo es interno: no se enseña. */
+  guestNames: string[];
   coupleNames: string;
   date: Date | null;
   venueName: string | null;
@@ -97,17 +94,99 @@ export interface InvitationText {
   isReminder: boolean;
 }
 
+/** "Ana", "Ana y Leo", "Ana, Leo, Marta y 2 más". */
+export function greetingNames(names: string[]): string {
+  const shown = names.length > 4 ? names.slice(0, 3) : names;
+  const rest = names.length - shown.length;
+  return new Intl.ListFormat('es', { type: 'conjunction' }).format(
+    rest ? [...shown, `${rest} más`] : shown,
+  );
+}
+
 /** Texto de la invitación o del recordatorio (WhatsApp y versión texto del email). */
 export function invitationText(t: InvitationText): string {
   const when = formatWeddingDate(t.date);
   const where = t.venueName ? ` en ${t.venueName}` : '';
   const deadline = t.deadline
-    ? ` antes del ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
+    ? ` hasta el ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
     : '';
-  if (t.isReminder) {
-    return `¡Hola, ${t.groupName}! Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+  const hello = t.guestNames.length
+    ? `¡Hola, ${greetingNames(t.guestNames)}!`
+    : '¡Hola!';
+  if (t.guestNames.length === 1) {
+    return t.isReminder
+      ? `${hello} Te recordamos que aún no nos has dicho si vienes a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Puedes confirmar${deadline} aquí: ${t.url}`
+      : `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañaras. Confirma${deadline} aquí: ${t.url}`;
   }
-  return `¡Hola, ${t.groupName}! ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+  if (t.isReminder) {
+    return `${hello} Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+  }
+  return `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+}
+
+/**
+ * Huella de lo respondido por un grupo: si no coincide con la que se cargó,
+ * alguien (otro móvil o los novios) lo ha cambiado mientras tanto.
+ */
+export function answersVersion(
+  guests: {
+    id: string;
+    firstName: string;
+    lastName: string | null;
+    rsvpStatus: string;
+    dietaryNotes: string | null;
+    diet: string | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
+    needsBus: boolean;
+    allergens: { id: string }[];
+  }[],
+  note: string | null,
+): string {
+  const facts = guests
+    .map((g) =>
+      JSON.stringify([
+        g.id,
+        g.firstName,
+        g.lastName,
+        g.rsvpStatus,
+        g.dietaryNotes,
+        g.diet,
+        g.isPregnant,
+        g.severeAllergy,
+        g.needsBus,
+        g.allergens.map((a) => a.id).sort(),
+      ]),
+    )
+    .sort();
+  return createHash('sha256')
+    .update(JSON.stringify([facts, note]))
+    .digest('base64url')
+    .slice(0, 22);
+}
+
+/** Mensaje para quien ya ha confirmado, con el mismo enlace. */
+export function detailsText(t: {
+  guestNames: string[];
+  coupleNames: string;
+  url: string;
+}): string {
+  const hello = t.guestNames.length
+    ? `¡Hola, ${greetingNames(t.guestNames)}!`
+    : '¡Hola!';
+  const can = t.guestNames.length === 1 ? 'puedes' : 'podéis';
+  return `${hello} Ya ${can} ver todos los detalles de la boda de ${t.coupleNames} aquí: ${t.url}`;
+}
+
+/** Enlace público del grupo. */
+export function rsvpPublicUrl(
+  config: { get<T>(key: string): T | undefined },
+  token: string,
+): string {
+  const base =
+    config.get<string>('RSVP_PUBLIC_URL') ??
+    `${config.get<string>('APP_URL') ?? ''}/rsvp`;
+  return `${base}?t=${encodeURIComponent(token)}`;
 }
 
 /** ¿Se puede responder todavía? El plazo incluye el día límite entero. */

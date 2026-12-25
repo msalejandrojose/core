@@ -21,6 +21,15 @@ import {
   type MenuKind,
 } from '../../domain/services/menus';
 import {
+  DIET_LABEL,
+  dietText,
+  hasNeeds,
+  menuFitsDiet,
+  type DietInfo,
+  type GuestDiet,
+} from '../../domain/services/diet';
+import { people, type ChangeEntry } from '../../domain/services/history';
+import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
@@ -41,6 +50,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { HistoryUseCases } from './history.use-cases';
 
 export interface DishInput {
   name: string;
@@ -99,6 +109,9 @@ export interface KitchenSheet {
     menuName: string | null;
     allergens: string[];
     dietaryNotes: string | null;
+    diet: GuestDiet | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     conflicts: string[];
     /** Por qué no basta con mirar `conflicts`; `null` si está comprobado. */
     unchecked: string | null;
@@ -134,6 +147,7 @@ export class CateringUseCases {
     @Inject(WEDDING_VENUE_REPOSITORY)
     private readonly venues: WeddingVenueRepositoryPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
+    private readonly history: HistoryUseCases,
   ) {}
 
   // ── Carta de la finca ─────────────────────────────────────────────────
@@ -240,7 +254,7 @@ export class CateringUseCases {
           'Ese menú no es de la carta de esta finca.',
         );
       }
-      return this.catering.createMenu(venueId, weddingId, {
+      const copy = await this.catering.createMenu(venueId, weddingId, {
         name: clean(input.name) ?? src.name,
         kind: src.kind,
         pricePerPersonCents: src.pricePerPersonCents,
@@ -248,13 +262,17 @@ export class CateringUseCases {
         isActive: true,
         dishIds: src.dishes.map((d) => d.id),
       });
+      await this.menuAdded(actor, weddingId, copy);
+      return copy;
     }
     if (!input.name) throw new WeddingInvalidError('Ponle nombre al menú.');
-    return this.catering.createMenu(
+    const menu = await this.catering.createMenu(
       venueId,
       weddingId,
       await this.menuData(venueId, input as MenuInput),
     );
+    await this.menuAdded(actor, weddingId, menu);
+    return menu;
   }
 
   async updateMenu(
@@ -278,13 +296,29 @@ export class CateringUseCases {
     if (input.dishIds !== undefined) {
       data.dishIds = await this.validDishes(menu.venueId, input.dishIds);
     }
-    return this.catering.updateMenu(menu.id, data);
+    const updated = await this.catering.updateMenu(menu.id, data);
+    // Los de la carta de la finca no son de ninguna boda.
+    if (menu.weddingId)
+      await this.history.record(
+        { actor },
+        menu.weddingId,
+        menuChanges(menu, updated),
+      );
+    return updated;
   }
 
   async deleteMenu(actor: WeddingActor, menuId: string): Promise<void> {
     const menu = await this.editableMenu(actor, menuId);
     // Los invitados con este menú se quedan sin menú (onDelete: SetNull).
     await this.catering.deleteMenu(menu.id);
+    if (menu.weddingId)
+      await this.history.record({ actor }, menu.weddingId, [
+        {
+          section: 'MENUS',
+          action: `quitó el menú ${menu.name}`,
+          before: `${people(menu.guestsCount)} con este menú`,
+        },
+      ]);
   }
 
   /** Pone el menú por defecto a quien no tiene (ver `autoAssignMenus`). */
@@ -305,7 +339,16 @@ export class CateringUseCases {
       throw new WeddingInvalidError('Añade primero algún menú a la boda.');
     }
     const assignments = autoAssignMenus(guests, active);
-    if (assignments.length) await this.catering.assignMenus(assignments);
+    if (assignments.length) {
+      await this.catering.assignMenus(assignments);
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'MENUS',
+          action: 'repartió los menús a quien no tenía',
+          after: people(assignments.length),
+        },
+      ]);
+    }
     return { assigned: assignments.length };
   }
 
@@ -334,6 +377,9 @@ export class CateringUseCases {
       throw new WeddingInvalidError('La boda aún no tiene menús.');
     }
     await this.catering.markSentToKitchen(weddingId, new Date());
+    await this.history.record({ actor }, weddingId, [
+      { section: 'MENUS', action: 'envió los menús a cocina' },
+    ]);
     const sheet = await this.buildKitchen(wedding);
     const venue = venueId ? await this.venues.findById(venueId) : null;
     let emailedTo: string | null = null;
@@ -355,7 +401,22 @@ export class CateringUseCases {
     return { sheet, emailedTo };
   }
 
-  private async buildKitchen(wedding: WeddingDetail): Promise<KitchenSheet> {
+  private menuAdded(actor: WeddingActor, weddingId: string, menu: Menu) {
+    return this.history.record({ actor }, weddingId, [
+      {
+        section: 'MENUS',
+        action: `añadió el menú ${menu.name}`,
+        after: dishNames(menu),
+      },
+    ]);
+  }
+
+  /** Sin permisos: los comprueba quien la pide (también la usa el catering). */
+  async buildKitchen(
+    wedding: Pick<WeddingDetail, 'id' | 'title' | 'date'> & {
+      venue: { name: string } | null;
+    },
+  ): Promise<KitchenSheet> {
     const [menus, guests, tables, notes] = await Promise.all([
       this.catering.listMenus({ weddingId: wedding.id }),
       this.catering.listSeatGuests(wedding.id),
@@ -367,7 +428,7 @@ export class CateringUseCases {
     const tableById = new Map(tables.map((t) => [t.id, t]));
 
     const adaptations = coming
-      .filter((g) => g.allergens.length || g.dietaryNotes)
+      .filter(hasNeeds)
       .map((g) => {
         const menu = g.menuId ? menuById.get(g.menuId) : undefined;
         return {
@@ -380,6 +441,9 @@ export class CateringUseCases {
           menuName: menu?.name ?? null,
           allergens: g.allergens.map((a) => a.name),
           dietaryNotes: g.dietaryNotes,
+          diet: g.diet,
+          isPregnant: g.isPregnant,
+          severeAllergy: g.severeAllergy,
           conflicts: menu
             ? allergenConflicts({
                 guestAllergenIds: g.allergens.map((a) => a.id),
@@ -389,7 +453,7 @@ export class CateringUseCases {
                 })),
               })
             : [],
-          unchecked: uncheckedReason(g, menu?.dishes.length ?? null),
+          unchecked: uncheckedReason(g, menu ?? null),
           rsvpStatus: g.rsvpStatus as 'PENDING' | 'ATTENDING',
         };
       })
@@ -543,13 +607,30 @@ export class CateringUseCases {
  * se ha podido cruzar con los platos, hay que decirlo.
  */
 function uncheckedReason(
-  g: { allergens: unknown[]; dietaryNotes: string | null },
-  dishes: number | null,
+  g: DietInfo,
+  menu: { kind: MenuKind; dishes: unknown[] } | null,
 ): string | null {
-  if (dishes === null) return 'sin menú asignado';
-  if (dishes === 0) return 'el menú no tiene platos';
-  return g.dietaryNotes ? 'leer su indicación' : null;
+  if (!menu) return 'sin menú asignado';
+  if (!menu.dishes.length) return 'el menú no tiene platos';
+  return (
+    [
+      // Con una alergia que no está en la lista no hay nada que cruzar.
+      g.severeAllergy &&
+        !g.allergens.length &&
+        'preguntar a qué es la alergia grave',
+      g.diet &&
+        !menuFitsDiet(g.diet, menu.kind) &&
+        `su menú no es ${DIET_LABEL[g.diet].toLowerCase()}`,
+      g.isPregnant && 'embarazo',
+      g.dietaryNotes && 'leer su indicación',
+    ]
+      .filter(Boolean)
+      .join(', ') || null
+  );
 }
+
+const needsText = (a: KitchenSheet['adaptations'][number]): string =>
+  dietText({ ...a, allergens: a.allergens.map((name) => ({ name })) }) ?? '';
 
 const reviewText = (a: KitchenSheet['adaptations'][number]): string =>
   [
@@ -577,7 +658,7 @@ function kitchenText(s: KitchenSheet): string {
     'Adaptaciones:',
     ...s.adaptations.map(
       (a) =>
-        `- ${a.name}${a.tableName ? ` (${a.tableName})` : ''}: ${[...a.allergens, a.dietaryNotes].filter(Boolean).join(', ')}${reviewText(a) ? ` ⚠ ${reviewText(a)}` : ''}`,
+        `- ${a.name}${a.tableName ? ` (${a.tableName})` : ''}: ${needsText(a)}${reviewText(a) ? ` ⚠ ${reviewText(a)}` : ''}`,
     ),
     ...(s.notes.length
       ? [
@@ -608,7 +689,7 @@ function kitchenHtml(s: KitchenSheet): string {
   const rows = s.adaptations
     .map(
       (a) =>
-        `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e([...a.allergens, a.dietaryNotes].filter(Boolean).join(', '))}${reviewText(a) ? `<br><strong style="color:#8C3B55">${e(reviewText(a))}</strong>` : ''}</td></tr>`,
+        `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(needsText(a))}${reviewText(a) ? `<br><strong style="color:#8C3B55">${e(reviewText(a))}</strong>` : ''}</td></tr>`,
     )
     .join('');
   return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Arial,sans-serif;color:#1F1B1A">
@@ -621,4 +702,25 @@ ${menus}
 <table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;color:#6B635E"><th style="padding:6px 8px">Invitado</th><th style="padding:6px 8px">Mesa</th><th style="padding:6px 8px">Menú</th><th style="padding:6px 8px">Necesita</th></tr></thead><tbody>${rows}</tbody></table>
 ${s.notes.length ? `<h2 style="margin:28px 0 8px;font-size:18px">Mensajes al responder</h2><ul style="margin:0;padding-left:18px">${s.notes.map((n) => `<li><strong>${e(n.groupName)}</strong>: ${e(n.note)}</li>`).join('')}</ul>` : ''}
 </div></body></html>`;
+}
+
+const dishNames = (m: Menu) =>
+  m.dishes.map((d) => d.name).join(', ') || 'Sin platos';
+
+/** Del precio solo se dice que ha cambiado. */
+function menuChanges(before: Menu, after: Menu): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a?: string, b?: string) =>
+    out.push({ section: 'MENUS', action, before: a, after: b });
+  if (before.name !== after.name)
+    add(`cambió el nombre del menú ${before.name}`, before.name, after.name);
+  if (dishNames(before) !== dishNames(after))
+    add(
+      `cambió los platos del menú ${after.name}`,
+      dishNames(before),
+      dishNames(after),
+    );
+  if (before.pricePerPersonCents !== after.pricePerPersonCents)
+    add(`cambió el precio del menú ${after.name}`);
+  return out;
 }

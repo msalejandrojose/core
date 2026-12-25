@@ -4,6 +4,11 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import {
+  guestName,
+  people,
+  type ChangeEntry,
+} from '../../domain/services/history';
 import { canSeeGuests } from '../../domain/services/guests';
 import { canArrangeGuests, type TableShape } from '../../domain/services/menus';
 import {
@@ -26,6 +31,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { HistoryUseCases } from './history.use-cases';
 
 export interface TableInput {
   name: string;
@@ -58,6 +64,7 @@ export class SeatingUseCases {
     private readonly weddings: WeddingRepositoryPort,
     @Inject(WEDDING_VENUE_REPOSITORY)
     private readonly venues: WeddingVenueRepositoryPort,
+    private readonly history: HistoryUseCases,
   ) {}
 
   async view(actor: WeddingActor, weddingId: string): Promise<SeatingView> {
@@ -84,7 +91,15 @@ export class SeatingUseCases {
     const data = this.tableData(input);
     if (data.spaceId)
       await this.assertSpace(wedding.venue?.id ?? null, data.spaceId);
-    return this.catering.createTable(weddingId, data);
+    const table = await this.catering.createTable(weddingId, data);
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'SEATING',
+        action: `añadió la mesa ${table.name}`,
+        after: `${table.seats} sitios`,
+      },
+    ]);
+    return table;
   }
 
   async updateTable(
@@ -127,14 +142,42 @@ export class SeatingUseCases {
       }
       data.seats = input.seats;
     }
-    return this.catering.updateTable(tableId, data);
+    const updated = await this.catering.updateTable(tableId, data);
+    // Mover una mesa por el plano no se apunta: son muchos cambios sin interés.
+    const entries: ChangeEntry[] = [];
+    if (table.name !== updated.name)
+      entries.push({
+        section: 'SEATING',
+        action: `cambió el nombre de la mesa ${table.name}`,
+        before: table.name,
+        after: updated.name,
+      });
+    if (table.seats !== updated.seats)
+      entries.push({
+        section: 'SEATING',
+        action: `cambió los sitios de la mesa ${updated.name}`,
+        before: `${table.seats} sitios`,
+        after: `${updated.seats} sitios`,
+      });
+    await this.history.record({ actor }, table.weddingId, entries);
+    return updated;
   }
 
   async deleteTable(actor: WeddingActor, tableId: string): Promise<void> {
     const table = await this.catering.findTable(tableId);
     if (!table) throw new WeddingInvalidError('No existe esa mesa.');
     await this.editableWedding(actor, table.weddingId);
+    const seated = (await this.catering.listSeatGuests(table.weddingId)).filter(
+      (g) => g.tableId === tableId,
+    ).length;
     await this.catering.deleteTable(tableId);
+    await this.history.record({ actor }, table.weddingId, [
+      {
+        section: 'SEATING',
+        action: `eliminó la mesa ${table.name}`,
+        before: seated ? `${people(seated)} con sitio` : 'Vacía',
+      },
+    ]);
   }
 
   /**
@@ -217,6 +260,31 @@ export class SeatingUseCases {
 
     await this.catering.applySeating(
       [...changed].map((guestId) => ({ guestId, ...final.get(guestId)! })),
+    );
+    const tableName = (id: string | null) =>
+      id ? (tableById.get(id)?.name ?? 'Otra mesa') : 'Sin mesa';
+    await this.history.record(
+      { actor },
+      weddingId,
+      [...changed].flatMap((id): ChangeEntry[] => {
+        const g = guestById.get(id)!;
+        const to = final.get(id)!.tableId;
+        // Cambiar de silla en la misma mesa no se apunta.
+        if (g.tableId === to) return [];
+        const name = guestName(g);
+        return [
+          {
+            section: 'SEATING',
+            action: !to
+              ? `quitó a ${name} de su mesa`
+              : g.tableId
+                ? `movió a ${name} de mesa`
+                : `sentó a ${name}`,
+            before: tableName(g.tableId),
+            after: tableName(to),
+          },
+        ];
+      }),
     );
     return this.view(actor, weddingId);
   }

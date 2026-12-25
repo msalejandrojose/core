@@ -104,6 +104,15 @@ export class WeddingRsvpClosedError extends DomainError {
   }
 }
 
+export class WeddingRsvpChangedError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_RSVP_CHANGED',
+      'La respuesta ha cambiado mientras la rellenabais. Revisadla y volved a enviarla.',
+    );
+  }
+}
+
 export class WeddingDeliveryOutdatedError extends DomainError {
   constructor() {
     super(
@@ -118,6 +127,55 @@ export class WeddingDayLinkNotFoundError extends DomainError {
     super(
       'WEDDING_DAY_LINK_NOT_FOUND',
       'Este enlace no es válido o ya ha caducado. Pide uno nuevo a la organización.',
+    );
+  }
+}
+
+export class WeddingAlbumNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_NOT_FOUND',
+      'Este enlace del álbum no es válido o ha cambiado. Escanea otra vez el QR o pídeselo a los novios.',
+    );
+  }
+}
+
+/** Falta entrar con un nombre, o la clave guardada ya no sirve. */
+export class WeddingAlbumGuestNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_GUEST_NOT_FOUND',
+      'Escribe tu nombre para entrar en el álbum.',
+    );
+  }
+}
+
+export class WeddingAlbumClosedError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_CLOSED',
+      'El álbum ya no acepta fotos nuevas. Puedes seguir viendo las que hay.',
+    );
+  }
+}
+
+export class WeddingAlbumPhotoNotFoundError extends DomainError {
+  constructor() {
+    super('WEDDING_ALBUM_PHOTO_NOT_FOUND', 'Esa foto ya no está en el álbum.');
+  }
+}
+
+export class WeddingAlbumFullError extends DomainError {
+  constructor(reason: string) {
+    super('WEDDING_ALBUM_FULL', reason);
+  }
+}
+
+export class WeddingAlbumDownloadExpiredError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_DOWNLOAD_EXPIRED',
+      'Este enlace de descarga ya no vale. Pide otro desde el álbum.',
     );
   }
 }
@@ -137,5 +195,75 @@ export class WeddingStaffNotFoundError extends DomainError {
     super('WEDDING_STAFF_NOT_FOUND', 'No existe esa persona del personal.', {
       id,
     });
+  }
+}
+
+export class WeddingSiteNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_SITE_NOT_FOUND',
+      'Esta web no existe o los novios aún no la han publicado.',
+    );
+  }
+}
+
+export class WeddingSiteSlugTakenError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_SITE_SLUG_TAKEN',
+      'Esa dirección ya la usa otra boda. Probad con otra.',
+    );
+  }
+}
+
+export class WeddingGuestLoginError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_LOGIN', 'Ese email y esa contraseña no coinciden.');
+  }
+}
+
+export class WeddingGuestSessionError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_SESSION', 'Tu sesión ha terminado. Vuelve a entrar.');
+  }
+}
+
+export class WeddingGuestAccountTakenError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_GUEST_ACCOUNT_TAKEN',
+      'Esa persona o ese email ya tienen cuenta. Entra con tu contraseña.',
+    );
+  }
+}
+
+export class WeddingGuestResetError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_RESET', 'Este enlace ya no vale. Pide otro.');
+  }
+}
+
+/** Hay una versión nueva de las condiciones o la privacidad por aceptar. */
+export class WeddingLegalPendingError extends DomainError {
+  constructor(kinds: string[]) {
+    super(
+      'WEDDING_LEGAL_PENDING',
+      'Antes de seguir, acepta las condiciones de uso y la política de privacidad.',
+      { kinds },
+    );
+  }
+}
+
+export class WeddingLegalNotFoundError extends DomainError {
+  constructor(what: string) {
+    super('WEDDING_LEGAL_NOT_FOUND', 'Este texto aún no está publicado.', {
+      what,
+    });
+  }
+}
+
+export class WeddingDataRequestNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('WEDDING_DATA_REQUEST_NOT_FOUND', 'No existe esa petición.', { id });
   }
 }

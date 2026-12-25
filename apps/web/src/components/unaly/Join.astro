@@ -1,0 +1,224 @@
+---
+/** Pedir acceso: se guarda como lead. */
+---
+
+<section class="join" id="empezar">
+  <img
+    class="join__photo"
+    src="/media/unaly/camino.webp"
+    alt="La pareja se aleja de la mano por un camino entre olivos, al anochecer"
+    width="1600"
+    height="914"
+    loading="lazy"
+  />
+  <div class="join__in wrap">
+    <form id="lead-form" novalidate>
+      <h2 data-names="start">¿Empezamos?</h2>
+      <p>Déjanos tu email y te escribimos con el acceso.</p>
+      <fieldset class="join__who">
+        <legend>¿Quién eres?</legend>
+        <label><input type="radio" name="audience" value="novios" checked /> Nos casamos</label>
+        <label><input type="radio" name="audience" value="finca" /> Tengo una finca</label>
+      </fieldset>
+      <label class="join__label" for="lead-email">Email</label>
+      <div class="join__row">
+        <input
+          id="lead-email"
+          type="email"
+          name="email"
+          placeholder="nombre@correo.com"
+          autocomplete="email"
+          required
+        />
+        <button type="submit" class="btn">Empezar gratis</button>
+      </div>
+      <label class="join__consent">
+        <input type="checkbox" name="consent" required /> Acepto que me contactéis por email.
+      </label>
+      <p class="join__small">
+        Usamos tu email solo para esto. Lo explica la <a href="/legal/privacidad"
+          >política de privacidad</a
+        >.
+      </p>
+      <p class="join__msg" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+
+<script>
+  import { captureLead, readUtmParams } from '../../lib/forms';
+  import { burstFrom } from '../../lib/unaly/petals';
+
+  // El botón de fincas preselecciona "Tengo una finca".
+  document.querySelectorAll('[data-pick="finca"]').forEach((a) =>
+    a.addEventListener('click', () => {
+      const r = document.querySelector<HTMLInputElement>('input[name="audience"][value="finca"]');
+      if (r) r.checked = true;
+    }),
+  );
+
+  // Formulario de acceso → lead.
+  const form = document.getElementById('lead-form') as HTMLFormElement | null;
+  const msg = form?.querySelector<HTMLElement>('.join__msg');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!msg) return;
+    msg.dataset.state = 'error';
+    const data = new FormData(form);
+    const email = String(data.get('email') ?? '').trim();
+    if (!/.+@.+\..+/.test(email)) {
+      msg.textContent = 'Revisa el email.';
+      return;
+    }
+    if (!data.get('consent')) {
+      msg.textContent = 'Necesitamos tu permiso para escribirte.';
+      return;
+    }
+    const button = form.querySelector('button');
+    button?.setAttribute('disabled', '');
+    msg.dataset.state = 'info';
+    msg.textContent = 'Enviando…';
+    try {
+      await captureLead({
+        email,
+        consentGiven: true,
+        customFields: { audience: String(data.get('audience') ?? 'novios'), product: 'bodas' },
+        ...readUtmParams(),
+      });
+      form.reset();
+      burstFrom(form, 120);
+      msg.dataset.state = 'ok';
+      msg.textContent = '¡Gracias! Te escribimos muy pronto.';
+    } catch {
+      msg.dataset.state = 'error';
+      msg.textContent = 'No hemos podido enviarlo. Inténtalo de nuevo en un momento.';
+    } finally {
+      button?.removeAttribute('disabled');
+    }
+  });
+</script>
+
+<style>
+  .join {
+    position: relative;
+    display: flex;
+    min-height: max(100svh, 760px);
+    background: #cda9ac;
+    overflow: hidden;
+  }
+  .join__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 25% 60%;
+  }
+  .join__in {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: flex-end;
+    padding-block: 5rem;
+  }
+  form {
+    display: grid;
+    width: min(100%, 500px);
+    gap: 1rem;
+    padding: clamp(1.5rem, 3vw, 2.75rem);
+    border-radius: var(--r);
+    background: #fff;
+    box-shadow: 0 50px 80px -50px rgb(43 23 32 / 0.8);
+  }
+  h2 {
+    color: var(--plum);
+    font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  }
+  .join__who {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  legend,
+  .join__label {
+    margin-bottom: 0.4rem;
+    font-weight: 700;
+  }
+  .join__label {
+    margin-bottom: -0.6rem;
+  }
+  .join__who label {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.8rem;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .join__who label:has(:checked) {
+    border-color: var(--plum);
+    background: var(--plum-tint);
+  }
+  input[type='radio'],
+  input[type='checkbox'] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--plum);
+  }
+  .join__row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.6rem;
+  }
+  #lead-email {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.5rem 1rem;
+    border: 1.5px solid #a98c96;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+  }
+  #lead-email::placeholder {
+    color: #7b636c;
+  }
+  .join__consent {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: pointer;
+  }
+  .join__small {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .join__msg {
+    min-height: 1.5em;
+    font-weight: 700;
+  }
+  .join__msg:global([data-state='error']) {
+    color: #a3242f;
+  }
+  .join__msg:global([data-state='ok']) {
+    color: #2f6b4f;
+  }
+  @media (max-width: 760px) {
+    .join__in {
+      align-items: flex-end;
+      padding-block: 52vh 1.25rem;
+    }
+    .join__photo {
+      height: 70vh;
+      object-position: 32% 60%;
+    }
+    :is(.join__row, .join__who) {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

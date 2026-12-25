@@ -697,6 +697,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'El plazo para confirmar ya ha terminado.',
   },
+  WEDDING_RSVP_CHANGED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'La respuesta ha cambiado mientras la rellenabais.',
+  },
   WEDDING_DELIVERY_OUTDATED: {
     httpStatus: 409,
     level: 'info',
@@ -707,15 +712,91 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'Este enlace no es válido o ya ha caducado.',
   },
+  WEDDING_ALBUM_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace del álbum no es válido.',
+  },
+  WEDDING_ALBUM_GUEST_NOT_FOUND: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Escribe tu nombre para entrar en el álbum.',
+  },
+  WEDDING_ALBUM_CLOSED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'El álbum ya no acepta fotos nuevas.',
+  },
+  WEDDING_ALBUM_PHOTO_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Esa foto ya no está en el álbum.',
+  },
+  WEDDING_ALBUM_FULL: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'No caben más fotos en el álbum.',
+  },
+  WEDDING_ALBUM_DOWNLOAD_EXPIRED: {
+    httpStatus: 410,
+    level: 'info',
+    defaultMessage: 'Este enlace de descarga ya no vale.',
+  },
   WEDDING_THREAD_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',
     defaultMessage: 'No existe esa conversación o no estás en ella.',
   },
+  WEDDING_LEGAL_PENDING: {
+    httpStatus: 403,
+    level: 'info',
+    defaultMessage: 'Antes de seguir, acepta las condiciones y la privacidad.',
+  },
+  WEDDING_LEGAL_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este texto aún no está publicado.',
+  },
+  WEDDING_DATA_REQUEST_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa petición.',
+  },
   WEDDING_STAFF_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',
     defaultMessage: 'No existe esa persona del personal.',
+  },
+  WEDDING_SITE_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Esta web no existe o los novios aún no la han publicado.',
+  },
+  WEDDING_SITE_SLUG_TAKEN: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Esa dirección ya la usa otra boda. Probad con otra.',
+  },
+  WEDDING_GUEST_LOGIN: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Ese email y esa contraseña no coinciden.',
+  },
+  WEDDING_GUEST_SESSION: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Tu sesión ha terminado. Vuelve a entrar.',
+  },
+  WEDDING_GUEST_ACCOUNT_TAKEN: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage:
+      'Esa persona o ese email ya tienen cuenta. Entra con tu contraseña.',
+  },
+  WEDDING_GUEST_RESET: {
+    httpStatus: 400,
+    level: 'info',
+    defaultMessage: 'Este enlace ya no vale. Pide otro.',
   },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 

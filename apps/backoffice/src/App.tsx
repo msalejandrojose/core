@@ -301,6 +301,31 @@ const MagicLinkPage = lazy(() =>
     default: m.MagicLinkPage,
   })),
 );
+const AgentsGuard = lazy(() =>
+  import('@/features/bodas/agents/AgentsPage').then((m) => ({
+    default: m.AgentsGuard,
+  })),
+);
+const AgentsPage = lazy(() =>
+  import('@/features/bodas/agents/AgentsPage').then((m) => ({
+    default: m.AgentsPage,
+  })),
+);
+const ConnectorsPage = lazy(() =>
+  import('@/features/bodas/agents/ConnectorsPage').then((m) => ({
+    default: m.ConnectorsPage,
+  })),
+);
+const AgentPage = lazy(() =>
+  import('@/features/bodas/agents/AgentPage').then((m) => ({
+    default: m.AgentPage,
+  })),
+);
+const AppointmentsPage = lazy(() =>
+  import('@/features/bodas/appointments/AppointmentsPage').then((m) => ({
+    default: m.AppointmentsPage,
+  })),
+);
 const AssistantPage = lazy(() =>
   import('@/features/bodas/assistant/AssistantPage').then((m) => ({
     default: m.AssistantPage,
@@ -314,6 +339,16 @@ const RemindersPage = lazy(() =>
 const BodasHome = lazy(() =>
   import('@/features/bodas/pages/WeddingsPage').then((m) => ({
     default: m.BodasHome,
+  })),
+);
+const CatererPanelPage = lazy(() =>
+  import('@/features/bodas/caterer/CatererPanelPage').then((m) => ({
+    default: m.CatererPanelPage,
+  })),
+);
+const CatererWeddingPage = lazy(() =>
+  import('@/features/bodas/caterer/CatererWeddingPage').then((m) => ({
+    default: m.CatererWeddingPage,
   })),
 );
 const WeddingsPage = lazy(() =>
@@ -341,6 +376,11 @@ const InvitationsPage = lazy(() =>
     default: m.InvitationsPage,
   })),
 );
+const AlbumPage = lazy(() =>
+  import('@/features/bodas/album/AlbumPage').then((m) => ({
+    default: m.AlbumPage,
+  })),
+);
 const MenusPage = lazy(() =>
   import('@/features/bodas/catering/MenusPage').then((m) => ({
     default: m.MenusPage,
@@ -354,6 +394,21 @@ const SeatingPage = lazy(() =>
 const VenueDeliveriesPage = lazy(() =>
   import('@/features/bodas/deliveries/DeliveriesPage').then((m) => ({
     default: m.DeliveriesPage,
+  })),
+);
+const HistoryPage = lazy(() =>
+  import('@/features/bodas/history/HistoryPage').then((m) => ({
+    default: m.HistoryPage,
+  })),
+);
+const CatererHistoryPage = lazy(() =>
+  import('@/features/bodas/history/HistoryPage').then((m) => ({
+    default: m.CatererHistoryPage,
+  })),
+);
+const WeddingNoticesPage = lazy(() =>
+  import('@/features/bodas/notices/NoticesPage').then((m) => ({
+    default: m.NoticesPage,
   })),
 );
 const TasksPage = lazy(() =>
@@ -421,6 +476,11 @@ const TeamPage = lazy(() =>
     default: m.TeamPage,
   })),
 );
+const LegalPage = lazy(() =>
+  import('@/features/bodas/legal/LegalPage').then((m) => ({
+    default: m.LegalPage,
+  })),
+);
 const VenuesPage = lazy(() =>
   import('@/features/bodas/venues/VenuesPage').then((m) => ({
     default: m.VenuesPage,
@@ -455,7 +515,7 @@ export default function App() {
 
           {/* Rutas protegidas */}
           <Route element={<ProtectedRoute />}>
-            {/* Bodas: organizador y fincas, con su propio menú */}
+            {/* Bodas: organizador, fincas y catering, cada uno con su menú */}
             <Route element={<BodasLayout />}>
               <Route index element={<BodasHome />} />
               <Route path="/bodas" element={<WeddingsPage />} />
@@ -468,6 +528,7 @@ export default function App() {
                 path="/bodas/:id/invitaciones"
                 element={<InvitationsPage />}
               />
+              <Route path="/bodas/:id/album" element={<AlbumPage />} />
               <Route path="/bodas/:id/menus" element={<MenusPage />} />
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
               <Route
@@ -484,14 +545,33 @@ export default function App() {
                 path="/bodas/:id/mensajes"
                 element={<WeddingMessagesPage />}
               />
+              <Route path="/bodas/:id/historial" element={<HistoryPage />} />
+              <Route path="/avisos" element={<WeddingNoticesPage />} />
               <Route path="/mensajes" element={<MessagesPage />} />
               <Route path="/calendario" element={<CalendarPage />} />
               <Route path="/proveedores" element={<SuppliersPage />} />
               <Route path="/facturacion" element={<BillingPage />} />
               <Route path="/equipo" element={<TeamPage />} />
+              <Route path="/legal" element={<LegalPage />} />
+              <Route path="/citas" element={<AppointmentsPage />} />
+              <Route path="/agentes" element={<AgentsGuard />}>
+                <Route index element={<AgentsPage />} />
+                <Route path="conectores" element={<ConnectorsPage />} />
+                <Route path="nuevo" element={<AgentPage />} />
+                <Route path=":id" element={<AgentPage />} />
+              </Route>
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />
+              <Route path="/catering" element={<CatererPanelPage />} />
+              <Route
+                path="/catering/bodas/:id"
+                element={<CatererWeddingPage />}
+              />
+              <Route
+                path="/catering/bodas/:id/historial"
+                element={<CatererHistoryPage />}
+              />
             </Route>
             {/* Plataforma (usuarios, roles, notificaciones…) */}
             <Route element={<AppLayout />}>

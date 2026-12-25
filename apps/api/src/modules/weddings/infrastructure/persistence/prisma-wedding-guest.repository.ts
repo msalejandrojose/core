@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { Prisma } from '../../../../generated/prisma/client';
+import { answersVersion } from '../../domain/services/guests';
 import type {
   AllergenRef,
   Guest,
@@ -10,6 +11,7 @@ import type {
   GuestSummary,
   InvitationRecord,
   RsvpAnswer,
+  RsvpPlusOne,
   WeddingGuestRepositoryPort,
 } from '../../application/ports/wedding-guest-repository.port';
 
@@ -22,7 +24,13 @@ const guestInclude = {
 const groupInclude = {
   guests: {
     include: guestInclude,
-    orderBy: [{ isPlusOne: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    // Adultos primero: se dan de alta a la vez y la fecha no los ordena.
+    orderBy: [
+      { isPlusOne: 'asc' },
+      { ageGroup: 'asc' },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ],
   },
   invitations: {
     where: { status: { not: 'DRAFT' } },
@@ -52,6 +60,9 @@ function toGuest(r: GuestRow): Guest {
     rsvpStatus: r.rsvpStatus,
     respondedAt: r.respondedAt,
     dietaryNotes: r.dietaryNotes,
+    diet: r.diet,
+    isPregnant: r.isPregnant,
+    severeAllergy: r.severeAllergy,
     needsBus: r.needsBus,
     notes: r.notes,
     allergens: r.allergens
@@ -77,6 +88,8 @@ function toGroup(r: GroupRow): GuestGroup {
     allowedPlusOnes: r.allowedPlusOnes,
     respondedAt: r.respondedAt,
     responseNote: r.responseNote,
+    healthConsentAt: r.healthConsentAt,
+    detailsSentAt: r.detailsSentAt,
     createdAt: r.createdAt,
     guests: r.guests.map(toGuest),
     lastInvitation: last
@@ -109,6 +122,9 @@ function guestCreate(
     rsvpStatus: d.rsvpStatus,
     respondedAt: d.rsvpStatus === 'PENDING' ? null : new Date(),
     dietaryNotes: d.dietaryNotes,
+    diet: d.diet,
+    isPregnant: d.isPregnant,
+    severeAllergy: d.severeAllergy,
     needsBus: d.needsBus,
     notes: d.notes,
     menuId: d.menuId,
@@ -267,7 +283,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
         where: {
           weddingId,
           rsvpStatus: { not: 'DECLINED' },
-          OR: [{ dietaryNotes: { not: null } }, { allergens: { some: {} } }],
+          OR: [
+            { dietaryNotes: { not: null } },
+            { diet: { not: null } },
+            { isPregnant: true },
+            { severeAllergy: true },
+            { allergens: { some: {} } },
+          ],
         },
       }),
       this.prisma.weddingGuestGroup.findMany({
@@ -296,7 +318,10 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       babies: age('BABY'),
       needsBus,
       withDiet,
-      groupsInvited: groups.filter((g) => g.invitations.length > 0).length,
+      groupsInvited: groups.filter(
+        // Quien ha respondido la ha recibido, aunque el enlace se pasara a mano.
+        (g) => g.respondedAt || g.invitations.length > 0,
+      ).length,
       groupsOpened: groups.filter(
         (g) => g.respondedAt || g.invitations.some((i) => i.openedAt),
       ).length,
@@ -309,6 +334,14 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       where: { id: menuId, weddingId },
     });
     return n > 0;
+  }
+
+  async menuNames(weddingId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.weddingMenu.findMany({
+      where: { weddingId },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((m) => [m.id, m.name]));
   }
 
   async listAllergens(): Promise<AllergenRef[]> {
@@ -327,6 +360,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     });
   }
 
+  async recordDetailsSent(groupId: string): Promise<void> {
+    await this.prisma.weddingGuestGroup.update({
+      where: { id: groupId },
+      data: { detailsSentAt: new Date() },
+    });
+  }
+
   async markOpened(groupId: string): Promise<void> {
     await this.prisma.weddingInvitation.updateMany({
       where: { groupId, status: { in: ['SENT', 'DELIVERED'] } },
@@ -338,11 +378,24 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     groupId: string,
     weddingId: string,
     answers: RsvpAnswer[],
-    plusOnes: GuestData[],
+    plusOnes: RsvpPlusOne[],
     note: string | null,
-  ): Promise<void> {
+    healthConsent: boolean,
+    version?: string,
+  ): Promise<boolean> {
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const save = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+      // De uno en uno: dos personas de la familia pueden enviar a la vez.
+      await tx.$queryRaw`SELECT id FROM wedding_guest_group WHERE id = ${groupId} FOR UPDATE`;
+      if (version !== undefined) {
+        const current = await tx.weddingGuestGroup.findUnique({
+          where: { id: groupId },
+          include: groupInclude,
+        });
+        const g = current && toGroup(current);
+        if (!g || answersVersion(g.guests, g.responseNote) !== version)
+          return false;
+      }
       for (const a of answers) {
         await tx.weddingGuest.update({
           where: { id: a.guestId },
@@ -350,6 +403,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             rsvpStatus: a.rsvpStatus,
             respondedAt: now,
             dietaryNotes: a.dietaryNotes,
+            diet: a.diet,
+            isPregnant: a.isPregnant,
+            severeAllergy: a.severeAllergy,
             needsBus: a.rsvpStatus === 'ATTENDING' && a.needsBus,
             allergens: {
               deleteMany: {},
@@ -358,20 +414,65 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
           },
         });
       }
-      await tx.weddingGuest.deleteMany({ where: { groupId, isPlusOne: true } });
-      for (const p of plusOnes) {
-        await tx.weddingGuest.create({
-          data: { ...guestCreate(weddingId, p), groupId },
+      await tx.weddingGuest.deleteMany({
+        where: {
+          groupId,
+          isPlusOne: true,
+          id: { notIn: plusOnes.flatMap((p) => p.guestId ?? []) },
+        },
+      });
+      const kept = new Set(
+        (
+          await tx.weddingGuest.findMany({
+            where: { groupId, isPlusOne: true },
+            select: { id: true },
+          })
+        ).map((g) => g.id),
+      );
+      for (const { guestId, data: p } of plusOnes) {
+        // Si los novios lo han quitado mientras tanto, se crea de nuevo.
+        if (!guestId || !kept.has(guestId)) {
+          await tx.weddingGuest.create({
+            data: { ...guestCreate(weddingId, p), groupId },
+          });
+          continue;
+        }
+        // Ni menú, ni mesa, ni contacto, ni notas: eso no se responde aquí.
+        await tx.weddingGuest.update({
+          where: { id: guestId },
+          data: {
+            firstName: p.firstName,
+            lastName: p.lastName,
+            ageGroup: p.ageGroup,
+            rsvpStatus: p.rsvpStatus,
+            respondedAt: now,
+            dietaryNotes: p.dietaryNotes,
+            diet: p.diet,
+            isPregnant: p.isPregnant,
+            severeAllergy: p.severeAllergy,
+            needsBus: p.needsBus,
+            allergens: {
+              deleteMany: {},
+              create: p.allergenIds.map((allergenId) => ({ allergenId })),
+            },
+          },
         });
       }
       await tx.weddingGuestGroup.update({
         where: { id: groupId },
-        data: { respondedAt: now, responseNote: note },
+        data: {
+          respondedAt: now,
+          responseNote: note,
+          healthConsentAt: healthConsent ? now : null,
+        },
       });
       await tx.weddingInvitation.updateMany({
         where: { groupId, status: { in: ['SENT', 'DELIVERED', 'OPENED'] } },
         data: { status: 'RESPONDED' },
       });
-    });
+      return true;
+    };
+    // Tras esperar el turno hay que leer lo que dejó el anterior.
+    return this.prisma.$transaction(save, { isolationLevel: 'ReadCommitted' });
   }
 }

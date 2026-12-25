@@ -1,3 +1,4 @@
+import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { Prisma } from '../../../../generated/prisma/client';
@@ -33,8 +34,10 @@ const listInclude = {
 type ListRow = Prisma.WeddingGetPayload<{ include: typeof listInclude }>;
 
 function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
-  if (scope.all) return {};
+  // Las bodas de la papelera no las ve nadie.
+  if (scope.all) return { deletedAt: null };
   return {
+    deletedAt: null,
     OR: [
       ...(scope.venueIds.length ? [{ venueId: { in: scope.venueIds } }] : []),
       ...(scope.weddingIds.length ? [{ id: { in: scope.weddingIds } }] : []),
@@ -47,7 +50,8 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(scope: WeddingScope, filter: WeddingListFilter) {
-    const q = filter.q?.trim();
+    // Palabra a palabra, para que valga «Irene y Raúl» igual que «Irene & Raúl».
+    const words = searchWords(filter.q);
     const where: Prisma.WeddingWhereInput = {
       AND: [
         scopeWhere(scope),
@@ -61,17 +65,16 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
               },
             }
           : {},
-        q
-          ? {
-              OR: [
-                { title: { contains: q } },
-                { partnerAName: { contains: q } },
-                { partnerBName: { contains: q } },
-                { contactEmail: { contains: q } },
-                { venue: { name: { contains: q } } },
-              ],
-            }
-          : {},
+        ...words.map((q) => ({
+          OR: [
+            { title: { contains: q } },
+            { partnerAName: { contains: q } },
+            { partnerBName: { contains: q } },
+            { contactEmail: { contains: q } },
+            { contactPhone: { contains: q } },
+            { venue: { name: { contains: q } } },
+          ],
+        })),
       ],
     };
     const [rows, total] = await Promise.all([
@@ -109,10 +112,11 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   async findById(id: string): Promise<WeddingDetail | null> {
     const row = await this.prisma.wedding.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       include: {
         ...listInclude,
         pack: { select: { id: true, name: true, priceCents: true } },
+        caterer: { select: { id: true, name: true } },
         couple: {
           orderBy: { createdAt: 'asc' },
           include: { user: { select: { ...personSelect, lastLoginAt: true } } },
@@ -145,6 +149,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       rsvpDeadline: row.rsvpDeadline,
       publicSlug: row.publicSlug,
       pack: row.pack,
+      caterer: row.caterer,
       couple: row.couple.map((c) => c.user),
       guestsDeclined: rsvp.DECLINED,
       guestsPending: rsvp.PENDING,
@@ -162,6 +167,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
             holdUntil: hold.holdUntil,
           }
         : null,
+      dataErasedAt: row.dataErasedAt,
       updatedAt: row.updatedAt,
     };
   }
@@ -200,7 +206,11 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   }
 
   async update(id: string, data: WeddingUpdateData): Promise<void> {
-    await this.prisma.wedding.update({ where: { id }, data });
+    await this.prisma.wedding.update({
+      where: { id },
+      // Con otra fecha vuelve a contar el plazo para borrar los datos.
+      data: data.date === undefined ? data : { ...data, dataErasedAt: null },
+    });
   }
 
   async setVenueHold(
@@ -234,7 +244,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   async coupleWeddingIdsOf(userId: string): Promise<string[]> {
     const rows = await this.prisma.weddingCouple.findMany({
-      where: { userId },
+      where: { userId, wedding: { deletedAt: null } },
       select: { weddingId: true },
     });
     return rows.map((r) => r.weddingId);
@@ -267,6 +277,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         userType: 'BACKOFFICE',
         isActive: true,
         weddingVenueMemberships: { none: {} },
+        weddingSupplierMemberships: { none: {} },
       },
       orderBy: [{ firstName: 'asc' }, { email: 'asc' }],
       select: personSelect,
@@ -280,6 +291,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         userType: 'BACKOFFICE',
         isActive: true,
         weddingVenueMemberships: { none: {} },
+        weddingSupplierMemberships: { none: {} },
       },
     });
     return n > 0;

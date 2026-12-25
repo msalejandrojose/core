@@ -249,7 +249,7 @@ function GuestTable({
       ) : groups.length === 0 ? (
         <EmptyState title="Nadie coincide con el filtro" />
       ) : (
-        <div className="overflow-x-auto border-t">
+        <div className="relative overflow-x-auto border-t">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="text-muted-foreground bg-background text-left text-xs">
@@ -350,9 +350,7 @@ function GuestTable({
                       </Pill>
                     </td>
                     <td className="text-body px-3 py-2.5">
-                      {[...x.allergens.map((a) => a.name), x.dietaryNotes]
-                        .filter(Boolean)
-                        .join(', ') || (
+                      {x.dietSummary || (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>

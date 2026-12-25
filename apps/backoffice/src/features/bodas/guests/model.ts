@@ -3,13 +3,7 @@ import type { Guest, GuestGroup, GuestGroupInput } from './api';
 
 // Estado de un grupo en el embudo de invitaciones, como en el prototipo.
 export type GroupState =
-  | 'draft'
-  | 'sent'
-  | 'reminded'
-  | 'opened'
-  | 'failed'
-  | 'yes'
-  | 'no';
+  'draft' | 'sent' | 'reminded' | 'opened' | 'failed' | 'yes' | 'no';
 
 export const GROUP_STATE: Record<GroupState, { label: string; tone: Tone }> = {
   draft: { label: 'Sin enviar', tone: 'neutral' },
@@ -74,7 +68,7 @@ export function guestName(g: Pick<Guest, 'firstName' | 'lastName'>): string {
 }
 
 export function hasDiet(g: Guest): boolean {
-  return !!g.dietaryNotes || g.allergens.length > 0;
+  return !!g.dietSummary;
 }
 
 /** "Asiste · sin gluten", como en el detalle del prototipo. */
@@ -82,8 +76,7 @@ export function answerText(g: Guest): string {
   const base = RSVP_META[g.rsvpStatus].label;
   if (g.rsvpStatus !== 'ATTENDING') return base;
   const extra = [
-    ...g.allergens.map((a) => a.name.toLowerCase()),
-    g.dietaryNotes,
+    g.dietSummary,
     g.ageGroup === 'CHILD' ? 'infantil' : null,
   ].filter(Boolean);
   return extra.length ? `${base} · ${extra.join(', ')}` : base;
@@ -163,4 +156,17 @@ export function parseGuestList(text: string): ParsedLine[] {
     });
   });
   return out;
+}
+
+export type Channel = 'WHATSAPP' | 'EMAIL';
+export type SendKind = 'invite' | 'remind' | 'details';
+
+/** Por dónde escribir a este grupo: por el canal preferido o, si no, el otro. */
+export function channelFor(
+  g: Pick<GuestGroup, 'contactPhone' | 'contactEmail'>,
+  prefer: Channel,
+): Channel | null {
+  if (prefer === 'EMAIL' && g.contactEmail) return 'EMAIL';
+  if (g.contactPhone) return 'WHATSAPP';
+  return g.contactEmail ? 'EMAIL' : null;
 }

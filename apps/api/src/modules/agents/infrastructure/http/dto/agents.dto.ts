@@ -15,6 +15,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import {
   REASONING_EFFORTS,
@@ -23,6 +24,8 @@ import {
   type AiSkill,
   type ReasoningEffort,
 } from '../../../domain/agents';
+import { toolAllowed } from '../../../application/tool-registry';
+import type { AgentsAdminUseCases } from '../../../application/use-cases/agents-admin.use-cases';
 import type {
   MessageRow,
   RequestRow,
@@ -144,6 +147,10 @@ export class AiAgentDto {
   @ApiProperty({ enum: REASONING_EFFORTS }) reasoningEffort!: ReasoningEffort;
   @ApiProperty() maxOutputTokens!: number;
   @ApiProperty({ type: [String] }) tools!: string[];
+  @ApiProperty({ nullable: true, type: String, description: 'Quién lo usa.' })
+  audience!: string | null;
+  @ApiProperty({ type: [String], description: 'Pantallas donde aparece.' })
+  placements!: string[];
   @ApiProperty({ type: [AiSkillDto] }) skills!: AiSkillDto[];
   @ApiProperty() enabled!: boolean;
 
@@ -158,6 +165,8 @@ export class AiAgentDto {
       reasoningEffort: a.reasoningEffort,
       maxOutputTokens: a.maxOutputTokens,
       tools: a.tools,
+      audience: a.audience,
+      placements: a.placements,
       skills: a.skills.map((x) => AiSkillDto.from(x)),
       enabled: a.enabled,
     };
@@ -204,7 +213,104 @@ export class SaveAiAgentDto {
   @IsUUID('all', { each: true })
   skillIds!: string[];
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Quién lo usa. Si no viene, se queda como estaba.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  audience?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Pantallas donde aparece. Si no viene, se quedan las que hay.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  placements?: string[];
+
   @ApiProperty() @IsBoolean() enabled!: boolean;
+}
+
+export class SetAiAgentEnabledDto {
+  @ApiProperty() @IsBoolean() enabled!: boolean;
+}
+
+// ── Catálogo del panel ────────────────────────────────────────────────────
+
+export class AiPlacementDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() label!: string;
+}
+
+export class AiAudienceDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: [AiPlacementDto] }) placements!: AiPlacementDto[];
+}
+
+export class AiActionAccessDto {
+  @ApiProperty() audience!: string;
+  @ApiProperty() allowed!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Quién confirma lo que propone; null si solo consulta.',
+  })
+  confirms!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Por qué no está disponible.',
+  })
+  reason!: string | null;
+}
+
+export class AiActionDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: [AiActionAccessDto] }) access!: AiActionAccessDto[];
+}
+
+export class AiConnectorDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty({ type: [AiActionDto] }) actions!: AiActionDto[];
+}
+
+export class AiCatalogDto {
+  @ApiProperty({ type: [AiAudienceDto] }) audiences!: AiAudienceDto[];
+  @ApiProperty({ type: [AiConnectorDto] }) connectors!: AiConnectorDto[];
+
+  static from(c: ReturnType<AgentsAdminUseCases['catalog']>): AiCatalogDto {
+    return {
+      audiences: c.audiences.map((a) => ({
+        code: a.code,
+        label: a.label,
+        placements: a.placements,
+      })),
+      connectors: c.connectors.map((k) => ({
+        code: k.code,
+        label: k.label,
+        description: k.description,
+        actions: k.tools.map((t) => ({
+          code: t.code,
+          label: t.label,
+          access: c.audiences.map((a) => ({
+            audience: a.code,
+            allowed: toolAllowed(t, a.code),
+            confirms: t.audiences?.[a.code]?.confirms ?? null,
+            reason: t.blocked?.[a.code] ?? null,
+          })),
+        })),
+      })),
+    };
+  }
 }
 
 // ── Consumo ───────────────────────────────────────────────────────────────
@@ -351,4 +457,90 @@ export class AiConversationDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty() updatedAt!: string;
+}
+
+export class AvailableAgentDto {
+  @ApiProperty() code!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ nullable: true, type: String }) description!: string | null;
+
+  static from(a: AiAgent): AvailableAgentDto {
+    return { code: a.code, name: a.name, description: a.description };
+  }
+}
+
+export class AvailableAgentsQueryDto {
+  @ApiProperty() @IsString() @MaxLength(32) audience!: string;
+  @ApiProperty() @IsString() @MaxLength(32) placement!: string;
+}
+
+// ── Chat de la web, sin cuenta ────────────────────────────────────────────
+
+export class PublicChatRequestDto {
+  @ApiProperty() @IsString() @MinLength(1) @MaxLength(1000) message!: string;
+  @ApiPropertyOptional({
+    description: 'Clave que devolvió el primer mensaje, para seguir.',
+  })
+  @IsOptional()
+  @Matches(/^[0-9a-f]{64}$/)
+  token?: string;
+}
+
+export class PublicChatResponseDto {
+  @ApiProperty() token!: string;
+  @ApiProperty({ type: AiMessageDto }) message!: AiMessageDto;
+}
+
+// ── Zona de prueba ────────────────────────────────────────────────────────
+
+export class TestTurnDto {
+  @ApiProperty({ enum: ['USER', 'ASSISTANT'] })
+  @IsIn(['USER', 'ASSISTANT'])
+  role!: 'USER' | 'ASSISTANT';
+  @ApiProperty() @IsString() @MaxLength(8000) content!: string;
+}
+
+export class TestAiAgentDto {
+  @ApiProperty({
+    type: SaveAiAgentDto,
+    description: 'El agente tal como está en pantalla.',
+  })
+  @ValidateNested()
+  @Type(() => SaveAiAgentDto)
+  agent!: SaveAiAgentDto;
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsUUID()
+  agentId?: string | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Dato de ejemplo con el que se prueba.',
+  })
+  @IsOptional()
+  @IsUUID()
+  sampleId?: string | null;
+  @ApiProperty({ type: [TestTurnDto] })
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => TestTurnDto)
+  history!: TestTurnDto[];
+  @ApiProperty() @IsString() @MinLength(1) @MaxLength(4000) message!: string;
+}
+
+export class ActionPreviewDto {
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: [String] }) lines!: string[];
+}
+
+export class TestAiAgentResponseDto {
+  @ApiProperty() reply!: string;
+  @ApiProperty({ type: [String] }) toolsUsed!: string[];
+  @ApiProperty({
+    type: [ActionPreviewDto],
+    description: 'Lo que habría propuesto. No se guarda ni se envía.',
+  })
+  previews!: ActionPreviewDto[];
+  @ApiProperty({ description: 'USD.' }) costUsd!: number;
 }

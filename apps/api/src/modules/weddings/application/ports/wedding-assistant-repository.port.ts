@@ -1,3 +1,4 @@
+import type { AppointmentKind } from '../../domain/services/appointments';
 import type {
   ReminderAudience,
   ReminderOrigin,
@@ -122,7 +123,12 @@ export interface VenueDay {
 
 // ── Borradores ───────────────────────────────────────────────────────────
 
-export type DraftKind = 'MESSAGE' | 'REMINDER';
+export type DraftKind =
+  | 'MESSAGE'
+  | 'REMINDER'
+  | 'APPOINTMENT'
+  | 'QUOTE'
+  | 'CONTACT';
 export type DraftStatus = 'PENDING' | 'DONE' | 'DISCARDED';
 
 export interface MessageDraftPayload {
@@ -145,13 +151,58 @@ export interface ReminderDraftPayload {
   audience: ReminderAudience;
 }
 
+/** Una cita: la persona elige una de las horas y la pide. */
+export interface AppointmentDraftPayload {
+  kind: AppointmentKind;
+  /** `null` si es una visita desde la web. */
+  weddingId: string | null;
+  weddingTitle: string | null;
+  venueId: string | null;
+  /** Finca o catering con quien es. */
+  placeName: string;
+  options: string[];
+  chosen: string | null;
+  people: number | null;
+}
+
+/** Petición de presupuesto por email a un proveedor. */
+export interface QuoteDraftPayload {
+  supplierId: string;
+  supplierName: string;
+  weddingId: string;
+  weddingTitle: string;
+  body: string;
+}
+
+/** Lo que cuenta en la web una pareja que aún no es cliente. */
+export interface ContactDraftPayload {
+  name: string | null;
+  date: string | null;
+  guests: number | null;
+  area: string | null;
+  notes: string | null;
+}
+
+/** De cada tipo de borrador, lo que lleva. */
+export interface DraftPayloads {
+  MESSAGE: MessageDraftPayload;
+  REMINDER: ReminderDraftPayload;
+  APPOINTMENT: AppointmentDraftPayload;
+  QUOTE: QuoteDraftPayload;
+  CONTACT: ContactDraftPayload;
+}
+export type DraftPayload = DraftPayloads[DraftKind];
+
 export interface DraftRow {
   id: string;
-  userId: string;
+  /** `null` si se propuso a alguien sin cuenta. */
+  userId: string | null;
   conversationId: string | null;
   agentCode: string;
+  /** Quién usaba el agente; sin ella, lo dice su código. */
+  audience?: string | null;
   kind: DraftKind;
-  payload: MessageDraftPayload | ReminderDraftPayload;
+  payload: DraftPayload;
   status: DraftStatus;
   resultId: string | null;
   createdAt: Date;
@@ -200,18 +251,23 @@ export interface WeddingAssistantRepositoryPort {
   venueDays(venueIds: string[] | null, date: Date): Promise<VenueDay[]>;
 
   createDraft(data: {
-    userId: string;
+    userId: string | null;
     conversationId: string | null;
     agentCode: string;
+    audience: string | null;
     kind: DraftKind;
-    payload: MessageDraftPayload | ReminderDraftPayload;
+    payload: DraftPayload;
   }): Promise<DraftRow>;
   findDraft(id: string): Promise<DraftRow | null>;
-  listDrafts(userId: string, conversationId: string): Promise<DraftRow[]>;
+  /** `userId` null: los de una conversación sin cuenta. */
+  listDrafts(
+    userId: string | null,
+    conversationId: string,
+  ): Promise<DraftRow[]>;
   resolveDraft(
     id: string,
     status: 'DONE' | 'DISCARDED',
     resultId: string | null,
-    payload?: MessageDraftPayload | ReminderDraftPayload,
+    payload?: DraftPayload,
   ): Promise<DraftRow>;
 }

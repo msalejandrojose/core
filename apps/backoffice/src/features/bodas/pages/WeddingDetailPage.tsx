@@ -43,7 +43,16 @@ import {
   formatEuros,
   personName,
 } from '../format';
+import {
+  centsToInput,
+  eurosInput,
+  parseEuros,
+  useSuppliers,
+} from '../finance/api';
+import { AgentButtons } from '../assistant/AgentButton';
 import type { BodasOutletContext } from '../layout/BodasLayout';
+import { canManageLegal } from '../legal/model';
+import { TrashButton } from '../legal/TrashButton';
 import { Field } from './NewWeddingPage';
 import { WeddingTabs } from '../components/WeddingTabs';
 
@@ -79,16 +88,25 @@ export function WeddingDetailPage() {
     );
   }
 
-  return <Detail w={w} canManage={canManage} isPlanner={view === 'PLANNER'} />;
+  return (
+    <Detail
+      w={w}
+      canManage={canManage}
+      canTrash={view === 'PLANNER' && canManageLegal(ctx)}
+      isPlanner={view === 'PLANNER'}
+    />
+  );
 }
 
 function Detail({
   w,
   canManage,
+  canTrash,
   isPlanner,
 }: {
   w: WeddingDetail;
   canManage: boolean;
+  canTrash: boolean;
   isPlanner: boolean;
 }) {
   const [editing, setEditing] = useState(false);
@@ -105,8 +123,19 @@ function Detail({
       <PageTitle
         title={w.title}
         crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: w.title }]}
+        actions={
+          isPlanner && (
+            <AgentButtons audience="PLANNER" placement="wedding" wedding={w} />
+          )
+        }
       />
       <WeddingTabs id={w.id} />
+      {w.dataErasedAt && (
+        <p className="bg-secondary text-body rounded-2xl px-5 py-4 text-sm">
+          Los datos de esta boda se borraron el {formatDay(w.dataErasedAt)}, al
+          pasar el plazo de conservación. Quedan la ficha y las facturas.
+        </p>
+      )}
 
       <section className="bg-card flex flex-wrap items-start justify-between gap-6 rounded-[18px] border p-7">
         <div className="flex min-w-0 flex-col gap-3">
@@ -204,6 +233,7 @@ function Detail({
                   onConfirm={() => setStatus('CANCELLED')}
                 />
               )}
+              {canTrash && <TrashButton id={w.id} title={w.title} />}
             </div>
           )}
         </div>
@@ -313,7 +343,7 @@ function Detail({
                     .map((c) =>
                       c.lastLoginAt
                         ? `${c.email} (entró ${formatDateTime(c.lastLoginAt)})`
-                        : `${c.email} (invitado)`,
+                        : `${c.email} (invitación enviada, aún no ha entrado)`,
                     )
                     .join(', ')}
             </Row>
@@ -323,7 +353,7 @@ function Detail({
           </div>
         </Panel>
 
-        <Panel title="Finca y espacios">
+        <Panel title="Finca y catering">
           {w.venue ? (
             <div className="flex flex-col">
               <Row label="Finca">{w.venue.name}</Row>
@@ -343,11 +373,13 @@ function Detail({
                   </Row>
                 ))
               )}
+              <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              Todavía no tiene finca.
-            </p>
+            <div className="flex flex-col">
+              <Row label="Finca">Todavía no tiene</Row>
+              <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
+            </div>
           )}
         </Panel>
       </div>
@@ -360,10 +392,9 @@ function Detail({
         </Panel>
       )}
 
-      {canManage && (
+      {canManage && editing && (
         <EditWeddingDialog
           w={w}
-          open={editing}
           onOpenChange={setEditing}
           onSave={(body) =>
             update.mutate(body, { onSuccess: () => setEditing(false) })
@@ -377,13 +408,11 @@ function Detail({
 
 function EditWeddingDialog({
   w,
-  open,
   onOpenChange,
   onSave,
   isPending,
 }: {
   w: WeddingDetail;
-  open: boolean;
   onOpenChange: (v: boolean) => void;
   onSave: (body: UpdateWeddingBody) => void;
   isPending: boolean;
@@ -391,6 +420,13 @@ function EditWeddingDialog({
   const venues = useVenues({ isActive: true });
   const packs = useWeddingPacks();
   const planners = useWeddingPlanners();
+  const suppliers = useSuppliers({});
+  // El que ya tiene sale aunque lo hayan dado de baja: si no, guardar otra
+  // cosa se lo quitaría.
+  const caterers = (suppliers.data ?? []).filter(
+    (s) =>
+      (s.category.code === 'catering' && s.isActive) || s.id === w.caterer?.id,
+  );
   const initial = () => ({
     partnerAName: w.partnerAName,
     partnerBName: w.partnerBName,
@@ -400,9 +436,9 @@ function EditWeddingDialog({
     date: w.date ?? '',
     estimatedGuests: w.estimatedGuests?.toString() ?? '',
     venueId: w.venue?.id ?? '',
+    catererId: w.caterer?.id ?? '',
     packId: w.pack?.id ?? '',
-    budget:
-      w.budgetTargetCents !== null ? String(w.budgetTargetCents / 100) : '',
+    budget: centsToInput(w.budgetTargetCents),
     coordinatorId: w.coordinator?.id ?? '',
     rsvpDeadline: w.rsvpDeadline ?? '',
     notes: w.notes ?? '',
@@ -414,13 +450,7 @@ function EditWeddingDialog({
     'border-input bg-card h-11 w-full rounded-[10px] border px-3 text-[15px]';
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        if (v) setF(initial());
-        onOpenChange(v);
-      }}
-    >
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Editar boda</DialogTitle>
@@ -445,10 +475,9 @@ function EditWeddingDialog({
                 ? Number(f.estimatedGuests)
                 : null,
               venueId: f.venueId || null,
+              catererId: f.catererId || null,
               packId: f.packId || null,
-              budgetTargetCents: f.budget
-                ? Math.round(Number(f.budget) * 100)
-                : null,
+              budgetTargetCents: parseEuros(f.budget),
               coordinatorId: f.coordinatorId || null,
               rsvpDeadline: f.rsvpDeadline || null,
               notes: f.notes || null,
@@ -474,6 +503,8 @@ function EditWeddingDialog({
           <Field label="Email de contacto">
             <Input
               type="email"
+              pattern="\S+@\S+\.\S+"
+              title="Escribe el email completo, por ejemplo pareja@email.com"
               value={f.contactEmail}
               onChange={(e) => set('contactEmail', e.target.value)}
               className={fieldClass}
@@ -481,6 +512,7 @@ function EditWeddingDialog({
           </Field>
           <Field label="Teléfono">
             <Input
+              type="tel"
               value={f.contactPhone}
               onChange={(e) => set('contactPhone', e.target.value)}
               className={fieldClass}
@@ -517,6 +549,23 @@ function EditWeddingDialog({
               ))}
             </select>
           </Field>
+          <Field label="Catering (verá alergias y menús entregados)">
+            <select
+              value={f.catererId}
+              onChange={(e) => set('catererId', e.target.value)}
+              className={select}
+            >
+              <option value="">Sin catering</option>
+              {w.caterer && !caterers.length && (
+                <option value={w.caterer.id}>{w.caterer.name}</option>
+              )}
+              {caterers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Coordinador">
             <select
               value={f.coordinatorId}
@@ -547,9 +596,7 @@ function EditWeddingDialog({
           </Field>
           <Field label="Presupuesto de la pareja (€)">
             <Input
-              type="number"
-              min={0}
-              step={500}
+              {...eurosInput}
               value={f.budget}
               onChange={(e) => set('budget', e.target.value)}
               className={fieldClass}
@@ -565,6 +612,7 @@ function EditWeddingDialog({
           <Field label="Fecha límite para responder (RSVP)">
             <Input
               type="date"
+              max={f.date || undefined}
               value={f.rsvpDeadline}
               onChange={(e) => set('rsvpDeadline', e.target.value)}
               className={fieldClass}

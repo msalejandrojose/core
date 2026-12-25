@@ -15,6 +15,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  dietText,
+  GUEST_DIETS,
+  type GuestDiet,
+} from '../../../domain/services/diet';
 import type {
   AllergenRef,
   Guest,
@@ -26,6 +31,7 @@ import type {
   SendResult,
 } from '../../../application/use-cases/guests.use-cases';
 import type { RsvpView } from '../../../application/use-cases/rsvp.use-cases';
+import { PortalInfoDto } from './portal.dto';
 
 const AGE_GROUPS = ['ADULT', 'CHILD', 'BABY'] as const;
 const RSVP = ['PENDING', 'ATTENDING', 'DECLINED'] as const;
@@ -73,6 +79,15 @@ export class GuestDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   respondedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) dietaryNotes!: string | null;
+  @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
+  @ApiProperty() isPregnant!: boolean;
+  @ApiProperty() severeAllergy!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Alergias, dieta, embarazo e indicaciones, en una línea.',
+  })
+  dietSummary!: string | null;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
@@ -93,6 +108,10 @@ export class GuestDto {
       rsvpStatus: g.rsvpStatus,
       respondedAt: iso(g.respondedAt),
       dietaryNotes: g.dietaryNotes,
+      diet: g.diet,
+      isPregnant: g.isPregnant,
+      severeAllergy: g.severeAllergy,
+      dietSummary: dietText(g),
       needsBus: g.needsBus,
       notes: g.notes,
       allergens: g.allergens.map((x) => AllergenDto.from(x)),
@@ -134,6 +153,8 @@ export class GuestGroupDto {
   @ApiProperty({ type: InvitationRefDto, nullable: true })
   lastInvitation!: InvitationRefDto | null;
   @ApiProperty() invitationsSent!: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  detailsSentAt!: string | null;
   @ApiProperty({ type: [GuestDto] }) guests!: GuestDto[];
 
   static from(g: GuestGroup & { rsvpUrl: string | null }): GuestGroupDto {
@@ -148,6 +169,7 @@ export class GuestGroupDto {
       respondedAt: iso(g.respondedAt),
       responseNote: g.responseNote,
       rsvpUrl: g.rsvpUrl,
+      detailsSentAt: iso(g.detailsSentAt),
       lastInvitation: g.lastInvitation
         ? {
             ...g.lastInvitation,
@@ -269,6 +291,21 @@ export class GuestInputDto {
   @IsString()
   @MaxLength(500)
   dietaryNotes?: string | null;
+
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -411,6 +448,22 @@ export class SendInvitationsDto {
   @IsOptional()
   @IsBoolean()
   reminder?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Los detalles de la boda: solo a los grupos en los que viene alguien.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  details?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo WhatsApp: devuelve los enlaces sin apuntar ningún envío.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  prepare?: boolean;
 }
 
 // ── RSVP público ─────────────────────────────────────────────────────────
@@ -431,6 +484,10 @@ export class RsvpGroupDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   respondedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) responseNote!: string | null;
+  @ApiProperty({
+    description: 'Ya consintió que se guarden sus alergias y dietas.',
+  })
+  healthConsent!: boolean;
 }
 
 export class RsvpGuestDto {
@@ -441,8 +498,21 @@ export class RsvpGuestDto {
   @ApiProperty() isPlusOne!: boolean;
   @ApiProperty({ enum: RSVP }) rsvpStatus!: (typeof RSVP)[number];
   @ApiProperty({ type: String, nullable: true }) dietaryNotes!: string | null;
+  @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
+  @ApiProperty() isPregnant!: boolean;
+  @ApiProperty() severeAllergy!: boolean;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: [String] }) allergenIds!: string[];
+}
+
+export class RsvpSiteDto {
+  @ApiProperty() url!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Para crear su cuenta con esta invitación.',
+  })
+  accountUrl!: string | null;
 }
 
 export class RsvpViewDto {
@@ -452,6 +522,23 @@ export class RsvpViewDto {
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
   @ApiProperty({ description: 'false si el plazo para responder terminó.' })
   isOpen!: boolean;
+  @ApiProperty({ description: 'Se devuelve al enviar la respuesta.' })
+  version!: string;
+  @ApiProperty({ description: 'La boda ya ha pasado.' }) isOver!: boolean;
+  @ApiProperty({ description: 'Es el ejemplo para los novios.' })
+  isPreview!: boolean;
+  @ApiProperty({
+    type: PortalInfoDto,
+    nullable: true,
+    description: 'null si nadie del grupo viene o la boda ya ha pasado.',
+  })
+  info!: PortalInfoDto | null;
+  @ApiProperty({
+    type: RsvpSiteDto,
+    nullable: true,
+    description: 'La web de la boda, si está publicada.',
+  })
+  site!: RsvpSiteDto | null;
 
   static from(v: RsvpView): RsvpViewDto {
     return {
@@ -464,6 +551,11 @@ export class RsvpViewDto {
       guests: v.guests,
       allergens: v.allergens.map((x) => AllergenDto.from(x)),
       isOpen: v.isOpen,
+      version: v.version,
+      isOver: v.isOver,
+      isPreview: v.isPreview,
+      info: v.info && PortalInfoDto.from(v.info),
+      site: v.site,
     };
   }
 }
@@ -483,6 +575,21 @@ export class RsvpGuestAnswerDto {
   @MaxLength(500)
   dietaryNotes?: string | null;
 
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -497,6 +604,14 @@ export class RsvpGuestAnswerDto {
 }
 
 export class RsvpPlusOneDto {
+  @ApiPropertyOptional({
+    description:
+      'El acompañante de la respuesta anterior: conserva su menú y su mesa.',
+  })
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
   @ApiProperty()
   @IsString()
   @MaxLength(100)
@@ -518,6 +633,21 @@ export class RsvpPlusOneDto {
   @IsString()
   @MaxLength(500)
   dietaryNotes?: string | null;
+
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -553,4 +683,21 @@ export class RsvpSubmitDto {
   @IsString()
   @MaxLength(1000)
   note?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Obligatorio en `true` si alguien indica alergias, dieta o embarazo.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  healthConsent?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'La de la vista cargada. Si el grupo ha cambiado desde entonces, 409.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  version?: string;
 }

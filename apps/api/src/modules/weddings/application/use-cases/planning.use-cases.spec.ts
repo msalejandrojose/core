@@ -233,4 +233,27 @@ describe('PlanningUseCases.updateTimelineItem', () => {
       uc.updateTimelineItem(planner, 'i1', { supplierId: 'nadie' }),
     ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
   });
+
+  it('la finca no decide lo que ven los invitados', async () => {
+    const { uc, planning } = setup();
+    const last = () =>
+      (planning.updateTimelineItem as jest.Mock).mock.lastCall as unknown[];
+    await uc.updateTimelineItem(manager, 'i1', { visibleToGuests: true });
+    expect(last()[1]).toMatchObject({ visibleToGuests: false });
+    await uc.updateTimelineItem(planner, 'i1', { visibleToGuests: true });
+    expect(last()[1]).toMatchObject({ visibleToGuests: true });
+  });
+
+  it('una sorpresa para los novios no queda publicada para los invitados', async () => {
+    const { uc, planning } = setup();
+    await uc.updateTimelineItem(planner, 'i1', {
+      visibleToCouple: false,
+      visibleToGuests: true,
+    });
+    expect(planning.updateTimelineItem).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ visibleToGuests: false }),
+      false,
+    );
+  });
 });

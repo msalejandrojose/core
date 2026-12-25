@@ -1,5 +1,7 @@
 import {
+  AlarmClock,
   Bell,
+  Bot,
   Building2,
   CalendarDays,
   CalendarHeart,
@@ -11,15 +13,17 @@ import {
   Menu,
   MessageCircle,
   Receipt,
+  Scale,
   Settings,
   Sparkles,
   UserRound,
   Users,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
@@ -31,9 +35,21 @@ import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/api/query-client';
 import { useWeddingContext, type WeddingContext } from '../api';
 import { dueCount, useReminders } from '../assistant/api';
+import { AcceptLegal } from '../legal/AcceptLegal';
+import { canManageLegal } from '../legal/model';
+import { useUnreadNotices } from '../notices/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
-import { useActiveView, useBodasView, type BodasView } from './view-store';
+import {
+  HOME,
+  SHARED,
+  useActiveView,
+  useBodasView,
+  VIEW_LABEL,
+  viewsOf,
+  type BodasView,
+  type WorkView,
+} from './view-store';
 
 /** Marca del producto. */
 export const BRAND = 'Unaly';
@@ -41,14 +57,20 @@ export const BRAND = 'Unaly';
 /**
  * Shell del backoffice de bodas: cabecera con pestañas en escritorio y, en
  * pantallas estrechas, un botón ☰ que abre el menú lateral. Las pestañas
- * cambian según el perfil (organizador o finca), como en el prototipo.
+ * cambian según el perfil (organizador, finca o catering), como en el prototipo.
  */
 export function BodasLayout() {
   const { data: ctx, isLoading, isError } = useWeddingContext();
-  const view = useActiveView(ctx);
   const { pathname } = useLocation();
+  const view = useActiveView(ctx, pathname);
+  const { view: chosen, setView } = useBodasView();
+  // Un enlace de otra vista la deja elegida para lo que se abra después.
+  useEffect(() => {
+    if (view && view !== chosen) setView(view);
+  }, [view, chosen, setView]);
   // El menú se abre en una ruta y se cierra solo al navegar a otra.
   const [openAt, setOpenAt] = useState<string | null>(null);
+  const signOut = useSignOut();
   const open = openAt === pathname;
 
   if (isLoading) {
@@ -75,10 +97,34 @@ export function BodasLayout() {
     ) : (
       <NoAccess
         title="Tu cuenta no tiene acceso a bodas"
-        text="Pide al administrador que te dé acceso como organizador o como finca."
+        text="Pide al administrador que te dé acceso como organizador, finca o catering."
       />
     );
   }
+
+  if (ctx.legal.pending.length > 0) {
+    return (
+      <AcceptLegal
+        ctx={ctx}
+        brand={
+          <>
+            <Logo />
+            <span className="text-[19px] font-extrabold tracking-[-0.02em]">
+              {BRAND}
+            </span>
+          </>
+        }
+        onSignOut={signOut}
+      />
+    );
+  }
+
+  // Lo que no es suyo no se lo daría la API: mejor su panel que un error.
+  const catering = pathname.startsWith('/catering');
+  if (
+    catering ? view !== 'CATERER' : view === 'CATERER' && !SHARED.has(pathname)
+  )
+    return <Navigate to={HOME[view]} replace />;
 
   // El asistente ocupa todo el ancho en el móvil, como un chat.
   const chat = pathname === '/asistente';
@@ -105,7 +151,24 @@ export function BodasLayout() {
   );
 }
 
+function useSignOut() {
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+  return () => {
+    logout();
+    queryClient.clear();
+    navigate('/login', { replace: true });
+  };
+}
+
 export interface BodasOutletContext {
+  ctx: WeddingContext;
+  /** En las pantallas de la boda nunca es CATERER: el layout lo lleva a su panel. */
+  view: WorkView;
+}
+
+/** Contexto en las pantallas que también abre el catering. */
+export interface SharedOutletContext {
   ctx: WeddingContext;
   view: BodasView;
 }
@@ -122,7 +185,17 @@ interface Tab {
 
 function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
   const unread = useUnreadThreads().data?.threads ?? 0;
-  const due = dueCount(useReminders(view).data);
+  const due = dueCount(useReminders(view === 'CATERER' ? null : view).data);
+  if (view === 'CATERER')
+    return [
+      { to: '/catering', label: 'Panel', icon: <LayoutGrid size={16} /> },
+      {
+        to: '/mensajes',
+        label: 'Mensajes',
+        icon: <MessageCircle size={16} />,
+        badge: unread,
+      },
+    ];
   if (view === 'PLANNER') {
     // Cada pestaña según el nivel del rol en su área.
     const can = (area: keyof WeddingContext['permissions']['areas']) =>
@@ -143,7 +216,7 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
       {
         to: '/recordatorios',
         label: 'Recordatorios',
-        icon: <Bell size={16} />,
+        icon: <AlarmClock size={16} />,
         badge: due,
       },
       {
@@ -167,6 +240,16 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         to: '/equipo',
         label: 'Equipo',
         icon: <Users size={16} />,
+      },
+      canManageLegal(ctx) && {
+        to: '/legal',
+        label: 'Legal',
+        icon: <Scale size={16} />,
+      },
+      ctx.canManageAgents && {
+        to: '/agentes',
+        label: 'Agentes',
+        icon: <Bot size={16} />,
       },
     ];
     return tabs.filter((t): t is Tab => Boolean(t));
@@ -235,29 +318,25 @@ function TopNav({
 }) {
   const tabs = useTabs(ctx, view);
   const setView = useBodasView((s) => s.setView);
-  const logout = useAuthStore((s) => s.logout);
+  const signOut = useSignOut();
   const navigate = useNavigate();
   const name = personName(ctx.user);
   const venue = ctx.venues[0];
-  const canSwitch =
-    ctx.profiles.includes('PLANNER') && ctx.profiles.includes('VENUE');
+  const views = viewsOf(ctx);
+  const canSwitch = views.length > 1;
   const roleLabel =
     view === 'PLANNER'
       ? 'Administración'
-      : ctx.venues.length === 1
-        ? venue.name
-        : 'Portal de fincas';
-
-  function signOut() {
-    logout();
-    queryClient.clear();
-    navigate('/login', { replace: true });
-  }
+      : view === 'CATERER'
+        ? ctx.caterers.map((c) => c.name).join(' · ')
+        : ctx.venues.length === 1
+          ? venue.name
+          : 'Portal de fincas';
 
   function switchTo(v: BodasView) {
     setView(v);
     onClose();
-    navigate(v === 'PLANNER' ? '/bodas' : '/finca');
+    navigate(HOME[v]);
   }
 
   return (
@@ -273,7 +352,7 @@ function TopNav({
           <Menu size={20} />
         </button>
         <Link
-          to={view === 'PLANNER' ? '/bodas' : '/finca'}
+          to={HOME[view]}
           className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
           <Logo />
@@ -292,7 +371,7 @@ function TopNav({
               aria-label="Cambiar de vista"
               className="bg-background hidden gap-0.5 rounded-[10px] border p-[3px] lg:flex"
             >
-              {(['PLANNER', 'VENUE'] as const).map((v) => (
+              {views.map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -305,7 +384,7 @@ function TopNav({
                       : 'text-body font-medium',
                   )}
                 >
-                  {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                  {VIEW_LABEL[v]}
                 </button>
               ))}
             </div>
@@ -320,6 +399,7 @@ function TopNav({
               <Settings size={18} />
             </Link>
           )}
+          <NoticesBell />
           <Link
             to="/profile"
             title={name}
@@ -407,7 +487,7 @@ function TopNav({
                   <div className="text-muted-foreground px-3 pb-1 text-xs font-bold tracking-[0.08em] uppercase">
                     Cambiar de vista
                   </div>
-                  {(['PLANNER', 'VENUE'] as const).map((v) => (
+                  {views.map((v) => (
                     <button
                       key={v}
                       type="button"
@@ -419,7 +499,7 @@ function TopNav({
                           : 'text-body font-medium',
                       )}
                     >
-                      {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                      {VIEW_LABEL[v]}
                     </button>
                   ))}
                 </>
@@ -442,6 +522,35 @@ function TopNav({
         </div>
       )}
     </header>
+  );
+}
+
+function NoticesBell() {
+  const n = useUnreadNotices().data?.count ?? 0;
+  return (
+    <NavLink
+      to="/avisos"
+      aria-label={n ? `Avisos, ${n} sin leer` : 'Avisos'}
+      title="Avisos"
+      className={({ isActive }) =>
+        cn(
+          'relative flex size-11 items-center justify-center rounded-[10px]',
+          isActive
+            ? 'bg-primary-soft text-primary'
+            : 'text-body hover:text-foreground',
+        )
+      }
+    >
+      <Bell size={20} />
+      {n > 0 && (
+        <span
+          aria-hidden="true"
+          className="bg-primary text-primary-foreground absolute top-0.5 right-0 min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-bold"
+        >
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
+    </NavLink>
   );
 }
 
@@ -530,21 +639,13 @@ function TabLink({
 const TAB_ITEMS = new Set(['disponibilidad', 'personal']);
 
 function NoAccess({ title, text }: { title: string; text: string }) {
-  const logout = useAuthStore((s) => s.logout);
-  const navigate = useNavigate();
+  const signOut = useSignOut();
   return (
     <div className="bg-background flex min-h-svh items-center justify-center p-6">
       <div className="bg-card flex max-w-md flex-col items-start gap-3 rounded-[18px] border p-8">
         <h1 className="text-2xl font-extrabold tracking-[-0.02em]">{title}</h1>
         <p className="text-body text-[15px] leading-relaxed">{text}</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            logout();
-            queryClient.clear();
-            navigate('/login', { replace: true });
-          }}
-        >
+        <Button variant="outline" onClick={signOut}>
           Volver al acceso
         </Button>
       </div>

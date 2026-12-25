@@ -1,3 +1,4 @@
+import type { GuestDiet } from '../../domain/services/diet';
 import type {
   GuestAgeGroup,
   GuestSide,
@@ -26,6 +27,9 @@ export interface Guest {
   rsvpStatus: RsvpStatus;
   respondedAt: Date | null;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   notes: string | null;
   allergens: AllergenRef[];
@@ -54,6 +58,10 @@ export interface GuestGroup {
   allowedPlusOnes: number;
   respondedAt: Date | null;
   responseNote: string | null;
+  /** Consentimiento para tratar alergias y dietas. */
+  healthConsentAt: Date | null;
+  /** Última vez que se les mandaron los detalles. */
+  detailsSentAt: Date | null;
   createdAt: Date;
   guests: Guest[];
   /** Último envío (invitación o recordatorio). */
@@ -79,6 +87,9 @@ export interface GuestData {
   isPlusOne: boolean;
   rsvpStatus: RsvpStatus;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   notes: string | null;
   allergenIds: string[];
@@ -101,10 +112,19 @@ export interface GuestSummary {
   groupsResponded: number;
 }
 
+/** Acompañante de la respuesta: `guestId` si ya estaba, null si es nuevo. */
+export interface RsvpPlusOne {
+  guestId: string | null;
+  data: GuestData;
+}
+
 export interface RsvpAnswer {
   guestId: string;
   rsvpStatus: Exclude<RsvpStatus, 'PENDING'>;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -141,21 +161,29 @@ export interface WeddingGuestRepositoryPort {
   summary(weddingId: string): Promise<GuestSummary>;
   /** ¿El menú es de esa boda? (para asignarlo a un invitado). */
   menuBelongsTo(menuId: string, weddingId: string): Promise<boolean>;
+  /** Nombre de cada menú de la boda, por id. */
+  menuNames(weddingId: string): Promise<Map<string, string>>;
   listAllergens(): Promise<AllergenRef[]>;
 
   recordInvitation(data: InvitationRecord): Promise<void>;
+  recordDetailsSent(groupId: string): Promise<void>;
   /** Marca como abiertas las invitaciones enviadas del grupo (visitó su enlace). */
   markOpened(groupId: string): Promise<void>;
   /**
    * Guarda la respuesta del grupo en una transacción: respuestas por persona,
-   * acompañantes (sustituye los anteriores) y nota. Marca el grupo como
-   * respondido y sus invitaciones como RESPONDED.
+   * acompañantes y nota. Los acompañantes que siguen conservan su menú, su
+   * mesa y los datos que llevan los novios; los que no vienen en la lista se
+   * borran. Marca el grupo como respondido y sus invitaciones como RESPONDED.
+   * Con `version`, solo si el grupo sigue como se cargó: si no, no guarda nada
+   * y devuelve `false`.
    */
   applyRsvp(
     groupId: string,
     weddingId: string,
     answers: RsvpAnswer[],
-    plusOnes: GuestData[],
+    plusOnes: RsvpPlusOne[],
     note: string | null,
-  ): Promise<void>;
+    healthConsent: boolean,
+    version?: string,
+  ): Promise<boolean>;
 }

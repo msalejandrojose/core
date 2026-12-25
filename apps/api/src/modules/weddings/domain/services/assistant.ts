@@ -1,17 +1,69 @@
-// Asistente de Unaly: un agente de IA por vista (organizador, finca y
-// novios). Cada agente solo ve lo que vería esa vista y nunca envía ni cambia
-// nada por su cuenta: deja un borrador que la persona confirma.
+// Agentes de IA de Unaly. Cada uno es para un tipo de persona (organizador,
+// finca, novios, catering o quien mira la web sin cuenta) y solo ve lo que ella
+// vería. Nunca envían ni cambian nada por su cuenta: dejan un borrador que la
+// persona confirma.
 
-import type { WeddingProfile } from './wedding-actor';
+import type { AssistantView, WeddingProfile } from './wedding-actor';
 
-export const ASSISTANT_AGENTS: Record<WeddingProfile, string> = {
+/** Quién usa un agente: decide qué puede ver, digan lo que digan sus instrucciones. */
+export type AgentAudienceCode = WeddingProfile | 'PUBLIC';
+
+export const AGENT_AUDIENCES: {
+  code: AgentAudienceCode;
+  label: string;
+  placements: { code: string; label: string }[];
+}[] = [
+  {
+    code: 'COUPLE',
+    label: 'Novios',
+    placements: [
+      { code: 'assistant', label: 'Asistente' },
+      { code: 'budget', label: 'Presupuesto' },
+    ],
+  },
+  {
+    code: 'VENUE',
+    label: 'Finca',
+    placements: [
+      { code: 'assistant', label: 'Asistente' },
+      { code: 'panel', label: 'Panel' },
+    ],
+  },
+  {
+    code: 'CATERER',
+    label: 'Catering',
+    placements: [
+      { code: 'panel', label: 'Panel' },
+      { code: 'wedding', label: 'Ficha de la boda' },
+    ],
+  },
+  {
+    code: 'PLANNER',
+    label: 'Organización',
+    placements: [
+      { code: 'assistant', label: 'Asistente' },
+      { code: 'wedding', label: 'Ficha de la boda' },
+    ],
+  },
+  {
+    code: 'PUBLIC',
+    label: 'Web pública',
+    placements: [{ code: 'home', label: 'Portada' }],
+  },
+];
+
+export function isAudience(v: unknown): v is AgentAudienceCode {
+  return AGENT_AUDIENCES.some((a) => a.code === v);
+}
+
+export const ASSISTANT_AGENTS: Record<AssistantView, string> = {
   PLANNER: 'unaly-organizador',
   VENUE: 'unaly-finca',
   COUPLE: 'unaly-novios',
 };
 
-export function viewOfAgent(code: string | undefined): WeddingProfile | null {
-  const hit = (Object.keys(ASSISTANT_AGENTS) as WeddingProfile[]).find(
+export function viewOfAgent(code: string | undefined): AssistantView | null {
+  const hit = (Object.keys(ASSISTANT_AGENTS) as AssistantView[]).find(
     (v) => ASSISTANT_AGENTS[v] === code,
   );
   return hit ?? null;
@@ -46,7 +98,7 @@ export function daysUntil(date: Date | null, today: string): number | null {
 }
 
 /** Instrucciones base de cada agente (el seed las usa al crearlo). */
-export const ASSISTANT_INSTRUCTIONS: Record<WeddingProfile, string> = {
+export const ASSISTANT_INSTRUCTIONS: Record<AssistantView, string> = {
   PLANNER: [
     'Eres el asistente de Unaly para el equipo organizador de bodas.',
     'Respondes con los datos reales de las bodas, fincas, invitados, pagos, tareas, mensajes y recordatorios usando tus herramientas. No te inventes datos: si una herramienta no lo da, dilo.',

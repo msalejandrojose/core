@@ -1,0 +1,270 @@
+---
+/** El día de la boda: cuatro fotos fijas en pantalla y un reloj que avanza al bajar. */
+const moments = [
+  {
+    at: '10:00',
+    img: 'dia-manana',
+    alt: 'La novia, de espaldas junto a la ventana, mientras le abrochan el vestido',
+    title: 'Vosotros, a lo vuestro.',
+    text: 'Las flores, la banda y el autobús llevan su horario en el móvil. Nadie os llama.',
+  },
+  {
+    at: '12:30',
+    img: 'dia-ceremonia',
+    alt: 'La pareja se da las manos bajo un olivo con flores, delante de sus invitados',
+    title: 'Están todos.',
+    text: '172 dijeron que sí, y hace semanas que lo sabéis.',
+  },
+  {
+    at: '17:45',
+    img: 'dia-brindis',
+    alt: 'Una mesa larga entre olivos en la que todos brindan al atardecer',
+    title: 'Cada uno en su sitio.',
+    text: 'El plato sin gluten llega a quien toca. La cocina tiene vuestra lista, mesa a mesa.',
+  },
+  {
+    at: '23:00',
+    img: 'dia-fiesta',
+    alt: 'La pareja baila de noche rodeada de amigos y confeti',
+    title: 'Solo queda bailar.',
+    text: 'Mañana tendréis las fotos de todos en el mismo álbum.',
+  },
+];
+---
+
+<section class="day on-dark" id="el-dia" aria-labelledby="day-title">
+  <div class="day__stage">
+    {
+      moments.map((m, i) => (
+        <article class={`day__moment${i === 0 ? ' is-now' : ''}`} style={`--i:${i}`}>
+          <img
+            src={`/media/unaly/${m.img}.webp`}
+            alt={m.alt}
+            width="1600"
+            height="914"
+            loading={i ? 'lazy' : undefined}
+          />
+          <div class="day__text wrap">
+            <time class="day__at display">{m.at}</time>
+            <h3 class="display">{m.title}</h3>
+            <p class="lead">{m.text}</p>
+          </div>
+        </article>
+      ))
+    }
+    <div class="day__fixed wrap">
+      <h2 id="day-title">El día de <span data-names="both">Lucía y Marcos</span></h2>
+      <p class="day__clock display" aria-hidden="true">10:00</p>
+    </div>
+    <ol class="day__hours wrap" aria-label="Momentos del día">
+      {
+        moments.map((m, i) => (
+          <li>
+            <button type="button" data-moment={i} aria-label={`${m.at}. ${m.title}`}>
+              {m.at}
+            </button>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<script>
+  import { calm, clamp, onProgress } from '../../lib/unaly/motion';
+
+  const day = document.querySelector<HTMLElement>('.day')!;
+  const moments = [...day.querySelectorAll<HTMLElement>('.day__moment')];
+  const hours = [...day.querySelectorAll<HTMLButtonElement>('[data-moment]')];
+  const clock = day.querySelector<HTMLElement>('.day__clock')!;
+  const minutes = moments.map((m) => {
+    const [h, min] = m.querySelector('time')!.textContent!.split(':').map(Number);
+    return h * 60 + min;
+  });
+  const steps = moments.length;
+  // De cada tramo, la parte en la que entra la foto siguiente.
+  const CHANGE = 0.42;
+
+  if (!calm.matches) {
+    day.classList.add('is-pinned');
+    onProgress(day, true, (p) => {
+      const at = p * (steps - 1 + (1 - CHANGE));
+      const i = Math.min(steps - 1, Math.floor(at));
+      const into = i === steps - 1 ? 0 : clamp((at - i - (1 - CHANGE)) / CHANGE);
+      const now = into > 0.5 ? i + 1 : i;
+      moments.forEach((m, k) => {
+        const shown = k <= i ? 1 : k === i + 1 ? into : 0;
+        m.style.setProperty('--in', shown.toFixed(4));
+        m.style.setProperty('--drift', clamp((at - k + 1) / 2).toFixed(4));
+        m.classList.toggle('is-now', k === now);
+      });
+      hours.forEach((b, k) =>
+        k === now ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'),
+      );
+      const from = minutes[i];
+      const t = Math.round((from + ((minutes[i + 1] ?? from) - from) * into) / 5) * 5;
+      clock.textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    });
+  }
+  hours.forEach((b, k) =>
+    b.addEventListener('click', () => {
+      const room = day.offsetHeight - window.innerHeight;
+      const top = day.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top + (room * (k + 0.05)) / (steps - CHANGE) });
+    }),
+  );
+</script>
+
+<style>
+  .day {
+    background: #14090f;
+    color: #fff;
+  }
+  .day__moment {
+    position: relative;
+    display: grid;
+    min-height: 80svh;
+    align-items: end;
+    overflow: hidden;
+  }
+  .day__moment img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 80% 50%;
+  }
+  .day__moment::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(78deg, rgb(20 9 15 / 0.8) 5%, rgb(20 9 15 / 0.35) 45%, transparent 70%),
+      linear-gradient(rgb(20 9 15 / 0.35), transparent 25%);
+  }
+  .day__text {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    display: grid;
+    gap: 0.9rem;
+    padding-block: 3rem;
+  }
+  .day__text h3 {
+    font-size: clamp(2rem, 4.2vw, 3.9rem);
+  }
+  .day__at,
+  .day__clock {
+    font-size: clamp(5rem, min(15vw, 31vh), 15rem);
+    font-weight: 300;
+    line-height: 0.8;
+    letter-spacing: -0.05em;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .day__fixed h2 {
+    padding-block: 6rem 2rem;
+    font-size: clamp(1.45rem, 2.2vw, 2.1rem);
+    letter-spacing: -0.01em;
+  }
+  .day__clock,
+  .day__hours {
+    display: none;
+  }
+
+  .day.is-pinned {
+    height: 480vh;
+  }
+  .is-pinned .day__stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .is-pinned .day__moment {
+    position: absolute;
+    inset: 0;
+    z-index: var(--i);
+    min-height: 0;
+    clip-path: inset(calc((1 - var(--in, 0)) * 100%) 0 0 0);
+  }
+  .is-pinned .day__moment:first-child {
+    clip-path: none;
+  }
+  .is-pinned .day__moment img {
+    transform: scale(calc(1.14 - var(--drift, 0) * 0.14));
+  }
+  .is-pinned .day__at {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .is-pinned .day__text {
+    padding-block: 0 clamp(6.5rem, 15vh, 9rem);
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.25s ease,
+      transform 0.6s var(--ease);
+  }
+  .is-pinned .is-now .day__text {
+    opacity: 1;
+    transform: none;
+    transition-duration: 0.6s;
+  }
+  .is-pinned .day__fixed {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    pointer-events: none;
+  }
+  .is-pinned .day__fixed h2 {
+    padding-block: clamp(5.5rem, 12vh, 7.5rem) clamp(0.8rem, 2.5vh, 1.6rem);
+  }
+  .is-pinned .day__clock {
+    display: block;
+    margin-left: -0.04em;
+  }
+  .is-pinned .day__hours {
+    position: absolute;
+    z-index: 6;
+    inset: auto 0 clamp(1.2rem, 4vh, 2.4rem);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+  }
+  .day__hours button {
+    width: 100%;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    border-top: 2px solid rgb(255 255 255 / 0.4);
+    background: none;
+    color: rgb(255 255 255 / 0.82);
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.3s ease,
+      color 0.3s ease;
+  }
+  .day__hours button:is([aria-current], :hover) {
+    border-color: #fff;
+    color: #fff;
+  }
+  @media (max-width: 760px) {
+    .day__moment img {
+      object-position: 82% 50%;
+    }
+    .day__moment:first-child img {
+      object-position: 97% 50%;
+    }
+    .day__moment::after {
+      background:
+        linear-gradient(rgb(20 9 15 / 0.62), rgb(20 9 15 / 0.1) 42%),
+        linear-gradient(transparent 45%, rgb(20 9 15 / 0.85) 78%);
+    }
+  }
+</style>

@@ -1,6 +1,6 @@
 import { Plus, Search, Star } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,6 +13,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { AgendaPanel } from '../appointments/AgendaPanel';
+import { CatererTeam } from '../caterer/CatererTeam';
 import { selectClass } from '../catering/dialogs';
 import {
   EmptyState,
@@ -22,6 +24,7 @@ import {
   Pill,
 } from '../components/kit';
 import { formatDay, formatEuros } from '../format';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
 import {
   QUOTE_STATUS,
@@ -153,6 +156,7 @@ function SupplierDialog({
   supplier: Supplier | null;
   onClose: () => void;
 }) {
+  const { ctx } = useOutletContext<BodasOutletContext>();
   const { data: categories = [] } = useSupplierCategories();
   const detail = useSupplier(supplier?.id ?? null);
   const save = useSaveSupplier();
@@ -325,6 +329,18 @@ function SupplierDialog({
               )}
             </div>
           )}
+          {supplier?.category.code === 'catering' &&
+            supplier.isActive &&
+            ctx.permissions.areas.venues === 'WRITE' && (
+              <>
+                <CatererTeam
+                  supplierId={supplier.id}
+                  name={supplier.name}
+                  email={supplier.email}
+                />
+                <AgendaPanel type="caterer" hostId={supplier.id} />
+              </>
+            )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cerrar

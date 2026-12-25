@@ -13,6 +13,7 @@
  * Geist Mono se mantiene para IDs/códigos.
  */
 :root {
+  color-scheme: light;
   --radius: 0.875rem;
 
   /* Motion */
@@ -79,6 +80,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Oscuro CÁLIDO (no zinc/slate azulado por defecto de shadcn) */
   --background: oklch(0.222 0.004 84.6);        /* #1C1B19 */
   --foreground: oklch(0.958 0.007 97.4);        /* #F2F1EC */
@@ -209,4 +211,10 @@
   .shadow-floating {
     box-shadow: 0 8px 24px oklch(0 0 0 / 0.10), 0 2px 6px oklch(0 0 0 / 0.06);
   }
+}
+
+/* Sileo pone en mayúscula la inicial de cada palabra: en español no se hace. */
+[data-sileo-toast] [data-sileo-title],
+[data-sileo-title] {
+  text-transform: none !important;
 }

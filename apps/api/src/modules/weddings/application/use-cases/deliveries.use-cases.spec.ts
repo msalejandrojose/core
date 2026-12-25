@@ -15,6 +15,8 @@ import type {
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import { DeliveriesUseCases } from './deliveries.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 
 const W = 'w1';
 const NOW = new Date('2027-05-01T10:00:00Z');
@@ -51,6 +53,9 @@ const ana = (over: Partial<DeliveryGuest> = {}): DeliveryGuest => ({
   ageGroup: 'ADULT',
   rsvpStatus: 'ATTENDING',
   dietaryNotes: null,
+  diet: null,
+  isPregnant: false,
+  severeAllergy: false,
   allergens: [],
   menuId: null,
   tableId: null,
@@ -123,6 +128,9 @@ function setup(guests: DeliveryGuest[] = [ana()], status = 'BOOKED') {
   const send = jest.fn<Promise<void>, Parameters<MailerPort['send']>>(
     async () => undefined,
   );
+  const record = jest.fn();
+  const delivered = jest.fn();
+  const acknowledged = jest.fn();
   const uc = new DeliveriesUseCases(
     repo,
     { findById: async () => wedding } as unknown as WeddingRepositoryPort,
@@ -136,10 +144,12 @@ function setup(guests: DeliveryGuest[] = [ana()], status = 'BOOKED') {
           ? 'https://bodas.test/acceso'
           : undefined,
     } as unknown as ConfigService,
+    { record } as unknown as HistoryUseCases,
+    { delivered, acknowledged } as unknown as NoticesUseCases,
   );
   const item = async (kind: DeliveryKind, actor = staff) =>
     (await uc.view(actor, W, NOW)).items.find((i) => i.kind === kind)!;
-  return { uc, data, send, item };
+  return { uc, data, send, item, record, delivered, acknowledged };
 }
 
 describe('DeliveriesUseCases', () => {
@@ -183,6 +193,7 @@ describe('DeliveriesUseCases', () => {
   it('reabrir no esconde lo que la finca aún no ha visto, y lo puede ver', async () => {
     const { uc, data, item, send } = setup();
     await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    send.mockClear();
     await uc.reopen(couple, W, 'ALLERGIES');
     data.guests = [ana({ allergens: [{ name: 'Nueces' }] })];
     await uc.guestsChanged(W, NOW);
@@ -205,6 +216,7 @@ describe('DeliveriesUseCases', () => {
     const { uc, data, send } = setup();
     const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
     await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    send.mockClear();
     data.guests = [ana({ allergens: [{ name: 'Apio' }] })];
     await uc.guestsChanged(W, NOW);
     data.guests = [ana({ allergens: [{ name: 'Apio' }, { name: 'Nueces' }] })];
@@ -234,6 +246,7 @@ describe('DeliveriesUseCases', () => {
     const { uc, data, send, item } = setup();
     await uc.guestsChanged(W, NOW);
     await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    send.mockClear();
     await uc.guestsChanged(W, NOW);
     expect(send).not.toHaveBeenCalled();
 
@@ -255,11 +268,40 @@ describe('DeliveriesUseCases', () => {
   it('si el email falla no rompe nada y se vuelve a intentar', async () => {
     const { uc, data, send } = setup();
     await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    send.mockClear();
     data.guests = [ana({ dietaryNotes: 'Celíaca' })];
     send.mockRejectedValueOnce(new Error('sin correo'));
     await expect(uc.guestsChanged(W, NOW)).resolves.toBeUndefined();
     await uc.guestsChanged(W, NOW);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('al entregar avisa a la finca una vez, sin nombres ni alergias', async () => {
+    const { uc, send } = setup([
+      ana({ allergens: [{ name: 'Nueces' }] }),
+      ana({ id: 'g2', firstName: 'Berta', rsvpStatus: 'PENDING' }),
+    ]);
+    await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    expect(send).toHaveBeenCalledTimes(1);
+    const mail = send.mock.calls[0][0];
+    expect(mail.to).toBe('finca@example.com');
+    expect(mail.subject).toBe('Entrega de alergias: Ana & Luis');
+    expect(mail.text).toContain('Falta 1 persona por resolver.');
+    expect(mail.text).toContain('https://bodas.test/bodas/w1/entregas');
+    expect(JSON.stringify(mail)).not.toMatch(/Nueces|Berta/);
+
+    await uc.reopen(couple, W, 'ALLERGIES');
+    await uc.deliver(couple, W, 'ALLERGIES', NOW);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1][0].subject).toContain('Actualización');
+  });
+
+  it('si no se puede avisar, la entrega vale igual', async () => {
+    const { uc, send, item } = setup();
+    send.mockRejectedValueOnce(new Error('sin correo'));
+    await uc.deliver(couple, W, 'GUESTS', NOW);
+    expect((await item('GUESTS')).status).toBe('DELIVERED');
   });
 
   it('la fecha límite no puede ser después de la boda', async () => {

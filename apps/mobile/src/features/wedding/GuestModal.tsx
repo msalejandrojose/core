@@ -14,6 +14,7 @@ import {
   IonSpinner,
   IonTextarea,
   IonTitle,
+  IonToggle,
   IonToolbar,
   useIonAlert,
 } from '@ionic/react';
@@ -22,6 +23,7 @@ import { apiClient } from '@/api/client';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
 import { Muted } from './ui';
+import { useBackCloses } from './use-back-closes';
 import { useLoad } from './use-load';
 import type { Guest } from './use-guests';
 
@@ -48,6 +50,9 @@ export function GuestModal({
     dirty.current = v;
   }, []);
   const [alert] = useIonAlert();
+  const modal = useRef<HTMLIonModalElement>(null);
+  const dismiss = useCallback(() => void modal.current?.dismiss(), []);
+  useBackCloses(!!guest, dismiss);
 
   /** Cerrar sin guardar, por donde sea, pregunta antes si hay algo cambiado. */
   const canDismiss = () =>
@@ -74,6 +79,7 @@ export function GuestModal({
 
   return (
     <IonModal
+      ref={modal}
       isOpen={!!guest}
       htmlAttributes={{
         'aria-label': guest ? `Ficha de ${fullName(guest)}` : 'Ficha',
@@ -127,6 +133,9 @@ function GuestForm({
     guest.allergens.map((a) => a.id),
   );
   const [notes, setNotes] = useState(guest.dietaryNotes ?? '');
+  const [diet, setDiet] = useState<string>(guest.diet ?? '');
+  const [pregnant, setPregnant] = useState(guest.isPregnant);
+  const [severe, setSevere] = useState(guest.severeAllergy);
   const [menuId, setMenuId] = useState(guest.menuId ?? '');
   const [saving, setSaving] = useState(false);
   const [alert] = useIonAlert();
@@ -158,6 +167,9 @@ function GuestForm({
       )
     )
       out.allergenIds = allergenIds;
+    if (diet !== (guest.diet ?? '')) out.diet = (diet || null) as Patch['diet'];
+    if (pregnant !== guest.isPregnant) out.isPregnant = pregnant;
+    if (severe !== guest.severeAllergy) out.severeAllergy = severe;
     if (menuId !== (guest.menuId ?? '')) out.menuId = menuId || null;
     return out;
   }
@@ -290,15 +302,45 @@ function GuestForm({
             )}
           </fieldset>
 
+          <IonToggle
+            checked={severe}
+            onIonChange={(e) => setSevere(e.detail.checked)}
+          >
+            Su alergia es grave
+          </IonToggle>
+
+          <IonSelect
+            className="core-field"
+            label="Dieta"
+            labelPlacement="stacked"
+            fill="outline"
+            interface="action-sheet"
+            cancelText="Cancelar"
+            value={diet}
+            onIonChange={(e) => setDiet((e.detail.value as string) ?? '')}
+          >
+            <IonSelectOption value="">Come de todo</IonSelectOption>
+            <IonSelectOption value="VEGETARIAN">Vegetariana</IonSelectOption>
+            <IonSelectOption value="VEGAN">Vegana</IonSelectOption>
+            <IonSelectOption value="PESCATARIAN">Pescetariana</IonSelectOption>
+          </IonSelect>
+
+          <IonToggle
+            checked={pregnant}
+            onIonChange={(e) => setPregnant(e.detail.checked)}
+          >
+            Embarazo
+          </IonToggle>
+
           <IonTextarea
             className="core-field"
-            label="Dieta u otras indicaciones"
+            label="Otras indicaciones"
             labelPlacement="stacked"
             fill="outline"
             autoGrow
             rows={2}
             maxlength={500}
-            placeholder="Vegetariana, embarazada, celiaquía…"
+            placeholder="Servir aparte, nada crudo…"
             value={notes}
             onIonInput={(e) => setNotes(e.detail.value ?? '')}
           />

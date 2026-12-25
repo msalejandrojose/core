@@ -6,14 +6,13 @@ import type {
   AssistantWedding,
   AssistantWeddingDetail,
   AutoItem,
+  DraftPayload,
   DraftRow,
-  MessageDraftPayload,
+  WeddingAssistantRepositoryPort,
   ReminderData,
-  ReminderDraftPayload,
   ReminderRow,
   ReminderVisibility,
   VenueDay,
-  WeddingAssistantRepositoryPort,
 } from '../../application/ports/wedding-assistant-repository.port';
 import type { WeddingScope } from '../../domain/services/wedding-actor';
 
@@ -62,8 +61,10 @@ function toReminder(r: ReminderRecord): ReminderRow {
 }
 
 function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
-  if (scope.all) return {};
+  // Las bodas de la papelera no las ve nadie.
+  if (scope.all) return { deletedAt: null };
   return {
+    deletedAt: null,
     OR: [
       ...(scope.venueIds.length ? [{ venueId: { in: scope.venueIds } }] : []),
       ...(scope.weddingIds.length ? [{ id: { in: scope.weddingIds } }] : []),
@@ -79,8 +80,9 @@ function toDraft(d: DraftRecord): DraftRow {
     userId: d.userId,
     conversationId: d.conversationId,
     agentCode: d.agentCode,
+    audience: d.audience,
     kind: d.kind,
-    payload: d.payload as unknown as MessageDraftPayload | ReminderDraftPayload,
+    payload: d.payload as unknown as DraftPayload,
     status: d.status,
     resultId: d.resultId,
     createdAt: d.createdAt,
@@ -97,7 +99,12 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
   // ── Recordatorios ──────────────────────────────────────────────────────
 
   async listReminders(v: ReminderVisibility): Promise<ReminderRow[]> {
-    const or: Prisma.WeddingReminderWhereInput[] = [{ createdById: v.userId }];
+    const or: Prisma.WeddingReminderWhereInput[] = [
+      {
+        createdById: v.userId,
+        OR: [{ weddingId: null }, { wedding: { deletedAt: null } }],
+      },
+    ];
     if (v.coupleWeddingIds.length) {
       or.push({
         audience: 'COUPLE',
@@ -108,7 +115,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
     if (v.venueIds.length) {
       or.push({
         audience: 'VENUE',
-        wedding: { venueId: { in: v.venueIds } },
+        wedding: { venueId: { in: v.venueIds }, deletedAt: null },
       });
     }
     const rows = await this.prisma.weddingReminder.findMany({
@@ -338,7 +345,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
 
   async weddingDetail(id: string): Promise<AssistantWeddingDetail | null> {
     const w = await this.prisma.wedding.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       select: {
         id: true,
         title: true,
@@ -406,7 +413,12 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
           where: {
             weddingId: id,
             rsvpStatus: { not: 'DECLINED' },
-            dietaryNotes: { not: null },
+            OR: [
+              { dietaryNotes: { not: null } },
+              { diet: { not: null } },
+              { isPregnant: true },
+              { severeAllergy: true },
+            ],
           },
         }),
         this.prisma.weddingGuestAllergen.findMany({
@@ -487,7 +499,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
         city: true,
         maxCapacity: true,
         weddings: {
-          where: { date, status: UPCOMING },
+          where: { date, deletedAt: null, status: UPCOMING },
           select: { id: true, title: true, status: true },
           take: 1,
         },
@@ -514,13 +526,9 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
 
   // ── Borradores ─────────────────────────────────────────────────────────
 
-  async createDraft(data: {
-    userId: string;
-    conversationId: string | null;
-    agentCode: string;
-    kind: 'MESSAGE' | 'REMINDER';
-    payload: MessageDraftPayload | ReminderDraftPayload;
-  }): Promise<DraftRow> {
+  async createDraft(
+    data: Parameters<WeddingAssistantRepositoryPort['createDraft']>[0],
+  ): Promise<DraftRow> {
     const d = await this.prisma.weddingAssistantDraft.create({
       data: {
         ...data,
@@ -538,7 +546,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
   }
 
   async listDrafts(
-    userId: string,
+    userId: string | null,
     conversationId: string,
   ): Promise<DraftRow[]> {
     const rows = await this.prisma.weddingAssistantDraft.findMany({
@@ -553,7 +561,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
     id: string,
     status: 'DONE' | 'DISCARDED',
     resultId: string | null,
-    payload?: MessageDraftPayload | ReminderDraftPayload,
+    payload?: DraftPayload,
   ): Promise<DraftRow> {
     const d = await this.prisma.weddingAssistantDraft.update({
       where: { id },

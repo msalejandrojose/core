@@ -5,7 +5,11 @@ import { LLM_CLIENT } from './application/ports/llm-client.port';
 import { AgentToolRegistry } from './application/tool-registry';
 import { AgentsAdminUseCases } from './application/use-cases/agents-admin.use-cases';
 import { ChatWithAgentUseCase } from './application/use-cases/chat.use-case';
-import { AgentsController } from './infrastructure/http/agents.controller';
+import {
+  AgentsController,
+  AvailableAgentsController,
+  PublicAgentsController,
+} from './infrastructure/http/agents.controller';
 import {
   AdminAiAgentsController,
   AdminAiModelsController,
@@ -14,6 +18,7 @@ import {
 } from './infrastructure/http/admin-ai.controller';
 import { OpenAiResponsesClient } from './infrastructure/openai/openai-responses.client';
 import { PrismaAgentsRepository } from './infrastructure/persistence/prisma-agents.repository';
+import { VisitorPurgeScheduler } from './infrastructure/scheduler/visitor-purge.scheduler';
 
 /**
  * Agentes de IA configurables desde el backoffice. Otros módulos aportan
@@ -22,6 +27,8 @@ import { PrismaAgentsRepository } from './infrastructure/persistence/prisma-agen
 @Module({
   imports: [IamModule],
   controllers: [
+    AvailableAgentsController,
+    PublicAgentsController,
     AgentsController,
     AdminAiModelsController,
     AdminAiSkillsController,
@@ -34,7 +41,8 @@ import { PrismaAgentsRepository } from './infrastructure/persistence/prisma-agen
     AgentToolRegistry,
     AgentsAdminUseCases,
     ChatWithAgentUseCase,
+    VisitorPurgeScheduler,
   ],
-  exports: [AgentToolRegistry],
+  exports: [AgentToolRegistry, ChatWithAgentUseCase],
 })
 export class AgentsModule {}

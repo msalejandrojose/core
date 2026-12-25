@@ -29,6 +29,8 @@ import {
   type DeliveryProgress,
   type DeliveryStatus,
 } from '../../domain/services/deliveries';
+import { people } from '../../domain/services/history';
+import { DELIVERY_NAME } from '../../domain/services/notices';
 import { canSeeGuests } from '../../domain/services/guests';
 import { actorForView, localDate } from '../../domain/services/reminders';
 import {
@@ -53,6 +55,8 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
 
 /** Bodas del panel: las de los próximos cuatro meses. */
 const OVERVIEW_DAYS = 120;
@@ -103,18 +107,36 @@ export interface DeliveriesOverviewItem {
   }[];
 }
 
-const KIND_NAME: Record<DeliveryKind, string> = {
+export const KIND_NAME: Record<DeliveryKind, string> = {
   GUESTS: 'invitados',
   MENUS: 'menús',
   ALLERGIES: 'alergias',
   TABLES: 'mesas',
 };
 
-const revisionOf = (facts: DeliveryFact[]) =>
+export const KIND_WITH_ARTICLE: Record<DeliveryKind, string> = {
+  GUESTS: 'la lista de invitados',
+  MENUS: 'el reparto de menús',
+  ALLERGIES: 'la lista de alergias y dietas',
+  TABLES: 'el plano de mesas',
+};
+
+export const revisionOf = (facts: DeliveryFact[]) =>
   createHash('sha256')
     .update(JSON.stringify(facts.map((f) => [f.key, f.label, f.value])))
     .digest('hex')
     .slice(0, 16);
+
+/** "2026-12-05" → "5 dic 2026". */
+const shortDate = (date: string | null) =>
+  date
+    ? new Date(date).toLocaleDateString('es-ES', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : 'Sin plazo';
 
 /** Lo que los novios cierran para la finca, y qué cambia después. */
 @Injectable()
@@ -130,6 +152,8 @@ export class DeliveriesUseCases {
     private readonly venues: WeddingVenueRepositoryPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   async view(
@@ -238,7 +262,22 @@ export class DeliveriesUseCases {
       );
     if (dueDate && dueDate.toISOString().slice(0, 10) < localDate(now))
       throw new WeddingInvalidError('Esa fecha ya ha pasado.');
+    const previous = (await this.deliveries.rows([weddingId])).find(
+      (r) => r.kind === kind,
+    );
+    const dueText = (custom: Date | null) =>
+      shortDate(dueDateOf(kind, custom, wedding.date));
     await this.deliveries.setDueDate(weddingId, kind, dueDate);
+    const [was, is] = [dueText(previous?.dueDate ?? null), dueText(dueDate)];
+    if (was !== is)
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'DELIVERIES',
+          action: `cambió el plazo de ${DELIVERY_NAME[kind]}`,
+          before: was,
+          after: is,
+        },
+      ]);
     return this.build(actor, wedding, now);
   }
 
@@ -250,8 +289,12 @@ export class DeliveriesUseCases {
     now = new Date(),
   ): Promise<DeliveriesView> {
     const wedding = await this.deliverable(actor, weddingId);
-    const data = await this.dataOf(weddingId);
-    const { done, total } = progressOf(kind, data);
+    const [rows, data] = await Promise.all([
+      this.deliveries.rows([weddingId]),
+      this.dataOf(weddingId),
+    ]);
+    const before = rows.find((r) => r.kind === kind);
+    const { done, total, missing } = progressOf(kind, data);
     if (total === 0)
       throw new WeddingInvalidError(
         'Todavía no hay invitados. Añadidlos antes de entregar.',
@@ -265,6 +308,28 @@ export class DeliveriesUseCases {
           : 'Nadie tiene mesa todavía.',
       );
     await this.deliveries.deliver(weddingId, kind, actor.userId, facts, now);
+    // Si ya estaba entregado (doble clic), la finca ya tiene su aviso.
+    if (!before?.deliveredAt) {
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'DELIVERIES',
+          kind: 'DELIVERY',
+          action: `entregó ${DELIVERY_NAME[kind]}`,
+          before: before?.snapshot ? 'Reabierto' : 'Pendiente',
+          after: missing
+            ? `Entregado, con ${people(missing)} por resolver`
+            : 'Entregado',
+        },
+      ]);
+      await this.notifyDelivered(
+        wedding,
+        kind,
+        missing,
+        !!before?.snapshot,
+        now,
+      );
+      await this.notices.delivered(actor, weddingId, kind, missing, now);
+    }
     return this.build(actor, wedding, now);
   }
 
@@ -274,7 +339,19 @@ export class DeliveriesUseCases {
     kind: DeliveryKind,
   ): Promise<DeliveriesView> {
     const wedding = await this.deliverable(actor, weddingId);
+    const open = !(await this.deliveries.rows([weddingId])).find(
+      (r) => r.kind === kind,
+    )?.deliveredAt;
     await this.deliveries.reopen(weddingId, kind);
+    if (!open)
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'DELIVERIES',
+          action: `reabrió ${DELIVERY_NAME[kind]}`,
+          before: 'Entregado',
+          after: 'Reabierto',
+        },
+      ]);
     return this.build(actor, wedding, new Date());
   }
 
@@ -302,6 +379,13 @@ export class DeliveriesUseCases {
       facts,
       now,
     );
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'DELIVERIES',
+        action: `dio por vistos los cambios en ${DELIVERY_NAME[kind]}`,
+      },
+    ]);
+    await this.notices.acknowledged(weddingId, now);
     return this.build(actor, wedding, now);
   }
 
@@ -360,6 +444,54 @@ export class DeliveriesUseCases {
     } catch (err) {
       this.logger.error(
         `No se pudo avisar de cambios en las alergias de ${weddingId}: ${String(err)}`,
+      );
+    }
+  }
+
+  /**
+   * Email a la finca al entregar, sin nombres ni datos de salud. Si no se puede
+   * mandar, la entrega vale igual: la finca la ve en su panel.
+   */
+  private async notifyDelivered(
+    wedding: WeddingDetail,
+    kind: DeliveryKind,
+    missing: number,
+    again: boolean,
+    now: Date,
+  ): Promise<void> {
+    try {
+      if (!wedding.venue) return;
+      if (wedding.date && localDate(now) > localDate(wedding.date)) return;
+      const venue = await this.venues.findById(wedding.venue.id);
+      if (!venue?.email) return;
+      const what = KIND_WITH_ARTICLE[kind];
+      const intro = [
+        again
+          ? `Se ha vuelto a entregar ${what} de ${wedding.title}. En las entregas veréis lo que haya cambiado.`
+          : `Ya tenéis ${what} de ${wedding.title}.`,
+        missing === 1
+          ? 'Falta 1 persona por resolver.'
+          : missing > 1
+            ? `Faltan ${missing} personas por resolver.`
+            : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const url = this.backofficeUrl(`/bodas/${wedding.id}/entregas`);
+      await this.mailer.send({
+        to: venue.email,
+        subject: `${again ? 'Actualización' : 'Entrega'} de ${KIND_NAME[kind]}: ${wedding.title}`,
+        html: renderActionEmail({
+          title: again ? 'Entrega actualizada' : 'Nueva entrega',
+          intro,
+          cta: 'Ver la entrega',
+          url,
+        }),
+        text: `${intro}\n${url}`,
+      });
+    } catch (err) {
+      this.logger.error(
+        `No se pudo avisar de la entrega ${kind} de ${wedding.id}: ${String(err)}`,
       );
     }
   }

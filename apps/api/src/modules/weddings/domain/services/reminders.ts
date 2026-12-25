@@ -4,6 +4,7 @@
 import {
   plannerCan,
   type WeddingActor,
+  type AssistantView,
   type WeddingProfile,
 } from './wedding-actor';
 
@@ -86,7 +87,7 @@ export function actorForView(
 ): WeddingActor | null {
   if (view === 'PLANNER') {
     if (!actor.planner.read) return null;
-    return { ...actor, venues: [], coupleWeddingIds: [] };
+    return { ...actor, venues: [], coupleWeddingIds: [], catererIds: [] };
   }
   if (view === 'VENUE') {
     if (!actor.venues.length) return null;
@@ -94,10 +95,25 @@ export function actorForView(
       ...actor,
       planner: { read: false, write: false },
       coupleWeddingIds: [],
+      catererIds: [],
+    };
+  }
+  if (view === 'CATERER') {
+    if (!actor.catererIds?.length) return null;
+    return {
+      ...actor,
+      planner: { read: false, write: false },
+      venues: [],
+      coupleWeddingIds: [],
     };
   }
   if (!actor.coupleWeddingIds.length) return null;
-  return { ...actor, planner: { read: false, write: false }, venues: [] };
+  return {
+    ...actor,
+    planner: { read: false, write: false },
+    venues: [],
+    catererIds: [],
+  };
 }
 
 // ── Grupos de la lista ───────────────────────────────────────────────────

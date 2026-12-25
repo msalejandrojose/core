@@ -20,12 +20,14 @@ import type {
   WeddingPack,
   WeddingPerson,
 } from '../../../application/ports/wedding-repository.port';
+import type { LegalGate } from '../../../application/use-cases/legal.use-cases';
 import type { WeddingContext } from '../../../application/use-cases/weddings.use-cases';
 import { WEDDING_STATUSES } from '../../../domain/services/wedding-actor';
+import { LegalGateDto } from './legal.dto';
 import { dateOnly } from './venues.dto';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PROFILES = ['PLANNER', 'VENUE', 'COUPLE'] as const;
+const PROFILES = ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'] as const;
 
 const emptyToNull = ({ value }: { value: unknown }) =>
   value === '' ? null : value;
@@ -110,6 +112,11 @@ export class WeddingPackRefDto {
   @ApiProperty() priceCents!: number;
 }
 
+export class WeddingCatererRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
 export class WeddingCoupleMemberDto extends WeddingPersonDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastLoginAt!: Date | null;
@@ -143,12 +150,21 @@ export class WeddingDetailDto extends WeddingListItemDto {
   pack!: WeddingPackRefDto | null;
   @ApiProperty({ type: [WeddingCoupleMemberDto] })
   couple!: WeddingCoupleMemberDto[];
+  @ApiProperty({ type: WeddingCatererRefDto, nullable: true })
+  caterer!: WeddingCatererRefDto | null;
   @ApiProperty() guestsDeclined!: number;
   @ApiProperty() guestsPending!: number;
   @ApiProperty({ type: [WeddingSpaceBookingDto] })
   spaceBookings!: WeddingSpaceBookingDto[];
   @ApiProperty({ type: WeddingVenueHoldDto, nullable: true })
   venueHold!: WeddingVenueHoldDto | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Cuándo se borraron los datos por el plazo de conservación.',
+  })
+  dataErasedAt!: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
 
   static fromDetail(w: WeddingDetail): WeddingDetailDto {
@@ -161,6 +177,7 @@ export class WeddingDetailDto extends WeddingListItemDto {
       rsvpDeadline: dateOnly(w.rsvpDeadline),
       publicSlug: w.publicSlug,
       pack: w.pack,
+      caterer: w.caterer,
       couple: w.couple.map((c) => ({
         ...WeddingPersonDto.from(c),
         lastLoginAt: c.lastLoginAt,
@@ -169,6 +186,7 @@ export class WeddingDetailDto extends WeddingListItemDto {
       guestsPending: w.guestsPending,
       spaceBookings: w.spaceBookings,
       venueHold: w.venueHold,
+      dataErasedAt: w.dataErasedAt,
       updatedAt: w.updatedAt,
     };
   }
@@ -247,16 +265,25 @@ export class WeddingContextDto {
   primaryProfile!: (typeof PROFILES)[number] | null;
   @ApiProperty({ description: 'Puede dar de alta y editar bodas y fincas.' })
   canManage!: boolean;
+  @ApiProperty({ description: 'Puede configurar los agentes de IA.' })
+  canManageAgents!: boolean;
   @ApiProperty({ type: PlannerPermissionsDto })
   permissions!: PlannerPermissionsDto;
   @ApiProperty({ type: [WeddingContextVenueDto] })
   venues!: WeddingContextVenueDto[];
   @ApiProperty({ type: [WeddingContextWeddingDto] })
   weddings!: WeddingContextWeddingDto[];
+  @ApiProperty({ type: LegalGateDto }) legal!: LegalGateDto;
+  @ApiProperty({
+    type: [WeddingCatererRefDto],
+    description: 'Caterings en cuyo equipo está.',
+  })
+  caterers!: WeddingCatererRefDto[];
 
-  static from(c: WeddingContext): WeddingContextDto {
+  static from(c: WeddingContext, legal: LegalGate): WeddingContextDto {
     return {
       ...c,
+      legal: LegalGateDto.from(legal),
       user: WeddingPersonDto.from(c.user),
       weddings: c.weddings.map((w) => ({ ...w, date: dateOnly(w.date) })),
     };
@@ -421,6 +448,17 @@ export class CreateWeddingDto {
 }
 
 export class UpdateWeddingDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Catering de la boda (proveedor de esa categoría). Su equipo verá los menús, alergias y mesas que se entreguen.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsUUID()
+  catererId?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

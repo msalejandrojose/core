@@ -13,7 +13,9 @@ import {
   calendarClearOutline,
   documentTextOutline,
   alarmOutline,
+  globeOutline,
   gridOutline,
+  imagesOutline,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
@@ -28,12 +30,17 @@ import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
+import { AppointmentList } from './AppointmentList';
+import { useAppointments } from './appointments';
+import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
+import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
 import { deliveriesHint, useDeliveries } from './deliveries';
+import { siteHint, useSite } from './site';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
@@ -45,13 +52,19 @@ export default function CoupleHomePage() {
   const wedding = useMyWedding();
   const reloadWedding = useWeddingStore((s) => s.load);
   const user = useAuthStore((s) => s.user);
-  const unreadNotifications = useUnreadStore((s) => s.unread);
+  // Las generales de la app se abren desde la misma pantalla de avisos.
+  const generalUnread = useUnreadStore((s) => s.unread);
+  const notices = useUnreadNotices((s) => s.count) + generalUnread;
+  const refreshNotices = useUnreadNotices((s) => s.refresh);
   const weddingId = wedding.status === 'ok' ? wedding.wedding.id : undefined;
 
   const tasks = useTasks(weddingId);
   const budget = useBudget(weddingId);
   const docs = useDocuments(weddingId);
   const deliveries = useDeliveries(weddingId);
+  const appointments = useAppointments(weddingId);
+  const site = useSite(weddingId);
+  const album = useAlbum(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -68,18 +81,25 @@ export default function CoupleHomePage() {
       budget.reload(),
       docs.reload(),
       deliveries.reload(),
+      site.reload(),
+      album.reload(),
       seating.reload(),
       threads.reload(),
+      appointments.reload(),
     ]);
 
   useIonViewWillEnter(() => {
+    void refreshNotices();
     if (weddingId)
       void Promise.all([
         tasks.reload(),
         budget.reload(),
         threads.reload(),
         deliveries.reload(),
+        site.reload(),
+        album.reload(),
         seating.reload(),
+        appointments.reload(),
       ]);
   });
 
@@ -91,9 +111,12 @@ export default function CoupleHomePage() {
       >
         <IonIcon slot="icon-only" icon={sparklesOutline} />
       </IonButton>
-      <IonButton routerLink="/tabs/notifications" aria-label="Notificaciones">
+      <IonButton
+        routerLink="/tabs/home/avisos"
+        aria-label={notices ? `Avisos, ${notices} sin leer` : 'Avisos'}
+      >
         <IonIcon slot="icon-only" icon={notificationsOutline} />
-        {unreadNotifications > 0 && (
+        {notices > 0 && (
           <IonBadge
             color="primary"
             style={{
@@ -103,7 +126,7 @@ export default function CoupleHomePage() {
               fontSize: 'var(--fs-xs)',
             }}
           >
-            {unreadNotifications}
+            {notices}
           </IonBadge>
         )}
       </IonButton>
@@ -152,6 +175,7 @@ export default function CoupleHomePage() {
     (g) => g.rsvpStatus !== 'DECLINED' && !g.tableId,
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
+  const albumNow = albumHint(album.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -221,6 +245,19 @@ export default function CoupleHomePage() {
           hot={toDeliver.hot}
         />
         <Tile
+          to="/tabs/home/web"
+          icon={globeOutline}
+          title="Vuestra web"
+          hint={siteHint(site.data)}
+        />
+        <Tile
+          to="/tabs/home/album"
+          icon={imagesOutline}
+          title="Álbum de los invitados"
+          hint={albumNow.text}
+          hot={albumNow.hot}
+        />
+        <Tile
           to="/tabs/home/documentos"
           icon={documentTextOutline}
           title="Documentos"
@@ -246,6 +283,11 @@ export default function CoupleHomePage() {
           hint="Vuestro asistente"
         />
       </div>
+
+      <AppointmentList
+        items={appointments.data ?? []}
+        onChange={appointments.reload}
+      />
 
       <SectionTitle
         action={

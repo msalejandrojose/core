@@ -22,6 +22,8 @@ import {
   type WeddingProfile,
   type WeddingStatus,
 } from '../../domain/services/wedding-actor';
+import type { ChangeEntry } from '../../domain/services/history';
+import { personName } from '../../domain/services/team';
 import {
   WEDDING_REPOSITORY,
   type WeddingDetail,
@@ -40,6 +42,12 @@ import {
   WEDDING_TEAM_REPOSITORY,
   type WeddingTeamRepositoryPort,
 } from '../ports/wedding-team-repository.port';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
+import {
+  WEDDING_CATERER_REPOSITORY,
+  type WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
 /** Días que la finca guarda una pre-reserva antes de liberarla. */
@@ -80,6 +88,7 @@ export interface UpdateWeddingInput {
   estimatedGuests?: number | null;
   budgetTargetCents?: number | null;
   rsvpDeadline?: Date | null;
+  catererId?: string | null;
   notes?: string | null;
 }
 
@@ -88,10 +97,13 @@ export interface WeddingContext {
   profiles: WeddingProfile[];
   primaryProfile: WeddingProfile | null;
   canManage: boolean;
+  canManageAgents: boolean;
   /** Nivel del organizador por área y si ve todas las bodas. */
   permissions: PlannerPermissions;
   venues: { id: string; name: string; role: 'MANAGER' | 'STAFF' }[];
   weddings: { id: string; title: string; date: Date | null }[];
+  /** Caterings en cuyo equipo está. */
+  caterers: { id: string; name: string }[];
 }
 
 /** Estados en los que la boda ocupa la fecha de la finca. */
@@ -113,19 +125,26 @@ export class WeddingsUseCases {
     private readonly magicLink: MagicLinkUseCase,
     @Inject(WEDDING_TEAM_REPOSITORY)
     private readonly team: WeddingTeamRepositoryPort,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
+    @Inject(WEDDING_CATERER_REPOSITORY)
+    private readonly caterers: WeddingCatererRepositoryPort,
   ) {}
 
   /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
   async context(actor: WeddingActor): Promise<WeddingContext> {
     const user = await this.actors.findUser(actor.userId);
     if (!user) throw new WeddingForbiddenError('context');
-    const [venues, weddings] = await Promise.all([
+    const [venues, weddings, caterers] = await Promise.all([
       actor.venues.length
         ? this.venues.list({ venueIds: actor.venues.map((v) => v.venueId) })
         : Promise.resolve([]),
       Promise.all(
         actor.coupleWeddingIds.map((id) => this.weddings.findById(id)),
       ),
+      actor.catererIds?.length
+        ? this.caterers.membershipsOf(actor.userId)
+        : Promise.resolve([]),
     ]);
     return {
       user: {
@@ -137,6 +156,7 @@ export class WeddingsUseCases {
       profiles: profilesOf(actor),
       primaryProfile: primaryProfile(actor),
       canManage: plannerCan(actor, 'weddings', 'WRITE'),
+      canManageAgents: await this.actors.managesAgents(actor.userId),
       permissions: plannerPermissions(actor),
       venues: venues.map((v) => ({
         id: v.id,
@@ -146,6 +166,7 @@ export class WeddingsUseCases {
       weddings: weddings
         .filter((w): w is WeddingDetail => w !== null)
         .map((w) => ({ id: w.id, title: w.title, date: w.date })),
+      caterers,
     };
   }
 
@@ -248,6 +269,10 @@ export class WeddingsUseCases {
       await this.team.addToWedding(id, actor.userId);
     if (couple)
       await this.sendCoupleInvite(couple.id, partnerAName, partnerBName);
+    await this.history.record({ actor }, id, [
+      { section: 'WEDDING', action: 'dio de alta la boda' },
+      ...(couple ? [COUPLE_INVITED] : []),
+    ]);
     return (await this.weddings.findById(id))!;
   }
 
@@ -307,6 +332,13 @@ export class WeddingsUseCases {
     }
     if (input.rsvpDeadline !== undefined)
       patch.rsvpDeadline = input.rsvpDeadline;
+    const newCaterer =
+      input.catererId !== undefined &&
+      input.catererId !== (current.caterer?.id ?? null);
+    if (newCaterer) {
+      if (input.catererId) await this.assertCaterer(input.catererId);
+      patch.catererId = input.catererId;
+    }
 
     await this.assertRefs({
       venueId: input.venueId ?? null,
@@ -323,6 +355,8 @@ export class WeddingsUseCases {
       await this.assertDateFree(venueId, date, id);
 
     await this.weddings.update(id, patch);
+    // Lo que vio el catering de antes no lo ha visto el nuevo.
+    if (newCaterer) await this.caterers.clearReceipts(id);
     // Si solo ve sus bodas y le pasa la coordinación a otra persona, sigue
     // en el equipo de la boda.
     if (
@@ -357,7 +391,12 @@ export class WeddingsUseCases {
       await this.weddings.setVenueHold(id, null);
     }
 
-    return (await this.weddings.findById(id))!;
+    const updated = (await this.weddings.findById(id))!;
+    if (updated.venue?.id !== current.venue?.id)
+      await this.notices.venueChanged(id);
+    if (newCaterer && input.catererId) await this.notices.catererAssigned(id);
+    await this.history.record({ actor }, id, weddingChanges(current, updated));
+    return updated;
   }
 
   /** Crea (si hace falta) la cuenta de los novios y les reenvía el enlace a su app. */
@@ -391,6 +430,7 @@ export class WeddingsUseCases {
       wedding.partnerAName,
       wedding.partnerBName,
     );
+    await this.history.record({ actor }, id, [COUPLE_INVITED]);
     return (await this.weddings.findById(id))!;
   }
 
@@ -442,6 +482,14 @@ export class WeddingsUseCases {
     }
   }
 
+  private async assertCaterer(id: string) {
+    const caterer = await this.caterers.find(id);
+    if (!caterer?.isCatering)
+      throw new WeddingInvalidError('Ese proveedor no es de catering.');
+    if (!caterer.isActive)
+      throw new WeddingInvalidError('Ese catering está desactivado.');
+  }
+
   private async assertDateFree(
     venueId: string,
     date: Date,
@@ -466,4 +514,77 @@ export class WeddingsUseCases {
 
 function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+const COUPLE_INVITED: ChangeEntry = {
+  section: 'ACCESS',
+  action: 'mandó a la pareja el enlace para entrar en la app',
+};
+
+const STATUS_LABEL: Record<WeddingStatus, string> = {
+  INQUIRY: 'Solicitud',
+  BOOKED: 'Confirmada',
+  CELEBRATED: 'Celebrada',
+  CLOSED: 'Cerrada',
+  CANCELLED: 'Cancelada',
+};
+
+const dateText = (d: Date | null) =>
+  d
+    ? d.toLocaleDateString('es-ES', { dateStyle: 'long', timeZone: 'UTC' })
+    : 'Sin fecha';
+
+/** Lo del dinero no se apunta: el historial también lo ven quienes no lo ven. */
+function weddingChanges(
+  before: WeddingDetail,
+  after: WeddingDetail,
+): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a: string, b: string) => {
+    if (a !== b) out.push({ section: 'WEDDING', action, before: a, after: b });
+  };
+  add('cambió el nombre de la boda', before.title, after.title);
+  add(
+    'cambió la fecha de la boda',
+    dateText(before.date),
+    dateText(after.date),
+  );
+  add(
+    'cambió el estado de la boda',
+    STATUS_LABEL[before.status],
+    STATUS_LABEL[after.status],
+  );
+  add(
+    'cambió la finca',
+    before.venue?.name ?? 'Sin finca',
+    after.venue?.name ?? 'Sin finca',
+  );
+  add(
+    'cambió el catering',
+    before.caterer?.name ?? 'Sin catering',
+    after.caterer?.name ?? 'Sin catering',
+  );
+  add(
+    'cambió la fecha límite para confirmar',
+    dateText(before.rsvpDeadline),
+    dateText(after.rsvpDeadline),
+  );
+  const coordinator = (w: WeddingDetail) =>
+    w.coordinator ? personName(w.coordinator) : 'Nadie';
+  if (before.coordinator?.id !== after.coordinator?.id)
+    out.push({
+      section: 'ACCESS',
+      action: 'cambió quién coordina la boda',
+      before: coordinator(before),
+      after: coordinator(after),
+    });
+  if (
+    before.contactEmail !== after.contactEmail ||
+    before.contactPhone !== after.contactPhone
+  )
+    out.push({
+      section: 'WEDDING',
+      action: 'cambió el contacto de la pareja',
+    });
+  return out;
 }

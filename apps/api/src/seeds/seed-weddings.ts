@@ -11,6 +11,7 @@ import {
   TEAM_ROLES,
 } from '../modules/weddings/domain/services/team';
 import { WEDDING_ASSISTANT_TOOLS } from '../modules/weddings/infrastructure/assistant/wedding-assistant.tools';
+import { WEDDING_AGENTS, WEDDING_SKILLS } from './wedding-agents';
 
 // Seed idempotente de la herramienta de bodas (rama bodas-dev):
 //   - Secciones de IAM `weddings` y `weddings.venues` (cuelgan de `root`, así
@@ -224,8 +225,7 @@ bootstrap().catch((err) => {
 // Asistente: un agente por vista con las herramientas de bodas. Usa el
 // modelo GPT-6.1 Terra si existe (lo crea seed-agents, que corre después en
 // el despliegue); si aún no hay modelos, se crea en la siguiente pasada. Lo
-// editado en el backoffice (instrucciones, modelo) no se pisa: solo se
-// añaden las herramientas nuevas.
+// editado en el backoffice (instrucciones, modelo, herramientas) no se pisa.
 async function seedAssistants(prisma: PrismaService) {
   const model =
     (await prisma.aiModel.findUnique({
@@ -236,9 +236,16 @@ async function seedAssistants(prisma: PrismaService) {
       orderBy: { sortOrder: 'asc' },
     }));
   const names = {
-    PLANNER: 'Unaly · organizador',
-    VENUE: 'Unaly · finca',
-    COUPLE: 'Unaly · novios',
+    PLANNER: 'Asistente del organizador',
+    VENUE: 'Asistente de la finca',
+    COUPLE: 'Asistente de los novios',
+  } as const;
+  const jobs = {
+    PLANNER:
+      'Responde sobre todas las bodas y prepara mensajes y recordatorios.',
+    VENUE:
+      'Responde sobre los eventos de la finca, sin ver presupuestos ni pagos.',
+    COUPLE: 'Les dice qué les queda por hacer y les ayuda a no olvidar nada.',
   } as const;
   for (const view of ['PLANNER', 'VENUE', 'COUPLE'] as const) {
     const code = ASSISTANT_AGENTS[view];
@@ -258,26 +265,86 @@ async function seedAssistants(prisma: PrismaService) {
         data: {
           code,
           name: names[view],
-          description: 'Asistente de la herramienta de bodas.',
+          description: jobs[view],
           instructions: ASSISTANT_INSTRUCTIONS[view],
           modelId: model.id,
           reasoningEffort: 'low',
           maxOutputTokens: 1500,
           tools: tools.join(','),
+          audience: view,
+          placements: 'assistant',
           ...(tono ? { skills: { create: [{ skillId: tono.id }] } } : {}),
         },
       });
       console.log(`  + ${code}`);
       continue;
     }
-    const current = existing.tools.split(',').filter(Boolean);
-    const missing = tools.filter((t) => !current.includes(t));
-    if (missing.length) {
+    // Las herramientas no se tocan: un administrador ha podido quitarlas.
+    if (!existing.audience) {
       await prisma.aiAgent.update({
         where: { id: existing.id },
-        data: { tools: [...current, ...missing].join(',') },
+        data: { audience: view, placements: 'assistant' },
       });
-      console.log(`  ~ ${code}: +${missing.length} herramientas`);
+      console.log(`  ~ ${code}: para ${view}`);
     }
+    // Los nombres de antes, de cuando no los veía nadie, si siguen puestos.
+    if (existing.description === 'Asistente de la herramienta de bodas.')
+      await prisma.aiAgent.update({
+        where: { id: existing.id },
+        data: {
+          description: jobs[view],
+          ...(existing.name.startsWith('Unaly · ')
+            ? { name: names[view] }
+            : {}),
+        },
+      });
+  }
+  await seedNewAgents(prisma);
+}
+
+/** Los especializados se crean una vez y apagados; luego manda el panel. */
+async function seedNewAgents(prisma: PrismaService) {
+  for (const s of WEDDING_SKILLS)
+    await prisma.aiSkill.upsert({
+      where: { code: s.code },
+      create: s,
+      update: {},
+    });
+  for (const {
+    model,
+    effort,
+    skills,
+    tools,
+    placements,
+    ...a
+  } of WEDDING_AGENTS) {
+    if (await prisma.aiAgent.findUnique({ where: { code: a.code } })) continue;
+    const row =
+      (await prisma.aiModel.findUnique({ where: { modelId: model } })) ??
+      (await prisma.aiModel.findFirst({
+        where: { enabled: true },
+        orderBy: { sortOrder: 'asc' },
+      }));
+    if (!row) {
+      console.log(`  · ${a.code}: sin modelos de IA todavía, se crea luego`);
+      continue;
+    }
+    const found = await prisma.aiSkill.findMany({
+      where: { code: { in: skills } },
+      select: { id: true },
+    });
+    await prisma.aiAgent.create({
+      data: {
+        ...a,
+        placements: placements.join(','),
+        tools: tools.join(','),
+        modelId: row.id,
+        reasoningEffort: effort,
+        maxOutputTokens: 1500,
+        enabled: false,
+        skills: { create: found.map((s) => ({ skillId: s.id })) },
+      },
+    });
+    console.log(`  + ${a.code} (apagado)`);
   }
 }

@@ -1,0 +1,26 @@
+---
+import Seo from '../components/Seo.astro';
+import WeddingSite from '../components/islands/WeddingSite';
+import '../styles/globals.css';
+import '../styles/bodas.css';
+import '../styles/web-boda.css';
+---
+
+<!--
+  La web de cada boda: /boda/<nombre>, que se sirve con esta página (ver
+  public/_redirects). La isla es client:only porque todo depende de la dirección.
+-->
+<!doctype html>
+<html lang="es" class="bodas" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F4CDBD" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title="La web de la boda" description="El día, la finca, el menú y las fotos de los novios." />
+  </head>
+  <body style="margin:0">
+    <WeddingSite client:only="react" />
+  </body>
+</html>

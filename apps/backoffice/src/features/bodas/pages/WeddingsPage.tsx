@@ -26,7 +26,11 @@ import {
 import { useDeliveriesOverview } from '../deliveries/api';
 import { DeliveriesFlag } from '../deliveries/OverviewPanel';
 import { formatDay, formatEuros, initials, personName } from '../format';
-import type { BodasOutletContext } from '../layout/BodasLayout';
+import type {
+  BodasOutletContext,
+  SharedOutletContext,
+} from '../layout/BodasLayout';
+import { HOME } from '../layout/view-store';
 
 type Filter = 'active' | 'INQUIRY' | 'BOOKED' | 'past' | 'CANCELLED' | 'all';
 
@@ -41,8 +45,8 @@ const FILTERS: Record<Filter, { label: string; status?: WeddingStatus[] }> = {
 
 /** "/" del backoffice de bodas: cada perfil a su pantalla de inicio. */
 export function BodasHome() {
-  const { view } = useOutletContext<BodasOutletContext>();
-  return <Navigate to={view === 'PLANNER' ? '/bodas' : '/finca'} replace />;
+  const { view } = useOutletContext<SharedOutletContext>();
+  return <Navigate to={HOME[view]} replace />;
 }
 
 export function WeddingsPage() {
@@ -125,7 +129,7 @@ export function WeddingsPage() {
           }}
           options={options}
         />
-        <label className="relative w-full max-w-xs">
+        <label className="relative w-full sm:max-w-xs">
           <span className="sr-only">Buscar pareja</span>
           <Search className="text-muted-foreground absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
           <Input
@@ -140,9 +144,9 @@ export function WeddingsPage() {
 
       <Panel padded={false} className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full text-sm md:min-w-[860px]">
             <thead>
-              <tr className="text-muted-foreground border-b text-left text-xs font-semibold">
+              <tr className="text-muted-foreground border-b text-left text-xs font-semibold max-md:[&>th:not(:first-child)]:hidden">
                 <th className="px-6 py-3.5">Pareja</th>
                 <th className="px-3 py-3.5">Fecha</th>
                 <th className="px-3 py-3.5">Finca</th>
@@ -170,7 +174,7 @@ export function WeddingsPage() {
                   <tr
                     key={w.id}
                     onClick={() => navigate(`/bodas/${w.id}`)}
-                    className="hover:bg-background cursor-pointer border-b transition-colors last:border-0"
+                    className="hover:bg-background cursor-pointer border-b transition-colors last:border-0 max-md:[&>td:not(:first-child)]:hidden"
                   >
                     <td className="px-6 py-3">
                       <Link
@@ -188,6 +192,15 @@ export function WeddingsPage() {
                               )?.items
                             }
                           />
+                          {/* En el móvil la fila es una tarjeta con lo esencial. */}
+                          <span className="text-muted-foreground mt-0.5 block text-[13px] font-normal md:hidden">
+                            {[formatDay(w.date), w.venue?.name]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                          <span className="mt-1.5 block md:hidden">
+                            <StatusPill status={w.status} />
+                          </span>
                         </span>
                       </Link>
                     </td>

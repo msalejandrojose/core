@@ -111,6 +111,8 @@ export class WeddingGuestsController {
       channel: dto.channel,
       groupIds: dto.groupIds,
       reminder: dto.reminder ?? false,
+      details: dto.details ?? false,
+      prepare: dto.prepare ?? false,
     });
     return results.map((x) => SendResultDto.from(x));
   }

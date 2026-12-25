@@ -4,12 +4,8 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
-import {
-  daysUntil,
-  euros,
-  longDay,
-  viewOfAgent,
-} from '../../domain/services/assistant';
+import { catererCanOpen } from '../../domain/services/caterer';
+import { daysUntil, euros, longDay } from '../../domain/services/assistant';
 import {
   canSeeThread,
   normalizeNewThread,
@@ -17,8 +13,6 @@ import {
 import {
   actorForView,
   canCreateReminder,
-  DEFAULT_TIME_ZONE,
-  localDate,
   zonedToUtc,
   type ReminderAudience,
 } from '../../domain/services/reminders';
@@ -27,6 +21,7 @@ import {
   plannerCan,
   weddingScopeOf,
   type WeddingActor,
+  type AssistantView,
   type WeddingProfile,
 } from '../../domain/services/wedding-actor';
 import {
@@ -47,29 +42,34 @@ import {
 } from '../ports/wedding-repository.port';
 import { MessagesUseCases } from './messages.use-cases';
 import { RemindersUseCases } from './reminders.use-cases';
+import {
+  AgentConnectorsUseCases,
+  assertPending,
+  type DraftView,
+} from './agent-connectors.use-cases';
+import {
+  audienceOf,
+  localTime,
+  optDate,
+  optStr,
+  propose,
+  scopeOf,
+  str,
+  type Scoped,
+  type ToolCall,
+} from './assistant-scope';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
-/** Lo que llega de la herramienta del agente. */
-export interface ToolCall {
-  userId: string;
-  agentCode?: string;
-  conversationId?: string;
-  timeZone?: string;
-  args: Record<string, unknown>;
-}
-
-interface Scoped {
-  actor: WeddingActor;
-  full: WeddingActor;
-  view: WeddingProfile;
-  tz: string;
-  today: string;
+interface ViewScope extends Scoped {
+  view: AssistantView;
 }
 
 export interface DraftEdits {
   body?: string;
   title?: string;
   dueAt?: Date;
+  /** Cita: la hora elegida. */
+  startsAt?: Date;
 }
 
 const name = (p: Person | null) =>
@@ -93,12 +93,13 @@ export class AssistantUseCases {
     private readonly actors: WeddingActorResolver,
     private readonly messages: MessagesUseCases,
     private readonly reminders: RemindersUseCases,
+    private readonly connectors: AgentConnectorsUseCases,
   ) {}
 
   // ── Consultas ──────────────────────────────────────────────────────────
 
   async searchWeddings(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.viewScope(call);
     const from = optDate(call.args.desde);
     const to = optDate(call.args.hasta);
     const rows = await this.repo.weddings(weddingScopeOf(s.actor), {
@@ -123,7 +124,7 @@ export class AssistantUseCases {
   }
 
   async weddingSummary(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.viewScope(call);
     const id = str(call.args.bodaId, 'bodaId');
     const w = await this.repo.weddingDetail(id);
     if (!w || !canSeeWedding(s.actor, { id, venueId: w.venue?.id ?? null }))
@@ -198,7 +199,7 @@ export class AssistantUseCases {
   }
 
   async pendingPayments(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.viewScope(call);
     if (s.view === 'VENUE')
       return {
         error:
@@ -238,7 +239,7 @@ export class AssistantUseCases {
   }
 
   async availability(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.viewScope(call);
     if (s.view === 'COUPLE')
       return { error: 'Los novios no consultan la disponibilidad de fincas.' };
     const date = optDate(call.args.fecha);
@@ -274,7 +275,7 @@ export class AssistantUseCases {
   }
 
   async unreadMessages(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.accountScope(call);
     const threads = await this.messages.list(s.actor, {
       weddingId: optStr(call.args.bodaId),
     });
@@ -306,8 +307,8 @@ export class AssistantUseCases {
   }
 
   async myReminders(call: ToolCall) {
-    const s = await this.scope(call);
-    const list = await this.reminders.list(s.full, s.view, new Date(), s.tz);
+    const s = await this.viewScope(call);
+    const list = await this.reminders.list(s.actor, s.view, new Date(), s.tz);
     const fmt = new Intl.DateTimeFormat('es-ES', {
       weekday: 'short',
       day: 'numeric',
@@ -338,7 +339,7 @@ export class AssistantUseCases {
   // ── Propuestas (borradores) ────────────────────────────────────────────
 
   async proposeMessage(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.accountScope(call);
     const body = str(call.args.texto, 'texto').trim();
     if (body.length > 5000)
       throw new WeddingInvalidError('El mensaje es demasiado largo.');
@@ -365,10 +366,23 @@ export class AssistantUseCases {
         body,
       };
     } else {
-      const weddingId = str(call.args.bodaId, 'bodaId o hiloId');
+      const weddingId =
+        s.view === 'COUPLE' && !optStr(call.args.bodaId)
+          ? s.actor.coupleWeddingIds[0]
+          : str(call.args.bodaId, 'bodaId o hiloId');
       const w = await this.weddings.findById(weddingId);
-      const ref = w ? { id: w.id, venueId: w.venue?.id ?? null } : null;
-      if (!w || !ref || !canSeeWedding(s.actor, ref))
+      const ref = w
+        ? {
+            id: w.id,
+            venueId: w.venue?.id ?? null,
+            catererId: w.caterer?.id ?? null,
+          }
+        : null;
+      if (
+        !w ||
+        !ref ||
+        !(canSeeWedding(s.actor, ref) || catererCanOpen(s.actor, w, new Date()))
+      )
         throw new WeddingNotFoundError(weddingId);
       const para = (optStr(call.args.para) ?? '').toUpperCase();
       const result = normalizeNewThread(s.actor, {
@@ -394,36 +408,22 @@ export class AssistantUseCases {
         body,
       };
     }
-    const draft = await this.repo.createDraft({
-      userId: s.actor.userId,
-      conversationId: call.conversationId ?? null,
-      agentCode: call.agentCode!,
-      kind: 'MESSAGE',
-      payload,
-    });
     return {
-      borradorId: draft.id,
-      estado: 'PENDIENTE_DE_CONFIRMAR',
+      ...(await propose(this.repo, call, s, 'MESSAGE', payload)),
       para: payload.toLabel,
       nota: 'La persona ve una tarjeta con este mensaje y decide si lo envía, lo edita o lo descarta. No está enviado: no digas que lo has enviado.',
     };
   }
 
   async proposeReminder(call: ToolCall) {
-    const s = await this.scope(call);
+    const s = await this.viewScope(call);
     const title = str(call.args.titulo, 'titulo').trim().slice(0, 200);
-    const when = str(call.args.cuando, 'cuando');
-    const m = when.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}):(\d{2}))?/);
-    if (!m)
+    const when = localTime(str(call.args.cuando, 'cuando'));
+    if (!when)
       throw new WeddingInvalidError(
         'La fecha va como AAAA-MM-DDTHH:mm en hora local.',
       );
-    const dueAt = zonedToUtc(
-      m[1],
-      m[2] ? Number(m[2]) : 9,
-      m[3] ? Number(m[3]) : 0,
-      s.tz,
-    );
+    const dueAt = zonedToUtc(when.date, when.hour ?? 9, when.minute, s.tz);
     const para = (optStr(call.args.para) ?? '').toUpperCase();
     const audience: ReminderAudience =
       para === 'NOVIOS'
@@ -454,35 +454,40 @@ export class AssistantUseCases {
       weddingTitle,
       audience,
     };
-    const draft = await this.repo.createDraft({
-      userId: s.actor.userId,
-      conversationId: call.conversationId ?? null,
-      agentCode: call.agentCode!,
-      kind: 'REMINDER',
-      payload,
-    });
     return {
-      borradorId: draft.id,
-      estado: 'PENDIENTE_DE_CONFIRMAR',
+      ...(await propose(this.repo, call, s, 'REMINDER', payload)),
       nota: 'La persona ve una tarjeta y lo guarda ella si quiere. No digas que está guardado.',
     };
   }
 
   // ── Borradores desde la pantalla ───────────────────────────────────────
 
-  listDrafts(actor: WeddingActor, conversationId: string): Promise<DraftRow[]> {
-    return this.repo.listDrafts(actor.userId, conversationId);
+  async listDrafts(
+    actor: WeddingActor,
+    conversationId: string,
+  ): Promise<DraftView[]> {
+    return this.connectors.withAppointments(
+      await this.repo.listDrafts(actor.userId, conversationId),
+    );
   }
 
   async confirmDraft(
     full: WeddingActor,
     id: string,
     edits: DraftEdits,
-  ): Promise<DraftRow> {
-    const draft = await this.pending(full, id);
-    const view = viewOfAgent(draft.agentCode);
-    const actor = view ? actorForView(full, view) : null;
-    if (!view || !actor) throw new WeddingForbiddenError('assistant:confirm');
+  ): Promise<DraftView> {
+    const draft = await this.own(full, id);
+    const view = audienceOf(draft);
+    if (!view || view === 'PUBLIC')
+      throw new WeddingForbiddenError('assistant:confirm');
+    const actor = actorForView(full, view);
+    if (!actor) throw new WeddingForbiddenError('assistant:confirm');
+    // Una cita pedida todavía se puede cambiar de hora.
+    if (draft.kind === 'APPOINTMENT')
+      return this.connectors.confirmAppointment(actor, draft, edits.startsAt);
+    assertPending(draft);
+    if (draft.kind === 'QUOTE')
+      return this.connectors.confirmQuote(actor, draft, edits.body);
 
     if (draft.kind === 'MESSAGE') {
       const p = draft.payload as MessageDraftPayload;
@@ -501,6 +506,8 @@ export class AssistantUseCases {
         body,
       });
     }
+    if (draft.kind !== 'REMINDER' || view === 'CATERER')
+      throw new WeddingForbiddenError('assistant:confirm');
     const p = draft.payload as ReminderDraftPayload;
     const title = (edits.title ?? p.title).trim();
     const dueAt = edits.dueAt ?? new Date(p.dueAt);
@@ -518,36 +525,39 @@ export class AssistantUseCases {
   }
 
   async discardDraft(full: WeddingActor, id: string): Promise<DraftRow> {
-    await this.pending(full, id);
+    assertPending(await this.own(full, id));
     return this.repo.resolveDraft(id, 'DISCARDED', null);
   }
 
   // ── Apoyo ──────────────────────────────────────────────────────────────
 
-  private async pending(full: WeddingActor, id: string) {
+  private async own(full: WeddingActor, id: string): Promise<DraftRow> {
     const draft = await this.repo.findDraft(id);
     if (!draft || draft.userId !== full.userId)
       throw new WeddingInvalidError('Ese borrador no existe.');
-    if (draft.status !== 'PENDING')
-      throw new WeddingInvalidError(
-        draft.status === 'DONE'
-          ? 'Ese borrador ya está confirmado.'
-          : 'Ese borrador está descartado.',
-      );
     return draft;
   }
 
-  private async scope(call: ToolCall): Promise<Scoped> {
-    const view = viewOfAgent(call.agentCode);
-    if (!view) throw new Error('Este agente no es un asistente de bodas.');
-    const full = await this.actors.resolve(call.userId);
-    const actor = actorForView(full, view);
-    if (!actor)
-      throw new Error(
-        'Tu cuenta no tiene acceso a esta vista de Unaly. No puedes consultar sus datos.',
-      );
-    const tz = call.timeZone || DEFAULT_TIME_ZONE;
-    return { actor, full, view, tz, today: localDate(new Date(), tz) };
+  private scope(call: ToolCall): Promise<Scoped> {
+    return scopeOf(call, this.actors, this.weddings);
+  }
+
+  /** Lo que solo tienen las vistas con recordatorios. */
+  private async viewScope(call: ToolCall): Promise<ViewScope> {
+    const s = await this.scope(call);
+    if (s.audience === 'CATERER' || s.audience === 'PUBLIC')
+      throw new WeddingForbiddenError('assistant:tool');
+    return { ...s, view: s.audience };
+  }
+
+  /** Mensajes: cualquiera con cuenta. */
+  private async accountScope(
+    call: ToolCall,
+  ): Promise<Scoped & { view: WeddingProfile }> {
+    const s = await this.scope(call);
+    if (s.audience === 'PUBLIC')
+      throw new WeddingForbiddenError('assistant:tool');
+    return { ...s, view: s.audience };
   }
 
   private toLabel(
@@ -570,23 +580,8 @@ const ROLE_LABEL = {
   PLANNER: 'Organización',
   VENUE: 'Finca',
   COUPLE: 'Novios',
+  CATERER: 'Catering',
 } as const;
-
-function str(v: unknown, field: string): string {
-  if (typeof v !== 'string' || !v.trim())
-    throw new WeddingInvalidError(`Falta ${field}.`);
-  return v;
-}
-
-function optStr(v: unknown): string | undefined {
-  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
-}
-
-function optDate(v: unknown): Date | undefined {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v)) return undefined;
-  const d = new Date(`${v.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? undefined : d;
-}
 
 function endOfMonth(today: string): string {
   const [y, m] = today.split('-').map(Number);

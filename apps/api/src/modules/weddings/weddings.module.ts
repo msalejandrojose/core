@@ -1,9 +1,19 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { WEDDING_OPS_REPOSITORY } from './application/ports/wedding-ops-repository.port';
 import { MessagesUseCases } from './application/use-cases/messages.use-cases';
 import { OperationsUseCases } from './application/use-cases/operations.use-cases';
 import { WeddingOperationsController } from './infrastructure/http/wedding-operations.controller';
 import { PrismaWeddingOpsRepository } from './infrastructure/persistence/prisma-wedding-ops.repository';
+import { WEDDING_APPOINTMENT_REPOSITORY } from './application/ports/wedding-appointment-repository.port';
+import { AgentConnectorsUseCases } from './application/use-cases/agent-connectors.use-cases';
+import { AppointmentsUseCases } from './application/use-cases/appointments.use-cases';
+import {
+  PublicWeddingDraftsController,
+  WeddingAppointmentsController,
+} from './infrastructure/http/wedding-appointments.controller';
+import { PrismaWeddingAppointmentRepository } from './infrastructure/persistence/prisma-wedding-appointment.repository';
+import { AppointmentPrivacyScheduler } from './infrastructure/scheduler/appointment-privacy.scheduler';
 import { AgentsModule } from '../agents/agents.module';
 import { IamModule } from '../iam/iam.module';
 import { WEDDING_ASSISTANT_REPOSITORY } from './application/ports/wedding-assistant-repository.port';
@@ -12,6 +22,7 @@ import { RemindersUseCases } from './application/use-cases/reminders.use-cases';
 import { WeddingAssistantTools } from './infrastructure/assistant/wedding-assistant.tools';
 import { WeddingAssistantController } from './infrastructure/http/wedding-assistant.controller';
 import { PrismaWeddingAssistantRepository } from './infrastructure/persistence/prisma-wedding-assistant.repository';
+import { LeadsModule } from '../leads/leads.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { StorageModule } from '../storage/storage.module';
 import { WEDDING_FINANCE_REPOSITORY } from './application/ports/wedding-finance-repository.port';
@@ -32,6 +43,10 @@ import { PrismaWeddingCateringRepository } from './infrastructure/persistence/pr
 import { WEDDING_GUEST_REPOSITORY } from './application/ports/wedding-guest-repository.port';
 import { GuestsUseCases } from './application/use-cases/guests.use-cases';
 import { RsvpUseCases } from './application/use-cases/rsvp.use-cases';
+import { WEDDING_PORTAL_REPOSITORY } from './application/ports/wedding-portal-repository.port';
+import { GuestPortalUseCases } from './application/use-cases/guest-portal.use-cases';
+import { PrismaWeddingPortalRepository } from './infrastructure/persistence/prisma-wedding-portal.repository';
+import { WeddingPortalController } from './infrastructure/http/wedding-portal.controller';
 import { RsvpController } from './infrastructure/http/rsvp.controller';
 import { WeddingGuestsController } from './infrastructure/http/wedding-guests.controller';
 import { PrismaWeddingGuestRepository } from './infrastructure/persistence/prisma-wedding-guest.repository';
@@ -54,6 +69,48 @@ import { PrismaWeddingDeliveryRepository } from './infrastructure/persistence/pr
 import { WEDDING_DELIVERY_REPOSITORY } from './application/ports/wedding-delivery-repository.port';
 import { DeliveryNoticeScheduler } from './infrastructure/scheduler/delivery-notice.scheduler';
 import { DeliveriesUseCases } from './application/use-cases/deliveries.use-cases';
+import {
+  AlbumDownloadController,
+  GuestAlbumController,
+  WeddingAlbumController,
+} from './infrastructure/http/wedding-album.controller';
+import { AlbumDownloadTokenService } from './infrastructure/http/album-download-token.service';
+import { PrismaWeddingAlbumRepository } from './infrastructure/persistence/prisma-wedding-album.repository';
+import { WEDDING_ALBUM_REPOSITORY } from './application/ports/wedding-album-repository.port';
+import { AlbumExpiryScheduler } from './infrastructure/scheduler/album-expiry.scheduler';
+import { AlbumEraser } from './application/use-cases/album-eraser';
+import { AlbumFiles } from './application/use-cases/album-files';
+import { AlbumUseCases } from './application/use-cases/album.use-cases';
+import { GuestAlbumUseCases } from './application/use-cases/guest-album.use-cases';
+import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
+import { LegalUseCases } from './application/use-cases/legal.use-cases';
+import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
+import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
+import { DataRetentionScheduler } from './infrastructure/scheduler/data-retention.scheduler';
+import { WEDDING_HISTORY_REPOSITORY } from './application/ports/wedding-history-repository.port';
+import { WEDDING_NOTICE_REPOSITORY } from './application/ports/wedding-notice-repository.port';
+import { HistoryUseCases } from './application/use-cases/history.use-cases';
+import { NoticesUseCases } from './application/use-cases/notices.use-cases';
+import { WeddingHistoryController } from './infrastructure/http/wedding-history.controller';
+import { WeddingNoticesController } from './infrastructure/http/wedding-notices.controller';
+import { PrismaWeddingHistoryRepository } from './infrastructure/persistence/prisma-wedding-history.repository';
+import { PrismaWeddingNoticeRepository } from './infrastructure/persistence/prisma-wedding-notice.repository';
+import { NoticeScheduler } from './infrastructure/scheduler/notice.scheduler';
+import { WEDDING_CATERER_REPOSITORY } from './application/ports/wedding-caterer-repository.port';
+import { CatererUseCases } from './application/use-cases/caterer.use-cases';
+import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
+import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
+import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
+import { WEDDING_SITE_REPOSITORY } from './application/ports/wedding-site-repository.port';
+import { GuestSiteUseCases } from './application/use-cases/guest-site.use-cases';
+import { SiteEraser } from './application/use-cases/site-eraser';
+import { SiteFiles } from './application/use-cases/site-files';
+import { SiteUseCases } from './application/use-cases/site.use-cases';
+import {
+  GuestSiteController,
+  WeddingSiteController,
+} from './infrastructure/http/wedding-site.controller';
+import { PrismaWeddingSiteRepository } from './infrastructure/persistence/prisma-wedding-site.repository';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -71,28 +128,54 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Fase 5: proveedores, presupuesto con voto de los novios, pagos y facturas.
  * Fase 6: disponibilidad, personal y espacios de la finca, y mensajes.
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
- * Asistente de IA (un agente por vista, con herramientas que solo leen o
- * dejan borradores) y recordatorios con avisos automáticos.
+ * Agentes de IA (cada uno para un tipo de persona, con herramientas que solo
+ * leen o dejan borradores), citas para probar el menú o visitar la finca, y recordatorios con avisos automáticos.
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
+ * Portal del invitado: los detalles de la boda en su mismo enlace.
+ * Web de cada boda, con cuenta y contraseña para lo de cada invitado.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
+ * Álbum de los invitados: fotos desde un QR, sin cuenta, durante seis meses.
+ * Historial de cambios de cada boda y avisos por persona, con preferencias.
+ * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
+ * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
+ * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
 @Module({
-  imports: [IamModule, MailerModule, StorageModule, AgentsModule],
+  imports: [
+    IamModule,
+    MailerModule,
+    StorageModule,
+    AgentsModule,
+    LeadsModule,
+    JwtModule.register({}),
+  ],
   controllers: [
     WeddingVenuesController,
     WeddingsController,
     WeddingGuestsController,
     RsvpController,
+    WeddingPortalController,
+    WeddingSiteController,
+    GuestSiteController,
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
     WeddingOperationsController,
     WeddingAssistantController,
+    WeddingAppointmentsController,
+    PublicWeddingDraftsController,
     WeddingTeamController,
     WeddingDayController,
     SupplierDayController,
     WeddingDeliveriesController,
+    WeddingAlbumController,
+    AlbumDownloadController,
+    GuestAlbumController,
+    WeddingLegalController,
+    WeddingHistoryController,
+    WeddingNoticesController,
+    WeddingCatererController,
   ],
   providers: [
     {
@@ -110,6 +193,39 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     DeliveriesUseCases,
     DeliveryNoticeScheduler,
+    {
+      provide: WEDDING_ALBUM_REPOSITORY,
+      useClass: PrismaWeddingAlbumRepository,
+    },
+    AlbumFiles,
+    AlbumEraser,
+    AlbumDownloadTokenService,
+    AlbumUseCases,
+    GuestAlbumUseCases,
+    AlbumExpiryScheduler,
+    {
+      provide: WEDDING_LEGAL_REPOSITORY,
+      useClass: PrismaWeddingLegalRepository,
+    },
+    LegalUseCases,
+    DataRetentionScheduler,
+    {
+      provide: WEDDING_HISTORY_REPOSITORY,
+      useClass: PrismaWeddingHistoryRepository,
+    },
+    HistoryUseCases,
+    {
+      provide: WEDDING_NOTICE_REPOSITORY,
+      useClass: PrismaWeddingNoticeRepository,
+    },
+    NoticesUseCases,
+    NoticeScheduler,
+    {
+      provide: WEDDING_CATERER_REPOSITORY,
+      useClass: PrismaWeddingCatererRepository,
+    },
+    CatererUseCases,
+    CatererNoticeScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,
@@ -119,6 +235,16 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     GuestsUseCases,
     RsvpUseCases,
+    {
+      provide: WEDDING_PORTAL_REPOSITORY,
+      useClass: PrismaWeddingPortalRepository,
+    },
+    GuestPortalUseCases,
+    { provide: WEDDING_SITE_REPOSITORY, useClass: PrismaWeddingSiteRepository },
+    SiteFiles,
+    SiteEraser,
+    SiteUseCases,
+    GuestSiteUseCases,
     {
       provide: WEDDING_CATERING_REPOSITORY,
       useClass: PrismaWeddingCateringRepository,
@@ -145,6 +271,13 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       useClass: PrismaWeddingAssistantRepository,
     },
     RemindersUseCases,
+    {
+      provide: WEDDING_APPOINTMENT_REPOSITORY,
+      useClass: PrismaWeddingAppointmentRepository,
+    },
+    AppointmentsUseCases,
+    AppointmentPrivacyScheduler,
+    AgentConnectorsUseCases,
     AssistantUseCases,
     WeddingAssistantTools,
   ],

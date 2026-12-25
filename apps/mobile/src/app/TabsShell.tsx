@@ -23,17 +23,25 @@ import PaymentsPage from '@/features/wedding/PaymentsPage';
 import BudgetPage from '@/features/wedding/BudgetPage';
 import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
+import AlbumPage from '@/features/wedding/AlbumPage';
+import GuestPortalPage from '@/features/wedding/GuestPortalPage';
+import SitePage from '@/features/wedding/SitePage';
 import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
 import MessagesPage from '@/features/wedding/MessagesPage';
 import ThreadPage from '@/features/wedding/ThreadPage';
-import AssistantPage from '@/features/wedding/AssistantPage';
+import AssistantPage, {
+  BudgetAgentPage,
+} from '@/features/wedding/AssistantPage';
 import RemindersPage from '@/features/wedding/RemindersPage';
+import WeddingNoticesPage from '@/features/wedding/NoticesPage';
+import { useUnreadNotices } from '@/features/wedding/notices';
 import { useUnreadMessages } from '@/features/wedding/messages';
 import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
 import SettingsPage from '@/features/settings/SettingsPage';
 import AppearancePage from '@/features/settings/AppearancePage';
+import DataPage from '@/features/settings/DataPage';
 import ProfilePage from '@/features/profile/ProfilePage';
 import ChangePasswordPage from '@/features/profile/ChangePasswordPage';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
@@ -49,18 +57,23 @@ export default function TabsShell() {
   const refreshUnread = useUnreadStore((s) => s.refresh);
   const messages = useUnreadMessages((s) => s.count);
   const refreshMessages = useUnreadMessages((s) => s.refresh);
+  const refreshNotices = useUnreadNotices((s) => s.refresh);
 
   // Push nativas: registra el dispositivo y engancha recepción/tap (no-op en
   // web/PWA). Vive aquí para arrancar una vez al entrar al área autenticada.
   usePushNotifications();
 
-  // Contadores al entrar y, los mensajes, cada minuto mientras la app está abierta.
+  // Contadores al entrar y, los de la boda, cada minuto con la app abierta.
   useEffect(() => {
     void refreshUnread();
-    void refreshMessages();
-    const timer = window.setInterval(() => void refreshMessages(), 60_000);
+    const refreshWedding = () => {
+      void refreshMessages();
+      void refreshNotices();
+    };
+    refreshWedding();
+    const timer = window.setInterval(refreshWedding, 60_000);
     return () => window.clearInterval(timer);
-  }, [refreshUnread, refreshMessages]);
+  }, [refreshUnread, refreshMessages, refreshNotices]);
 
   return (
     <IonTabs className="bodas-shell">
@@ -69,6 +82,13 @@ export default function TabsShell() {
         <Route exact path="/tabs/home/s/:code" component={SectionScreen} />
         <Route exact path="/tabs/home/mesas" component={SeatingPage} />
         <Route exact path="/tabs/home/entregas" component={DeliveriesPage} />
+        <Route exact path="/tabs/home/web" component={SitePage} />
+        <Route
+          exact
+          path="/tabs/home/web-invitados"
+          component={GuestPortalPage}
+        />
+        <Route exact path="/tabs/home/album" component={AlbumPage} />
         <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
         <Route exact path="/tabs/home/cronograma" component={TimelinePage} />
         <Route exact path="/tabs/home/asistente" component={AssistantPage} />
@@ -77,6 +97,7 @@ export default function TabsShell() {
           path="/tabs/home/recordatorios"
           component={RemindersPage}
         />
+        <Route exact path="/tabs/home/avisos" component={WeddingNoticesPage} />
         <Route exact path="/tabs/tareas" component={TasksPage} />
         <Route exact path="/tabs/invitados" component={GuestsPage} />
         <Route exact path="/tabs/home/invitados">
@@ -84,6 +105,11 @@ export default function TabsShell() {
         </Route>
         <Route exact path="/tabs/pagos" component={PaymentsPage} />
         <Route exact path="/tabs/pagos/presupuesto" component={BudgetPage} />
+        <Route
+          exact
+          path="/tabs/pagos/presupuesto/agente/:code"
+          component={BudgetAgentPage}
+        />
         <Route exact path="/tabs/mensajes" component={MessagesPage} />
         <Route exact path="/tabs/mensajes/:id" component={ThreadPage} />
         <Route exact path="/tabs/notifications" component={NotificationsPage} />
@@ -93,6 +119,7 @@ export default function TabsShell() {
           path="/tabs/settings/appearance"
           component={AppearancePage}
         />
+        <Route exact path="/tabs/settings/datos" component={DataPage} />
         <Route exact path="/tabs/settings/profile" component={ProfilePage} />
         <Route
           exact

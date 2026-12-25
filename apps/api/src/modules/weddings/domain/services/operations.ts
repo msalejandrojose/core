@@ -81,7 +81,7 @@ export const overlaps = (a: TimeRange, b: TimeRange) =>
 
 // ── Mensajes ─────────────────────────────────────────────────────────────
 
-export type PartyRole = 'PLANNER' | 'VENUE' | 'COUPLE';
+export type PartyRole = 'PLANNER' | 'VENUE' | 'COUPLE' | 'CATERER';
 
 export interface ThreadRef {
   weddingId: string | null;
@@ -89,6 +89,8 @@ export interface ThreadRef {
   venueId: string | null;
   includesVenue: boolean;
   includesCouple: boolean;
+  /** Catering que está en el hilo y sigue llevando la boda. */
+  catererId?: string | null;
 }
 
 /**
@@ -111,7 +113,7 @@ export function canSeeThread(actor: WeddingActor, t: ThreadRef): boolean {
 
 /**
  * Con qué papel escribe el usuario en el hilo. Si tiene varios perfiles, gana
- * el de organizador, luego finca y luego novios.
+ * el de organizador, luego finca, luego novios y luego catering.
  */
 export function roleInThread(
   actor: WeddingActor,
@@ -130,20 +132,23 @@ export function roleInThread(
     actor.coupleWeddingIds.includes(t.weddingId)
   )
     return 'COUPLE';
+  if (t.catererId && actor.catererIds?.includes(t.catererId)) return 'CATERER';
   return null;
 }
 
 export interface NewThread {
-  wedding: WeddingRef | null;
+  /** `catererId`: el catering de la boda, si tiene y puede entrar en ella. */
+  wedding: (WeddingRef & { catererId?: string | null }) | null;
   venueId: string | null;
   includesVenue: boolean;
   includesCouple: boolean;
+  includesCaterer?: boolean;
 }
 
 /**
  * Quién abre un hilo. El organizador, cualquiera. La finca, con el
  * organizador (y sin los novios) sobre una boda suya o sobre la finca. Los
- * novios, con el organizador sobre su boda.
+ * novios y el catering, con el organizador sobre su boda.
  * Devuelve el hilo normalizado o un motivo de rechazo.
  */
 export function normalizeNewThread(
@@ -159,6 +164,9 @@ export function normalizeNewThread(
       };
     if (t.includesVenue && !venueId)
       return { ok: false, reason: 'Esta boda todavía no tiene finca.' };
+    const catererId = t.includesCaterer ? (t.wedding?.catererId ?? null) : null;
+    if (t.includesCaterer && !catererId)
+      return { ok: false, reason: 'Esta boda todavía no tiene catering.' };
     return {
       ok: true,
       thread: {
@@ -166,6 +174,7 @@ export function normalizeNewThread(
         venueId: t.includesVenue ? venueId : null,
         includesVenue: t.includesVenue,
         includesCouple: t.includesCouple,
+        ...(catererId ? { catererId } : {}),
       },
     };
   }
@@ -188,6 +197,18 @@ export function normalizeNewThread(
         venueId: null,
         includesVenue: false,
         includesCouple: true,
+      },
+    };
+  }
+  if (t.wedding?.catererId && actor.catererIds?.includes(t.wedding.catererId)) {
+    return {
+      ok: true,
+      thread: {
+        weddingId: t.wedding.id,
+        venueId: null,
+        includesVenue: false,
+        includesCouple: false,
+        catererId: t.wedding.catererId,
       },
     };
   }

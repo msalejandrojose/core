@@ -164,6 +164,33 @@ ion-tab-button {
   color: var(--bodas-blue);
 }
 
+/* Aviso que la finca deja fijado para los novios. */
+.bodas-note {
+  background: var(--bodas-blue-soft);
+  color: var(--bodas-blue);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.bodas-note strong {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.bodas-note p {
+  margin: 6px 0 0;
+  color: var(--ion-text-color);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bodas-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+}
+
 .bodas-big {
   font-size: var(--fs-xl);
   font-weight: 800;
@@ -356,6 +383,23 @@ ion-tab-button {
   font-weight: 700;
 }
 
+.bodas-switch {
+  width: 100%;
+  /* Apagado, que se distinga del fondo. */
+  --track-background: color-mix(in srgb, var(--core-muted) 70%, transparent);
+}
+.bodas-problem {
+  color: var(--ion-color-danger);
+  font-weight: 700;
+}
+.bodas-problem:empty {
+  display: none;
+}
+/* Ionic corta el texto del interruptor a una línea. */
+.bodas-switch::part(label) {
+  white-space: normal;
+}
+
 .bodas-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -470,4 +514,344 @@ ion-tab-button {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Álbum de los invitados */
+.bodas-album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.bodas-album button {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--core-muted) 20%, transparent);
+}
+.bodas-album img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bodas-album span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  color: #8c3b55;
+  font-size: 14px;
+}
+.bodas-review {
+  overflow: hidden;
+  border: 1px solid var(--core-border);
+  border-radius: 16px;
+  background: var(--core-surface);
+}
+.bodas-review > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #1f1b1a;
+}
+.bodas-review > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.bodas-review__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.bodas-qr {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.bodas-qr > svg {
+  width: 190px;
+  height: 190px;
+  border-radius: 8px;
+}
+.bodas-qr__url {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* La foto a pantalla completa va siempre en oscuro, también en ordenador. */
+.bodas-photo-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+  --background: #1f1b1a;
+}
+.bodas-photo {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: #1f1b1a;
+  color: #fff;
+}
+.bodas-photo button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.bodas-photo button:disabled {
+  opacity: 0.5;
+}
+.bodas-photo__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.bodas-photo__top button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #3a3432;
+  font-size: 22px;
+}
+.bodas-photo__top strong,
+.bodas-photo__top span {
+  display: block;
+  font-size: var(--fs-md);
+}
+.bodas-photo__top span {
+  color: #cfc7bf;
+  font-size: var(--fs-sm);
+}
+.bodas-photo__image {
+  flex: 1;
+  min-height: 0;
+}
+.bodas-photo__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: center / contain no-repeat;
+}
+.bodas-photo__actions {
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 16px 20px;
+}
+.bodas-photo__actions button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 88px;
+  min-height: 56px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-photo__actions ion-icon {
+  font-size: 22px;
+}
+.bodas-photo__actions button[aria-pressed='true'] ion-icon {
+  color: #f2b8c8;
+}
+
+/* Vuestra web */
+.bodas-site__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.bodas-site__photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+.bodas-site__photos button {
+  overflow: hidden;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--core-muted) 20%, transparent);
+}
+.bodas-site__photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bodas-site__url {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* Ionic gana a `.bodas-row` dentro de una fila. */
+.bodas-site__guests ion-label.bodas-row {
+  display: flex;
+}
+.bodas-radio {
+  width: 100%;
+}
+.bodas-radio::part(label) {
+  white-space: normal;
+}
+/* Los colores y la letra de cada estilo: los mismos que en la web. */
+.bodas-look {
+  display: grid;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f4cdbd;
+  color: #3a1522;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: 600;
+}
+.bodas-look[data-style='OLIVE'] {
+  background: #d5e4e6;
+  color: #232b1b;
+  font-family: Marcellus, sans-serif;
+  font-weight: 400;
+}
+.bodas-look[data-style='NIGHT'] {
+  background: #1e2748;
+  color: #f3efe4;
+  font-family: 'Poiret One', sans-serif;
+  font-weight: 400;
+}
+div.bodas-look {
+  padding: 28px 20px;
+}
+.bodas-look > strong {
+  font-size: 2.75rem;
+  font-weight: inherit;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.bodas-look > span {
+  margin-top: 12px;
+  font-family: var(--core-font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.bodas-look > img {
+  display: block;
+  width: calc(100% + 40px);
+  max-width: none;
+  height: 200px;
+  margin: 20px -20px -28px;
+  object-fit: cover;
+}
+.bodas-looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.bodas-looks button {
+  overflow: hidden;
+  padding: 0 0 10px;
+  border: 2px solid var(--core-border);
+  border-radius: 14px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+.bodas-looks button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+}
+.bodas-looks .bodas-look {
+  height: 74px;
+  margin-bottom: 10px;
+  border-radius: 0;
+  font-size: 28px;
+  place-items: center;
+}
+
+/* Textos legales y "Antes de continuar" */
+.bodas-legal-gate {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+}
+.bodas-legal-accept,
+.bodas-legal-text {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  font-size: var(--fs-md);
+  line-height: 1.55;
+}
+.bodas-legal-accept ion-checkbox::part(label) {
+  white-space: normal;
+}
+.bodas-legal-accept {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: calc(32px + env(safe-area-inset-top));
+}
+.bodas-legal-accept h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bodas-legal-accept p {
+  margin: 0;
+}
+.bodas-legal-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-legal-link strong,
+.bodas-legal-link small {
+  display: block;
+}
+.bodas-legal-link small {
+  color: var(--core-muted);
+  font-size: var(--fs-sm);
+}
+.bodas-legal-link ion-icon {
+  flex: none;
+  color: var(--core-clay);
+}
+.bodas-legal-note {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--core-surface-inset);
+  font-size: var(--fs-sm);
+}
+.bodas-legal-text h2 {
+  margin: 20px 0 6px;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+.bodas-legal-text p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.bodas-legal-item {
+  display: list-item;
+  margin-left: 20px !important;
 }

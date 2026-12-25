@@ -6,7 +6,12 @@ import {
 } from '../../../iam/application/ports/user-repository.port';
 import { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
 import { User } from '../../../iam/domain/entities/user.entity';
-import { WeddingUserTypeConflictError } from '../../domain/errors/wedding.errors';
+import {
+  WeddingLegalPendingError,
+  WeddingUserTypeConflictError,
+} from '../../domain/errors/wedding.errors';
+import { ACCEPTED_KINDS } from '../../domain/services/legal';
+import { profilesOf } from '../../domain/services/wedding-actor';
 import type { PermissionLevel } from '../../../iam/domain/entities/permission-level';
 import {
   ALL_WEDDINGS_SECTION,
@@ -20,9 +25,17 @@ import type {
   WeddingActor,
 } from '../../domain/services/wedding-actor';
 import {
+  WEDDING_LEGAL_REPOSITORY,
+  type WeddingLegalRepositoryPort,
+} from '../ports/wedding-legal-repository.port';
+import {
   WEDDING_TEAM_REPOSITORY,
   type WeddingTeamRepositoryPort,
 } from '../ports/wedding-team-repository.port';
+import {
+  WEDDING_CATERER_REPOSITORY,
+  type WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
 import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
@@ -34,11 +47,12 @@ import {
 
 /** Sección de IAM que da el perfil de organizador. */
 export const WEDDINGS_SECTION = 'weddings';
+const AGENTS_SECTION = 'ai.agents';
 
 /**
- * Resuelve el perfil de un usuario en bodas (organizador, finca, novios) y
- * da de alta los usuarios que se invitan desde aquí (novios y equipo de la
- * finca). Usa los puertos de IAM: el usuario es el `User` común.
+ * Resuelve el perfil de un usuario en bodas (organizador, finca, novios,
+ * catering) y da de alta los usuarios que se invitan desde aquí (novios y
+ * equipos de la finca y del catering). Usa los puertos de IAM: el usuario es el `User` común.
  */
 @Injectable()
 export class WeddingActorResolver {
@@ -51,15 +65,45 @@ export class WeddingActorResolver {
     @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
     @Inject(WEDDING_TEAM_REPOSITORY)
     private readonly team: WeddingTeamRepositoryPort,
+    @Inject(WEDDING_CATERER_REPOSITORY)
+    private readonly caterers: WeddingCatererRepositoryPort,
+    @Inject(WEDDING_LEGAL_REPOSITORY)
+    private readonly legal: WeddingLegalRepositoryPort,
   ) {}
 
-  async resolve(userId: string): Promise<WeddingActor> {
-    const [planner, venues, coupleWeddingIds] = await Promise.all([
+  /**
+   * Nadie usa bodas sin aceptar las condiciones y la privacidad vigentes.
+   * `allowPending` es para lo que hace falta antes: saber quién es y aceptar.
+   */
+  async resolve(
+    userId: string,
+    opts: { allowPending?: boolean } = {},
+  ): Promise<WeddingActor> {
+    const [actor, pending] = await Promise.all([
+      this.actorOf(userId),
+      opts.allowPending
+        ? Promise.resolve([])
+        : this.legal.pendingFor(userId, ACCEPTED_KINDS),
+    ]);
+    if (pending.length && profilesOf(actor).length)
+      throw new WeddingLegalPendingError(pending.map((d) => d.kind));
+    return actor;
+  }
+
+  private async actorOf(userId: string): Promise<WeddingActor> {
+    const [planner, venues, coupleWeddingIds, caterers] = await Promise.all([
       this.plannerAccess(userId),
       this.venues.membershipsOf(userId),
       this.weddings.coupleWeddingIdsOf(userId),
+      this.caterers.membershipsOf(userId),
     ]);
-    return { userId, planner, venues, coupleWeddingIds };
+    return {
+      userId,
+      planner,
+      venues,
+      coupleWeddingIds,
+      catererIds: caterers.map((c) => c.id),
+    };
   }
 
   /**
@@ -94,6 +138,13 @@ export class WeddingActorResolver {
         ? {}
         : { onlyWeddingIds: await this.team.assignedWeddingIds(userId) }),
     };
+  }
+
+  /** Configurar los agentes de IA es de quien lleva la plataforma. */
+  async managesAgents(userId: string): Promise<boolean> {
+    return (
+      access(await this.permissions.levelOf(userId, AGENTS_SECTION)) === 'WRITE'
+    );
   }
 
   findUser(userId: string): Promise<User | null> {

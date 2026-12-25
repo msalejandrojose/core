@@ -153,7 +153,7 @@ export function Segmented<T extends string>({
             aria-selected={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex min-h-10 items-center gap-2 rounded-[9px] px-3.5 text-sm transition-colors',
+              'inline-flex min-h-11 items-center gap-2 rounded-[9px] px-3.5 text-sm transition-colors',
               on
                 ? 'bg-card text-foreground font-semibold shadow-[0_1px_2px_rgba(31,27,26,.08)]'
                 : 'text-body hover:text-foreground font-medium',
@@ -268,4 +268,4 @@ export function Progress({ value }: { value: number }) {
 
 /** Clases para inputs grandes como los del prototipo. */
 export const fieldClass =
-  'h-11 rounded-[10px] bg-card px-3.5 text-[15px] md:text-[15px]';
+  'h-11 rounded-[10px] bg-card px-3.5 text-base md:text-[15px]';

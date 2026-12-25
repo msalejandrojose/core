@@ -1,3 +1,4 @@
+import { weddingOver } from '../../domain/services/guest-portal';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,7 +18,9 @@ import {
   canEditGuests,
   canSeeGuestContacts,
   canSeeGuests,
+  detailsText,
   invitationText,
+  rsvpPublicUrl,
   whatsappNumber,
   whatsappUrl,
   type GuestAgeGroup,
@@ -25,9 +28,19 @@ import {
   type RsvpStatus,
 } from '../../domain/services/guests';
 import {
+  dietAdded,
+  guestAdded,
+  guestChanges,
+  guestName,
+  guestRemoved,
+  people,
+  type ChangeEntry,
+} from '../../domain/services/history';
+import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
+import type { GuestDiet } from '../../domain/services/diet';
 import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
@@ -36,6 +49,7 @@ import {
   type GuestGroup,
   type GuestGroupData,
   type GuestSummary,
+  type InvitationRecord,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
 import {
@@ -45,6 +59,7 @@ import {
 } from '../ports/wedding-repository.port';
 
 import { DeliveriesUseCases } from './deliveries.use-cases';
+import { HistoryUseCases } from './history.use-cases';
 
 /** Máximo de grupos por importación (una boda grande ronda los 150). */
 export const MAX_IMPORT_GROUPS = 500;
@@ -61,6 +76,9 @@ export interface GuestInput {
   ageGroup?: GuestAgeGroup;
   rsvpStatus?: RsvpStatus;
   dietaryNotes?: string | null;
+  diet?: GuestDiet | null;
+  isPregnant?: boolean;
+  severeAllergy?: boolean;
   needsBus?: boolean;
   notes?: string | null;
   allergenIds?: string[];
@@ -84,6 +102,10 @@ export interface SendInvitationsInput {
   groupIds?: string[];
   /** Recordatorio: solo a los grupos que aún no han respondido. */
   reminder: boolean;
+  /** Los detalles de la boda: solo a los grupos en los que viene alguien. */
+  details?: boolean;
+  /** Solo los enlaces de WhatsApp: el envío se apunta al abrir cada uno. */
+  prepare?: boolean;
 }
 
 export interface SendResult {
@@ -119,14 +141,12 @@ export class GuestsUseCases {
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
     private readonly deliveries: DeliveriesUseCases,
+    private readonly history: HistoryUseCases,
   ) {}
 
   /** Enlace público de confirmación del grupo. */
   rsvpUrl(token: string): string {
-    const base =
-      this.config.get<string>('RSVP_PUBLIC_URL') ??
-      `${this.config.get<string>('APP_URL') ?? ''}/rsvp`;
-    return `${base}?t=${encodeURIComponent(token)}`;
+    return rsvpPublicUrl(this.config, token);
   }
 
   async list(actor: WeddingActor, weddingId: string): Promise<GuestListView> {
@@ -156,6 +176,7 @@ export class GuestsUseCases {
     await this.editableWedding(actor, weddingId);
     const group = await this.insertGroup(weddingId, input);
     await this.deliveries.guestsChanged(weddingId);
+    await this.history.record({ actor }, weddingId, groupAdded(group));
     return this.present(group, true);
   }
 
@@ -173,11 +194,21 @@ export class GuestsUseCases {
       );
     }
     let guests = 0;
+    const diets: ChangeEntry[] = [];
     for (const g of groups) {
       const created = await this.insertGroup(weddingId, g);
       guests += created.guests.length;
+      diets.push(...created.guests.flatMap(dietAdded));
     }
     await this.deliveries.guestsChanged(weddingId);
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'GUESTS',
+        action: 'importó una lista de invitados',
+        after: `${groups.length === 1 ? '1 grupo' : `${groups.length} grupos`}, ${people(guests)}`,
+      },
+      ...diets,
+    ]);
     return { groups: groups.length, guests };
   }
 
@@ -202,13 +233,27 @@ export class GuestsUseCases {
       data.contactPhone = clean(input.contactPhone);
     if (input.allowedPlusOnes !== undefined)
       data.allowedPlusOnes = input.allowedPlusOnes;
-    return this.present(await this.guests.updateGroup(group.id, data), true);
+    const updated = await this.guests.updateGroup(group.id, data);
+    await this.history.record(
+      { actor },
+      group.weddingId,
+      groupChanges(group, updated),
+    );
+    return this.present(updated, true);
   }
 
   async deleteGroup(actor: WeddingActor, groupId: string): Promise<void> {
     const group = await this.editableGroup(actor, groupId);
     await this.guests.deleteGroup(group.id);
     await this.deliveries.guestsChanged(group.weddingId);
+    await this.history.record({ actor }, group.weddingId, [
+      {
+        section: 'GUESTS',
+        action: `eliminó el grupo ${group.name}`,
+        before: people(group.guests.length),
+      },
+      ...group.guests.map(guestRemoved),
+    ]);
   }
 
   /** Invalida el enlace anterior del grupo (p. ej. si se reenvió a quien no era). */
@@ -231,6 +276,11 @@ export class GuestsUseCases {
       this.guestData(input),
     );
     await this.deliveries.guestsChanged(group.weddingId);
+    await this.history.record(
+      { actor },
+      group.weddingId,
+      guestAdded(guest, group.name),
+    );
     return guest;
   }
 
@@ -257,6 +307,10 @@ export class GuestsUseCases {
     if (input.rsvpStatus !== undefined) data.rsvpStatus = input.rsvpStatus;
     if (input.dietaryNotes !== undefined)
       data.dietaryNotes = clean(input.dietaryNotes);
+    if (input.diet !== undefined) data.diet = input.diet;
+    if (input.isPregnant !== undefined) data.isPregnant = input.isPregnant;
+    if (input.severeAllergy !== undefined)
+      data.severeAllergy = input.severeAllergy;
     if (input.needsBus !== undefined) data.needsBus = input.needsBus;
     if (input.notes !== undefined) data.notes = clean(input.notes);
     if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
@@ -271,6 +325,15 @@ export class GuestsUseCases {
     }
     const updated = await this.guests.updateGuest(guestId, data);
     await this.deliveries.guestsChanged(guest.weddingId);
+    const menus =
+      guest.menuId === updated.menuId
+        ? new Map<string, string>()
+        : await this.guests.menuNames(guest.weddingId);
+    await this.history.record(
+      { actor },
+      guest.weddingId,
+      guestChanges(guest, updated, (id) => menus.get(id)),
+    );
     return updated;
   }
 
@@ -281,6 +344,9 @@ export class GuestsUseCases {
     }
     await this.guests.deleteGuest(guestId);
     await this.deliveries.guestsChanged(guest.weddingId);
+    await this.history.record({ actor }, guest.weddingId, [
+      guestRemoved(guest),
+    ]);
   }
 
   /**
@@ -299,6 +365,16 @@ export class GuestsUseCases {
     const wanted = input.groupIds?.length
       ? all.filter((g) => input.groupIds!.includes(g.id))
       : all;
+    if (input.details && weddingOver(wedding.date)) {
+      throw new WeddingInvalidError(
+        'La boda ya ha pasado: los detalles se han retirado del enlace.',
+      );
+    }
+    if (input.prepare && input.channel !== 'WHATSAPP') {
+      throw new WeddingInvalidError(
+        'Solo se preparan los envíos por WhatsApp.',
+      );
+    }
     const coupleNames = `${wedding.partnerAName} y ${wedding.partnerBName}`;
     const results: SendResult[] = [];
 
@@ -308,7 +384,7 @@ export class GuestsUseCases {
         groupName: group.name,
         whatsappUrl: null,
       };
-      if (input.reminder && group.respondedAt) {
+      if (input.reminder && !input.details && group.respondedAt) {
         results.push({
           ...base,
           result: 'SKIPPED',
@@ -316,15 +392,52 @@ export class GuestsUseCases {
         });
         continue;
       }
-      const text = invitationText({
-        groupName: group.name,
-        coupleNames,
-        date: wedding.date,
-        venueName: wedding.venue?.name ?? null,
-        deadline: wedding.rsvpDeadline,
-        url: this.rsvpUrl(group.rsvpToken),
-        isReminder: input.reminder,
-      });
+      if (
+        input.details &&
+        !group.guests.some((g) => g.rsvpStatus === 'ATTENDING')
+      ) {
+        results.push({
+          ...base,
+          result: 'SKIPPED',
+          reason: 'Aún no ha confirmado nadie',
+        });
+        continue;
+      }
+      const url = this.rsvpUrl(group.rsvpToken);
+      // Los detalles no son una invitación: no cambian su estado.
+      const record = async (
+        r: Pick<
+          InvitationRecord,
+          'channel' | 'status' | 'recipient' | 'errorMessage'
+        >,
+      ) => {
+        if (input.prepare) return;
+        if (input.details) {
+          if (r.status === 'SENT')
+            await this.guests.recordDetailsSent(group.id);
+          return;
+        }
+        await this.guests.recordInvitation({
+          weddingId,
+          groupId: group.id,
+          isReminder: input.reminder,
+          ...r,
+        });
+      };
+      const guestNames = group.guests
+        .filter((g) => !g.isPlusOne)
+        .map((g) => g.firstName);
+      const text = input.details
+        ? detailsText({ guestNames, coupleNames, url })
+        : invitationText({
+            guestNames,
+            coupleNames,
+            date: wedding.date,
+            venueName: wedding.venue?.name ?? null,
+            deadline: wedding.rsvpDeadline,
+            url,
+            isReminder: input.reminder,
+          });
 
       if (input.channel === 'WHATSAPP') {
         const phone = whatsappNumber(group.contactPhone);
@@ -332,16 +445,15 @@ export class GuestsUseCases {
           results.push({
             ...base,
             result: 'SKIPPED',
-            reason: 'Sin móvil de contacto',
+            reason: group.contactPhone
+              ? `El teléfono «${group.contactPhone}» no es válido`
+              : 'Sin móvil de contacto',
           });
           continue;
         }
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'WHATSAPP',
           status: 'SENT',
-          isReminder: input.reminder,
           recipient: group.contactPhone,
           errorMessage: null,
         });
@@ -365,25 +477,26 @@ export class GuestsUseCases {
       try {
         await this.mailer.send({
           to: group.contactEmail,
-          subject: input.reminder
-            ? `Recordatorio: boda de ${coupleNames}`
-            : `Invitación a la boda de ${coupleNames}`,
+          subject: input.details
+            ? `Los detalles de la boda de ${coupleNames}`
+            : input.reminder
+              ? `Recordatorio: boda de ${coupleNames}`
+              : `Invitación a la boda de ${coupleNames}`,
           html: renderActionEmail({
-            title: input.reminder
-              ? '¿Venís a la boda?'
-              : `${coupleNames} se casan`,
+            title: input.details
+              ? `La boda de ${coupleNames}`
+              : input.reminder
+                ? `Boda de ${coupleNames}`
+                : `${coupleNames} se casan`,
             intro: text.replace(/ aquí: \S+$/, '.'),
-            cta: 'Confirmar asistencia',
-            url: this.rsvpUrl(group.rsvpToken),
+            cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
+            url,
           }),
           text,
         });
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'EMAIL',
           status: 'SENT',
-          isReminder: input.reminder,
           recipient: group.contactEmail,
           errorMessage: null,
         });
@@ -392,12 +505,9 @@ export class GuestsUseCases {
         this.logger.error(
           `No se pudo enviar la invitación al grupo ${group.id}: ${String(err)}`,
         );
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'EMAIL',
           status: 'FAILED',
-          isReminder: input.reminder,
           recipient: group.contactEmail,
           errorMessage: String(err).slice(0, 500),
         });
@@ -462,6 +572,9 @@ export class GuestsUseCases {
       isPlusOne: false,
       rsvpStatus: input.rsvpStatus ?? 'PENDING',
       dietaryNotes: clean(input.dietaryNotes),
+      diet: input.diet ?? null,
+      isPregnant: input.isPregnant ?? false,
+      severeAllergy: input.severeAllergy ?? false,
       needsBus: input.needsBus ?? false,
       notes: clean(input.notes),
       allergenIds: input.allergenIds ?? [],
@@ -514,4 +627,48 @@ export class GuestsUseCases {
     }
     return group;
   }
+}
+
+function groupAdded(group: GuestGroup): ChangeEntry[] {
+  return [
+    {
+      section: 'GUESTS',
+      action: `añadió el grupo ${group.name}`,
+      after: group.guests.map(guestName).join(', ') || 'Sin personas todavía',
+    },
+    ...group.guests.flatMap(dietAdded),
+  ];
+}
+
+const SIDE_LABEL: Record<GuestSide, string> = {
+  PARTNER_A: 'De una parte',
+  PARTNER_B: 'De la otra parte',
+  BOTH: 'De los dos',
+};
+
+function groupChanges(before: GuestGroup, after: GuestGroup): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a?: string, b?: string) =>
+    out.push({ section: 'GUESTS', action, before: a, after: b });
+  if (before.name !== after.name)
+    add(`cambió el nombre del grupo ${before.name}`, before.name, after.name);
+  if (before.side !== after.side)
+    add(
+      `cambió de qué parte es el grupo ${after.name}`,
+      SIDE_LABEL[before.side],
+      SIDE_LABEL[after.side],
+    );
+  if (before.allowedPlusOnes !== after.allowedPlusOnes)
+    add(
+      `cambió los acompañantes del grupo ${after.name}`,
+      String(before.allowedPlusOnes),
+      String(after.allowedPlusOnes),
+    );
+  if (
+    before.contactName !== after.contactName ||
+    before.contactEmail !== after.contactEmail ||
+    before.contactPhone !== after.contactPhone
+  )
+    add(`cambió el contacto del grupo ${after.name}`);
+  return out;
 }

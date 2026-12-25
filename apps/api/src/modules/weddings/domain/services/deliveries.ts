@@ -6,6 +6,7 @@
 // enlace), sale de comparar la foto con lo que hay ahora, así que ningún
 // cambio se escapa por venir de otro sitio.
 
+import { dietText, type DietInfo } from './diet';
 import { canArrangeGuests, canEditWeddingMenus } from './menus';
 import { addDays, localDate } from './reminders';
 import { venueRoleOf, type WeddingActor } from './wedding-actor';
@@ -52,15 +53,13 @@ export interface DeliveryChange {
   diet: string | null;
 }
 
-export interface DeliveryGuest {
+export interface DeliveryGuest extends DietInfo {
   id: string;
   firstName: string;
   lastName: string | null;
   groupName: string;
   ageGroup: 'ADULT' | 'CHILD' | 'BABY';
   rsvpStatus: 'PENDING' | 'ATTENDING' | 'DECLINED';
-  dietaryNotes: string | null;
-  allergens: { name: string }[];
   menuId: string | null;
   tableId: string | null;
 }
@@ -131,15 +130,6 @@ const AGE: Record<DeliveryGuest['ageGroup'], string> = {
 const fullName = (g: DeliveryGuest) =>
   [g.firstName, g.lastName].filter(Boolean).join(' ');
 
-/** Alergias y dieta en una línea; siempre en el mismo orden. */
-const dietOf = (g: DeliveryGuest): string | null =>
-  [
-    ...g.allergens.map((a) => a.name).sort((a, b) => a.localeCompare(b)),
-    g.dietaryNotes?.trim(),
-  ]
-    .filter(Boolean)
-    .join(', ') || null;
-
 const coming = (d: DeliveryData) =>
   d.guests.filter((g) => g.rsvpStatus !== 'DECLINED');
 
@@ -166,7 +156,7 @@ export function factsOf(
     const none = (text: string) => (g.ageGroup === 'BABY' ? null : text);
     if (kind === 'GUESTS')
       value = `${AGE[g.ageGroup]}, ${g.rsvpStatus === 'ATTENDING' ? 'asiste' : 'sin responder'}`;
-    else if (kind === 'ALLERGIES') value = dietOf(g);
+    else if (kind === 'ALLERGIES') value = dietText(g);
     else {
       const [names, id, text] =
         kind === 'MENUS'
@@ -212,9 +202,9 @@ export function progressOf(
 }
 
 /**
- * Qué ha cambiado desde la foto. Al volver a responder, los acompañantes se
- * crean de nuevo con otro id: se emparejan por nombre dentro de su grupo, para
- * no decir que una persona se ha ido y ha llegado.
+ * Qué ha cambiado desde la foto. A quien se quita y se vuelve a añadir tiene
+ * otro id: se empareja por nombre dentro de su grupo, para no decir que una
+ * persona se ha ido y ha llegado.
  */
 export function changesOf(
   kind: DeliveryKind,
@@ -252,7 +242,7 @@ export function changesOf(
             : GONE[kind],
       group: g?.groupName ?? f.group ?? null,
       table: tables.get(g?.tableId ?? '') ?? null,
-      diet: kind !== 'ALLERGIES' && g ? dietOf(g) : null,
+      diet: kind !== 'ALLERGIES' && g ? dietText(g) : null,
     });
   };
 
