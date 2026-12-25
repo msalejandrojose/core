@@ -5,11 +5,13 @@ import {
   IonList,
   useIonAlert,
 } from '@ionic/react';
+import { useCallback, useState } from 'react';
 import { apiClient } from '@/api/client';
 import { toast } from '@/lib/toast';
+import { AppointmentModal } from './AppointmentModal';
 import { APPOINTMENT_NAME, slotText, type Appointment } from './appointments';
 import { apiMessage } from './format';
-import { Pill, SectionTitle, type Tone } from './ui';
+import { Muted, Pill, SectionTitle, type Tone } from './ui';
 
 const STATUS: Record<Appointment['status'], { label: string; tone: Tone }> = {
   REQUESTED: { label: 'Por confirmar', tone: 'amber' },
@@ -18,17 +20,24 @@ const STATUS: Record<Appointment['status'], { label: string; tone: Tone }> = {
   CANCELLED: { label: 'Cancelada', tone: 'neutral' },
 };
 
-/** Las citas próximas de la pareja, en Inicio. Sin ninguna, no sale. */
+/** Las citas próximas de la pareja, en Inicio, y el botón para pedir otra. */
 export function AppointmentList({
   items,
+  weddingId,
+  canAsk,
   onChange,
 }: {
   items: Appointment[];
+  weddingId: string;
+  /** Antes de la boda. */
+  canAsk: boolean;
   onChange: () => Promise<unknown>;
 }) {
   const [alert] = useIonAlert();
   const open = items.filter((a) => a.status !== 'CANCELLED');
-  if (!open.length) return null;
+  const [asking, setAsking] = useState(false);
+  const close = useCallback(() => setAsking(false), []);
+  if (!open.length && !canAsk) return null;
 
   function cancel(a: Appointment) {
     void alert({
@@ -60,8 +69,27 @@ export function AppointmentList({
 
   return (
     <>
-      <SectionTitle>Vuestras citas</SectionTitle>
-      <IonList inset style={{ margin: 0 }}>
+      <SectionTitle
+        action={
+          canAsk && (
+            <IonButton
+              size="small"
+              fill="clear"
+              onClick={() => setAsking(true)}
+            >
+              Pedir cita
+            </IonButton>
+          )
+        }
+      >
+        Vuestras citas
+      </SectionTitle>
+      {!open.length && (
+        <Muted>
+          Aquí podéis pedir la prueba de menú o una visita a la finca.
+        </Muted>
+      )}
+      <IonList inset style={{ margin: 0 }} hidden={!open.length}>
         {open.map((a) => (
           <IonItem key={a.id} lines="inset">
             <IonLabel className="ion-text-wrap">
@@ -87,6 +115,12 @@ export function AppointmentList({
           </IonItem>
         ))}
       </IonList>
+      <AppointmentModal
+        isOpen={asking}
+        weddingId={weddingId}
+        onClose={close}
+        onAsked={onChange}
+      />
     </>
   );
 }

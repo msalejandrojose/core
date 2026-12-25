@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   useWeddingStatusCounts,
   useWeddings,
+  type WeddingListItem,
   type WeddingStatus,
 } from '../api';
 import {
@@ -25,7 +26,13 @@ import {
 } from '../components/kit';
 import { useDeliveriesOverview } from '../deliveries/api';
 import { DeliveriesFlag } from '../deliveries/OverviewPanel';
-import { formatDay, formatEuros, initials, personName } from '../format';
+import {
+  daysUntil,
+  formatDay,
+  formatEuros,
+  initials,
+  personName,
+} from '../format';
 import type {
   BodasOutletContext,
   SharedOutletContext,
@@ -48,6 +55,33 @@ const FILTERS: Record<Filter, { label: string; status?: WeddingStatus[] }> = {
 export function BodasHome() {
   const { view } = useOutletContext<SharedOutletContext>();
   return <Navigate to={HOME[view]} replace />;
+}
+
+/** A partir de aquí, una boda sin confirmar pide una decisión. */
+const UNCONFIRMED_DAYS = 30;
+
+/** Lo que se está quedando atrás en una boda en curso, en una línea. */
+function WeddingFlag({ w }: { w: WeddingListItem }) {
+  if (w.status !== 'INQUIRY' && w.status !== 'BOOKED') return null;
+  const left = daysUntil(w.date);
+  const parts = [
+    left !== null && left < 0
+      ? w.status === 'BOOKED'
+        ? 'Ya ha pasado: márcala como celebrada'
+        : 'La fecha ha pasado y sigue en Solicitud'
+      : left !== null &&
+        w.status === 'INQUIRY' &&
+        left <= UNCONFIRMED_DAYS &&
+        `${left === 0 ? 'Es hoy' : left === 1 ? 'Es mañana' : `Es en ${left} días`} y sigue en Solicitud`,
+    w.tasksLate > 0 &&
+      `${w.tasksLate} ${w.tasksLate === 1 ? 'tarea con retraso' : 'tareas con retraso'}`,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <span className="text-destructive block text-xs font-semibold">
+      {parts.join(' · ')}
+    </span>
+  );
 }
 
 export function WeddingsPage() {
@@ -188,6 +222,7 @@ export function WeddingsPage() {
                         <Avatar text={initials(w.title)} />
                         <span>
                           {w.title}
+                          {isPlanner && <WeddingFlag w={w} />}
                           <DeliveriesFlag
                             items={
                               deliveries.data?.find(
