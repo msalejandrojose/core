@@ -94,6 +94,14 @@ export class PrismaWeddingPortalRepository implements WeddingPortalRepositoryPor
     );
   }
 
+  async publishedSlug(weddingId: string): Promise<string | null> {
+    const row = await this.prisma.weddingSite.findFirst({
+      where: { weddingId, publishedAt: { not: null } },
+      select: { wedding: { select: { publicSlug: true } } },
+    });
+    return row?.wedding.publicSlug ?? null;
+  }
+
   async place(weddingId: string): Promise<PortalPlace | null> {
     const row = await this.prisma.wedding.findUnique({
       where: { id: weddingId },

@@ -440,6 +440,9 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
+        await tx.weddingSitePhoto.deleteMany({ where });
+        await tx.weddingSite.deleteMany({ where });
+        await tx.weddingGuestAccount.deleteMany({ where });
         await tx.weddingDayEvent.deleteMany({ where });
         await tx.weddingDayLink.deleteMany({ where });
         await tx.weddingTimelineItem.deleteMany({ where });
@@ -798,6 +801,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         menu: { select: { name: true } },
         table: { select: { name: true } },
         allergens: { include: { allergen: true } },
+        account: { select: { email: true, createdAt: true } },
       },
     });
     if (!g) return null;
@@ -828,6 +832,8 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       ['Mesa', g.table?.name],
       ['Mensaje a los novios', g.group.responseNote],
       ['Notas', g.notes],
+      ['Cuenta en la web de la boda', g.account?.email],
+      ['Creó la cuenta el', moment(g.account?.createdAt ?? null)],
       [
         'Invitaciones enviadas',
         g.group.invitations

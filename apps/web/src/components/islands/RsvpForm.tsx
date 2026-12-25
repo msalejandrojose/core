@@ -746,6 +746,20 @@ export default function RsvpForm() {
                 <Closed solo={solo} />
               )}
             </Section>
+            {view.site && !view.isPreview && !offline && (
+              <Section title={`${solo ? 'Tu' : 'Vuestra'} cuenta en la web`}>
+                <p className="m-0 text-base leading-relaxed text-[#3D3734]">
+                  En la web de la boda están los detalles, las fotos y lo que los
+                  novios han preparado para {solo ? 'ti' : 'vosotros'}.
+                </p>
+                <a
+                  href={view.site.accountUrl}
+                  className="flex min-h-[52px] items-center justify-center rounded-[14px] bg-[#8C3B55] px-4 text-base font-bold text-white no-underline"
+                >
+                  Entrar en la web de la boda
+                </a>
+              </Section>
+            )}
             <Details view={view} token={token} />
             {!view.isPreview && (
               <p className="m-0 px-2 text-center text-base text-[#6B635E]">

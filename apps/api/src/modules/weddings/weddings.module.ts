@@ -77,6 +77,16 @@ import { CatererUseCases } from './application/use-cases/caterer.use-cases';
 import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
 import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
 import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
+import { WEDDING_SITE_REPOSITORY } from './application/ports/wedding-site-repository.port';
+import { GuestSiteUseCases } from './application/use-cases/guest-site.use-cases';
+import { SiteEraser } from './application/use-cases/site-eraser';
+import { SiteFiles } from './application/use-cases/site-files';
+import { SiteUseCases } from './application/use-cases/site.use-cases';
+import {
+  GuestSiteController,
+  WeddingSiteController,
+} from './infrastructure/http/wedding-site.controller';
+import { PrismaWeddingSiteRepository } from './infrastructure/persistence/prisma-wedding-site.repository';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -98,6 +108,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * dejan borradores) y recordatorios con avisos automáticos.
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Portal del invitado: los detalles de la boda en su mismo enlace.
+ * Web de cada boda, con cuenta y contraseña para lo de cada invitado.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
@@ -113,6 +124,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingGuestsController,
     RsvpController,
     WeddingPortalController,
+    WeddingSiteController,
+    GuestSiteController,
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
@@ -180,6 +193,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       useClass: PrismaWeddingPortalRepository,
     },
     GuestPortalUseCases,
+    { provide: WEDDING_SITE_REPOSITORY, useClass: PrismaWeddingSiteRepository },
+    SiteFiles,
+    SiteEraser,
+    SiteUseCases,
+    GuestSiteUseCases,
     {
       provide: WEDDING_CATERING_REPOSITORY,
       useClass: PrismaWeddingCateringRepository,

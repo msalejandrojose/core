@@ -737,6 +737,37 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'No existe esa persona del personal.',
   },
+  WEDDING_SITE_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Esta web no existe o los novios aún no la han publicado.',
+  },
+  WEDDING_SITE_SLUG_TAKEN: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Esa dirección ya la usa otra boda. Probad con otra.',
+  },
+  WEDDING_GUEST_LOGIN: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Ese email y esa contraseña no coinciden.',
+  },
+  WEDDING_GUEST_SESSION: {
+    httpStatus: 401,
+    level: 'info',
+    defaultMessage: 'Tu sesión ha terminado. Vuelve a entrar.',
+  },
+  WEDDING_GUEST_ACCOUNT_TAKEN: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage:
+      'Esa persona o ese email ya tienen cuenta. Entra con tu contraseña.',
+  },
+  WEDDING_GUEST_RESET: {
+    httpStatus: 400,
+    level: 'info',
+    defaultMessage: 'Este enlace ya no vale. Pide otro.',
+  },
 } as const satisfies Record<string, ErrorCatalogEntry>;
 
 export type ErrorCode = keyof typeof ERROR_CATALOG;

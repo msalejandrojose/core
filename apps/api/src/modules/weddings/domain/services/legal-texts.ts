@@ -64,7 +64,7 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
 
 ## Qué datos tratamos
 - De las parejas: nombre, email, teléfono, fecha y lugar de la boda, tareas, presupuesto, pagos, documentos y mensajes.
-- De los invitados: nombre, grupo, contacto, si asisten, si usan el autobús, menú, mesa y, si las indican, alergias, dieta, embarazo y otras necesidades de alimentación.
+- De los invitados: nombre, grupo, contacto, si asisten, si usan el autobús, menú, mesa y, si las indican, alergias, dieta, embarazo y otras necesidades de alimentación. Si crean una cuenta en la web de la boda, también su email y la contraseña, cifrada.
 - De fincas, proveedores y equipo: nombre, contacto profesional, turnos y mensajes.
 - De uso: fecha de acceso, y dirección IP y navegador cuando se acepta un texto legal o se firma un documento.
 Los datos de los invitados nos los da la pareja o el propio invitado al confirmar su asistencia.
@@ -162,7 +162,7 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
   RETENTION: `Guardamos los datos de cada boda solo el tiempo necesario. Este es el detalle.
 
 ## Datos de la boda
-{{conservacion}} después de la boda borramos los invitados y sus alergias, las invitaciones, las mesas, los menús de la boda, las tareas, el cronograma, el presupuesto y los pagos, los documentos, los mensajes y sus adjuntos. También se borran las cuentas de la pareja, si no tienen otra boda.
+{{conservacion}} después de la boda borramos los invitados y sus alergias, las invitaciones, las mesas, los menús de la boda, las tareas, el cronograma, el presupuesto y los pagos, los documentos, los mensajes y sus adjuntos, y la web de la boda con sus fotos y las cuentas de los invitados. También se borran las cuentas de la pareja, si no tienen otra boda.
 De la boda queda una ficha con el nombre de la pareja, la fecha y la finca, para nuestro historial.
 
 ## Bodas retiradas

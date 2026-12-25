@@ -103,6 +103,7 @@ function setup(portal: Portal | null = texts, moments: PortalMoment[] = []) {
     previewToken: async () => 'demo',
     weddingIdByPreview: async () => null,
     moments: async () => moments,
+    publishedSlug: async () => null,
     place: async () => ({
       name: 'El Olivar',
       address: 'Camino Viejo 3, Toledo',

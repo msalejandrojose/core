@@ -497,6 +497,16 @@ export class RsvpGuestDto {
   @ApiProperty({ type: [String] }) allergenIds!: string[];
 }
 
+export class RsvpSiteDto {
+  @ApiProperty() url!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Para crear su cuenta con esta invitación.',
+  })
+  accountUrl!: string | null;
+}
+
 export class RsvpViewDto {
   @ApiProperty({ type: RsvpWeddingDto }) wedding!: RsvpWeddingDto;
   @ApiProperty({ type: RsvpGroupDto }) group!: RsvpGroupDto;
@@ -515,6 +525,12 @@ export class RsvpViewDto {
     description: 'null si nadie del grupo viene o la boda ya ha pasado.',
   })
   info!: PortalInfoDto | null;
+  @ApiProperty({
+    type: RsvpSiteDto,
+    nullable: true,
+    description: 'La web de la boda, si está publicada.',
+  })
+  site!: RsvpSiteDto | null;
 
   static from(v: RsvpView): RsvpViewDto {
     return {
@@ -531,6 +547,7 @@ export class RsvpViewDto {
       isOver: v.isOver,
       isPreview: v.isPreview,
       info: v.info && PortalInfoDto.from(v.info),
+      site: v.site,
     };
   }
 }
