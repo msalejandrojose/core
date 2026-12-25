@@ -15,6 +15,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  dietText,
+  GUEST_DIETS,
+  type GuestDiet,
+} from '../../../domain/services/diet';
 import type {
   AllergenRef,
   Guest,
@@ -74,6 +79,15 @@ export class GuestDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   respondedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) dietaryNotes!: string | null;
+  @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
+  @ApiProperty() isPregnant!: boolean;
+  @ApiProperty() severeAllergy!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Alergias, dieta, embarazo e indicaciones, en una línea.',
+  })
+  dietSummary!: string | null;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
@@ -94,6 +108,10 @@ export class GuestDto {
       rsvpStatus: g.rsvpStatus,
       respondedAt: iso(g.respondedAt),
       dietaryNotes: g.dietaryNotes,
+      diet: g.diet,
+      isPregnant: g.isPregnant,
+      severeAllergy: g.severeAllergy,
+      dietSummary: dietText(g),
       needsBus: g.needsBus,
       notes: g.notes,
       allergens: g.allergens.map((x) => AllergenDto.from(x)),
@@ -274,6 +292,21 @@ export class GuestInputDto {
   @MaxLength(500)
   dietaryNotes?: string | null;
 
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -453,6 +486,9 @@ export class RsvpGuestDto {
   @ApiProperty() isPlusOne!: boolean;
   @ApiProperty({ enum: RSVP }) rsvpStatus!: (typeof RSVP)[number];
   @ApiProperty({ type: String, nullable: true }) dietaryNotes!: string | null;
+  @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
+  @ApiProperty() isPregnant!: boolean;
+  @ApiProperty() severeAllergy!: boolean;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: [String] }) allergenIds!: string[];
 }
@@ -510,6 +546,21 @@ export class RsvpGuestAnswerDto {
   @MaxLength(500)
   dietaryNotes?: string | null;
 
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -553,6 +604,21 @@ export class RsvpPlusOneDto {
   @IsString()
   @MaxLength(500)
   dietaryNotes?: string | null;
+
+  @ApiPropertyOptional({ enum: GUEST_DIETS, nullable: true })
+  @IsOptional()
+  @IsIn(GUEST_DIETS)
+  diet?: GuestDiet | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isPregnant?: boolean;
+
+  @ApiPropertyOptional({ description: 'Alguna de sus alergias es grave.' })
+  @IsOptional()
+  @IsBoolean()
+  severeAllergy?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

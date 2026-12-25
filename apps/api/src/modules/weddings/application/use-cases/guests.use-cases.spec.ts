@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
 import type { ConfigService } from '@nestjs/config';
 import type { MailerPort } from '../../../mailer/application/ports/mailer.port';
-import { rsvpOpen, whatsappNumber } from '../../domain/services/guests';
+import {
+  answersVersion,
+  rsvpOpen,
+  whatsappNumber,
+} from '../../domain/services/guests';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
 import type {
   GuestGroup,
@@ -86,6 +90,9 @@ function guest(id: string, firstName: string) {
     rsvpStatus: 'PENDING' as const,
     respondedAt: null,
     dietaryNotes: null,
+    diet: null,
+    isPregnant: false,
+    severeAllergy: false,
     needsBus: false,
     notes: null,
     allergens: [],
@@ -398,6 +405,36 @@ describe('RsvpUseCases', () => {
       });
     });
 
+    it('una página antigua, que no manda la dieta, no borra una alergia grave', async () => {
+      const s = setup(wedding(), [
+        group({
+          guests: [
+            { ...guest('a', 'Ana'), severeAllergy: true, diet: 'VEGAN' },
+            { ...guest('b', 'Berta'), severeAllergy: true, isPregnant: true },
+          ],
+        }),
+      ]);
+      await s.rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true },
+          { id: 'b', attending: false },
+        ],
+      });
+      const [a, b] = s.repo.applyRsvp.mock.calls[0][2];
+      expect(a).toMatchObject({ severeAllergy: true, diet: 'VEGAN' });
+      expect(b).toMatchObject({ severeAllergy: false, isPregnant: false });
+      await s.rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true, severeAllergy: false, diet: null },
+          { id: 'b', attending: false },
+        ],
+      });
+      expect(s.repo.applyRsvp.mock.calls[1][2][0]).toMatchObject({
+        severeAllergy: false,
+        diet: null,
+      });
+    });
+
     it('sin id se reconoce por el nombre, una sola vez', async () => {
       const sent = await answer([
         { firstName: ' luis ', lastName: 'García' },
@@ -467,6 +504,28 @@ describe('RsvpUseCases', () => {
       }),
     ).rejects.toMatchObject({ code: 'WEDDING_RSVP_CHANGED' });
     expect(repo.applyRsvp.mock.calls[0][5]).toBe(version);
+  });
+
+  it('un cambio de dieta, embarazo o alergia grave cuenta como otra respuesta', () => {
+    const g = {
+      id: 'a',
+      firstName: 'Ana',
+      lastName: null,
+      rsvpStatus: 'ATTENDING',
+      dietaryNotes: null,
+      diet: null,
+      isPregnant: false,
+      severeAllergy: false,
+      needsBus: false,
+      allergens: [],
+    };
+    const versions = [
+      g,
+      { ...g, diet: 'VEGAN' },
+      { ...g, isPregnant: true },
+      { ...g, severeAllergy: true },
+    ].map((x) => answersVersion([x], null));
+    expect(new Set(versions).size).toBe(4);
   });
 
   it('el ejemplo no enseña a nadie de verdad, ni marca ni admite respuestas', async () => {

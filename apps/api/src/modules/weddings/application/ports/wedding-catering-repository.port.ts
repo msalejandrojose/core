@@ -3,6 +3,7 @@ import type {
   MenuKind,
   TableShape,
 } from '../../domain/services/menus';
+import type { GuestDiet } from '../../domain/services/diet';
 import type { AllergenRef } from './wedding-guest-repository.port';
 
 export const WEDDING_CATERING_REPOSITORY = Symbol(
@@ -66,6 +67,9 @@ export interface SeatGuest {
   ageGroup: 'ADULT' | 'CHILD' | 'BABY';
   rsvpStatus: 'PENDING' | 'ATTENDING' | 'DECLINED';
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   allergens: AllergenRef[];
   menuId: string | null;
   tableId: string | null;
