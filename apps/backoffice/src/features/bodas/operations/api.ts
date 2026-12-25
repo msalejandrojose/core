@@ -259,6 +259,7 @@ export const ROLE_LABEL: Record<PartyRole, string> = {
   PLANNER: 'Organización',
   VENUE: 'Finca',
   COUPLE: 'Novios',
+  CATERER: 'Catering',
 };
 
 export const DAY_STATUS: Record<

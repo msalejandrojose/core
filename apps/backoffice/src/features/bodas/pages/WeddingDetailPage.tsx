@@ -43,6 +43,7 @@ import {
   formatEuros,
   personName,
 } from '../format';
+import { useSuppliers } from '../finance/api';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from './NewWeddingPage';
 import { WeddingTabs } from '../components/WeddingTabs';
@@ -323,7 +324,8 @@ function Detail({
           </div>
         </Panel>
 
-        <Panel title="Finca y espacios">
+        <Panel title="Finca y catering">
+          <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
           {w.venue ? (
             <div className="flex flex-col">
               <Row label="Finca">{w.venue.name}</Row>
@@ -391,6 +393,13 @@ function EditWeddingDialog({
   const venues = useVenues({ isActive: true });
   const packs = useWeddingPacks();
   const planners = useWeddingPlanners();
+  const suppliers = useSuppliers({});
+  // El que ya tiene sale aunque lo hayan dado de baja: si no, guardar otra
+  // cosa se lo quitaría.
+  const caterers = (suppliers.data ?? []).filter(
+    (s) =>
+      (s.category.code === 'catering' && s.isActive) || s.id === w.caterer?.id,
+  );
   const initial = () => ({
     partnerAName: w.partnerAName,
     partnerBName: w.partnerBName,
@@ -400,6 +409,7 @@ function EditWeddingDialog({
     date: w.date ?? '',
     estimatedGuests: w.estimatedGuests?.toString() ?? '',
     venueId: w.venue?.id ?? '',
+    catererId: w.caterer?.id ?? '',
     packId: w.pack?.id ?? '',
     budget:
       w.budgetTargetCents !== null ? String(w.budgetTargetCents / 100) : '',
@@ -445,6 +455,7 @@ function EditWeddingDialog({
                 ? Number(f.estimatedGuests)
                 : null,
               venueId: f.venueId || null,
+              catererId: f.catererId || null,
               packId: f.packId || null,
               budgetTargetCents: f.budget
                 ? Math.round(Number(f.budget) * 100)
@@ -513,6 +524,23 @@ function EditWeddingDialog({
               {(venues.data ?? []).map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Catering (verá alergias y menús entregados)">
+            <select
+              value={f.catererId}
+              onChange={(e) => set('catererId', e.target.value)}
+              className={select}
+            >
+              <option value="">Sin catering</option>
+              {w.caterer && !caterers.length && (
+                <option value={w.caterer.id}>{w.caterer.name}</option>
+              )}
+              {caterers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
                 </option>
               ))}
             </select>

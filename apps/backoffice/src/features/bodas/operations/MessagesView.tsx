@@ -15,11 +15,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useWeddings } from '../api';
+import { useCatererWeddings } from '../caterer/api';
 import { selectClass } from '../catering/dialogs';
 import { Avatar, EmptyState, fieldClass, Pill } from '../components/kit';
 import { openMessageFile, uploadFile } from '../finance/api';
 import { formatDateTime, formatDay, initials, personName } from '../format';
-import type { BodasOutletContext } from '../layout/BodasLayout';
+import type { SharedOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
 import {
   ROLE_LABEL,
@@ -31,7 +32,12 @@ import {
   type Thread,
 } from './api';
 
-const ROLE_TONE = { PLANNER: 'plum', VENUE: 'blue', COUPLE: 'green' } as const;
+const ROLE_TONE = {
+  PLANNER: 'plum',
+  VENUE: 'blue',
+  COUPLE: 'green',
+  CATERER: 'amber',
+} as const;
 
 function threadTitle(t: Thread) {
   return t.subject || t.wedding?.title || t.venue?.name || 'Conversación';
@@ -42,6 +48,7 @@ function parties(t: Thread) {
     'Organización',
     t.includesVenue ? (t.venue?.name ?? 'Finca') : null,
     t.includesCouple ? 'Novios' : null,
+    t.caterer?.name,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -55,7 +62,10 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get('t');
   const { data = [], isLoading } = useThreads({ weddingId });
-  const [creating, setCreating] = useState(false);
+  // `?nueva=` abre una conversación nueva, con la boda si viene su id.
+  const fresh = params.get('nueva');
+  const [creating, setCreating] = useState(fresh !== null);
+  const { view } = useOutletContext<SharedOutletContext>();
   const select = (id: string) => setParams({ t: id }, { replace: true });
 
   return (
@@ -73,7 +83,9 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
           <Skeleton className="m-4 h-40" />
         ) : data.length === 0 ? (
           <EmptyState title="Sin conversaciones">
-            Abre una para hablar con la finca o con los novios.
+            {view === 'PLANNER'
+              ? 'Abre una para hablar con la finca, el catering o los novios.'
+              : 'Abre una para hablar con la organización.'}
           </EmptyState>
         ) : (
           <ul className="flex-1 overflow-y-auto">
@@ -141,7 +153,11 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
       {creating && (
         <NewThreadDialog
           weddingId={weddingId}
-          onClose={() => setCreating(false)}
+          initialWeddingId={fresh && fresh !== '1' ? fresh : undefined}
+          onClose={() => {
+            setCreating(false);
+            if (fresh !== null) setParams({}, { replace: true });
+          }}
           onCreated={(id) => {
             setCreating(false);
             select(id);
@@ -159,7 +175,7 @@ function Conversation({
   threadId: string;
   onBack: () => void;
 }) {
-  const { ctx } = useOutletContext<BodasOutletContext>();
+  const { ctx } = useOutletContext<SharedOutletContext>();
   const { data, isLoading, isError } = useThread(threadId);
   const post = usePostMessage(threadId);
   const [body, setBody] = useState('');
@@ -336,26 +352,34 @@ function Bubble({
 
 function NewThreadDialog({
   weddingId,
+  initialWeddingId,
   onClose,
   onCreated,
 }: {
   weddingId?: string;
+  initialWeddingId?: string;
   onClose: () => void;
   onCreated: (id: string) => void;
 }) {
-  const { ctx, view } = useOutletContext<BodasOutletContext>();
+  const { ctx, view } = useOutletContext<SharedOutletContext>();
   const planner = view === 'PLANNER';
+  const caterer = view === 'CATERER';
   const [q, setQ] = useState('');
-  const { data: weddings } = useWeddings({ page: 1, q, limit: 20 });
+  const { data: weddings } = useWeddings({ page: 1, q, limit: 20 }, !caterer);
+  const { data: catered } = useCatererWeddings(caterer);
+  const options = caterer
+    ? (catered ?? []).map((w) => w.wedding)
+    : (weddings?.data ?? []);
   const create = useCreateThread();
   const [f, setF] = useState({
-    weddingId: weddingId ?? '',
+    weddingId: weddingId ?? initialWeddingId ?? '',
     subject: '',
-    includesVenue: !planner,
+    includesVenue: view === 'VENUE',
     includesCouple: false,
+    includesCaterer: false,
     body: '',
   });
-  const venueOnly = !planner && !f.weddingId;
+  const venueOnly = view === 'VENUE' && !f.weddingId;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -366,6 +390,7 @@ function NewThreadDialog({
         subject: f.subject.trim() || null,
         includesVenue: f.includesVenue,
         includesCouple: f.includesCouple,
+        includesCaterer: f.includesCaterer,
         body: f.body.trim(),
       },
       { onSuccess: (d) => onCreated(d.thread.id) },
@@ -380,28 +405,32 @@ function NewThreadDialog({
             <DialogTitle>Nueva conversación</DialogTitle>
             <DialogDescription>
               {planner
-                ? 'La organización está siempre. Elige si entran la finca y los novios.'
+                ? 'La organización está siempre. Elige quién más entra.'
                 : 'Hablarás con la organización.'}
             </DialogDescription>
           </DialogHeader>
           {!weddingId && (
             <Field label="Boda">
-              <Input
-                className={fieldClass}
-                placeholder="Buscar boda"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
+              {!caterer && (
+                <Input
+                  className={fieldClass}
+                  placeholder="Buscar boda"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              )}
               <select
-                required={planner}
+                required={view !== 'VENUE'}
                 className={selectClass}
                 value={f.weddingId}
                 onChange={(e) => setF({ ...f, weddingId: e.target.value })}
               >
                 <option value="">
-                  {planner ? 'Elige una boda' : 'Sobre la finca, sin boda'}
+                  {view === 'VENUE'
+                    ? 'Sobre la finca, sin boda'
+                    : 'Elige una boda'}
                 </option>
-                {weddings?.data.map((w) => (
+                {options.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.title}
                     {w.date ? ` · ${formatDay(w.date)}` : ''}
@@ -432,6 +461,16 @@ function NewThreadDialog({
                 />
                 Incluir a los novios
               </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={f.includesCaterer}
+                  onChange={(e) =>
+                    setF({ ...f, includesCaterer: e.target.checked })
+                  }
+                />
+                Incluir al catering
+              </label>
             </div>
           )}
           <Field label="Asunto (opcional)">
@@ -457,7 +496,9 @@ function NewThreadDialog({
             <Button
               type="submit"
               disabled={
-                create.isPending || !f.body.trim() || (planner && !f.weddingId)
+                create.isPending ||
+                !f.body.trim() ||
+                (view !== 'VENUE' && !f.weddingId)
               }
             >
               {create.isPending ? 'Enviando…' : 'Enviar'}
