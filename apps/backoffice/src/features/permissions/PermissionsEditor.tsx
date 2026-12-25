@@ -162,7 +162,7 @@ export function PermissionsEditor({
                 aria-pressed={on}
                 onClick={() => setGroupId(g.id)}
                 className={cn(
-                  'flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl pr-3 pl-4 text-left text-[15.5px]',
+                  'flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl pr-3 pl-4 text-left text-[15px]',
                   on
                     ? 'bg-primary text-primary-foreground font-extrabold'
                     : 'hover:bg-secondary font-semibold',
@@ -195,11 +195,11 @@ export function PermissionsEditor({
         >
           <div className="flex gap-4 px-4 pt-4 pb-3.5 @4xl:pt-5 @4xl:pr-4 @4xl:pl-6">
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.015em]">
+              <h2 className="m-0 text-lg font-extrabold tracking-[-0.02em]">
                 {group.name}
               </h2>
               {group.help && (
-                <p className="text-muted-foreground m-0 mt-0.5 text-[15px]">
+                <p className="text-muted-foreground m-0 mt-0.5 text-sm">
                   {group.help}
                 </p>
               )}
@@ -250,7 +250,7 @@ export function PermissionsEditor({
                 ? '1 cambio sin guardar'
                 : `${pending.length} cambios sin guardar`}
             </div>
-            <div className="text-muted-foreground text-sm">
+            <div className="text-muted-foreground text-[13px]">
               {summary.slice(0, 3).join(' · ')}
               {summary.length > 3 && ` · y ${summary.length - 3} más`}
             </div>
@@ -326,10 +326,7 @@ function SectionRow({
     >
       <div className="min-w-0 flex-[1_1_200px]">
         <div
-          className={cn(
-            'text-[16.5px]',
-            isGroup ? 'font-extrabold' : 'font-bold',
-          )}
+          className={cn('text-base', isGroup ? 'font-extrabold' : 'font-bold')}
         >
           {!isGroup
             ? s.name
@@ -337,7 +334,7 @@ function SectionRow({
               ? `Todo en ${s.name}`
               : 'Todo por defecto'}
         </div>
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground text-[13px]">
           {user ? (
             <UserSource s={s} inh={inh} who={who} />
           ) : (
@@ -520,8 +517,8 @@ function SpecialRow({
   return (
     <li className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-3 py-2.5 @4xl:py-2 @4xl:pr-3.5 @4xl:pl-4.5">
       <div className="min-w-0 flex-[1_1_180px]">
-        <div className="text-[15.5px] font-semibold">{p.name}</div>
-        <div className="text-muted-foreground text-sm">{source}</div>
+        <div className="text-[15px] font-semibold">{p.name}</div>
+        <div className="text-muted-foreground text-[13px]">{source}</div>
       </div>
       {user && (
         <Modes
@@ -592,7 +589,7 @@ function Modes({
             disabled={disabled}
             onClick={() => onPick(m)}
             className={cn(
-              'min-h-10 flex-1 cursor-pointer rounded-full border px-3 text-[14.5px] disabled:cursor-default @4xl:flex-none',
+              'min-h-10 flex-1 cursor-pointer rounded-full border px-3 text-sm disabled:cursor-default @4xl:flex-none',
               on && !disabled
                 ? cn('font-extrabold', MODE_ON[m])
                 : 'text-muted-foreground border-transparent font-semibold',

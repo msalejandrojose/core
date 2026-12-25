@@ -27,11 +27,11 @@ export function DetailHeader({
           <ArrowLeft />
         </Button>
         <div className="min-w-0">
-          <h1 className="m-0 text-[28px] leading-tight font-extrabold tracking-[-0.025em] break-words lg:text-[34px]">
+          <h1 className="m-0 text-[32px] leading-tight font-extrabold tracking-[-0.025em] break-words">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-body m-0 mt-0.5 text-base break-words">
+            <p className="text-muted-foreground m-0 mt-0.5 text-[15px] break-words">
               {subtitle}
             </p>
           )}

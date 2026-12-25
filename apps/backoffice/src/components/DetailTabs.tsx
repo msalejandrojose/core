@@ -21,7 +21,7 @@ export function DetailTabs<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              '-mb-px min-h-[46px] cursor-pointer border-b-[3px] px-0.5 text-base',
+              '-mb-px min-h-[46px] cursor-pointer border-b-[3px] px-0.5 text-[15px]',
               on
                 ? 'border-primary font-extrabold'
                 : 'text-muted-foreground hover:text-foreground border-transparent font-semibold',
