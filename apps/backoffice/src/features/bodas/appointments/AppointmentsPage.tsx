@@ -27,19 +27,18 @@ export function AppointmentsPage() {
   const closed = list.filter(
     (a) => a.status === 'DECLINED' || a.status === 'CANCELLED',
   );
-  const hosts =
-    view === 'VENUE'
-      ? ctx.venues.map((v) => ({ ...v, type: 'venue' as const }))
-      : view === 'CATERER'
-        ? ctx.caterers.map((c) => ({ ...c, type: 'caterer' as const }))
-        : [];
+  // Las horas de todo lo que lleve la cuenta: puede ser de finca y de catering.
+  const hosts = [
+    ...ctx.venues.map((v) => ({ ...v, type: 'venue' as const })),
+    ...ctx.caterers.map((c) => ({ ...c, type: 'caterer' as const })),
+  ];
 
   return (
     <>
       <PageTitle
         title="Citas"
         subtitle={
-          view === 'PLANNER'
+          !hosts.length
             ? 'Pruebas de menú y visitas de todas las bodas. Las confirma la finca o el catering.'
             : 'Las parejas eligen entre vuestras horas libres. Ninguna cita queda cerrada hasta que la confirmáis.'
         }
