@@ -14,6 +14,8 @@ export interface DeliveryRow {
   kind: DeliveryKind;
   dueDate: Date | null;
   deliveredAt: Date | null;
+  /** La primera entrega: reabrir no la borra. */
+  firstDeliveredAt: Date | null;
   deliveredBy: string | null;
   /** Lo último que la finca sabe; `null` si nunca se ha entregado. */
   snapshot: DeliveryFact[] | null;

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { Prisma } from '../../../../generated/prisma/client';
+import { forgetPerson } from '../../domain/services/history-privacy';
+import { rsvpKey } from '../../domain/services/notices';
 import {
   EMPTY_SETTINGS,
   type LegalKind,
@@ -434,6 +436,9 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingReminder.deleteMany({ where });
         await tx.weddingDelivery.deleteMany({ where });
         await tx.weddingCatererReceipt.deleteMany({ where });
+        await tx.weddingChange.deleteMany({ where });
+        await tx.weddingNotice.deleteMany({ where });
+        await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
         await tx.weddingDayEvent.deleteMany({ where });
         await tx.weddingDayLink.deleteMany({ where });
@@ -905,7 +910,16 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       const left = await tx.weddingGuest.count({
         where: { groupId: g.groupId },
       });
+      await this.forgetInHistory(
+        tx,
+        g.weddingId,
+        fullName(g),
+        left ? null : g.group.name,
+      );
       if (!left) {
+        await tx.weddingNotice.deleteMany({
+          where: { weddingId: g.weddingId, key: rsvpKey(g.groupId) },
+        });
         await tx.weddingGuestGroup.delete({ where: { id: g.groupId } });
         return;
       }
@@ -929,6 +943,38 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         });
       }
     });
+  }
+  /** Quita a la persona (y a su grupo, si ya no queda) del historial. */
+  private async forgetInHistory(
+    tx: Prisma.TransactionClient,
+    weddingId: string,
+    name: string,
+    group: string | null,
+  ): Promise<void> {
+    const [changes, guests] = await Promise.all([
+      tx.weddingChange.findMany({
+        where: { weddingId },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          actorName: true,
+          role: true,
+          action: true,
+          before: true,
+          after: true,
+        },
+      }),
+      tx.weddingGuest.findMany({
+        where: { weddingId },
+        select: { firstName: true, lastName: true },
+      }),
+    ]);
+    for (const { id, ...data } of forgetPerson(
+      changes,
+      { name, group },
+      guests.map(fullName),
+    ))
+      await tx.weddingChange.update({ where: { id }, data });
   }
 }
 

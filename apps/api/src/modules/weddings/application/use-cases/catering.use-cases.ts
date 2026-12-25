@@ -28,6 +28,7 @@ import {
   type DietInfo,
   type GuestDiet,
 } from '../../domain/services/diet';
+import { people, type ChangeEntry } from '../../domain/services/history';
 import {
   canSeeWedding,
   type WeddingActor,
@@ -49,6 +50,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { HistoryUseCases } from './history.use-cases';
 
 export interface DishInput {
   name: string;
@@ -145,6 +147,7 @@ export class CateringUseCases {
     @Inject(WEDDING_VENUE_REPOSITORY)
     private readonly venues: WeddingVenueRepositoryPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
+    private readonly history: HistoryUseCases,
   ) {}
 
   // ── Carta de la finca ─────────────────────────────────────────────────
@@ -251,7 +254,7 @@ export class CateringUseCases {
           'Ese menú no es de la carta de esta finca.',
         );
       }
-      return this.catering.createMenu(venueId, weddingId, {
+      const copy = await this.catering.createMenu(venueId, weddingId, {
         name: clean(input.name) ?? src.name,
         kind: src.kind,
         pricePerPersonCents: src.pricePerPersonCents,
@@ -259,13 +262,17 @@ export class CateringUseCases {
         isActive: true,
         dishIds: src.dishes.map((d) => d.id),
       });
+      await this.menuAdded(actor, weddingId, copy);
+      return copy;
     }
     if (!input.name) throw new WeddingInvalidError('Ponle nombre al menú.');
-    return this.catering.createMenu(
+    const menu = await this.catering.createMenu(
       venueId,
       weddingId,
       await this.menuData(venueId, input as MenuInput),
     );
+    await this.menuAdded(actor, weddingId, menu);
+    return menu;
   }
 
   async updateMenu(
@@ -289,13 +296,29 @@ export class CateringUseCases {
     if (input.dishIds !== undefined) {
       data.dishIds = await this.validDishes(menu.venueId, input.dishIds);
     }
-    return this.catering.updateMenu(menu.id, data);
+    const updated = await this.catering.updateMenu(menu.id, data);
+    // Los de la carta de la finca no son de ninguna boda.
+    if (menu.weddingId)
+      await this.history.record(
+        { actor },
+        menu.weddingId,
+        menuChanges(menu, updated),
+      );
+    return updated;
   }
 
   async deleteMenu(actor: WeddingActor, menuId: string): Promise<void> {
     const menu = await this.editableMenu(actor, menuId);
     // Los invitados con este menú se quedan sin menú (onDelete: SetNull).
     await this.catering.deleteMenu(menu.id);
+    if (menu.weddingId)
+      await this.history.record({ actor }, menu.weddingId, [
+        {
+          section: 'MENUS',
+          action: `quitó el menú ${menu.name}`,
+          before: `${people(menu.guestsCount)} con este menú`,
+        },
+      ]);
   }
 
   /** Pone el menú por defecto a quien no tiene (ver `autoAssignMenus`). */
@@ -316,7 +339,16 @@ export class CateringUseCases {
       throw new WeddingInvalidError('Añade primero algún menú a la boda.');
     }
     const assignments = autoAssignMenus(guests, active);
-    if (assignments.length) await this.catering.assignMenus(assignments);
+    if (assignments.length) {
+      await this.catering.assignMenus(assignments);
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'MENUS',
+          action: 'repartió los menús a quien no tenía',
+          after: people(assignments.length),
+        },
+      ]);
+    }
     return { assigned: assignments.length };
   }
 
@@ -345,6 +377,9 @@ export class CateringUseCases {
       throw new WeddingInvalidError('La boda aún no tiene menús.');
     }
     await this.catering.markSentToKitchen(weddingId, new Date());
+    await this.history.record({ actor }, weddingId, [
+      { section: 'MENUS', action: 'envió los menús a cocina' },
+    ]);
     const sheet = await this.buildKitchen(wedding);
     const venue = venueId ? await this.venues.findById(venueId) : null;
     let emailedTo: string | null = null;
@@ -364,6 +399,16 @@ export class CateringUseCases {
       }
     }
     return { sheet, emailedTo };
+  }
+
+  private menuAdded(actor: WeddingActor, weddingId: string, menu: Menu) {
+    return this.history.record({ actor }, weddingId, [
+      {
+        section: 'MENUS',
+        action: `añadió el menú ${menu.name}`,
+        after: dishNames(menu),
+      },
+    ]);
   }
 
   /** Sin permisos: los comprueba quien la pide (también la usa el catering). */
@@ -657,4 +702,25 @@ ${menus}
 <table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;color:#6B635E"><th style="padding:6px 8px">Invitado</th><th style="padding:6px 8px">Mesa</th><th style="padding:6px 8px">Menú</th><th style="padding:6px 8px">Necesita</th></tr></thead><tbody>${rows}</tbody></table>
 ${s.notes.length ? `<h2 style="margin:28px 0 8px;font-size:18px">Mensajes al responder</h2><ul style="margin:0;padding-left:18px">${s.notes.map((n) => `<li><strong>${e(n.groupName)}</strong>: ${e(n.note)}</li>`).join('')}</ul>` : ''}
 </div></body></html>`;
+}
+
+const dishNames = (m: Menu) =>
+  m.dishes.map((d) => d.name).join(', ') || 'Sin platos';
+
+/** Del precio solo se dice que ha cambiado. */
+function menuChanges(before: Menu, after: Menu): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a?: string, b?: string) =>
+    out.push({ section: 'MENUS', action, before: a, after: b });
+  if (before.name !== after.name)
+    add(`cambió el nombre del menú ${before.name}`, before.name, after.name);
+  if (dishNames(before) !== dishNames(after))
+    add(
+      `cambió los platos del menú ${after.name}`,
+      dishNames(before),
+      dishNames(after),
+    );
+  if (before.pricePerPersonCents !== after.pricePerPersonCents)
+    add(`cambió el precio del menú ${after.name}`);
+  return out;
 }

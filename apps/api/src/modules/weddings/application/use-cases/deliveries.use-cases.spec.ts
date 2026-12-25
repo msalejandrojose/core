@@ -15,6 +15,8 @@ import type {
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import { DeliveriesUseCases } from './deliveries.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 
 const W = 'w1';
 const NOW = new Date('2027-05-01T10:00:00Z');
@@ -126,6 +128,9 @@ function setup(guests: DeliveryGuest[] = [ana()], status = 'BOOKED') {
   const send = jest.fn<Promise<void>, Parameters<MailerPort['send']>>(
     async () => undefined,
   );
+  const record = jest.fn();
+  const delivered = jest.fn();
+  const acknowledged = jest.fn();
   const uc = new DeliveriesUseCases(
     repo,
     { findById: async () => wedding } as unknown as WeddingRepositoryPort,
@@ -139,10 +144,12 @@ function setup(guests: DeliveryGuest[] = [ana()], status = 'BOOKED') {
           ? 'https://bodas.test/acceso'
           : undefined,
     } as unknown as ConfigService,
+    { record } as unknown as HistoryUseCases,
+    { delivered, acknowledged } as unknown as NoticesUseCases,
   );
   const item = async (kind: DeliveryKind, actor = staff) =>
     (await uc.view(actor, W, NOW)).items.find((i) => i.kind === kind)!;
-  return { uc, data, send, item };
+  return { uc, data, send, item, record, delivered, acknowledged };
 }
 
 describe('DeliveriesUseCases', () => {

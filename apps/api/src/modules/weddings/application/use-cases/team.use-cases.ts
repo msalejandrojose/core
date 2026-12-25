@@ -36,6 +36,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { HistoryUseCases } from './history.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
 /** Rol de la plataforma (core) que también ve el equipo, sin poder cambiarlo aquí. */
@@ -86,6 +87,7 @@ export class TeamUseCases {
     private readonly venues: WeddingVenueRepositoryPort,
     private readonly actors: WeddingActorResolver,
     private readonly magicLink: MagicLinkUseCase,
+    private readonly history: HistoryUseCases,
     @Inject(WEDDING_CATERER_REPOSITORY)
     private readonly caterers: WeddingCatererRepositoryPort,
   ) {}
@@ -195,10 +197,16 @@ export class TeamUseCases {
     weddingId: string,
   ): Promise<TeamMember> {
     this.assert(actor, 'WRITE');
-    await this.member(userId);
+    const person = await this.member(userId);
     if (!(await this.weddings.findById(weddingId)))
       throw new WeddingNotFoundError(weddingId);
     await this.team.addToWedding(weddingId, userId);
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'ACCESS',
+        action: `añadió a ${personName(person)} al equipo de la boda`,
+      },
+    ]);
     return this.get(actor, userId);
   }
 
@@ -208,8 +216,14 @@ export class TeamUseCases {
     weddingId: string,
   ): Promise<TeamMember> {
     this.assert(actor, 'WRITE');
-    await this.member(userId);
+    const person = await this.member(userId);
     await this.team.removeFromWedding(weddingId, userId);
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'ACCESS',
+        action: `quitó a ${personName(person)} del equipo de la boda`,
+      },
+    ]);
     return this.get(actor, userId);
   }
 

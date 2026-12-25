@@ -27,6 +27,7 @@ import {
   type DeliveryData,
   type DeliveryKind,
 } from '../../domain/services/deliveries';
+import { DELIVERY_NAME } from '../../domain/services/notices';
 import { localDate } from '../../domain/services/reminders';
 import {
   plannerCan,
@@ -60,6 +61,8 @@ import {
 } from '../ports/wedding-team-repository.port';
 import { isTeamRole } from '../../domain/services/team';
 import { CateringUseCases, type KitchenSheet } from './catering.use-cases';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
 import {
   KIND_NAME,
   KIND_WITH_ARTICLE,
@@ -168,6 +171,8 @@ export class CatererUseCases {
     private readonly magicLink: MagicLinkUseCase,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   // ── Quién entra (lo lleva la organización) ────────────────────────────
@@ -331,6 +336,18 @@ export class CatererUseCases {
       facts,
       now,
     );
+    await this.history.record({ actor, caterer: true }, weddingId, [
+      {
+        section: 'DELIVERIES',
+        action: `marcó como visto: ${DELIVERY_NAME[kind]}`,
+      },
+    ]);
+    await this.notices.catererAcknowledged(
+      weddingId,
+      wedding.caterer.id,
+      kind,
+      now,
+    );
     return this.wedding(actor, weddingId, now);
   }
 
@@ -338,7 +355,8 @@ export class CatererUseCases {
 
   /**
    * Repaso periódico: un email a cada catering cuando le entregan algo y otro
-   * cuando cambian las alergias después, sin nombres ni datos de salud.
+   * cuando cambian las alergias después, sin nombres ni datos de salud. Solo a
+   * quien los quiere al momento: en la aplicación avisa `NoticesUseCases`.
    */
   async notifyPending(now = new Date()): Promise<void> {
     const weddings = await this.caterers.watched(new Date(localDate(now)));
@@ -381,7 +399,7 @@ export class CatererUseCases {
     if (fresh.length) {
       const list = (names: Record<DeliveryKind, string>) =>
         new Intl.ListFormat('es').format(fresh.map((k) => names[k]));
-      await this.send(w, fresh.map(notice), now, {
+      await this.send(w, 'DELIVERED', fresh.map(notice), now, {
         subject: `Entrega de ${list(KIND_NAME)}: ${w.title}`,
         title: 'Nueva entrega',
         intro: `Ya tienes ${list(KIND_WITH_ARTICLE)} de ${w.title}.`,
@@ -400,7 +418,7 @@ export class CatererUseCases {
       (seen.snapshot && !changesOf('ALLERGIES', seen.snapshot, data).length)
     )
       return;
-    await this.send(w, [n], now, {
+    await this.send(w, 'CHANGED', [n], now, {
       subject: `Cambios en las alergias: ${w.title}`,
       title: 'Han cambiado las alergias',
       intro: `Han cambiado las alergias de ${w.title} después de entregarlas. Entra para ver qué ha cambiado y avisar a cocina.`,
@@ -411,13 +429,14 @@ export class CatererUseCases {
   /** Si no le llega a nadie, se intenta otra vez en el próximo repaso. */
   private async send(
     w: AssignedWedding,
+    topic: 'DELIVERED' | 'CHANGED',
     notices: Notice[],
     now: Date,
     mail: { subject: string; title: string; intro: string; cta: string },
   ): Promise<void> {
     const supplierId = w.caterer.id;
-    const to = await this.caterers.memberEmails(supplierId);
-    if (!to.length) return;
+    if (!(await this.caterers.memberEmails(supplierId)).length) return;
+    const to = await this.notices.catererEmails(w.id, topic, now);
     const claimed: Notice[] = [];
     for (const n of notices)
       if (
@@ -427,7 +446,9 @@ export class CatererUseCases {
         })
       )
         claimed.push(n);
-    if (!claimed.length) return;
+    // Sin nadie que lo quiera por email también queda avisado: si luego cambia de
+    // idea no le llega lo de antes.
+    if (!claimed.length || !to.length) return;
 
     const url = this.backofficeUrl(`/catering/bodas/${w.id}`);
     const { subject, ...content } = mail;

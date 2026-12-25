@@ -37,6 +37,7 @@ export class PrismaWeddingDeliveryRepository implements WeddingDeliveryRepositor
       kind: r.kind,
       dueDate: r.dueDate,
       deliveredAt: r.deliveredAt,
+      firstDeliveredAt: r.firstDeliveredAt,
       deliveredBy: nameOf(r.deliveredBy),
       snapshot: r.snapshot as unknown as DeliveryFact[] | null,
       acknowledgedAt: r.acknowledgedAt,
@@ -155,7 +156,7 @@ export class PrismaWeddingDeliveryRepository implements WeddingDeliveryRepositor
           deliveredAt: null,
           snapshot: { equals: Prisma.DbNull },
         },
-        data: { snapshot: toJson(snapshot) },
+        data: { snapshot: toJson(snapshot), firstDeliveredAt: at },
       }),
       this.prisma.weddingDelivery.updateMany({
         where: { weddingId, kind, deliveredAt: null },

@@ -336,6 +336,14 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     return n > 0;
   }
 
+  async menuNames(weddingId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.weddingMenu.findMany({
+      where: { weddingId },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((m) => [m.id, m.name]));
+  }
+
   async listAllergens(): Promise<AllergenRef[]> {
     return this.prisma.weddingAllergen.findMany({
       select: { id: true, code: true, name: true },

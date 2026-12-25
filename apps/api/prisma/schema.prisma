@@ -306,6 +306,10 @@ model User {
   weddingLegalPublished      WeddingLegalDocument[]
   weddingLegalAcceptances    WeddingLegalAcceptance[]
   weddingDataRequests        WeddingDataRequest[]
+  weddingChanges             WeddingChange[]
+  weddingNotices             WeddingNotice[]
+  weddingNoticePreference    WeddingNoticePreference?
+  weddingVenueNotes          WeddingVenueNote[]
 
   @@map("user")
 }
@@ -3107,6 +3111,9 @@ model Wedding {
   catererReceipts WeddingCatererReceipt[]
   guestPortal     WeddingGuestPortal?
   dataRequests    WeddingDataRequest[]
+  changes         WeddingChange[]
+  notices         WeddingNotice[]
+  venueNote       WeddingVenueNote?
 
   @@index([catererId])
   @@index([date])
@@ -3625,6 +3632,8 @@ model WeddingDelivery {
   /// Fecha límite puesta a mano; `null` = la que toca por la fecha de la boda.
   dueDate          DateTime?           @map("due_date") @db.Date
   deliveredAt      DateTime?           @map("delivered_at")
+  /// La primera vez: no cambia al reabrir. Desde aquí ve el catering el historial.
+  firstDeliveredAt DateTime?           @map("first_delivered_at")
   deliveredById    String?             @map("delivered_by_id") @db.Char(36)
   /// Foto de lo entregado, para saber qué ha cambiado después.
   snapshot         Json?
@@ -4052,10 +4061,163 @@ model WeddingFilePurge {
 }
 
 // ---------------------------------------------------------------------------
+// Historial de cambios y avisos
+// ---------------------------------------------------------------------------
+
+enum WeddingChangeRole {
+  PLANNER
+  VENUE
+  CATERING
+  COUPLE
+  /// Un invitado, desde su enlace de confirmación.
+  GUEST
+}
+
+enum WeddingChangeSection {
+  /// Fecha, finca, estado y coordinación.
+  WEDDING
+  GUESTS
+  /// Alergias y dietas.
+  DIET
+  MENUS
+  SEATING
+  DELIVERIES
+  /// Quién puede entrar en la boda.
+  ACCESS
+}
+
+enum WeddingChangeKind {
+  CHANGE
+  DELIVERY
+  /// Alguien se ha bajado datos (Excel de cocina, historial).
+  DOWNLOAD
+}
+
+/// Cada cambio de una boda: quién, cuándo, con qué perfil y qué había antes.
+/// Guarda nombres y alergias de invitados: se borra con los datos de la boda.
+model WeddingChange {
+  id        String               @id @default(uuid()) @db.Char(36)
+  weddingId String               @map("wedding_id") @db.Char(36)
+  userId    String?              @map("user_id") @db.Char(36)
+  /// Nombre en el momento del cambio; sigue ahí aunque se borre la cuenta.
+  actorName String               @map("actor_name") @db.VarChar(200)
+  role      WeddingChangeRole
+  section   WeddingChangeSection
+  kind      WeddingChangeKind    @default(CHANGE)
+  /// "cambió la respuesta de Sofía Ortega": va detrás del nombre.
+  action    String               @db.VarChar(500)
+  before    String?              @db.VarChar(500)
+  after     String?              @db.VarChar(500)
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, createdAt])
+  @@map("wedding_change")
+}
+
+enum WeddingNoticeTopic {
+  /// Se entrega una sección a la finca.
+  DELIVERED
+  /// Algo cambia después de entregarlo.
+  CHANGED
+  /// Se acerca un plazo sin entregar.
+  DEADLINE
+  MESSAGE
+  /// Aviso que la finca deja fijado para los novios.
+  VENUE_NOTE
+  /// Pago vencido (solo organización).
+  PAYMENT
+  /// Un grupo ha respondido a la invitación (solo novios).
+  RSVP
+}
+
+enum WeddingNoticeEmail {
+  NONE
+  PENDING
+  SENT
+}
+
+/// Aviso para una persona. Uno por asunto (`key`): si vuelve a pasar algo del
+/// mismo asunto se actualiza y vuelve a estar sin leer.
+model WeddingNotice {
+  id          String             @id @default(uuid()) @db.Char(36)
+  userId      String             @map("user_id") @db.Char(36)
+  weddingId   String?            @map("wedding_id") @db.Char(36)
+  topic       WeddingNoticeTopic
+  /// Con qué perfil lo recibe: decide a qué aplicación llevan los enlaces.
+  audience    WeddingAuthorRole
+  key         String             @map("notice_key") @db.VarChar(120)
+  title       String             @db.VarChar(200)
+  body        String             @db.VarChar(500)
+  path        String             @db.VarChar(200)
+  important   Boolean            @default(false)
+  /// Huella de lo que cuenta, para no repetir el mismo aviso.
+  revision    String?            @db.VarChar(16)
+  /// La persona lo quiere en la aplicación; si no, solo va por email.
+  inApp       Boolean            @default(true) @map("in_app")
+  readAt      DateTime?          @map("read_at")
+  emailStatus WeddingNoticeEmail @default(NONE) @map("email_status")
+  emailedAt   DateTime?          @map("emailed_at")
+  /// Última vez que pasó.
+  happenedAt  DateTime           @default(now()) @map("happened_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wedding Wedding? @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, happenedAt])
+  @@index([emailStatus, happenedAt])
+  @@map("wedding_notice")
+}
+
+enum WeddingDeadlineLead {
+  SEVEN_AND_TWO
+  TWO
+  SAME_DAY
+}
+
+enum WeddingNoticeEmailMode {
+  NOW
+  /// Un resumen al día, a las 8:00.
+  DAILY
+}
+
+/// Cómo quiere enterarse cada persona. Sin fila, las opciones por defecto.
+model WeddingNoticePreference {
+  userId       String                 @id @map("user_id") @db.Char(36)
+  /// `{ [topic]: { inApp, email } }`; lo que falte, por defecto.
+  topics       Json
+  deadlineLead WeddingDeadlineLead    @default(SEVEN_AND_TWO) @map("deadline_lead")
+  emailMode    WeddingNoticeEmailMode @default(NOW) @map("email_mode")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_notice_preference")
+}
+
+/// Aviso de la finca fijado arriba de los avisos de los novios.
+model WeddingVenueNote {
+  weddingId   String   @id @map("wedding_id") @db.Char(36)
+  body        String   @db.VarChar(1000)
+  authorId    String?  @map("author_id") @db.Char(36)
+  publishedAt DateTime @default(now()) @map("published_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@map("wedding_venue_note")
+}
+
+// ---------------------------------------------------------------------------
 // Catering con cuenta propia
 // ---------------------------------------------------------------------------
 
-/// Con qué papel se escribe un mensaje: las partes de la boda y el catering.
+/// Con qué papel se escribe un mensaje o se recibe un aviso: las partes de la
+/// boda y el catering.
 enum WeddingAuthorRole {
   PLANNER
   VENUE
