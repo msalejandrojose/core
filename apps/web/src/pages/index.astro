@@ -13,6 +13,7 @@ import Album from '../components/unaly/Album.astro';
 import Venue from '../components/unaly/Venue.astro';
 import Price from '../components/unaly/Price.astro';
 import Join from '../components/unaly/Join.astro';
+import VisitorAgent from '../components/islands/VisitorAgent';
 
 /*
   Landing pública de Unaly: cuenta una boda, no una herramienta. Quien entra
@@ -80,6 +81,9 @@ const site = import.meta.env.PUBLIC_SITE_URL || 'https://aj.es';
         <small>© {new Date().getFullYear()} {BRAND}</small>
       </div>
     </footer>
+
+    <!-- Agente para quien aún no es cliente: solo sale si está encendido -->
+    <VisitorAgent client:idle />
 
     <script>
       import { startPetals } from '../lib/unaly/petals';
@@ -157,6 +161,10 @@ const site = import.meta.env.PUBLIC_SITE_URL || 'https://aj.es';
       }
       .top__cta {
         min-height: 44px;
+      }
+      /* En la portada y en el día taparía los nombres y las horas. */
+      :global(body:has(.top:not(.is-solid)) .va-open) {
+        visibility: hidden;
       }
       .top:global(.is-solid) .top__cta {
         background: var(--plum);

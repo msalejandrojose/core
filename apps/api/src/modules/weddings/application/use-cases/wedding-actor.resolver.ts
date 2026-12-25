@@ -47,6 +47,7 @@ import {
 
 /** Sección de IAM que da el perfil de organizador. */
 export const WEDDINGS_SECTION = 'weddings';
+const AGENTS_SECTION = 'ai.agents';
 
 /**
  * Resuelve el perfil de un usuario en bodas (organizador, finca, novios,
@@ -137,6 +138,13 @@ export class WeddingActorResolver {
         ? {}
         : { onlyWeddingIds: await this.team.assignedWeddingIds(userId) }),
     };
+  }
+
+  /** Configurar los agentes de IA es de quien lleva la plataforma. */
+  async managesAgents(userId: string): Promise<boolean> {
+    return (
+      access(await this.permissions.levelOf(userId, AGENTS_SECTION)) === 'WRITE'
+    );
   }
 
   findUser(userId: string): Promise<User | null> {

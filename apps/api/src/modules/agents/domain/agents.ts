@@ -56,6 +56,10 @@ export interface AiAgent {
   maxOutputTokens: number;
   /** Códigos de herramientas del registro que puede usar. */
   tools: string[];
+  /** Quién lo usa: un público del registro, o `null` si vale para cualquiera. */
+  audience: string | null;
+  /** Pantallas en las que aparece, de las de su público. */
+  placements: string[];
   skills: AiSkill[];
   enabled: boolean;
 }

@@ -59,6 +59,9 @@ export function CalendarPage() {
         subtitle="Bodas, tareas que vencen y pre-reservas de las fincas"
         actions={
           <span className="flex items-center gap-1">
+            <Button asChild variant="outline" className="mr-2">
+              <Link to="/citas">Citas</Link>
+            </Button>
             <Button
               variant="outline"
               size="icon"

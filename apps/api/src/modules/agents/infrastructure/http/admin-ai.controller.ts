@@ -14,15 +14,22 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../../../iam/infrastructure/http/decorators/requires-permission.decorator';
+import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
+import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
 import { AgentsAdminUseCases } from '../../application/use-cases/agents-admin.use-cases';
+import { ChatWithAgentUseCase } from '../../application/use-cases/chat.use-case';
 import {
   AiAgentDto,
+  AiCatalogDto,
   AiModelDto,
   AiRequestDto,
   AiSkillDto,
   AiToolDto,
   SaveAiAgentDto,
   SaveAiSkillDto,
+  SetAiAgentEnabledDto,
+  TestAiAgentDto,
+  TestAiAgentResponseDto,
   UpdateAiModelDto,
   UsageQueryDto,
   UsageResponseDto,
@@ -108,7 +115,10 @@ export class AdminAiSkillsController {
 @ApiTags('ai-admin')
 @Controller('admin/ai/agents')
 export class AdminAiAgentsController {
-  constructor(private readonly admin: AgentsAdminUseCases) {}
+  constructor(
+    private readonly admin: AgentsAdminUseCases,
+    private readonly chat: ChatWithAgentUseCase,
+  ) {}
 
   @Get()
   @RequiresPermission('ai.agents', 'READ')
@@ -124,6 +134,41 @@ export class AdminAiAgentsController {
   @ApiOkResponse({ type: [AiToolDto] })
   tools(): AiToolDto[] {
     return this.admin.listTools();
+  }
+
+  @Get('catalog')
+  @RequiresPermission('ai.agents', 'READ')
+  @ApiOperation({
+    summary: 'Quién puede usar un agente, dónde aparece y qué se le puede dar',
+  })
+  @ApiOkResponse({ type: AiCatalogDto })
+  catalog(): AiCatalogDto {
+    return AiCatalogDto.from(this.admin.catalog());
+  }
+
+  @Post('test')
+  @HttpCode(HttpStatus.OK)
+  @RequiresPermission('ai.agents', 'WRITE')
+  @ApiOperation({
+    summary: 'Probar un agente sin guardarlo: no guarda ni envía nada',
+  })
+  @ApiOkResponse({ type: TestAiAgentResponseDto })
+  async test(
+    @CurrentUser() current: AccessTokenPayload,
+    @Body() body: TestAiAgentDto,
+  ): Promise<TestAiAgentResponseDto> {
+    const agentId = body.agentId ?? null;
+    return this.chat.test({
+      agent: await this.admin.prepareTest(agentId, {
+        ...body.agent,
+        description: body.agent.description ?? null,
+      }),
+      agentId,
+      userId: current.sub,
+      sampleId: body.sampleId ?? null,
+      history: body.history,
+      message: body.message,
+    });
   }
 
   @Get(':id')
@@ -158,6 +203,17 @@ export class AdminAiAgentsController {
         description: body.description ?? null,
       }),
     );
+  }
+
+  @Patch(':id')
+  @RequiresPermission('ai.agents', 'WRITE')
+  @ApiOperation({ summary: 'Encender o apagar un agente' })
+  @ApiOkResponse({ type: AiAgentDto })
+  async setEnabled(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: SetAiAgentEnabledDto,
+  ): Promise<AiAgentDto> {
+    return AiAgentDto.from(await this.admin.setEnabled(id, body.enabled));
   }
 }
 

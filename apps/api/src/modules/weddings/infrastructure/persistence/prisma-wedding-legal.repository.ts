@@ -438,6 +438,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingChange.deleteMany({ where });
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
+        await tx.weddingAppointment.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
         await tx.weddingSitePhoto.deleteMany({ where });
         await tx.weddingSite.deleteMany({ where });

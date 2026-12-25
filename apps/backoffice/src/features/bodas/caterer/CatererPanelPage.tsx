@@ -3,6 +3,8 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { AppointmentsSummary } from '../appointments/AppointmentsPage';
+import { AgentButtons } from '../assistant/AgentButton';
 import { EmptyState, PageTitle, Panel, Stat } from '../components/kit';
 import { byPriority, KIND_LABEL } from '../deliveries/api';
 import { daysUntil, formatDay, personName } from '../format';
@@ -50,6 +52,7 @@ export function CatererPanelPage() {
         ]
           .filter(Boolean)
           .join(' · ')}
+        actions={<AgentButtons audience="CATERER" placement="panel" />}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -124,6 +127,7 @@ export function CatererPanelPage() {
 
         <div className="flex flex-col gap-5">
           <ToReview list={list} ready={!!data} />
+          <AppointmentsSummary />
           <Panel title="Qué ves tú">
             <p className="text-body text-sm leading-relaxed">
               De las bodas que llevas, cuántos comensales hay y los horarios del

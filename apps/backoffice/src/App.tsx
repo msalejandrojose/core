@@ -301,6 +301,31 @@ const MagicLinkPage = lazy(() =>
     default: m.MagicLinkPage,
   })),
 );
+const AgentsGuard = lazy(() =>
+  import('@/features/bodas/agents/AgentsPage').then((m) => ({
+    default: m.AgentsGuard,
+  })),
+);
+const AgentsPage = lazy(() =>
+  import('@/features/bodas/agents/AgentsPage').then((m) => ({
+    default: m.AgentsPage,
+  })),
+);
+const ConnectorsPage = lazy(() =>
+  import('@/features/bodas/agents/ConnectorsPage').then((m) => ({
+    default: m.ConnectorsPage,
+  })),
+);
+const AgentPage = lazy(() =>
+  import('@/features/bodas/agents/AgentPage').then((m) => ({
+    default: m.AgentPage,
+  })),
+);
+const AppointmentsPage = lazy(() =>
+  import('@/features/bodas/appointments/AppointmentsPage').then((m) => ({
+    default: m.AppointmentsPage,
+  })),
+);
 const AssistantPage = lazy(() =>
   import('@/features/bodas/assistant/AssistantPage').then((m) => ({
     default: m.AssistantPage,
@@ -528,6 +553,13 @@ export default function App() {
               <Route path="/facturacion" element={<BillingPage />} />
               <Route path="/equipo" element={<TeamPage />} />
               <Route path="/legal" element={<LegalPage />} />
+              <Route path="/citas" element={<AppointmentsPage />} />
+              <Route path="/agentes" element={<AgentsGuard />}>
+                <Route index element={<AgentsPage />} />
+                <Route path="conectores" element={<ConnectorsPage />} />
+                <Route path="nuevo" element={<AgentPage />} />
+                <Route path=":id" element={<AgentPage />} />
+              </Route>
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />

@@ -5,6 +5,15 @@ import { MessagesUseCases } from './application/use-cases/messages.use-cases';
 import { OperationsUseCases } from './application/use-cases/operations.use-cases';
 import { WeddingOperationsController } from './infrastructure/http/wedding-operations.controller';
 import { PrismaWeddingOpsRepository } from './infrastructure/persistence/prisma-wedding-ops.repository';
+import { WEDDING_APPOINTMENT_REPOSITORY } from './application/ports/wedding-appointment-repository.port';
+import { AgentConnectorsUseCases } from './application/use-cases/agent-connectors.use-cases';
+import { AppointmentsUseCases } from './application/use-cases/appointments.use-cases';
+import {
+  PublicWeddingDraftsController,
+  WeddingAppointmentsController,
+} from './infrastructure/http/wedding-appointments.controller';
+import { PrismaWeddingAppointmentRepository } from './infrastructure/persistence/prisma-wedding-appointment.repository';
+import { AppointmentPrivacyScheduler } from './infrastructure/scheduler/appointment-privacy.scheduler';
 import { AgentsModule } from '../agents/agents.module';
 import { IamModule } from '../iam/iam.module';
 import { WEDDING_ASSISTANT_REPOSITORY } from './application/ports/wedding-assistant-repository.port';
@@ -13,6 +22,7 @@ import { RemindersUseCases } from './application/use-cases/reminders.use-cases';
 import { WeddingAssistantTools } from './infrastructure/assistant/wedding-assistant.tools';
 import { WeddingAssistantController } from './infrastructure/http/wedding-assistant.controller';
 import { PrismaWeddingAssistantRepository } from './infrastructure/persistence/prisma-wedding-assistant.repository';
+import { LeadsModule } from '../leads/leads.module';
 import { MailerModule } from '../mailer/mailer.module';
 import { StorageModule } from '../storage/storage.module';
 import { WEDDING_FINANCE_REPOSITORY } from './application/ports/wedding-finance-repository.port';
@@ -118,8 +128,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Fase 5: proveedores, presupuesto con voto de los novios, pagos y facturas.
  * Fase 6: disponibilidad, personal y espacios de la finca, y mensajes.
  * El acceso de los novios es con enlace por email (`MagicLinkUseCase` de IAM).
- * Asistente de IA (un agente por vista, con herramientas que solo leen o
- * dejan borradores) y recordatorios con avisos automáticos.
+ * Agentes de IA (cada uno para un tipo de persona, con herramientas que solo
+ * leen o dejan borradores), citas para probar el menú o visitar la finca, y recordatorios con avisos automáticos.
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Web de cada boda, con cuenta y contraseña para lo de cada invitado.
@@ -137,6 +147,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     MailerModule,
     StorageModule,
     AgentsModule,
+    LeadsModule,
     JwtModule.register({}),
   ],
   controllers: [
@@ -152,6 +163,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingFinanceController,
     WeddingOperationsController,
     WeddingAssistantController,
+    WeddingAppointmentsController,
+    PublicWeddingDraftsController,
     WeddingTeamController,
     WeddingDayController,
     SupplierDayController,
@@ -258,6 +271,13 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       useClass: PrismaWeddingAssistantRepository,
     },
     RemindersUseCases,
+    {
+      provide: WEDDING_APPOINTMENT_REPOSITORY,
+      useClass: PrismaWeddingAppointmentRepository,
+    },
+    AppointmentsUseCases,
+    AppointmentPrivacyScheduler,
+    AgentConnectorsUseCases,
     AssistantUseCases,
     WeddingAssistantTools,
   ],

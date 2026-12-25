@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   IonBackButton,
   IonButton,
@@ -18,49 +19,110 @@ import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/lib/toast';
-import { apiMessage, dateTime } from './format';
+import { useAgents, type Agent, type Placement } from './agents';
+import { DraftCard, type Draft } from './DraftCard';
+import { apiMessage } from './format';
 
 type AiMessage = components['schemas']['AiMessageDto'];
-type Draft = components['schemas']['AssistantDraftDto'];
 
-/** Agente de los novios (lo crea el seed de bodas). */
-const AGENT = 'unaly-novios';
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
-const CHIPS = [
-  '¿Qué nos queda por hacer?',
-  '¿Quién no ha confirmado?',
-  '¿Cuánto nos queda por pagar?',
-  '¿A qué hora empieza cada cosa el día de la boda?',
-];
+const CHIPS: Record<Placement, string[]> = {
+  assistant: [
+    '¿Qué nos queda por hacer?',
+    '¿Quién no ha confirmado?',
+    '¿Cuánto nos queda por pagar?',
+    '¿A qué hora empieza cada cosa el día de la boda?',
+  ],
+  budget: [
+    '¿Cuánto nos cuestan las flores?',
+    'Queremos hacer la prueba de menú',
+    'Queremos ver la finca otra vez',
+  ],
+};
+
+/** "Pregunta a Unaly": el asistente de la pareja, o los que haya en su sitio. */
+export default function AssistantPage() {
+  const agents = useAgents('assistant');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const list = agents.data ?? [];
+  const agent = list.find((a) => a.code === chosen) ?? list[0];
+  return (
+    <AgentChat
+      key={agent?.code ?? ''}
+      code={agent?.code ?? null}
+      off={!!agents.data && !agent}
+      failed={agents.error && !agents.data}
+      title={list.length > 1 ? agent.name : 'Pregunta a Unaly'}
+      placement="assistant"
+      back="/tabs/home"
+      others={list.length > 1 ? list : []}
+      onChoose={setChosen}
+    />
+  );
+}
+
+/** Un agente abierto desde Presupuesto. */
+export function BudgetAgentPage() {
+  const { code } = useParams<{ code: string }>();
+  const agents = useAgents('budget');
+  const agent = agents.data?.find((a) => a.code === code);
+  return (
+    <AgentChat
+      key={agent?.code ?? ''}
+      code={agent?.code ?? null}
+      off={!!agents.data && !agent}
+      failed={agents.error && !agents.data}
+      title={agent?.name ?? 'Presupuesto'}
+      placement="budget"
+      back="/tabs/pagos/presupuesto"
+    />
+  );
+}
 
 /**
- * "Pregunta a Unaly": chat a pantalla completa con el asistente de la
- * pareja. Lo que propone enviar (un mensaje a la organización) o guardar (un
- * recordatorio) sale como tarjeta y no se hace hasta que pulsáis el botón.
+ * Chat a pantalla completa con un agente. Lo que propone enviar, guardar o
+ * reservar sale como tarjeta y no se hace hasta que pulsáis el botón.
  */
-export default function AssistantPage() {
+function AgentChat({
+  code,
+  off: unavailable,
+  failed,
+  title,
+  placement,
+  back,
+  others = [],
+  onChoose,
+}: {
+  code: string | null;
+  /** No hay ninguno encendido en este sitio. */
+  off: boolean;
+  failed: boolean;
+  title: string;
+  placement: Placement;
+  back: string;
+  others?: Agent[];
+  onChoose?: (code: string) => void;
+}) {
   const user = useAuthStore((s) => s.user);
   const [convId, setConvId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
   const content = useRef<HTMLIonContentElement>(null);
 
   // Retoma la última conversación.
   useEffect(() => {
+    if (!code) return;
     void (async () => {
       const res = await apiClient.GET('/ai/agents/{code}/conversations', {
-        params: { path: { code: AGENT } },
+        params: { path: { code } },
       });
-      if (res.error) {
-        setUnavailable(apiMessage(res.error, '') === 'AGENT_NOT_FOUND');
-        return;
-      }
       const last = res.data?.[0];
       if (last) await load(last.id);
     })();
+    // Cada agente monta su propia pantalla (key): solo al abrirla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -70,7 +132,7 @@ export default function AssistantPage() {
   async function load(id: string) {
     const [m, d] = await Promise.all([
       apiClient.GET('/ai/agents/{code}/conversations/{id}/messages', {
-        params: { path: { code: AGENT, id } },
+        params: { path: { code: code!, id } },
       }),
       apiClient.GET('/wedding-assistant/drafts', {
         params: { query: { conversationId: id } },
@@ -87,7 +149,7 @@ export default function AssistantPage() {
 
   async function send(raw: string) {
     const message = raw.trim();
-    if (!message || busy) return;
+    if (!message || busy || !code) return;
     setBusy(true);
     setText('');
     const now = new Date().toISOString();
@@ -103,7 +165,7 @@ export default function AssistantPage() {
       },
     ]);
     const res = await apiClient.POST('/ai/agents/{code}/chat', {
-      params: { path: { code: AGENT } },
+      params: { path: { code } },
       body: { message, conversationId: convId ?? undefined, timeZone: TZ },
     });
     if (res.error || !res.data) {
@@ -135,9 +197,9 @@ export default function AssistantPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/tabs/home" text="" aria-label="Volver" />
+            <IonBackButton defaultHref={back} text="" aria-label="Volver" />
           </IonButtons>
-          <IonTitle>Pregunta a Unaly</IonTitle>
+          <IonTitle>{title}</IonTitle>
           <IonButtons slot="end">
             <IonButton aria-label="Nueva conversación" onClick={newChat}>
               <IonIcon slot="icon-only" icon={addOutline} />
@@ -146,23 +208,61 @@ export default function AssistantPage() {
         </IonToolbar>
       </IonHeader>
       <IonContent ref={content}>
-        <div style={{ padding: 16,
+        <div
+          style={{
+            padding: 16,
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr)',
             gap: 14,
-          }}>
-          {unavailable ? (
+          }}
+        >
+          {others.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {others.map((a) => (
+                <button
+                  key={a.code}
+                  type="button"
+                  aria-pressed={a.code === code}
+                  onClick={() => onChoose?.(a.code)}
+                  className={`bodas-pill${a.code === code ? ' bodas-pill--plum' : ''}`}
+                  style={{
+                    border: '1px solid var(--core-border)',
+                    font: 'inherit',
+                    fontSize: 'var(--fs-sm)',
+                    fontWeight: 700,
+                    minHeight: 44,
+                    padding: '0 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {a.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {failed ? (
             <Empty
-              title="El asistente aún no está activado"
-              text="La organización tiene que activarlo. Mientras, podéis escribirles en Mensajes."
+              title="No hemos podido abrirlo"
+              text="Comprobad la conexión y volved a entrar."
             />
+          ) : unavailable ? (
+            <Empty
+              title="Ahora no está disponible"
+              text="Podéis escribir a la organización en Mensajes."
+            />
+          ) : !code ? (
+            <IonSpinner style={{ margin: '40px auto' }} />
           ) : items.length === 0 ? (
             <div style={{ display: 'grid', gap: 12, paddingTop: 24 }}>
               <Empty
                 title={`Hola, ${user?.firstName?.trim() || 'pareja'}`}
-                text="Preguntadme lo que queráis sobre vuestra boda: invitados, pagos, tareas o el día."
+                text={
+                  placement === 'budget'
+                    ? 'Os ayudo con los precios de vuestra boda y con las citas para probar el menú o ver la finca.'
+                    : 'Preguntadme lo que queráis sobre vuestra boda: invitados, pagos, tareas o el día.'
+                }
               />
-              {CHIPS.map((c) => (
+              {CHIPS[placement].map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -222,7 +322,7 @@ export default function AssistantPage() {
                 padding: '6px 10px 0',
               }}
             >
-              {CHIPS.map((c) => (
+              {CHIPS[placement].map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -256,7 +356,7 @@ export default function AssistantPage() {
               rows={1}
               placeholder="Preguntad lo que queráis…"
               value={text}
-              disabled={unavailable}
+              disabled={!code}
               onIonInput={(e) => setText(e.detail.value ?? '')}
               style={{
                 background: 'var(--core-surface-inset)',
@@ -269,7 +369,7 @@ export default function AssistantPage() {
             <IonButton
               aria-label="Preguntar"
               shape="round"
-              disabled={!text.trim() || busy || unavailable}
+              disabled={!text.trim() || busy || !code}
               onClick={() => void send(text)}
             >
               <IonIcon slot="icon-only" icon={arrowUp} />
@@ -302,7 +402,10 @@ function Empty({ title, text }: { title: string; text: string }) {
       <span className="core-tint-icon" style={{ width: 48, height: 48 }}>
         <IonIcon icon={sparklesOutline} style={{ fontSize: 22 }} />
       </span>
-      <h2 className="core-title" style={{ margin: 0, fontSize: 'var(--fs-xl)' }}>
+      <h2
+        className="core-title"
+        style={{ margin: 0, fontSize: 'var(--fs-xl)' }}
+      >
         {title}
       </h2>
       <p
@@ -346,129 +449,6 @@ function Bubble({ m }: { m: AiMessage }) {
       >
         {mine ? m.content : <RichText text={m.content} />}
       </div>
-    </div>
-  );
-}
-
-function DraftCard({
-  d,
-  onChange,
-}: {
-  d: Draft;
-  onChange: (d: Draft) => void;
-}) {
-  const isMsg = d.kind === 'MESSAGE';
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState((isMsg ? d.body : d.title) ?? '');
-  const [busy, setBusy] = useState(false);
-
-  async function act(action: 'confirm' | 'discard') {
-    setBusy(true);
-    const res =
-      action === 'confirm'
-        ? await apiClient.POST('/wedding-assistant/drafts/{id}/confirm', {
-            params: { path: { id: d.id } },
-            body: editing ? (isMsg ? { body: value } : { title: value }) : {},
-          })
-        : await apiClient.POST('/wedding-assistant/drafts/{id}/discard', {
-            params: { path: { id: d.id } },
-          });
-    setBusy(false);
-    if (res.error || !res.data) {
-      toast.warning(apiMessage(res.error, 'No se ha podido completar'));
-      return;
-    }
-    onChange(res.data);
-    if (res.data.status === 'DONE')
-      toast.success(isMsg ? 'Mensaje enviado' : 'Recordatorio guardado');
-  }
-
-  return (
-    <div
-      className="bodas-card"
-      style={{
-        display: 'grid',
-        gap: 10,
-        borderColor: 'var(--bodas-plum-soft)',
-      }}
-    >
-      <div
-        style={{
-          fontSize: 'var(--fs-xs)',
-          fontWeight: 800,
-          letterSpacing: '.06em',
-          textTransform: 'uppercase',
-          color: 'var(--ion-color-primary)',
-        }}
-      >
-        {isMsg ? 'Mensaje para revisar' : 'Recordatorio para revisar'}
-      </div>
-      <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--core-muted)' }}>
-        {isMsg
-          ? `Para: ${d.to ?? 'Organización'}`
-          : `${d.dueAt ? dateTime(d.dueAt) : ''}${d.weddingTitle ? ` · ${d.weddingTitle}` : ''}`}
-      </div>
-      {editing ? (
-        <IonTextarea
-          aria-label={isMsg ? 'Mensaje' : 'Recordatorio'}
-          autoGrow
-          value={value}
-          onIonInput={(e) => setValue(e.detail.value ?? '')}
-          style={{
-            background: 'var(--core-surface-inset)',
-            borderRadius: 12,
-            padding: '0 10px',
-          }}
-        />
-      ) : (
-        <div style={{ fontSize: 'var(--fs-md)', whiteSpace: 'pre-wrap' }}>
-          {isMsg ? d.body : d.title}
-        </div>
-      )}
-      {d.status === 'PENDING' ? (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <IonButton
-            size="small"
-            disabled={busy || !value.trim()}
-            onClick={() => void act('confirm')}
-          >
-            {isMsg ? 'Enviar' : 'Guardar'}
-          </IonButton>
-          {!editing && (
-            <IonButton
-              size="small"
-              fill="outline"
-              onClick={() => setEditing(true)}
-            >
-              Editar
-            </IonButton>
-          )}
-          <IonButton
-            size="small"
-            fill="clear"
-            color="medium"
-            disabled={busy}
-            onClick={() => void act('discard')}
-          >
-            Descartar
-          </IonButton>
-        </div>
-      ) : (
-        <div
-          style={{
-            fontSize: 'var(--fs-sm)',
-            fontWeight: 700,
-            color:
-              d.status === 'DONE' ? 'var(--bodas-green)' : 'var(--core-muted)',
-          }}
-        >
-          {d.status === 'DONE'
-            ? isMsg
-              ? 'Enviado'
-              : 'Guardado'
-            : 'Descartado'}
-        </div>
-      )}
     </div>
   );
 }

@@ -77,6 +77,8 @@ type AgentRow = {
   reasoningEffort: string;
   maxOutputTokens: number;
   tools: string;
+  audience: string | null;
+  placements: string;
   enabled: boolean;
   model: ModelRow;
   skills: { skill: SkillRow }[];
@@ -91,6 +93,8 @@ const toAgent = (r: AgentRow): AiAgent => ({
   reasoningEffort: r.reasoningEffort as ReasoningEffort,
   maxOutputTokens: r.maxOutputTokens,
   tools: list(r.tools),
+  audience: r.audience,
+  placements: list(r.placements),
   skills: r.skills
     .map((s) => toSkill(s.skill))
     .sort((a, b) => a.name.localeCompare(b.name)),
@@ -197,6 +201,8 @@ export class PrismaAgentsRepository implements AgentsRepositoryPort {
       reasoningEffort: data.reasoningEffort,
       maxOutputTokens: data.maxOutputTokens,
       tools: data.tools.join(','),
+      audience: data.audience,
+      placements: data.placements.join(','),
       enabled: data.enabled,
     };
   }
@@ -230,6 +236,14 @@ export class PrismaAgentsRepository implements AgentsRepositoryPort {
     return this.findAgent(id);
   }
 
+  async setAgentEnabled(id: string, enabled: boolean): Promise<AiAgent | null> {
+    const { count } = await this.prisma.aiAgent.updateMany({
+      where: { id },
+      data: { enabled },
+    });
+    return count ? this.findAgent(id) : null;
+  }
+
   async createConversation(
     agentId: string,
     userId: string,
@@ -249,6 +263,43 @@ export class PrismaAgentsRepository implements AgentsRepositoryPort {
       where: { id, userId },
       select: { id: true, agentId: true, title: true, updatedAt: true },
     });
+  }
+
+  createVisitorConversation(
+    agentId: string,
+    visitorKey: string,
+    title: string,
+  ): Promise<ConversationRow> {
+    return this.prisma.aiConversation.create({
+      data: { agentId, visitorKey, title },
+      select: { id: true, agentId: true, title: true, updatedAt: true },
+    });
+  }
+
+  findVisitorConversation(visitorKey: string): Promise<ConversationRow | null> {
+    return this.prisma.aiConversation.findUnique({
+      where: { visitorKey },
+      select: { id: true, agentId: true, title: true, updatedAt: true },
+    });
+  }
+
+  countUserMessages(conversationId: string): Promise<number> {
+    return this.prisma.aiMessage.count({
+      where: { conversationId, role: 'USER' },
+    });
+  }
+
+  countRequests(agentId: string, since: Date): Promise<number> {
+    return this.prisma.aiRequest.count({
+      where: { agentId, createdAt: { gte: since } },
+    });
+  }
+
+  async purgeVisitorConversations(before: Date): Promise<number> {
+    const { count } = await this.prisma.aiConversation.deleteMany({
+      where: { userId: null, updatedAt: { lt: before } },
+    });
+    return count;
   }
 
   listConversations(
