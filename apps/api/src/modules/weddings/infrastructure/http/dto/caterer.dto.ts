@@ -104,6 +104,12 @@ export class CatererOverviewDto {
     description: 'Personas con alergias o dieta. `null`: sin entregar.',
   })
   dietGuests!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'De ellas, con alguna alergia grave. `null`: sin entregar.',
+  })
+  severeGuests!: number | null;
 
   static from(v: CatererOverviewItem): CatererOverviewDto {
     const { venue } = v.wedding;
@@ -118,6 +124,7 @@ export class CatererOverviewDto {
       },
       headcount: v.headcount,
       dietGuests: v.dietGuests,
+      severeGuests: v.severeGuests,
       sections: v.sections.map((s) => ({
         ...s,
         deliveredAt: iso(s.deliveredAt),

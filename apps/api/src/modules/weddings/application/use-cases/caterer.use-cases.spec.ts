@@ -52,6 +52,9 @@ const guest = (over: Partial<DeliveryGuest> = {}): DeliveryGuest => ({
   ageGroup: 'ADULT',
   rsvpStatus: 'ATTENDING',
   dietaryNotes: null,
+  diet: null,
+  isPregnant: false,
+  severeAllergy: false,
   allergens: [{ name: 'Gluten' }],
   menuId: null,
   tableId: null,
@@ -110,8 +113,7 @@ function setup(status: CatererWedding['status'] = 'BOOKED') {
         notifiedRevision: null,
       }),
     clearReceipts: async () => undefined,
-    watched: async (kind) =>
-      rows.some((r) => r.kind === kind && r.snapshot) ? [wedding] : [],
+    watched: async () => (rows.some((r) => r.snapshot) ? [wedding] : []),
     claimNotice: async (_w, _s, kind, last, n) => {
       const r = receipt(kind);
       if (r.notifiedAt !== last) return false;
@@ -324,7 +326,7 @@ describe('CatererUseCases: avisos', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0]).toMatchObject({
       to: 'ana@sabores.test',
-      subject: 'Alergias entregadas: Ana & Luis',
+      subject: 'Entrega de alergias: Ana & Luis',
     });
     expect(send.mock.calls[0][0].text).toContain(
       'https://bodas.test/catering/bodas/w1',
@@ -353,6 +355,20 @@ describe('CatererUseCases: avisos', () => {
     data.guests[0].allergens = [];
     await uc.notifyPending(later(1));
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('junta en un email lo que entregan a la vez', async () => {
+    const { uc, deliver, send } = setup();
+    deliver('MENUS');
+    deliver('ALLERGIES');
+    await uc.notifyPending(NOW);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].subject).toBe(
+      'Entrega de menús y alergias: Ana & Luis',
+    );
+    deliver('TABLES');
+    await uc.notifyPending(later(5));
+    expect(send.mock.calls[1][0].subject).toBe('Entrega de mesas: Ana & Luis');
   });
 
   it('si el correo falla lo vuelve a intentar', async () => {

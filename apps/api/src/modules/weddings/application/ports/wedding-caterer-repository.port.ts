@@ -79,8 +79,8 @@ export interface WeddingCatererRepositoryPort {
   /** La boda cambia de catering: el nuevo no ha visto nada. */
   clearReceipts(weddingId: string): Promise<void>;
 
-  /** Bodas confirmadas desde ese día, con catering, que han entregado eso alguna vez. */
-  watched(kind: DeliveryKind, from: Date): Promise<CatererWedding[]>;
+  /** Bodas confirmadas desde ese día, con catering, que han entregado algo alguna vez. */
+  watched(from: Date): Promise<CatererWedding[]>;
   /** `true` si toca avisar: nadie lo ha hecho desde el último aviso leído. */
   claimNotice(
     weddingId: string,

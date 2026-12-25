@@ -3,6 +3,7 @@
 import { getApiUrl } from './api';
 
 export type AgeGroup = 'ADULT' | 'CHILD' | 'BABY';
+export type Diet = 'VEGETARIAN' | 'VEGAN' | 'PESCATARIAN';
 export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 
 export interface RsvpView {
@@ -27,6 +28,9 @@ export interface RsvpView {
     isPlusOne: boolean;
     rsvpStatus: RsvpStatus;
     dietaryNotes: string | null;
+    diet: Diet | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -38,6 +42,9 @@ export interface RsvpAnswer {
   id: string;
   attending: boolean;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -49,6 +56,9 @@ export interface RsvpPlusOne {
   lastName: string | null;
   ageGroup: AgeGroup;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   allergenIds: string[];
 }
 

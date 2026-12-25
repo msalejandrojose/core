@@ -84,6 +84,9 @@ function guest(id: string, firstName: string) {
     rsvpStatus: 'PENDING' as const,
     respondedAt: null,
     dietaryNotes: null,
+    diet: null,
+    isPregnant: false,
+    severeAllergy: false,
     needsBus: false,
     notes: null,
     allergens: [],
@@ -347,6 +350,36 @@ describe('RsvpUseCases', () => {
         dietaryNotes: null,
         needsBus: false,
         allergenIds: [],
+      });
+    });
+
+    it('una página antigua, que no manda la dieta, no borra una alergia grave', async () => {
+      const s = setup(wedding(), [
+        group({
+          guests: [
+            { ...guest('a', 'Ana'), severeAllergy: true, diet: 'VEGAN' },
+            { ...guest('b', 'Berta'), severeAllergy: true, isPregnant: true },
+          ],
+        }),
+      ]);
+      await s.rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true },
+          { id: 'b', attending: false },
+        ],
+      });
+      const [a, b] = s.repo.applyRsvp.mock.calls[0][2];
+      expect(a).toMatchObject({ severeAllergy: true, diet: 'VEGAN' });
+      expect(b).toMatchObject({ severeAllergy: false, isPregnant: false });
+      await s.rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true, severeAllergy: false, diet: null },
+          { id: 'b', attending: false },
+        ],
+      });
+      expect(s.repo.applyRsvp.mock.calls[1][2][0]).toMatchObject({
+        severeAllergy: false,
+        diet: null,
       });
     });
 

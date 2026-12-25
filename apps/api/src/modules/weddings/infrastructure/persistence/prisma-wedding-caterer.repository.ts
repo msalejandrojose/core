@@ -170,13 +170,13 @@ export class PrismaWeddingCatererRepository implements WeddingCatererRepositoryP
     });
   }
 
-  async watched(kind: DeliveryKind, from: Date): Promise<CatererWedding[]> {
+  async watched(from: Date): Promise<CatererWedding[]> {
     return this.prisma.wedding.findMany({
       where: {
         status: 'BOOKED',
         date: { gte: from },
         caterer: activeCaterer,
-        deliveries: { some: { kind, snapshot: { not: Prisma.DbNull } } },
+        deliveries: { some: { snapshot: { not: Prisma.DbNull } } },
       },
       select: weddingSelect,
     });

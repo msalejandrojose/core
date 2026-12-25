@@ -60,7 +60,11 @@ import {
 } from '../ports/wedding-team-repository.port';
 import { isTeamRole } from '../../domain/services/team';
 import { CateringUseCases, type KitchenSheet } from './catering.use-cases';
-import { revisionOf } from './deliveries.use-cases';
+import {
+  KIND_NAME,
+  KIND_WITH_ARTICLE,
+  revisionOf,
+} from './deliveries.use-cases';
 import type { SeatingView } from './seating.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
@@ -105,6 +109,8 @@ export interface CatererOverviewItem {
   sections: CatererSectionView[];
   /** Personas con alergias o dieta; `null` si aún no las han entregado. */
   dietGuests: number | null;
+  /** De ellas, con alguna alergia grave. */
+  severeGuests: number | null;
 }
 
 export interface CatererWeddingView extends CatererOverviewItem {
@@ -125,6 +131,16 @@ export interface CatererWeddingView extends CatererOverviewItem {
     /** Lo hace este catering. */
     mine: boolean;
   }[];
+}
+
+type AssignedWedding = CatererWedding & { caterer: CatererRef };
+
+/** Un aviso por mandar, y el anterior por si hay que dejarlo como estaba. */
+interface Notice {
+  kind: DeliveryKind;
+  last: Date | null;
+  lastRevision: string | null;
+  revision: string;
 }
 
 /**
@@ -321,18 +337,15 @@ export class CatererUseCases {
   // ── Avisos por email ──────────────────────────────────────────────────
 
   /**
-   * Repaso periódico: un email a cada catering cuando le entregan las alergias
-   * y cuando cambian después, sin nombres ni alergias y como mucho uno por hora
-   * y boda.
+   * Repaso periódico: un email a cada catering cuando le entregan algo y otro
+   * cuando cambian las alergias después, sin nombres ni datos de salud.
    */
   async notifyPending(now = new Date()): Promise<void> {
-    const weddings = await this.caterers.watched(
-      'ALLERGIES',
-      new Date(localDate(now)),
-    );
+    const weddings = await this.caterers.watched(new Date(localDate(now)));
     for (const w of weddings) {
+      if (!w.caterer) continue;
       try {
-        await this.notifyAllergies(w, now);
+        await this.notifyWedding({ ...w, caterer: w.caterer }, now);
       } catch (err) {
         this.logger.error(
           `No se pudo avisar al catering de ${w.id}: ${String(err)}`,
@@ -341,61 +354,101 @@ export class CatererUseCases {
     }
   }
 
-  private async notifyAllergies(w: CatererWedding, now: Date): Promise<void> {
-    const kind = 'ALLERGIES';
-    if (!w.caterer) return;
-    const supplierId = w.caterer.id;
-    const receipt = (await this.caterers.receipts([w.id])).find(
-      (r) => r.kind === kind && r.supplierId === supplierId,
-    );
-    const last = receipt?.notifiedAt ?? null;
-    if (last && now.getTime() - last.getTime() < NOTICE_GAP_MS) return;
-    const data = (await this.deliveries.data([w.id])).get(w.id)!;
-    const revision = revisionOf(factsOf(kind, data));
-    if (receipt?.notifiedRevision === revision) return;
-    if (receipt?.snapshot && !changesOf(kind, receipt.snapshot, data).length)
+  private async notifyWedding(w: AssignedWedding, now: Date): Promise<void> {
+    const [rows, dataById, all] = await Promise.all([
+      this.deliveries.rows([w.id]),
+      this.deliveries.data([w.id]),
+      this.caterers.receipts([w.id]),
+    ]);
+    const data = dataById.get(w.id)!;
+    const receiptOf = (kind: DeliveryKind) =>
+      all.find((r) => r.kind === kind && r.supplierId === w.caterer.id);
+    const notice = (kind: DeliveryKind): Notice => ({
+      kind,
+      last: receiptOf(kind)?.notifiedAt ?? null,
+      lastRevision: receiptOf(kind)?.notifiedRevision ?? null,
+      revision: revisionOf(factsOf(kind, data)),
+    });
+
+    const fresh = DELIVERY_KINDS.filter((kind) => {
+      const r = receiptOf(kind);
+      return (
+        rows.some((d) => d.kind === kind && d.snapshot) &&
+        !r?.snapshot &&
+        !r?.notifiedRevision
+      );
+    });
+    if (fresh.length) {
+      const list = (names: Record<DeliveryKind, string>) =>
+        new Intl.ListFormat('es').format(fresh.map((k) => names[k]));
+      await this.send(w, fresh.map(notice), now, {
+        subject: `Entrega de ${list(KIND_NAME)}: ${w.title}`,
+        title: 'Nueva entrega',
+        intro: `Ya tienes ${list(KIND_WITH_ARTICLE)} de ${w.title}.`,
+        cta: 'Ver la entrega',
+      });
+    }
+
+    // De lo demás no se avisa: se ve en el panel, y no corre el mismo peligro.
+    const seen = receiptOf('ALLERGIES');
+    const n = notice('ALLERGIES');
+    if (
+      fresh.includes('ALLERGIES') ||
+      !(seen?.snapshot || seen?.notifiedRevision) ||
+      n.revision === n.lastRevision ||
+      (n.last && now.getTime() - n.last.getTime() < NOTICE_GAP_MS) ||
+      (seen.snapshot && !changesOf('ALLERGIES', seen.snapshot, data).length)
+    )
       return;
+    await this.send(w, [n], now, {
+      subject: `Cambios en las alergias: ${w.title}`,
+      title: 'Han cambiado las alergias',
+      intro: `Han cambiado las alergias de ${w.title} después de entregarlas. Entra para ver qué ha cambiado y avisar a cocina.`,
+      cta: 'Ver los cambios',
+    });
+  }
+
+  /** Si no le llega a nadie, se intenta otra vez en el próximo repaso. */
+  private async send(
+    w: AssignedWedding,
+    notices: Notice[],
+    now: Date,
+    mail: { subject: string; title: string; intro: string; cta: string },
+  ): Promise<void> {
+    const supplierId = w.caterer.id;
     const to = await this.caterers.memberEmails(supplierId);
     if (!to.length) return;
-    const claimed = await this.caterers.claimNotice(
-      w.id,
-      supplierId,
-      kind,
-      last,
-      { at: now, revision },
-    );
-    if (!claimed) return;
+    const claimed: Notice[] = [];
+    for (const n of notices)
+      if (
+        await this.caterers.claimNotice(w.id, supplierId, n.kind, n.last, {
+          at: now,
+          revision: n.revision,
+        })
+      )
+        claimed.push(n);
+    if (!claimed.length) return;
 
-    const first = !receipt?.snapshot && !receipt?.notifiedRevision;
-    const title = first
-      ? 'Ya tienes las alergias'
-      : 'Han cambiado las alergias';
-    const intro = first
-      ? `Ya están entregadas las alergias de ${w.title}. Entra para verlas y descargar el Excel de cocina.`
-      : `Han cambiado las alergias de ${w.title} después de entregarlas. Entra para ver qué ha cambiado y avisar a cocina.`;
     const url = this.backofficeUrl(`/catering/bodas/${w.id}`);
-    const sent = await Promise.allSettled(
-      to.map((email) =>
-        this.mailer.send({
-          to: email,
-          subject: `${first ? 'Alergias entregadas' : 'Cambios en las alergias'}: ${w.title}`,
-          html: renderActionEmail({
-            title,
-            intro,
-            cta: first ? 'Ver las alergias' : 'Ver los cambios',
-            url,
+    const { subject, ...content } = mail;
+    const failed = (
+      await Promise.allSettled(
+        to.map((email) =>
+          this.mailer.send({
+            to: email,
+            subject,
+            html: renderActionEmail({ ...content, url }),
+            text: `${mail.intro}\n${url}`,
           }),
-          text: `${intro}\n${url}`,
-        }),
-      ),
-    );
-    const failed = sent.filter((s) => s.status === 'rejected');
-    // Si no le ha llegado a nadie, se intenta otra vez en el próximo repaso.
+        ),
+      )
+    ).filter((s) => s.status === 'rejected');
     if (failed.length === to.length)
-      await this.caterers.setNotice(w.id, supplierId, kind, {
-        at: last,
-        revision: receipt?.notifiedRevision ?? null,
-      });
+      for (const n of claimed)
+        await this.caterers.setNotice(w.id, supplierId, n.kind, {
+          at: n.last,
+          revision: n.lastRevision,
+        });
     if (failed.length) throw failed[0].reason;
   }
 
@@ -422,6 +475,7 @@ export class CatererUseCases {
         babies: count((g) => g.ageGroup === 'BABY'),
       },
       dietGuests: allergiesReady ? factsOf('ALLERGIES', data).length : null,
+      severeGuests: allergiesReady ? count((g) => g.severeAllergy) : null,
       sections: DELIVERY_KINDS.map((kind) => {
         const delivery = row(kind);
         const receipt = receipts.find(
@@ -475,7 +529,7 @@ export class CatererUseCases {
     actor: WeddingActor,
     weddingId: string,
     now: Date,
-  ): Promise<CatererWedding & { caterer: CatererRef }> {
+  ): Promise<AssignedWedding> {
     const w = await this.caterers.findWedding(weddingId);
     if (!w?.caterer || !catererCanOpen(actor, w, now))
       throw new WeddingNotFoundError(weddingId);

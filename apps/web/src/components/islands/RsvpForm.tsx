@@ -11,6 +11,7 @@ import {
   RsvpError,
   submitRsvp,
   type AgeGroup,
+  type Diet,
   type RsvpView,
 } from '../../lib/rsvp';
 
@@ -20,21 +21,49 @@ import {
 
 type Phase = 'loading' | 'error' | 'intro' | 'form' | 'done';
 
-interface Answer {
-  attending: boolean | null;
+/** Lo que cocina necesita saber de cada persona. */
+interface Needs {
   dietaryNotes: string;
-  needsBus: boolean;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   allergenIds: string[];
 }
 
-interface PlusOne {
+const DIETS: { value: Diet | null; label: string }[] = [
+  { value: null, label: 'Como de todo' },
+  { value: 'VEGETARIAN', label: 'Vegetariana' },
+  { value: 'VEGAN', label: 'Vegana' },
+  { value: 'PESCATARIAN', label: 'Pescetariana' },
+];
+
+const needsOf = (g: RsvpView['guests'][number]): Needs => ({
+  dietaryNotes: g.dietaryNotes ?? '',
+  diet: g.diet,
+  isPregnant: g.isPregnant,
+  severeAllergy: g.severeAllergy,
+  allergenIds: g.allergenIds,
+});
+
+const sendNeeds = (n: Needs) => ({
+  dietaryNotes: n.dietaryNotes.trim() || null,
+  diet: n.diet,
+  isPregnant: n.isPregnant,
+  severeAllergy: n.severeAllergy,
+  allergenIds: n.allergenIds,
+});
+
+interface Answer extends Needs {
+  attending: boolean | null;
+  needsBus: boolean;
+}
+
+interface PlusOne extends Needs {
   key: number;
   id?: string;
   firstName: string;
   lastName: string;
   ageGroup: AgeGroup;
-  dietaryNotes: string;
-  allergenIds: string[];
 }
 
 const longDate = new Intl.DateTimeFormat('es-ES', {
@@ -101,9 +130,8 @@ export default function RsvpForm() {
       a[g.id] = {
         attending:
           g.rsvpStatus === 'PENDING' ? null : g.rsvpStatus === 'ATTENDING',
-        dietaryNotes: g.dietaryNotes ?? '',
+        ...needsOf(g),
         needsBus: g.needsBus,
-        allergenIds: g.allergenIds,
       };
     }
     const p = v.guests
@@ -114,8 +142,7 @@ export default function RsvpForm() {
         firstName: g.firstName,
         lastName: g.lastName ?? '',
         ageGroup: g.ageGroup,
-        dietaryNotes: g.dietaryNotes ?? '',
-        allergenIds: g.allergenIds,
+        ...needsOf(g),
       }));
     const n = v.group.responseNote ?? '';
     setAnswers(a);
@@ -238,9 +265,8 @@ export default function RsvpForm() {
           return {
             id: g.id,
             attending: a.attending === true,
-            dietaryNotes: a.dietaryNotes.trim() || null,
+            ...sendNeeds(a),
             needsBus: a.needsBus,
-            allergenIds: a.allergenIds,
           };
         }),
         plusOnes: anyAttending
@@ -249,8 +275,7 @@ export default function RsvpForm() {
               firstName: p.firstName.trim(),
               lastName: p.lastName.trim() || null,
               ageGroup: p.ageGroup,
-              dietaryNotes: p.dietaryNotes.trim() || null,
-              allergenIds: p.allergenIds,
+              ...sendNeeds(p),
             }))
           : [],
         note: note.trim() || null,
@@ -367,7 +392,10 @@ export default function RsvpForm() {
               .filter((a) => g.allergenIds.includes(a.id))
               .map((a) => a.name.toLowerCase()),
           )}`,
-        g.dietaryNotes && `Menú: ${g.dietaryNotes}`,
+        g.severeAllergy && 'La alergia es grave',
+        g.diet && `Dieta ${DIETS.find((d) => d.value === g.diet)!.label.toLowerCase()}`,
+        g.isPregnant && 'Embarazo',
+        g.dietaryNotes && `Indicaciones: ${g.dietaryNotes}`,
         g.needsBus && 'Usará el autobús',
       ].filter(Boolean) as string[];
     return (
@@ -549,35 +577,18 @@ export default function RsvpForm() {
               )}
               {a.attending && (
                 <>
-                  <Allergens
-                    all={view.allergens}
-                    value={a.allergenIds}
-                    onChange={(allergenIds) => setAnswer(g.id, { allergenIds })}
+                  <NeedsFields
+                    allergens={view.allergens}
+                    value={a}
+                    adult={g.ageGroup === 'ADULT'}
+                    onChange={(patch) => setAnswer(g.id, patch)}
                   />
-                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                    Otras intolerancias o menú especial
-                    <input
-                      type="text"
-                      className={field}
-                      placeholder="Por ejemplo: vegetariano"
-                      value={a.dietaryNotes}
-                      maxLength={500}
-                      onChange={(e) =>
-                        setAnswer(g.id, { dietaryNotes: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+                  <Check
+                    checked={a.needsBus}
+                    onChange={(needsBus) => setAnswer(g.id, { needsBus })}
+                  >
                     Usaré el autobús
-                    <input
-                      type="checkbox"
-                      checked={a.needsBus}
-                      onChange={(e) =>
-                        setAnswer(g.id, { needsBus: e.target.checked })
-                      }
-                      className="m-0 size-[22px] accent-[#8C3B55]"
-                    />
-                  </label>
+                  </Check>
                 </>
               )}
             </fieldset>
@@ -627,12 +638,13 @@ export default function RsvpForm() {
                     />
                   </label>
                 </div>
-                <Allergens
-                  all={view.allergens}
-                  value={p.allergenIds}
-                  onChange={(allergenIds) =>
+                <NeedsFields
+                  allergens={view.allergens}
+                  value={p}
+                  adult={p.ageGroup === 'ADULT'}
+                  onChange={(patch) =>
                     setPlusOnes((all) =>
-                      all.map((x, j) => (j === i ? { ...x, allergenIds } : x)),
+                      all.map((x, j) => (j === i ? { ...x, ...patch } : x)),
                     )
                   }
                 />
@@ -659,6 +671,9 @@ export default function RsvpForm() {
                       lastName: '',
                       ageGroup: 'ADULT',
                       dietaryNotes: '',
+                      diet: null,
+                      isPregnant: false,
+                      severeAllergy: false,
                       allergenIds: [],
                     },
                   ])
@@ -768,6 +783,98 @@ function Choice({
     >
       {children}
     </button>
+  );
+}
+
+function NeedsFields({
+  allergens,
+  value,
+  adult,
+  onChange,
+}: {
+  allergens: RsvpView['allergens'];
+  value: Needs;
+  adult: boolean;
+  onChange: (patch: Partial<Needs>) => void;
+}) {
+  // Solo se pregunta si hay algo que pueda serlo.
+  const maySevere =
+    value.severeAllergy ||
+    value.allergenIds.length > 0 ||
+    !!value.dietaryNotes.trim();
+  return (
+    <>
+      <Allergens
+        all={allergens}
+        value={value.allergenIds}
+        onChange={(allergenIds) => onChange({ allergenIds })}
+      />
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Dieta
+        <select
+          className={field}
+          value={value.diet ?? ''}
+          onChange={(e) =>
+            onChange({ diet: (e.target.value || null) as Diet | null })
+          }
+        >
+          {DIETS.map((d) => (
+            <option key={d.label} value={d.value ?? ''}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Otras intolerancias o indicaciones
+        <input
+          type="text"
+          className={field}
+          placeholder="Por ejemplo: alergia al kiwi"
+          value={value.dietaryNotes}
+          maxLength={500}
+          onChange={(e) => onChange({ dietaryNotes: e.target.value })}
+        />
+      </label>
+      {maySevere && (
+        <Check
+          checked={value.severeAllergy}
+          onChange={(severeAllergy) => onChange({ severeAllergy })}
+        >
+          La alergia es grave
+        </Check>
+      )}
+      {(adult || value.isPregnant) && (
+        <Check
+          checked={value.isPregnant}
+          onChange={(isPregnant) => onChange({ isPregnant })}
+        >
+          Embarazo (para adaptar el menú)
+        </Check>
+      )}
+    </>
+  );
+}
+
+function Check({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+      {children}
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="m-0 size-[22px] flex-none accent-[#8C3B55]"
+      />
+    </label>
   );
 }
 

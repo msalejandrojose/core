@@ -3,8 +3,8 @@ import { Cron } from '@nestjs/schedule';
 import { CatererUseCases } from '../../application/use-cases/caterer.use-cases';
 
 /**
- * Avisa a los caterings cuando les entregan las alergias y cuando cambian
- * después (como mucho un email por hora y boda).
+ * Avisa a los caterings de lo que les entregan y de los cambios de alergias
+ * (de esos, como mucho un email por hora y boda).
  */
 @Injectable()
 export class CatererNoticeScheduler {

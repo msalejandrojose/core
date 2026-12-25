@@ -74,7 +74,7 @@ export function guestName(g: Pick<Guest, 'firstName' | 'lastName'>): string {
 }
 
 export function hasDiet(g: Guest): boolean {
-  return !!g.dietaryNotes || g.allergens.length > 0;
+  return !!g.dietSummary;
 }
 
 /** "Asiste · sin gluten", como en el detalle del prototipo. */
@@ -82,8 +82,7 @@ export function answerText(g: Guest): string {
   const base = RSVP_META[g.rsvpStatus].label;
   if (g.rsvpStatus !== 'ATTENDING') return base;
   const extra = [
-    ...g.allergens.map((a) => a.name.toLowerCase()),
-    g.dietaryNotes,
+    g.dietSummary,
     g.ageGroup === 'CHILD' ? 'infantil' : null,
   ].filter(Boolean);
   return extra.length ? `${base} · ${extra.join(', ')}` : base;
