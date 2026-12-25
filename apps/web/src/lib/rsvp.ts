@@ -46,6 +46,8 @@ export interface RsvpView {
   isPreview: boolean;
   /** `null` si nadie del grupo viene o la boda ya pasó. */
   info: PortalInfo | null;
+  /** La web de la boda, si está publicada: allí están su menú y su mesa. */
+  site: { url: string; accountUrl: string } | null;
 }
 
 /** Una persona sola: de tú. Un grupo: de vosotros. */
@@ -53,7 +55,12 @@ export const isSolo = (v: RsvpView) =>
   v.guests.filter((g) => !g.isPlusOne).length === 1;
 
 export type Course =
-  'APPETIZER' | 'STARTER' | 'MAIN' | 'DESSERT' | 'CHILDREN' | 'OTHER';
+  | 'APPETIZER'
+  | 'STARTER'
+  | 'MAIN'
+  | 'DESSERT'
+  | 'CHILDREN'
+  | 'OTHER';
 
 export interface PortalMenu {
   id: string;

@@ -21,12 +21,14 @@ import {
   whatsappNumber,
 } from '../../domain/services/guests';
 import { DISH_COURSES, type DishCourse } from '../../domain/services/menus';
+import { siteUrl } from '../../domain/services/site';
 import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
 import {
   WEDDING_CATERING_REPOSITORY,
+  type Menu,
   type WeddingCateringRepositoryPort,
 } from '../ports/wedding-catering-repository.port';
 import type { Guest } from '../ports/wedding-guest-repository.port';
@@ -249,6 +251,12 @@ export class GuestPortalUseCases {
     return this.portal.weddingIdByPreview(token);
   }
 
+  /** La web de la boda, si está publicada: ahí ve cada uno su menú y su mesa. */
+  async publishedSite(weddingId: string): Promise<string | null> {
+    const slug = await this.portal.publishedSlug(weddingId);
+    return slug && siteUrl(this.config, slug);
+  }
+
   /** Una persona inventada, con el primer menú y la primera mesa que haya. */
   async sampleGuest(weddingId: string): Promise<PortalGuest> {
     const [menus, tables] = await Promise.all([
@@ -379,21 +387,7 @@ export class GuestPortalUseCases {
       gifts: portal.gifts,
       showMenu: portal.showMenu,
       showTables: portal.showTables,
-      // Sin precios ni la descripción interna del menú.
-      menus: mine.map((m) => ({
-        id: m.id,
-        name: m.name,
-        courses: DISH_COURSES.map((course) => ({
-          course,
-          dishes: m.dishes
-            .filter((d) => d.course === course)
-            .map((d) => ({
-              name: d.name,
-              description: d.description,
-              allergenIds: d.allergens.map((a) => a.id),
-            })),
-        })).filter((c) => c.dishes.length),
-      })),
+      menus: mine.map(publicMenu),
       guests: coming.map((g) => ({
         id: g.id,
         menuId: mine.some((m) => m.id === g.menuId) ? g.menuId : null,
@@ -418,6 +412,22 @@ export class GuestPortalUseCases {
     return wedding;
   }
 }
+
+/** Sin precios ni la descripción interna del menú. */
+export const publicMenu = (m: Menu): PortalMenuView => ({
+  id: m.id,
+  name: m.name,
+  courses: DISH_COURSES.map((course) => ({
+    course,
+    dishes: m.dishes
+      .filter((d) => d.course === course)
+      .map((d) => ({
+        name: d.name,
+        description: d.description,
+        allergenIds: d.allergens.map((a) => a.id),
+      })),
+  })).filter((c) => c.dishes.length),
+});
 
 /** Muchas direcciones ya llevan la localidad escrita. */
 const withCity = (address: string, city?: string | null) =>

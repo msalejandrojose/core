@@ -36,6 +36,15 @@ export class PortalMomentDto {
   startsAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   endsAt!: string | null;
+
+  static from(m: PortalInfo['moments'][number]): PortalMomentDto {
+    return {
+      ...m,
+      plannedStartsAt: m.plannedStartsAt.toISOString(),
+      startsAt: m.startsAt.toISOString(),
+      endsAt: iso(m.endsAt),
+    };
+  }
 }
 
 export class PortalContactDto {
@@ -96,12 +105,7 @@ export class PortalInfoDto {
   static from(v: PortalInfo): PortalInfoDto {
     return {
       ...v,
-      moments: v.moments.map((m) => ({
-        ...m,
-        plannedStartsAt: m.plannedStartsAt.toISOString(),
-        startsAt: m.startsAt.toISOString(),
-        endsAt: iso(m.endsAt),
-      })),
+      moments: v.moments.map((m) => PortalMomentDto.from(m)),
     };
   }
 }

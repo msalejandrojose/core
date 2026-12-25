@@ -19,6 +19,7 @@ import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import type { AlbumEraser } from './album-eraser';
 import { LegalUseCases } from './legal.use-cases';
+import type { SiteEraser } from './site-eraser';
 
 const NOW = new Date('2027-06-15T10:00:00Z');
 const d = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -157,6 +158,7 @@ function setup(
       if (key === 'roto') throw new Error('sin red');
     }),
   };
+  const sites = { beforeErasing: jest.fn(async () => undefined) };
   const albums = {
     beforeDestroying: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
   };
@@ -168,6 +170,7 @@ function setup(
     mailer,
     storage as unknown as StoragePort,
     {} as FileViewTokenService,
+    sites as unknown as SiteEraser,
     albums as unknown as AlbumEraser,
     { get: () => 'https://bodas.example' } as unknown as ConfigService,
   );

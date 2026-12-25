@@ -13,7 +13,6 @@ import {
   IonSpinner,
   IonTextarea,
   IonTitle,
-  IonToggle,
   IonToolbar,
   useIonAlert,
   useIonViewWillEnter,
@@ -23,16 +22,14 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage, dateTime, hour } from './format';
 import {
-  menuNote,
   PORTAL_TEXTS,
   savePortal,
-  tablesNote,
   usePortal,
   validPhone,
   type Portal,
   type PortalPatch,
 } from './portal';
-import { Muted, Pill, Screen, SectionTitle } from './ui';
+import { Muted, Pill, Screen, SectionTitle, Switch } from './ui';
 import { useBackCloses } from './use-back-closes';
 import { useMyWedding } from './use-my-wedding';
 
@@ -42,9 +39,10 @@ const EVERYONE =
 type Field = (typeof PORTAL_TEXTS)[number] | 'contact';
 
 /**
- * Lo que ven los invitados en su enlace: qué se publica (menú, mesas y
- * momentos del día) y los textos que escriben los novios. Los interruptores
- * guardan al momento; los textos, en su ficha.
+ * Lo que los novios cuentan a sus invitados, en la web y en el enlace para
+ * confirmar: qué momentos del día se ven y sus textos. Los interruptores
+ * guardan al momento; los textos, en su ficha. El menú y la mesa de cada uno
+ * se publican en «Vuestra web».
  */
 export default function GuestPortalPage() {
   const wedding = useMyWedding();
@@ -79,7 +77,7 @@ export default function GuestPortalPage() {
   }
 
   const shell = (children: React.ReactNode) => (
-    <Screen title="Web de invitados" back="/tabs/home" onRefresh={reload}>
+    <Screen title="Programa y textos" back="/tabs/home/web" onRefresh={reload}>
       {children}
     </Screen>
   );
@@ -99,8 +97,7 @@ export default function GuestPortalPage() {
         <Pill tone="amber">La boda ya ha pasado: ya no se enseña</Pill>
       )}
       <p style={{ margin: '4px 4px 0', fontSize: 'var(--fs-md)' }}>
-        Es el mismo enlace con el que confirman: ahí ven cómo llegar y todo lo
-        que publiquéis aquí.
+        Sale en vuestra web y en el enlace con el que confirman los invitados.
       </p>
       <IonButton
         fill="outline"
@@ -109,26 +106,8 @@ export default function GuestPortalPage() {
         rel="noreferrer"
       >
         <IonIcon slot="start" icon={openOutline} aria-hidden="true" />
-        Ver lo que ven
+        Ver el enlace de invitación
       </IonButton>
-
-      <SectionTitle>Para quien ha confirmado</SectionTitle>
-      <IonList inset style={{ margin: 0 }}>
-        <Switch
-          title="Su menú"
-          note={menuNote(data)}
-          checked={data.showMenu}
-          disabled={!data.canEdit || (!data.menus && !data.showMenu)}
-          onChange={(showMenu) => void change({ showMenu }, { showMenu })}
-        />
-        <Switch
-          title="Su mesa"
-          note={tablesNote(data)}
-          checked={data.showTables}
-          disabled={!data.canEdit || (!data.tables && !data.showTables)}
-          onChange={(showTables) => void change({ showTables }, { showTables })}
-        />
-      </IonList>
 
       <SectionTitle>El programa del día</SectionTitle>
       <div style={{ paddingInline: 4 }}>
@@ -211,37 +190,6 @@ export default function GuestPortalPage() {
         }}
       />
     </>,
-  );
-}
-
-function Switch({
-  title,
-  note,
-  checked,
-  disabled,
-  onChange,
-}: {
-  title: string;
-  note: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <IonItem lines="inset">
-      <IonToggle
-        className="bodas-switch"
-        checked={checked}
-        disabled={disabled}
-        justify="space-between"
-        onIonChange={(e) => onChange(e.detail.checked)}
-      >
-        <div style={{ padding: '10px 0' }}>
-          <div style={{ fontWeight: 700 }}>{title}</div>
-          <Muted>{note}</Muted>
-        </div>
-      </IonToggle>
-    </IonItem>
   );
 }
 

@@ -50,5 +50,7 @@ export interface WeddingPortalRepositoryPort {
     weddingId: string,
     moments: { id: string; visible: boolean }[],
   ): Promise<void>;
+  /** Dirección de la web de la boda, si está publicada. */
+  publishedSlug(weddingId: string): Promise<string | null>;
   place(weddingId: string): Promise<PortalPlace | null>;
 }

@@ -62,6 +62,7 @@ import {
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
 import { AlbumEraser } from './album-eraser';
+import { SiteEraser } from './site-eraser';
 
 /** Bodas y ficheros que se borran en cada repaso. */
 const ERASE_BATCH = 20;
@@ -161,6 +162,7 @@ export class LegalUseCases {
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     @Inject(STORAGE_PORT) private readonly storage: StoragePort,
     private readonly viewTokens: FileViewTokenService,
+    private readonly sites: SiteEraser,
     private readonly albums: AlbumEraser,
     private readonly config: ConfigService,
   ) {}
@@ -442,6 +444,7 @@ export class LegalUseCases {
     this.assertManage(actor);
     if (!(await this.legal.findTrashed(weddingId)))
       throw new WeddingNotFoundError(weddingId);
+    await this.sites.beforeErasing(weddingId);
     await this.albums.beforeDestroying(weddingId);
     await this.legal.eraseWedding(weddingId, { all: true, at: new Date() });
     await this.purgeFiles();
@@ -476,6 +479,7 @@ export class LegalUseCases {
         for (const w of due) {
           try {
             const all = w.deletedAt !== null;
+            await this.sites.beforeErasing(w.id);
             if (all) await this.albums.beforeDestroying(w.id);
             await this.legal.eraseWedding(w.id, { all, at: now });
             this.logger.log(`Datos borrados por plazo: boda ${w.id}`);

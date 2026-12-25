@@ -13,7 +13,7 @@ import {
 // mesa y su menú. Antes de confirmar se ve lo práctico; lo demás, al decir que
 // vienen y solo si los novios lo han publicado.
 
-const COURSE: Record<Course, string> = {
+export const COURSE: Record<Course, string> = {
   APPETIZER: 'Aperitivo',
   STARTER: 'Entrante',
   MAIN: 'Principal',
@@ -35,10 +35,10 @@ const dayName = new Intl.DateTimeFormat('es-ES', {
   month: 'long',
   ...zone,
 });
-const time = (iso: string) => hour.format(new Date(iso));
-const list = (names: string[]) =>
+export const time = (iso: string) => hour.format(new Date(iso));
+export const list = (names: string[]) =>
   new Intl.ListFormat('es', { type: 'conjunction' }).format(names);
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function Details({ view, token }: { view: RsvpView; token: string }) {
   const { info } = view;
@@ -119,20 +119,27 @@ export function Details({ view, token }: { view: RsvpView; token: string }) {
   );
 }
 
-function Program({ moments }: { moments: PortalMoment[] }) {
-  // Con preboda o tornaboda, cada día por separado. La madrugada sigue siendo
-  // la noche anterior.
+/**
+ * Con preboda o tornaboda, cada día por separado. La madrugada sigue siendo la
+ * noche anterior.
+ */
+export function byDay(moments: PortalMoment[]): [string, PortalMoment[]][] {
   const days = new Map<string, PortalMoment[]>();
   for (const m of moments) {
     const at = new Date(new Date(m.startsAt).getTime() - 6 * 3_600_000);
     const d = dayName.format(at);
     days.set(d, [...(days.get(d) ?? []), m]);
   }
+  return [...days];
+}
+
+function Program({ moments }: { moments: PortalMoment[] }) {
+  const days = byDay(moments);
   return (
     <Section title="El programa">
-      {[...days].map(([d, items]) => (
+      {days.map(([d, items]) => (
         <div key={d} className="flex flex-col gap-1">
-          {days.size > 1 && (
+          {days.length > 1 && (
             <h3 className="m-0 text-base font-bold">{capitalize(d)}</h3>
           )}
           <ol className="m-0 list-none p-0">
@@ -279,10 +286,10 @@ function Menus({ view, attending }: { view: RsvpView; attending: Attending }) {
   );
 }
 
-type People = RsvpView['guests'];
+type People = Pick<RsvpView['guests'][number], 'firstName' | 'allergenIds'>[];
 
 /** Quién tiene alergia a algo que lleva el plato, y a qué. */
-const clashes = (people: People, allergenIds: string[]) =>
+export const clashes = (people: People, allergenIds: string[]) =>
   people.flatMap((p) => {
     const hit = p.allergenIds.filter((a) => allergenIds.includes(a));
     return hit.length ? [{ name: p.firstName, hit }] : [];
@@ -347,7 +354,7 @@ function MenuDishes({
   );
 }
 
-const IBAN =
+export const IBAN =
   /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){3,7}(?:[ -]?[A-Z0-9]{1,3})?\b/;
 
 /** Si hay un número de cuenta, se copia de un toque. */
@@ -409,27 +416,40 @@ function Titled({ title, children }: { title: string; children: string }) {
   );
 }
 
+/** Las direcciones web de un texto, en enlace. */
+export const Linked = ({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) =>
+  text
+    .split(/((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:)])/g)
+    .map((part, i) =>
+      i % 2 ? (
+        <a
+          key={i}
+          href={part.startsWith('www.') ? `https://${part}` : part}
+          target="_blank"
+          rel="noreferrer nofollow"
+          className={className}
+        >
+          {part.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/$/, '')}
+        </a>
+      ) : (
+        part
+      ),
+    );
+
 /** Texto de los novios, con sus saltos de línea y las direcciones web en enlace. */
 function Prose({ children }: { children: string }) {
   return (
     <p className="m-0 text-base leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
-      {children
-        .split(/((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:)])/g)
-        .map((part, i) =>
-          i % 2 ? (
-            <a
-              key={i}
-              href={part.startsWith('www.') ? `https://${part}` : part}
-              target="_blank"
-              rel="noreferrer nofollow"
-              className="font-semibold text-[#8C3B55] underline"
-            >
-              {part.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/$/, '')}
-            </a>
-          ) : (
-            part
-          ),
-        )}
+      <Linked
+        text={children}
+        className="font-semibold text-[#8C3B55] underline"
+      />
     </p>
   );
 }

@@ -144,6 +144,7 @@ function setup(w = wedding(), groups = [group()]) {
   const answered = jest.fn(async () => undefined);
   const notices = { rsvp: answered } as unknown as NoticesUseCases;
   const portal = {
+    publishedSite: () => Promise.resolve(null),
     weddingIdByPreview: async (t: string) => (t === 'demo' ? WEDDING : null),
     info: async () => null,
     sampleGuest: async () => ({
