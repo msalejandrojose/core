@@ -58,6 +58,7 @@ export class PrismaWeddingTeamRepository implements WeddingTeamRepositoryPort {
   async assignedWeddingIds(userId: string): Promise<string[]> {
     const rows = await this.prisma.wedding.findMany({
       where: {
+        deletedAt: null,
         OR: [{ coordinatorId: userId }, { team: { some: { userId } } }],
       },
       select: { id: true },
@@ -91,12 +92,12 @@ export class PrismaWeddingTeamRepository implements WeddingTeamRepositoryPort {
     if (!userIds.length) return out;
     const [coordinated, members] = await Promise.all([
       this.prisma.wedding.findMany({
-        where: { coordinatorId: { in: userIds } },
+        where: { coordinatorId: { in: userIds }, deletedAt: null },
         select: weddingSelect,
         orderBy: [{ date: 'asc' }],
       }),
       this.prisma.weddingTeamMember.findMany({
-        where: { userId: { in: userIds } },
+        where: { userId: { in: userIds }, wedding: { deletedAt: null } },
         select: { userId: true, wedding: { select: weddingSelect } },
       }),
     ]);

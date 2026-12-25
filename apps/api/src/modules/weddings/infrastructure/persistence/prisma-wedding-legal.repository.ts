@@ -1,0 +1,846 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { Prisma } from '../../../../generated/prisma/client';
+import {
+  EMPTY_SETTINGS,
+  type LegalKind,
+  type LegalSettings,
+} from '../../domain/services/legal';
+import type { DeliveryFact } from '../../domain/services/deliveries';
+import type {
+  AgreementVenue,
+  DataRequestData,
+  DataRequestRow,
+  ExportSheet,
+  GuestDataSheet,
+  GuestMatch,
+  LegalAcceptanceData,
+  LegalDocumentRow,
+  RetentionWedding,
+  WeddingLegalRepositoryPort,
+} from '../../application/ports/wedding-legal-repository.port';
+
+const documentSelect = {
+  id: true,
+  kind: true,
+  version: true,
+  source: true,
+  text: true,
+  publishedAt: true,
+} satisfies Prisma.WeddingLegalDocumentSelect;
+
+const retentionSelect = {
+  id: true,
+  title: true,
+  date: true,
+  status: true,
+  venue: { select: { name: true } },
+  deletedAt: true,
+  deletedReason: true,
+  dataErasedAt: true,
+} satisfies Prisma.WeddingSelect;
+
+const requestInclude = {
+  wedding: { select: { id: true, title: true } },
+} satisfies Prisma.WeddingDataRequestInclude;
+
+const toRetention = ({
+  venue,
+  ...w
+}: Prisma.WeddingGetPayload<{
+  select: typeof retentionSelect;
+}>): RetentionWedding => ({ ...w, venueName: venue?.name ?? null });
+
+const toRequest = (
+  r: Prisma.WeddingDataRequestGetPayload<{ include: typeof requestInclude }>,
+): DataRequestRow => ({
+  id: r.id,
+  kind: r.kind,
+  status: r.status,
+  name: r.name,
+  email: r.email,
+  message: r.message,
+  wedding: r.wedding,
+  guestId: r.guestId,
+  dueDate: r.dueDate,
+  createdAt: r.createdAt,
+  resolvedAt: r.resolvedAt,
+  resolution: r.resolution,
+});
+
+const fullName = (g: { firstName: string | null; lastName: string | null }) =>
+  [g.firstName, g.lastName].filter(Boolean).join(' ');
+
+const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? '';
+const moment = (d: Date | null) =>
+  d
+    ? d.toLocaleString('es-ES', {
+        timeZone: 'Europe/Madrid',
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : '';
+const euros = (cents: number | null) =>
+  cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
+const yes = (v: boolean) => (v ? 'Sí' : 'No');
+
+const RSVP = {
+  PENDING: 'Sin responder',
+  ATTENDING: 'Viene',
+  DECLINED: 'No viene',
+};
+const AGE = { ADULT: 'Adulto', CHILD: 'Niño/a', BABY: 'Bebé' };
+
+/** Personas con acceso a bodas: novios, fincas y equipo organizador. */
+const PEOPLE: Prisma.UserWhereInput = {
+  isActive: true,
+  OR: [
+    { weddingCouples: { some: { wedding: { deletedAt: null } } } },
+    { weddingVenueMemberships: { some: { venue: { isActive: true } } } },
+    {
+      userType: 'BACKOFFICE',
+      weddingVenueMemberships: { none: {} },
+      userRoles: { some: {} },
+    },
+  ],
+};
+
+@Injectable()
+export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ── Textos ─────────────────────────────────────────────────────────────
+
+  async settings(): Promise<LegalSettings> {
+    const r = await this.prisma.weddingLegalSettings.findUnique({
+      where: { id: 1 },
+      select: {
+        ownerName: true,
+        taxId: true,
+        address: true,
+        privacyEmail: true,
+        jurisdiction: true,
+        hosting: true,
+        retentionDays: true,
+        retentionSince: true,
+      },
+    });
+    return r ?? { ...EMPTY_SETTINGS };
+  }
+
+  async saveSettings(data: LegalSettings): Promise<void> {
+    await this.prisma.weddingLegalSettings.upsert({
+      where: { id: 1 },
+      create: { id: 1, ...data },
+      update: data,
+    });
+  }
+
+  documents(): Promise<LegalDocumentRow[]> {
+    return this.prisma.weddingLegalDocument.findMany({
+      select: documentSelect,
+      orderBy: { version: 'desc' },
+    });
+  }
+
+  latestPublished(kind: LegalKind): Promise<LegalDocumentRow | null> {
+    return this.prisma.weddingLegalDocument.findFirst({
+      where: { kind, publishedAt: { not: null } },
+      select: documentSelect,
+      orderBy: { version: 'desc' },
+    });
+  }
+
+  async saveDraft(
+    kind: LegalKind,
+    version: number,
+    source: string,
+  ): Promise<void> {
+    await this.prisma.weddingLegalDocument.upsert({
+      where: { kind_version: { kind, version } },
+      create: { kind, version, source },
+      update: { source },
+    });
+  }
+
+  async publish(data: {
+    kind: LegalKind;
+    version: number;
+    source: string;
+    text: string;
+    publishedById: string;
+  }): Promise<void> {
+    const { kind, version, ...rest } = data;
+    const published = { ...rest, publishedAt: new Date() };
+    await this.prisma.weddingLegalDocument.upsert({
+      where: { kind_version: { kind, version } },
+      create: { kind, version, ...published },
+      update: published,
+    });
+  }
+
+  // ── Aceptaciones ───────────────────────────────────────────────────────
+
+  async pendingFor(
+    userId: string,
+    kinds: LegalKind[],
+  ): Promise<LegalDocumentRow[]> {
+    const rows = await this.prisma.weddingLegalDocument.findMany({
+      where: { kind: { in: kinds }, publishedAt: { not: null } },
+      orderBy: { version: 'desc' },
+      select: {
+        id: true,
+        kind: true,
+        acceptances: { where: { userId }, select: { id: true } },
+      },
+    });
+    // Solo cuenta la última versión de cada texto.
+    const ids = kinds.flatMap((k) => {
+      const last = rows.find((r) => r.kind === k);
+      return last && !last.acceptances.length ? [last.id] : [];
+    });
+    if (!ids.length) return [];
+    return this.prisma.weddingLegalDocument.findMany({
+      where: { id: { in: ids } },
+      select: documentSelect,
+      orderBy: { kind: 'asc' },
+    });
+  }
+
+  async accept(
+    documentIds: string[],
+    data: LegalAcceptanceData,
+  ): Promise<void> {
+    await this.prisma.weddingLegalAcceptance.createMany({
+      data: documentIds.map((documentId) => ({ documentId, ...data })),
+      skipDuplicates: true,
+    });
+  }
+
+  async acceptanceCounts(documentIds: string[]) {
+    const [people, accepted] = await Promise.all([
+      this.prisma.user.count({ where: PEOPLE }),
+      documentIds.length
+        ? this.prisma.user.count({
+            where: {
+              AND: [
+                PEOPLE,
+                ...documentIds.map((documentId) => ({
+                  weddingLegalAcceptances: { some: { documentId } },
+                })),
+              ],
+            },
+          })
+        : Promise.resolve(0),
+    ]);
+    return { people, accepted };
+  }
+
+  // ── Acuerdos con fincas ────────────────────────────────────────────────
+
+  async agreementVenues(): Promise<AgreementVenue[]> {
+    const rows = await this.prisma.weddingVenue.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        agreements: {
+          orderBy: { version: 'desc' },
+          select: {
+            venueId: true,
+            version: true,
+            sentAt: true,
+            signedAt: true,
+            signerName: true,
+            file: { select: { id: true, originalName: true } },
+          },
+        },
+      },
+    });
+    return rows.map((v) => ({
+      ...v,
+      agreements: v.agreements.map((a) => ({
+        ...a,
+        file: a.file ? { id: a.file.id, name: a.file.originalName } : null,
+      })),
+    }));
+  }
+
+  async markAgreementSent(
+    venueId: string,
+    version: number,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.weddingProcessorAgreement.upsert({
+      where: { venueId_version: { venueId, version } },
+      create: { venueId, version, sentAt: at },
+      update: { sentAt: at },
+    });
+  }
+
+  async signAgreement(
+    venueId: string,
+    version: number,
+    data: { signedAt: Date; signerName: string; fileId: string },
+  ): Promise<void> {
+    await this.prisma.weddingProcessorAgreement.upsert({
+      where: { venueId_version: { venueId, version } },
+      create: { venueId, version, ...data },
+      update: data,
+    });
+  }
+
+  async fileExists(fileId: string): Promise<boolean> {
+    return (
+      (await this.prisma.storedFile.count({
+        where: { id: fileId, deletedAt: null, status: 'READY' },
+      })) > 0
+    );
+  }
+
+  // ── Papelera y borrado ─────────────────────────────────────────────────
+
+  async retentionWeddings(today: Date): Promise<RetentionWedding[]> {
+    const rows = await this.prisma.wedding.findMany({
+      where: {
+        OR: [
+          { deletedAt: { not: null } },
+          { date: { lt: today }, dataErasedAt: null },
+        ],
+      },
+      orderBy: { date: 'asc' },
+      select: retentionSelect,
+    });
+    return rows.map(toRetention);
+  }
+
+  async findTrashed(id: string): Promise<RetentionWedding | null> {
+    const r = await this.prisma.wedding.findUnique({
+      where: { id, deletedAt: { not: null } },
+      select: retentionSelect,
+    });
+    return r ? toRetention(r) : null;
+  }
+
+  async setDeleted(
+    id: string,
+    data: { deletedAt: Date | null; reason: string | null },
+  ): Promise<void> {
+    await this.prisma.wedding.update({
+      where: { id },
+      data: { deletedAt: data.deletedAt, deletedReason: data.reason },
+    });
+  }
+
+  async eraseWedding(
+    id: string,
+    opts: { all: boolean; at: Date },
+  ): Promise<void> {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const weddingId = id;
+        const where = { weddingId };
+        const [docs, messages, quotes, payments, couple] = await Promise.all([
+          tx.weddingDocument.findMany({
+            where,
+            select: {
+              fileId: true,
+              signatures: { select: { signedFileId: true } },
+            },
+          }),
+          tx.weddingMessage.findMany({
+            where: { thread: where, fileId: { not: null } },
+            select: { fileId: true },
+          }),
+          tx.weddingQuote.findMany({
+            where: { budgetItem: where, fileId: { not: null } },
+            select: { fileId: true },
+          }),
+          tx.weddingPayment.findMany({
+            where: { weddingId, receiptFileId: { not: null } },
+            select: { receiptFileId: true },
+          }),
+          tx.weddingCouple.findMany({ where, select: { userId: true } }),
+        ]);
+        const files = new Set(
+          [
+            ...docs.flatMap((d) => [
+              d.fileId,
+              ...d.signatures.map((s) => s.signedFileId),
+            ]),
+            ...messages.map((m) => m.fileId),
+            ...quotes.map((q) => q.fileId),
+            ...payments.map((p) => p.receiptFileId),
+          ].filter((f): f is string => f !== null),
+        );
+
+        // Lo que el asistente propuso sobre esta boda (lleva el texto).
+        await tx.weddingAssistantDraft.deleteMany({
+          where: { payload: { path: '$.weddingId', equals: id } },
+        });
+        await tx.weddingDocument.deleteMany({ where });
+        await tx.weddingThread.deleteMany({ where });
+        await tx.weddingReminder.deleteMany({ where });
+        await tx.weddingDelivery.deleteMany({ where });
+        await tx.weddingDayEvent.deleteMany({ where });
+        await tx.weddingDayLink.deleteMany({ where });
+        await tx.weddingTimelineItem.deleteMany({ where });
+        await tx.weddingTask.deleteMany({ where });
+        await tx.weddingTaskPhase.deleteMany({ where });
+        await tx.weddingPayment.deleteMany({ where });
+        await tx.weddingBudgetItem.updateMany({
+          where,
+          data: { acceptedQuoteId: null },
+        });
+        await tx.weddingBudgetItem.deleteMany({ where });
+        await tx.weddingInvitation.deleteMany({ where });
+        await tx.weddingGuest.deleteMany({ where });
+        await tx.weddingGuestGroup.deleteMany({ where });
+        await tx.weddingTable.deleteMany({ where });
+        await tx.weddingMenu.deleteMany({ where });
+        await tx.weddingStaffAssignment.deleteMany({ where });
+        await tx.weddingSpaceBooking.deleteMany({ where });
+        await tx.weddingCouple.deleteMany({ where });
+
+        // Las cuentas de los novios que no tengan otra boda.
+        const users = (
+          await tx.user.findMany({
+            where: {
+              id: { in: couple.map((c) => c.userId) },
+              userType: 'APP',
+              weddingCouples: { none: {} },
+              weddingVenueMemberships: { none: {} },
+            },
+            select: { id: true },
+          })
+        ).map((u) => u.id);
+        if (users.length) {
+          const own = await tx.storedFile.findMany({
+            where: { ownerUserId: { in: users } },
+            select: { id: true },
+          });
+          for (const f of own) files.add(f.id);
+          await tx.user.deleteMany({ where: { id: { in: users } } });
+        }
+
+        await tx.weddingFilePurge.createMany({
+          data: [...files].map((fileId) => ({ fileId })),
+          skipDuplicates: true,
+        });
+
+        if (opts.all) {
+          await tx.weddingVenueAvailability.deleteMany({ where });
+          await tx.wedding.delete({ where: { id } });
+        } else {
+          await tx.wedding.update({
+            where: { id },
+            data: {
+              contactEmail: null,
+              contactPhone: null,
+              leadSource: null,
+              notes: null,
+              publicSlug: null,
+              dataErasedAt: opts.at,
+            },
+          });
+        }
+      },
+      { timeout: 60_000, maxWait: 10_000 },
+    );
+  }
+
+  purgeableFiles(limit: number) {
+    return this.prisma.storedFile.findMany({
+      where: { weddingFilePurge: { isNot: null }, ...UNUSED_FILE },
+      select: { id: true, storageKey: true },
+      take: limit,
+    });
+  }
+
+  async unqueueUsedFiles(): Promise<void> {
+    await this.prisma.weddingFilePurge.deleteMany({
+      where: { file: { NOT: UNUSED_FILE } },
+    });
+  }
+
+  async deleteFile(id: string): Promise<void> {
+    await this.prisma.storedFile.delete({ where: { id } });
+  }
+
+  async deleteAssistantChats(
+    agentCodes: string[],
+    before: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.aiConversation.deleteMany({
+      where: { agent: { code: { in: agentCodes } }, updatedAt: { lt: before } },
+    });
+    return count;
+  }
+
+  async exportWedding(id: string) {
+    const w = await this.prisma.wedding.findUniqueOrThrow({
+      where: { id },
+      include: {
+        venue: { select: { name: true } },
+        guests: {
+          include: {
+            group: true,
+            menu: { select: { name: true } },
+            table: { select: { name: true } },
+            allergens: { include: { allergen: true } },
+          },
+          orderBy: [{ group: { name: 'asc' } }, { createdAt: 'asc' }],
+        },
+        tasks: { orderBy: [{ dueDate: 'asc' }, { sortOrder: 'asc' }] },
+        timelineItems: { orderBy: { startsAt: 'asc' } },
+        payments: { orderBy: { dueDate: 'asc' } },
+        budgetItems: {
+          include: {
+            acceptedQuote: {
+              include: { supplier: { select: { name: true } } },
+            },
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+        documents: {
+          include: { file: { select: { originalName: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        threads: {
+          include: {
+            messages: {
+              include: {
+                author: { select: { firstName: true, lastName: true } },
+                file: { select: { originalName: true } },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        },
+      },
+    });
+    const sheets: ExportSheet[] = [
+      {
+        name: 'Boda',
+        rows: [
+          ['Dato', 'Valor'],
+          ['Boda', w.title],
+          ['Fecha', day(w.date)],
+          ['Finca', w.venue?.name ?? ''],
+          ['Email de contacto', w.contactEmail ?? ''],
+          ['Teléfono de contacto', w.contactPhone ?? ''],
+          ['Presupuesto (€)', euros(w.budgetTargetCents)],
+          ['Notas', w.notes ?? ''],
+        ],
+      },
+      {
+        name: 'Invitados',
+        rows: [
+          [
+            'Grupo',
+            'Nombre',
+            'Edad',
+            'Respuesta',
+            'Alergias',
+            'Dieta',
+            'Menú',
+            'Mesa',
+            'Autobús',
+            'Email',
+            'Teléfono',
+            'Notas',
+          ],
+          ...w.guests.map((g) => [
+            g.group.name,
+            fullName(g),
+            AGE[g.ageGroup],
+            RSVP[g.rsvpStatus],
+            g.allergens.map((a) => a.allergen.name).join(', '),
+            g.dietaryNotes ?? '',
+            g.menu?.name ?? '',
+            g.table?.name ?? '',
+            yes(g.needsBus),
+            g.email ?? g.group.contactEmail ?? '',
+            g.phone ?? g.group.contactPhone ?? '',
+            g.notes ?? '',
+          ]),
+        ],
+      },
+      {
+        name: 'Tareas',
+        rows: [
+          ['Tarea', 'Fecha', 'Hecha', 'Descripción'],
+          ...w.tasks.map((t) => [
+            t.title,
+            day(t.dueDate),
+            yes(t.status === 'DONE'),
+            t.description ?? '',
+          ]),
+        ],
+      },
+      {
+        name: 'Cronograma',
+        rows: [
+          ['Hora', 'Momento'],
+          ...w.timelineItems.map((t) => [moment(t.startsAt), t.title]),
+        ],
+      },
+      {
+        name: 'Presupuesto',
+        rows: [
+          ['Partida', 'Estimado (€)', 'Elegido (€)', 'Proveedor'],
+          ...w.budgetItems.map((b) => [
+            b.name,
+            euros(b.estimatedCents),
+            euros(b.acceptedQuote?.amountCents ?? null),
+            b.acceptedQuote?.supplier?.name ?? '',
+          ]),
+        ],
+      },
+      {
+        name: 'Pagos',
+        rows: [
+          ['Concepto', 'Importe (€)', 'Vence', 'Pagado', 'Quién paga'],
+          ...w.payments.map((p) => [
+            p.concept,
+            euros(p.amountCents),
+            day(p.dueDate),
+            day(p.paidAt),
+            p.payer ?? '',
+          ]),
+        ],
+      },
+      {
+        name: 'Mensajes',
+        rows: [
+          ['Conversación', 'Cuándo', 'De', 'Mensaje', 'Adjunto'],
+          ...w.threads.flatMap((t) =>
+            t.messages.map((m) => [
+              t.subject ?? '',
+              moment(m.createdAt),
+              m.author ? fullName(m.author) : '',
+              m.body,
+              m.file?.originalName ?? '',
+            ]),
+          ),
+        ],
+      },
+      {
+        name: 'Documentos',
+        rows: [
+          ['Título', 'Fichero', 'Subido'],
+          ...w.documents.map((d) => [
+            d.title,
+            d.file.originalName,
+            moment(d.createdAt),
+          ]),
+        ],
+      },
+    ];
+    return { title: w.title, sheets };
+  }
+
+  // ── Peticiones de datos ────────────────────────────────────────────────
+
+  async listRequests(limit: number): Promise<DataRequestRow[]> {
+    const rows = await this.prisma.weddingDataRequest.findMany({
+      include: requestInclude,
+      orderBy: [{ status: 'asc' }, { dueDate: 'asc' }, { createdAt: 'desc' }],
+      take: limit,
+    });
+    return rows.map(toRequest);
+  }
+
+  async findRequest(id: string): Promise<DataRequestRow | null> {
+    const r = await this.prisma.weddingDataRequest.findUnique({
+      where: { id },
+      include: requestInclude,
+    });
+    return r ? toRequest(r) : null;
+  }
+
+  async createRequest(data: DataRequestData): Promise<string> {
+    const r = await this.prisma.weddingDataRequest.create({
+      data,
+      select: { id: true },
+    });
+    return r.id;
+  }
+
+  openRequestsOfWedding(
+    weddingId: string,
+    guestIds: string[],
+  ): Promise<number> {
+    return this.prisma.weddingDataRequest.count({
+      where: { weddingId, guestId: { in: guestIds }, status: 'OPEN' },
+    });
+  }
+
+  async resolveRequest(
+    id: string,
+    data: {
+      status: 'DONE' | 'REJECTED';
+      resolution: string;
+      resolvedById: string;
+      at: Date;
+    },
+  ): Promise<void> {
+    const { at, ...rest } = data;
+    await this.prisma.weddingDataRequest.update({
+      where: { id },
+      // Ya resuelta, lo que contaba en el mensaje no hace falta guardarlo.
+      data: { ...rest, resolvedAt: at, message: null },
+    });
+  }
+
+  async searchGuests(q: string, limit: number): Promise<GuestMatch[]> {
+    const words = q.split(/\s+/).filter(Boolean).slice(0, 4);
+    if (!words.length) return [];
+    const rows = await this.prisma.weddingGuest.findMany({
+      where: {
+        AND: words.map((w) => ({
+          OR: [
+            { firstName: { contains: w } },
+            { lastName: { contains: w } },
+            { email: { contains: w } },
+            { group: { contactEmail: { contains: w } } },
+          ],
+        })),
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        wedding: { select: { id: true, title: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    return rows.map((g) => ({
+      id: g.id,
+      name: fullName(g),
+      weddingId: g.wedding.id,
+      weddingTitle: g.wedding.title,
+    }));
+  }
+
+  async guestData(guestId: string): Promise<GuestDataSheet | null> {
+    const g = await this.prisma.weddingGuest.findUnique({
+      where: { id: guestId },
+      include: {
+        group: { include: { invitations: { orderBy: { createdAt: 'asc' } } } },
+        wedding: { select: { title: true, date: true } },
+        menu: { select: { name: true } },
+        table: { select: { name: true } },
+        allergens: { include: { allergen: true } },
+      },
+    });
+    if (!g) return null;
+    const fields: [string, string | null | undefined][] = [
+      ['Nombre', fullName(g)],
+      ['Boda', g.wedding.title],
+      ['Fecha de la boda', day(g.wedding.date)],
+      ['Grupo', g.group.name],
+      ['Edad', AGE[g.ageGroup]],
+      ['Email', g.email],
+      ['Teléfono', g.phone],
+      ['Contacto del grupo', g.group.contactName],
+      ['Email del grupo', g.group.contactEmail],
+      ['Teléfono del grupo', g.group.contactPhone],
+      ['Respuesta', RSVP[g.rsvpStatus]],
+      ['Respondió el', moment(g.respondedAt)],
+      ['Alergias', g.allergens.map((a) => a.allergen.name).join(', ')],
+      ['Dieta e intolerancias', g.dietaryNotes],
+      [
+        'Consentimiento para datos de salud',
+        g.group.healthConsentAt ? moment(g.group.healthConsentAt) : 'No consta',
+      ],
+      ['Autobús', yes(g.needsBus)],
+      ['Menú', g.menu?.name],
+      ['Mesa', g.table?.name],
+      ['Mensaje a los novios', g.group.responseNote],
+      ['Notas', g.notes],
+      [
+        'Invitaciones enviadas',
+        g.group.invitations
+          .filter((i) => i.sentAt)
+          .map((i) => moment(i.sentAt))
+          .join(', '),
+      ],
+    ];
+    return {
+      guestId: g.id,
+      weddingId: g.weddingId,
+      name: fullName(g),
+      fields: fields
+        .filter((f): f is [string, string] => Boolean(f[1]))
+        .map(([label, value]) => ({ label, value })),
+    };
+  }
+
+  async eraseGuest(guestId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const g = await tx.weddingGuest.findUnique({
+        where: { id: guestId },
+        include: { group: true },
+      });
+      if (!g) return;
+      const deliveries = await tx.weddingDelivery.findMany({
+        where: { weddingId: g.weddingId },
+        select: { id: true, snapshot: true },
+      });
+      for (const d of deliveries) {
+        if (!Array.isArray(d.snapshot)) continue;
+        const facts = d.snapshot as unknown as DeliveryFact[];
+        const rest = facts.filter((f) => f.key !== guestId);
+        if (rest.length === facts.length) continue;
+        await tx.weddingDelivery.update({
+          where: { id: d.id },
+          data: { snapshot: rest as unknown as Prisma.InputJsonValue },
+        });
+      }
+      await tx.weddingGuest.delete({ where: { id: guestId } });
+
+      const left = await tx.weddingGuest.count({
+        where: { groupId: g.groupId },
+      });
+      if (!left) {
+        await tx.weddingGuestGroup.delete({ where: { id: g.groupId } });
+        return;
+      }
+      // Si era el contacto del grupo, su email y su teléfono también se van.
+      const contact = (g.group.contactName ?? '').trim().toLowerCase();
+      const mine =
+        (contact &&
+          [fullName(g), g.firstName].some(
+            (n) => n.toLowerCase() === contact,
+          )) ||
+        (g.email && g.email === g.group.contactEmail) ||
+        (g.phone && g.phone === g.group.contactPhone);
+      if (mine) {
+        await tx.weddingGuestGroup.update({
+          where: { id: g.groupId },
+          data: { contactName: null, contactEmail: null, contactPhone: null },
+        });
+        await tx.weddingInvitation.updateMany({
+          where: { groupId: g.groupId },
+          data: { recipient: null },
+        });
+      }
+    });
+  }
+}
+
+/** Fichero que ya no usa nada de bodas. */
+const UNUSED_FILE = {
+  weddingVenueCovers: { none: {} },
+  weddingQuotes: { none: {} },
+  weddingPaymentReceipts: { none: {} },
+  weddingDocuments: { none: {} },
+  weddingSignedFiles: { none: {} },
+  weddingMessageFiles: { none: {} },
+  weddingInvoicePdfs: { none: {} },
+  weddingAgreements: { none: {} },
+} satisfies Prisma.StoredFileWhereInput;

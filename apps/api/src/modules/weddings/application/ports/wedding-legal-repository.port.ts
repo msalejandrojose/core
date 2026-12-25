@@ -1,0 +1,170 @@
+import type { LegalKind, LegalSettings } from '../../domain/services/legal';
+
+export interface LegalDocumentRow {
+  id: string;
+  kind: LegalKind;
+  version: number;
+  source: string;
+  text: string | null;
+  publishedAt: Date | null;
+}
+
+export interface LegalAcceptanceData {
+  userId: string;
+  email: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+export interface AgreementRow {
+  venueId: string;
+  version: number;
+  sentAt: Date | null;
+  signedAt: Date | null;
+  signerName: string | null;
+  file: { id: string; name: string } | null;
+}
+
+export interface AgreementVenue {
+  id: string;
+  name: string;
+  email: string | null;
+  /** De la versión más nueva a la más antigua. */
+  agreements: AgreementRow[];
+}
+
+export interface RetentionWedding {
+  id: string;
+  title: string;
+  date: Date | null;
+  status: string;
+  venueName: string | null;
+  deletedAt: Date | null;
+  deletedReason: string | null;
+  dataErasedAt: Date | null;
+}
+
+export type DataRequestKind = 'ACCESS' | 'RECTIFY' | 'ERASE';
+export type DataRequestStatus = 'OPEN' | 'DONE' | 'REJECTED';
+
+export interface DataRequestRow {
+  id: string;
+  kind: DataRequestKind;
+  status: DataRequestStatus;
+  name: string;
+  email: string | null;
+  message: string | null;
+  wedding: { id: string; title: string } | null;
+  guestId: string | null;
+  dueDate: Date;
+  createdAt: Date;
+  resolvedAt: Date | null;
+  resolution: string | null;
+}
+
+export interface DataRequestData {
+  kind: DataRequestKind;
+  name: string;
+  email: string | null;
+  message: string | null;
+  weddingId: string | null;
+  guestId: string | null;
+  dueDate: Date;
+}
+
+/** Lo que se sabe de un invitado, en líneas para leer o enviar. */
+export interface GuestDataSheet {
+  guestId: string;
+  weddingId: string;
+  name: string;
+  fields: { label: string; value: string }[];
+}
+
+export interface GuestMatch {
+  id: string;
+  name: string;
+  weddingId: string;
+  weddingTitle: string;
+}
+
+/** Hoja de la copia de una boda: la primera fila es la cabecera. */
+export interface ExportSheet {
+  name: string;
+  rows: string[][];
+}
+
+export interface WeddingLegalRepositoryPort {
+  // Textos
+  settings(): Promise<LegalSettings>;
+  saveSettings(data: LegalSettings): Promise<void>;
+  documents(): Promise<LegalDocumentRow[]>;
+  latestPublished(kind: LegalKind): Promise<LegalDocumentRow | null>;
+  saveDraft(kind: LegalKind, version: number, source: string): Promise<void>;
+  /** Crea (o convierte el borrador en) la versión publicada. */
+  publish(data: {
+    kind: LegalKind;
+    version: number;
+    source: string;
+    text: string;
+    publishedById: string;
+  }): Promise<void>;
+  // Aceptaciones
+  pendingFor(userId: string, kinds: LegalKind[]): Promise<LegalDocumentRow[]>;
+  accept(documentIds: string[], data: LegalAcceptanceData): Promise<void>;
+  /** Personas con acceso a bodas, y cuántas han aceptado todos esos textos. */
+  acceptanceCounts(
+    documentIds: string[],
+  ): Promise<{ people: number; accepted: number }>;
+  // Acuerdos con fincas
+  agreementVenues(): Promise<AgreementVenue[]>;
+  markAgreementSent(venueId: string, version: number, at: Date): Promise<void>;
+  signAgreement(
+    venueId: string,
+    version: number,
+    data: { signedAt: Date; signerName: string; fileId: string },
+  ): Promise<void>;
+  fileExists(fileId: string): Promise<boolean>;
+  // Papelera y borrado
+  /** Bodas con datos por borrar: ya celebradas o en la papelera. */
+  retentionWeddings(today: Date): Promise<RetentionWedding[]>;
+  findTrashed(id: string): Promise<RetentionWedding | null>;
+  setDeleted(
+    id: string,
+    data: { deletedAt: Date | null; reason: string | null },
+  ): Promise<void>;
+  /**
+   * Borra lo que hay de la boda (invitados, mensajes, adjuntos…) y las
+   * cuentas de los novios que no tengan otra. Con `all`, también la ficha;
+   * las facturas se quedan siempre.
+   */
+  eraseWedding(id: string, opts: { all: boolean; at: Date }): Promise<void>;
+  /** Ficheros en cola que ya no usa nadie. */
+  purgeableFiles(limit: number): Promise<{ id: string; storageKey: string }[]>;
+  /** Saca de la cola los que se han vuelto a usar. */
+  unqueueUsedFiles(): Promise<void>;
+  deleteFile(id: string): Promise<void>;
+  /** Borra las conversaciones con los asistentes de bodas sin uso desde entonces. */
+  deleteAssistantChats(agentCodes: string[], before: Date): Promise<number>;
+  exportWedding(id: string): Promise<{ title: string; sheets: ExportSheet[] }>;
+  // Peticiones de datos
+  listRequests(limit: number): Promise<DataRequestRow[]>;
+  findRequest(id: string): Promise<DataRequestRow | null>;
+  createRequest(data: DataRequestData): Promise<string>;
+  /** Peticiones abiertas de un grupo de invitados. */
+  openRequestsOfWedding(weddingId: string, guestIds: string[]): Promise<number>;
+  resolveRequest(
+    id: string,
+    data: {
+      status: 'DONE' | 'REJECTED';
+      resolution: string;
+      resolvedById: string;
+      at: Date;
+    },
+  ): Promise<void>;
+  searchGuests(q: string, limit: number): Promise<GuestMatch[]>;
+  guestData(guestId: string): Promise<GuestDataSheet | null>;
+  /** Borra a un invitado, también de las fotos de lo entregado a la finca. */
+  eraseGuest(guestId: string): Promise<void>;
+}
+
+export const WEDDING_LEGAL_REPOSITORY = 'WEDDING_LEGAL_REPOSITORY';

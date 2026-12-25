@@ -54,6 +54,11 @@ import { PrismaWeddingDeliveryRepository } from './infrastructure/persistence/pr
 import { WEDDING_DELIVERY_REPOSITORY } from './application/ports/wedding-delivery-repository.port';
 import { DeliveryNoticeScheduler } from './infrastructure/scheduler/delivery-notice.scheduler';
 import { DeliveriesUseCases } from './application/use-cases/deliveries.use-cases';
+import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
+import { LegalUseCases } from './application/use-cases/legal.use-cases';
+import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
+import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
+import { DataRetentionScheduler } from './infrastructure/scheduler/data-retention.scheduler';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -76,6 +81,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
+ * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
+ * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
 @Module({
   imports: [IamModule, MailerModule, StorageModule, AgentsModule],
@@ -93,6 +100,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingDayController,
     SupplierDayController,
     WeddingDeliveriesController,
+    WeddingLegalController,
   ],
   providers: [
     {
@@ -110,6 +118,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     DeliveriesUseCases,
     DeliveryNoticeScheduler,
+    {
+      provide: WEDDING_LEGAL_REPOSITORY,
+      useClass: PrismaWeddingLegalRepository,
+    },
+    LegalUseCases,
+    DataRetentionScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

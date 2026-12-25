@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import type { components } from '@core/api-client';
 import { create } from 'zustand';
-import { apiClient } from '@/api/client';
+import { apiClient, onLegalPending } from '@/api/client';
 import { useAuthStore } from '@/store/auth.store';
+import type { LegalGate } from './legal';
 
 export type MyWedding = components['schemas']['WeddingDetailDto'];
 
@@ -14,6 +15,8 @@ type State =
 
 interface WeddingStore {
   state: State;
+  /** Textos legales por aceptar: tapan la app hasta que se aceptan. */
+  legal: LegalGate | null;
   loading: Promise<void> | null;
   load: (force?: boolean) => Promise<void>;
 }
@@ -25,6 +28,7 @@ interface WeddingStore {
  */
 export const useWeddingStore = create<WeddingStore>((set, get) => ({
   state: { status: 'loading' },
+  legal: null,
   loading: null,
   load(force = false) {
     const current = get();
@@ -39,6 +43,12 @@ export const useWeddingStore = create<WeddingStore>((set, get) => ({
       try {
         const ctx = await apiClient.GET('/weddings/me');
         if (!ctx.data) return store({ status: 'error' });
+        const { legal, profiles } = ctx.data;
+        const blocked = profiles.length > 0 && legal.pending.length > 0;
+        if (useAuthStore.getState().user?.id === userId)
+          set({ legal: blocked ? legal : null });
+        // Hasta que se acepten, la API no da nada más.
+        if (blocked) return;
         const id = ctx.data.profiles.includes('COUPLE')
           ? ctx.data.weddings[0]?.id
           : undefined;
@@ -61,7 +71,17 @@ export const useWeddingStore = create<WeddingStore>((set, get) => ({
 /** Al salir o cambiar de cuenta no queda nada de la boda anterior. */
 useAuthStore.subscribe((now, before) => {
   if (before.user && now.user?.id !== before.user.id)
-    useWeddingStore.setState({ state: { status: 'loading' }, loading: null });
+    useWeddingStore.setState({
+      state: { status: 'loading' },
+      legal: null,
+      loading: null,
+    });
+});
+
+// Se han publicado textos nuevos con la app abierta.
+onLegalPending(() => {
+  if (!useWeddingStore.getState().legal)
+    void useWeddingStore.getState().load(true);
 });
 
 export function useMyWedding(): State {

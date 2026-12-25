@@ -54,6 +54,8 @@ export interface GuestGroup {
   allowedPlusOnes: number;
   respondedAt: Date | null;
   responseNote: string | null;
+  /** Consentimiento para tratar alergias y dietas. */
+  healthConsentAt: Date | null;
   createdAt: Date;
   guests: Guest[];
   /** Último envío (invitación o recordatorio). */
@@ -164,5 +166,6 @@ export interface WeddingGuestRepositoryPort {
     answers: RsvpAnswer[],
     plusOnes: RsvpPlusOne[],
     note: string | null,
+    healthConsent: boolean,
   ): Promise<void>;
 }

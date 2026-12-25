@@ -22,6 +22,7 @@ import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current
 import { RequiresPermission } from '../../../iam/infrastructure/http/decorators/requires-permission.decorator';
 import { PaginatedResponseDto } from '../../../../shared/http/dto/paginated-response.dto';
 import { ApiPaginatedResponse } from '../../../../shared/http/decorators/api-paginated-response.decorator';
+import { LegalUseCases } from '../../application/use-cases/legal.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
 import { WeddingsUseCases } from '../../application/use-cases/weddings.use-cases';
 import { parseDateOnly } from './dto/venues.dto';
@@ -50,6 +51,7 @@ export class WeddingsController {
   constructor(
     private readonly weddings: WeddingsUseCases,
     private readonly actors: WeddingActorResolver,
+    private readonly legal: LegalUseCases,
   ) {}
 
   @Get('me')
@@ -61,8 +63,12 @@ export class WeddingsController {
   async me(
     @CurrentUser() user: AccessTokenPayload,
   ): Promise<WeddingContextDto> {
-    const actor = await this.actors.resolve(user.sub);
-    return WeddingContextDto.from(await this.weddings.context(actor));
+    const actor = await this.actors.resolve(user.sub, { allowPending: true });
+    const [context, legal] = await Promise.all([
+      this.weddings.context(actor),
+      this.legal.gate(user.sub),
+    ]);
+    return WeddingContextDto.from(context, legal);
   }
 
   @Get('status-counts')

@@ -283,7 +283,7 @@ export async function uploadFile(file: File): Promise<string> {
 }
 
 /** Abre en otra pestaña la URL temporal que devuelve la API. */
-async function openViewUrl(fetchUrl: () => Promise<{ data?: unknown }>) {
+export async function openViewUrl(fetchUrl: () => Promise<{ data?: unknown }>) {
   const win = window.open('', '_blank');
   const res = await fetchUrl();
   const url = (res.data as { url?: string } | undefined)?.url;

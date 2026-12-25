@@ -131,14 +131,18 @@ export class PrismaWeddingDayRepository implements WeddingDayRepositoryPort {
             title: true,
             date: true,
             status: true,
+            deletedAt: true,
             venue: { select: { name: true, city: true } },
           },
         },
       },
     });
-    if (!r) return null;
-    const { status, ...wedding } = r.wedding;
-    return { ...r, wedding: { ...wedding, cancelled: status === 'CANCELLED' } };
+    if (!r || r.wedding.deletedAt) return null;
+    const { title, date, status, venue } = r.wedding;
+    return {
+      ...r,
+      wedding: { title, date, venue, cancelled: status === 'CANCELLED' },
+    };
   }
 
   async markArrived(link: DayLink, eventId: string, at: Date) {

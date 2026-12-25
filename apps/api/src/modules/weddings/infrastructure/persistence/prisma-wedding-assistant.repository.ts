@@ -62,8 +62,10 @@ function toReminder(r: ReminderRecord): ReminderRow {
 }
 
 function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
-  if (scope.all) return {};
+  // Las bodas de la papelera no las ve nadie.
+  if (scope.all) return { deletedAt: null };
   return {
+    deletedAt: null,
     OR: [
       ...(scope.venueIds.length ? [{ venueId: { in: scope.venueIds } }] : []),
       ...(scope.weddingIds.length ? [{ id: { in: scope.weddingIds } }] : []),
@@ -97,7 +99,12 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
   // ── Recordatorios ──────────────────────────────────────────────────────
 
   async listReminders(v: ReminderVisibility): Promise<ReminderRow[]> {
-    const or: Prisma.WeddingReminderWhereInput[] = [{ createdById: v.userId }];
+    const or: Prisma.WeddingReminderWhereInput[] = [
+      {
+        createdById: v.userId,
+        OR: [{ weddingId: null }, { wedding: { deletedAt: null } }],
+      },
+    ];
     if (v.coupleWeddingIds.length) {
       or.push({
         audience: 'COUPLE',
@@ -108,7 +115,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
     if (v.venueIds.length) {
       or.push({
         audience: 'VENUE',
-        wedding: { venueId: { in: v.venueIds } },
+        wedding: { venueId: { in: v.venueIds }, deletedAt: null },
       });
     }
     const rows = await this.prisma.weddingReminder.findMany({
@@ -338,7 +345,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
 
   async weddingDetail(id: string): Promise<AssistantWeddingDetail | null> {
     const w = await this.prisma.wedding.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       select: {
         id: true,
         title: true,
@@ -487,7 +494,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
         city: true,
         maxCapacity: true,
         weddings: {
-          where: { date, status: UPCOMING },
+          where: { date, deletedAt: null, status: UPCOMING },
           select: { id: true, title: true, status: true },
           take: 1,
         },

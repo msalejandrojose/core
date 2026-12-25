@@ -63,6 +63,7 @@ function group(over: Partial<GuestGroup> = {}): GuestGroup {
     allowedPlusOnes: 1,
     respondedAt: null,
     responseNote: null,
+    healthConsentAt: null,
     createdAt: new Date(),
     guests: [guest('a', 'Ana'), guest('b', 'Pedro')],
     lastInvitation: null,
@@ -266,8 +267,10 @@ describe('RsvpUseCases', () => {
       ],
       plusOnes: [{ firstName: 'Luis' }],
       note: '¡Allí estaremos!',
+      healthConsent: true,
     });
-    const [groupId, , answers, plusOnes, note] = repo.applyRsvp.mock.calls[0];
+    const [groupId, , answers, plusOnes, note, consent] =
+      repo.applyRsvp.mock.calls[0];
     expect(groupId).toBe('g1');
     expect(answers).toEqual([
       expect.objectContaining({
@@ -287,6 +290,24 @@ describe('RsvpUseCases', () => {
       data: { firstName: 'Luis', isPlusOne: true, menuId: null },
     });
     expect(note).toBe('¡Allí estaremos!');
+    expect(consent).toBe(true);
+  });
+
+  it('no guarda alergias sin consentimiento, y sin alergias no lo pide', async () => {
+    const { rsvp, repo } = setup();
+    const answer = (dietaryNotes: string | null) =>
+      rsvp.submit('tok', {
+        guests: [
+          { id: 'a', attending: true, dietaryNotes },
+          { id: 'b', attending: false },
+        ],
+      });
+    await expect(answer('Celíaca')).rejects.toMatchObject({
+      code: 'WEDDING_INVALID',
+    });
+    expect(repo.applyRsvp).not.toHaveBeenCalled();
+    await answer(null);
+    expect(repo.applyRsvp.mock.calls[0][5]).toBe(false);
   });
 
   describe('al volver a responder con acompañantes', () => {
@@ -313,6 +334,7 @@ describe('RsvpUseCases', () => {
       await s.rsvp.submit('tok', {
         guests: [{ id: 'a', attending: true }],
         plusOnes,
+        healthConsent: true,
       });
       return s.repo.applyRsvp.mock.calls[0][3];
     };

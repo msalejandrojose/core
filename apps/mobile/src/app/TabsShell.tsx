@@ -34,6 +34,7 @@ import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
 import SettingsPage from '@/features/settings/SettingsPage';
 import AppearancePage from '@/features/settings/AppearancePage';
+import DataPage from '@/features/settings/DataPage';
 import ProfilePage from '@/features/profile/ProfilePage';
 import ChangePasswordPage from '@/features/profile/ChangePasswordPage';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
@@ -93,6 +94,7 @@ export default function TabsShell() {
           path="/tabs/settings/appearance"
           component={AppearancePage}
         />
+        <Route exact path="/tabs/settings/datos" component={DataPage} />
         <Route exact path="/tabs/settings/profile" component={ProfilePage} />
         <Route
           exact

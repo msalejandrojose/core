@@ -78,6 +78,7 @@ function toGroup(r: GroupRow): GuestGroup {
     allowedPlusOnes: r.allowedPlusOnes,
     respondedAt: r.respondedAt,
     responseNote: r.responseNote,
+    healthConsentAt: r.healthConsentAt,
     createdAt: r.createdAt,
     guests: r.guests.map(toGuest),
     lastInvitation: last
@@ -341,6 +342,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     answers: RsvpAnswer[],
     plusOnes: RsvpPlusOne[],
     note: string | null,
+    healthConsent: boolean,
   ): Promise<void> {
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -402,7 +404,11 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       }
       await tx.weddingGuestGroup.update({
         where: { id: groupId },
-        data: { respondedAt: now, responseNote: note },
+        data: {
+          respondedAt: now,
+          responseNote: note,
+          healthConsentAt: healthConsent ? now : null,
+        },
       });
       await tx.weddingInvitation.updateMany({
         where: { groupId, status: { in: ['SENT', 'DELIVERED', 'OPENED'] } },

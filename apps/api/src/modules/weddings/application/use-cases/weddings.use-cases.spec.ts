@@ -82,6 +82,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     guestsPending: 0,
     spaceBookings: [],
     venueHold: null,
+    dataErasedAt: null,
     updatedAt: new Date(),
   });
   const weddings = {

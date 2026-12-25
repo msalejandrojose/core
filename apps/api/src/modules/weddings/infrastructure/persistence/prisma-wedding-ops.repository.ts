@@ -38,6 +38,11 @@ type ThreadRecord = Prisma.WeddingThreadGetPayload<{
   include: typeof threadInclude;
 }>;
 
+/** Los hilos de una boda en la papelera no se ven. */
+const LIVE_THREAD = {
+  OR: [{ weddingId: null }, { wedding: { deletedAt: null } }],
+} satisfies Prisma.WeddingThreadWhereInput;
+
 @Injectable()
 export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -52,6 +57,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
     const rows = await this.prisma.wedding.findMany({
       where: {
         venueId,
+        deletedAt: null,
         date: { gte: from, lte: to },
         status: { not: 'CANCELLED' },
       },
@@ -186,7 +192,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
       where: {
         staffId: { in: staffIds },
         weddingId: { not: exceptWeddingId },
-        wedding: { date, status: { not: 'CANCELLED' } },
+        wedding: { date, deletedAt: null, status: { not: 'CANCELLED' } },
       },
       select: {
         staffId: true,
@@ -234,7 +240,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
     const found = await this.prisma.weddingSpaceBooking.findMany({
       where: {
         weddingId: { not: exceptWeddingId },
-        wedding: { status: { not: 'CANCELLED' } },
+        wedding: { deletedAt: null, status: { not: 'CANCELLED' } },
         OR: rows.map((r) => ({
           spaceId: r.spaceId,
           startsAt: { lt: r.endsAt },
@@ -270,7 +276,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
 
   async findThread(id: string, userId: string) {
     const r = await this.prisma.weddingThread.findUnique({
-      where: { id },
+      where: { id, ...LIVE_THREAD },
       include: threadInclude,
     });
     if (!r) return null;
@@ -395,7 +401,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
   }
 
   private threadWhere(filter: ThreadFilter): Prisma.WeddingThreadWhereInput {
-    const and: Prisma.WeddingThreadWhereInput[] = [];
+    const and: Prisma.WeddingThreadWhereInput[] = [LIVE_THREAD];
     if (!filter.scope.all) {
       and.push({
         OR: [

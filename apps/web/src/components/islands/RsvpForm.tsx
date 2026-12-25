@@ -13,6 +13,7 @@ import {
   type AgeGroup,
   type RsvpView,
 } from '../../lib/rsvp';
+import DataRequestDialog from './DataRequestDialog';
 
 // Confirmación de asistencia de un grupo (familia) con el enlace que reciben
 // por WhatsApp o email: `/rsvp?t=<token>`. Pantallas como en el prototipo:
@@ -91,6 +92,8 @@ export default function RsvpForm() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [plusOnes, setPlusOnes] = useState<PlusOne[]>([]);
   const [note, setNote] = useState('');
+  /** Permiso para guardar alergias y menús especiales. */
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -121,6 +124,7 @@ export default function RsvpForm() {
     setAnswers(a);
     setPlusOnes(p);
     setNote(n);
+    setConsent(v.group.healthConsent);
     setInitial(JSON.stringify([a, p, n]));
     setTried(false);
     setError('');
@@ -196,6 +200,15 @@ export default function RsvpForm() {
   const unnamed = anyAttending
     ? plusOnes.filter((p) => !p.firstName.trim())
     : [];
+  // Las alergias son datos de salud: hace falta su permiso para guardarlas.
+  const health =
+    invited.some((g) => {
+      const a = answers[g.id];
+      return a?.attending && (a.allergenIds.length || a.dietaryNotes.trim());
+    }) ||
+    (anyAttending &&
+      plusOnes.some((p) => p.allergenIds.length || p.dietaryNotes.trim()));
+  const noConsent = health && !consent;
   // Se recalcula al responder: el aviso desaparece solo cuando ya no falta nada.
   const missing = !tried
     ? ''
@@ -205,7 +218,9 @@ export default function RsvpForm() {
         : `Falta la respuesta de ${list(unanswered.map((g) => g.firstName))}.`
       : unnamed.length
         ? 'Escribe el nombre de cada acompañante.'
-        : '';
+        : noConsent
+          ? 'Marcad la casilla para que podamos guardar las alergias y menús.'
+          : '';
   const dirty = JSON.stringify([answers, plusOnes, note]) !== initial;
 
   function leave() {
@@ -222,7 +237,9 @@ export default function RsvpForm() {
       ? `[data-guest="${unanswered[0].id}"] button`
       : unnamed[0]
         ? `[data-plus="${unnamed[0].key}"] input`
-        : null;
+        : noConsent
+          ? '[data-consent] input'
+          : null;
     if (first) {
       const el = document.querySelector<HTMLElement>(first);
       el?.focus({ preventScroll: true });
@@ -254,6 +271,7 @@ export default function RsvpForm() {
             }))
           : [],
         note: note.trim() || null,
+        healthConsent: health && consent,
       });
       load(v);
       setPhase('done');
@@ -268,6 +286,16 @@ export default function RsvpForm() {
       setSending(false);
     }
   }
+
+  const yourData = (
+    <DataRequestDialog
+      token={token}
+      people={view.guests.map((g) => ({
+        id: g.id,
+        name: [g.firstName, g.lastName].filter(Boolean).join(' '),
+      }))}
+    />
+  );
 
   // La portada: arriba en el móvil; en ordenador, media pantalla fija al lado.
   const cover = (intro: boolean) => {
@@ -351,6 +379,7 @@ export default function RsvpForm() {
             >
               Confirmar asistencia
             </button>
+            {yourData}
           </div>
         </div>
       </Screen>
@@ -459,6 +488,7 @@ export default function RsvpForm() {
           ) : (
             <Closed />
           )}
+          {yourData}
         </div>
       </Screen>
     );
@@ -683,6 +713,25 @@ export default function RsvpForm() {
           />
         </label>
 
+        {health && (
+          <label
+            data-consent
+            className={`flex cursor-pointer items-start gap-3 rounded-2xl border bg-white p-4 text-base leading-relaxed ${tried && noConsent ? 'border-2 border-[#8C3B55]' : 'border-[#E7E2DC]'}`}
+          >
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="m-0 mt-0.5 size-[22px] flex-none accent-[#8C3B55]"
+            />
+            <span>
+              Acepto que guardéis las alergias y menús especiales que he
+              indicado. Solo los verán los novios, la organización, la finca y
+              el catering, para preparar la comida.
+            </span>
+          </label>
+        )}
+
         <div role="alert" className="text-base font-semibold text-[#8C3B55] empty:hidden">
           {missing || error}
         </div>
@@ -693,6 +742,7 @@ export default function RsvpForm() {
         >
           {sending ? 'Enviando…' : 'Enviar confirmación'}
         </button>
+        {yourData}
       </form>
       <dialog
         ref={leaving}

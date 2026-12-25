@@ -41,6 +41,7 @@ function venueInclude() {
     },
     weddings: {
       where: {
+        deletedAt: null,
         status: { in: ['INQUIRY', 'BOOKED'] },
         date: { gte: todayUtc() },
       },
@@ -236,6 +237,7 @@ export class PrismaWeddingVenueRepository implements WeddingVenueRepositoryPort 
       this.prisma.wedding.findMany({
         where: {
           date,
+          deletedAt: null,
           venueId: { not: null },
           status: { in: [...OCCUPYING_STATUSES] },
           ...(exceptWeddingId ? { id: { not: exceptWeddingId } } : {}),

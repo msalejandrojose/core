@@ -98,6 +98,7 @@ export class PrismaWeddingDeliveryRepository implements WeddingDeliveryRepositor
     const rows = await this.prisma.wedding.findMany({
       where: {
         status: 'BOOKED',
+        deletedAt: null,
         date: { gte: from, lte: to },
         ...(scope.all
           ? {}

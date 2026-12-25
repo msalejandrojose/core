@@ -44,6 +44,8 @@ import {
   personName,
 } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
+import { canManageLegal } from '../legal/model';
+import { TrashButton } from '../legal/TrashButton';
 import { Field } from './NewWeddingPage';
 import { WeddingTabs } from '../components/WeddingTabs';
 
@@ -79,16 +81,25 @@ export function WeddingDetailPage() {
     );
   }
 
-  return <Detail w={w} canManage={canManage} isPlanner={view === 'PLANNER'} />;
+  return (
+    <Detail
+      w={w}
+      canManage={canManage}
+      canTrash={view === 'PLANNER' && canManageLegal(ctx)}
+      isPlanner={view === 'PLANNER'}
+    />
+  );
 }
 
 function Detail({
   w,
   canManage,
+  canTrash,
   isPlanner,
 }: {
   w: WeddingDetail;
   canManage: boolean;
+  canTrash: boolean;
   isPlanner: boolean;
 }) {
   const [editing, setEditing] = useState(false);
@@ -107,6 +118,12 @@ function Detail({
         crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: w.title }]}
       />
       <WeddingTabs id={w.id} />
+      {w.dataErasedAt && (
+        <p className="bg-secondary text-body rounded-2xl px-5 py-4 text-sm">
+          Los datos de esta boda se borraron el {formatDay(w.dataErasedAt)}, al
+          pasar el plazo de conservación. Quedan la ficha y las facturas.
+        </p>
+      )}
 
       <section className="bg-card flex flex-wrap items-start justify-between gap-6 rounded-[18px] border p-7">
         <div className="flex min-w-0 flex-col gap-3">
@@ -204,6 +221,7 @@ function Detail({
                   onConfirm={() => setStatus('CANCELLED')}
                 />
               )}
+              {canTrash && <TrashButton id={w.id} title={w.title} />}
             </div>
           )}
         </div>

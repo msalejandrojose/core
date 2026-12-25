@@ -21,6 +21,15 @@ export function shortDay(value: string | null | undefined): string {
   });
 }
 
+/** "12 de diciembre de 2026" */
+export function longDay(value: string): string {
+  return parseDay(value).toLocaleDateString(LOCALE, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 /** "Antes del lunes 7", "Vence hoy", "Venció el 30 nov" */
 export function dueLabel(value: string | null | undefined): string {
   if (!value) return 'Sin fecha';
