@@ -317,7 +317,9 @@ export class GuestsUseCases {
         continue;
       }
       const text = invitationText({
-        groupName: group.name,
+        guestNames: group.guests
+          .filter((g) => !g.isPlusOne)
+          .map((g) => g.firstName),
         coupleNames,
         date: wedding.date,
         venueName: wedding.venue?.name ?? null,
@@ -370,7 +372,7 @@ export class GuestsUseCases {
             : `Invitación a la boda de ${coupleNames}`,
           html: renderActionEmail({
             title: input.reminder
-              ? '¿Venís a la boda?'
+              ? `Boda de ${coupleNames}`
               : `${coupleNames} se casan`,
             intro: text.replace(/ aquí: \S+$/, '.'),
             cta: 'Confirmar asistencia',

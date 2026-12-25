@@ -503,10 +503,12 @@ export const INVOICE_KIND: Record<InvoiceKind, string> = {
   VENUE_COMMISSION: 'Comisión finca',
 };
 
-/** "1.234,50" → 123450. Vacío o inválido → null. */
+/** "1.234,50", "1234.50" o "35.000 €" → céntimos. Vacío o inválido → null. */
 export function parseEuros(s: string): number | null {
   const t = s
     .trim()
+    // Un solo punto con uno o dos decimales detrás es la coma de otros teclados.
+    .replace(/^(\d+)\.(\d{1,2})$/, '$1,$2')
     .replace(/\./g, '')
     .replace(',', '.')
     .replace(/[^\d.]/g, '');

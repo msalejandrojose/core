@@ -1,3 +1,4 @@
+import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { Prisma } from '../../../../generated/prisma/client';
@@ -47,7 +48,8 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(scope: WeddingScope, filter: WeddingListFilter) {
-    const q = filter.q?.trim();
+    // Palabra a palabra, para que valga «Irene y Raúl» igual que «Irene & Raúl».
+    const words = searchWords(filter.q);
     const where: Prisma.WeddingWhereInput = {
       AND: [
         scopeWhere(scope),
@@ -61,17 +63,16 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
               },
             }
           : {},
-        q
-          ? {
-              OR: [
-                { title: { contains: q } },
-                { partnerAName: { contains: q } },
-                { partnerBName: { contains: q } },
-                { contactEmail: { contains: q } },
-                { venue: { name: { contains: q } } },
-              ],
-            }
-          : {},
+        ...words.map((q) => ({
+          OR: [
+            { title: { contains: q } },
+            { partnerAName: { contains: q } },
+            { partnerBName: { contains: q } },
+            { contactEmail: { contains: q } },
+            { contactPhone: { contains: q } },
+            { venue: { name: { contains: q } } },
+          ],
+        })),
       ],
     };
     const [rows, total] = await Promise.all([

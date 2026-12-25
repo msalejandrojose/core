@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { fieldClass } from '../components/kit';
+import { centsToInput, parseEuros } from '../finance/api';
 import { useAllergens } from '../guests/api';
 import { Field } from '../pages/NewWeddingPage';
 import {
@@ -213,7 +214,7 @@ export function MenuDialog({
     kind: (menu?.kind ?? 'ADULT') as MenuKind,
     price:
       menu?.pricePerPersonCents != null
-        ? String(menu.pricePerPersonCents / 100)
+        ? centsToInput(menu.pricePerPersonCents)
         : '',
     description: menu?.description ?? '',
     dishIds: menu?.dishes.map((d) => d.id) ?? [],
@@ -234,14 +235,13 @@ export function MenuDialog({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const price = f.price.trim().replace(',', '.');
     save.mutate(
       {
         id: menu?.id,
         body: {
           name: f.name.trim(),
           kind: f.kind,
-          pricePerPersonCents: price ? Math.round(Number(price) * 100) : null,
+          pricePerPersonCents: parseEuros(f.price),
           description: f.description.trim() || null,
           dishIds: f.dishIds,
         },
