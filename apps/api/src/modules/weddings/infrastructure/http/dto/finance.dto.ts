@@ -61,9 +61,14 @@ export class SupplierCategoryDto {
   }
 }
 
+class SupplierCategoryRefDto extends RefDto {
+  @ApiProperty({ example: 'catering' }) code!: string;
+}
+
 export class SupplierDto {
   @ApiProperty() id!: string;
-  @ApiProperty({ type: RefDto }) category!: RefDto;
+  @ApiProperty({ type: SupplierCategoryRefDto })
+  category!: SupplierCategoryRefDto;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
   @ApiProperty({ type: String, nullable: true }) email!: string | null;

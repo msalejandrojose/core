@@ -350,9 +350,7 @@ function GuestTable({
                       </Pill>
                     </td>
                     <td className="text-body px-3 py-2.5">
-                      {[...x.allergens.map((a) => a.name), x.dietaryNotes]
-                        .filter(Boolean)
-                        .join(', ') || (
+                      {x.dietSummary || (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>

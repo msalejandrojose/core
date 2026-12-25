@@ -95,6 +95,7 @@ describe('reglas de menús', () => {
       menuId: null,
       rsvpStatus: 'ATTENDING' as const,
       dietaryNotes: null,
+      diet: null,
       ...over,
     });
     const res = autoAssignMenus(
@@ -140,6 +141,9 @@ describe('SeatingUseCases.seat', () => {
     ageGroup: 'ADULT',
     rsvpStatus: 'ATTENDING',
     dietaryNotes: null,
+    diet: null,
+    isPregnant: false,
+    severeAllergy: false,
     allergens: [],
     menuId: null,
     tableId: null,

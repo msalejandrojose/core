@@ -12,6 +12,10 @@ export type DeliveryChange = S['DeliveryChangeDto'];
 export type DeliverySummary = S['DeliverySummaryDto'];
 export type DeliveryKind = Delivery['kind'];
 
+/** Identifica un cambio: si vuelve a cambiar, es otro. */
+export const changeKey = (c: DeliveryChange) =>
+  JSON.stringify([c.guestId, c.before, c.after]);
+
 export const KIND_LABEL: Record<DeliveryKind, string> = {
   GUESTS: 'Invitados',
   MENUS: 'Menús',

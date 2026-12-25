@@ -61,8 +61,9 @@ export interface WeddingsQuery {
   to?: string;
 }
 
-export function useWeddings(query: WeddingsQuery) {
+export function useWeddings(query: WeddingsQuery, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['weddings', 'list', query],
     placeholderData: keepPreviousData,
     queryFn: async () => {

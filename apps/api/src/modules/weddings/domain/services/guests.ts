@@ -135,6 +135,9 @@ export function answersVersion(
     lastName: string | null;
     rsvpStatus: string;
     dietaryNotes: string | null;
+    diet: string | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     needsBus: boolean;
     allergens: { id: string }[];
   }[],
@@ -148,6 +151,9 @@ export function answersVersion(
         g.lastName,
         g.rsvpStatus,
         g.dietaryNotes,
+        g.diet,
+        g.isPregnant,
+        g.severeAllergy,
         g.needsBus,
         g.allergens.map((a) => a.id).sort(),
       ]),
