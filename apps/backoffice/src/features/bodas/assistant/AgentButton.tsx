@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import type { BodasView } from '../layout/view-store';
+import type { BodasView } from '../layout/views';
 import { useAgentsAt, type AvailableAgent } from './api';
 import { Thread } from './chat';
 import { useChat, type ChatScope } from './use-chat';

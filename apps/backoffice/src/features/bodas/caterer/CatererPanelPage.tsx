@@ -290,7 +290,7 @@ function ToReview({
         </ul>
       )}
       <Button asChild variant="outline">
-        <Link to="/mensajes?nueva=1">
+        <Link to="/mensajes?nueva=1&vista=catering">
           <MessageCircle /> Escribir a la organización
         </Link>
       </Button>
