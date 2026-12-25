@@ -71,6 +71,20 @@ import { AlbumExpiryScheduler } from './infrastructure/scheduler/album-expiry.sc
 import { AlbumFiles } from './application/use-cases/album-files';
 import { AlbumUseCases } from './application/use-cases/album.use-cases';
 import { GuestAlbumUseCases } from './application/use-cases/guest-album.use-cases';
+import { WEDDING_HISTORY_REPOSITORY } from './application/ports/wedding-history-repository.port';
+import { WEDDING_NOTICE_REPOSITORY } from './application/ports/wedding-notice-repository.port';
+import { HistoryUseCases } from './application/use-cases/history.use-cases';
+import { NoticesUseCases } from './application/use-cases/notices.use-cases';
+import { WeddingHistoryController } from './infrastructure/http/wedding-history.controller';
+import { WeddingNoticesController } from './infrastructure/http/wedding-notices.controller';
+import { PrismaWeddingHistoryRepository } from './infrastructure/persistence/prisma-wedding-history.repository';
+import { PrismaWeddingNoticeRepository } from './infrastructure/persistence/prisma-wedding-notice.repository';
+import { NoticeScheduler } from './infrastructure/scheduler/notice.scheduler';
+import { WEDDING_CATERER_REPOSITORY } from './application/ports/wedding-caterer-repository.port';
+import { CatererUseCases } from './application/use-cases/caterer.use-cases';
+import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
+import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
+import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -94,6 +108,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Álbum de los invitados: fotos desde un QR, sin cuenta, durante seis meses.
+ * Historial de cambios de cada boda y avisos por persona, con preferencias.
+ * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
@@ -122,6 +138,9 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingAlbumController,
     AlbumDownloadController,
     GuestAlbumController,
+    WeddingHistoryController,
+    WeddingNoticesController,
+    WeddingCatererController,
   ],
   providers: [
     {
@@ -148,6 +167,23 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     AlbumUseCases,
     GuestAlbumUseCases,
     AlbumExpiryScheduler,
+    {
+      provide: WEDDING_HISTORY_REPOSITORY,
+      useClass: PrismaWeddingHistoryRepository,
+    },
+    HistoryUseCases,
+    {
+      provide: WEDDING_NOTICE_REPOSITORY,
+      useClass: PrismaWeddingNoticeRepository,
+    },
+    NoticesUseCases,
+    NoticeScheduler,
+    {
+      provide: WEDDING_CATERER_REPOSITORY,
+      useClass: PrismaWeddingCatererRepository,
+    },
+    CatererUseCases,
+    CatererNoticeScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

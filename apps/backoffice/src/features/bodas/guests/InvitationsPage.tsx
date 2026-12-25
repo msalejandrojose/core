@@ -7,7 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,9 +61,24 @@ export function InvitationsPage() {
 }
 
 function Invitations({ w }: { w: WeddingDetail }) {
-  const { data, isLoading } = useGuests(w.id);
-  if (isLoading || !data)
-    return <Skeleton className="h-96 w-full rounded-[18px]" />;
+  const { data, isError, refetch } = useGuests(w.id);
+  if (isError && !data) {
+    return (
+      <Panel>
+        <EmptyState
+          title="No hemos podido cargar las invitaciones"
+          action={
+            <Button variant="outline" onClick={() => void refetch()}>
+              Reintentar
+            </Button>
+          }
+        >
+          Revisa tu conexión e inténtalo de nuevo.
+        </EmptyState>
+      </Panel>
+    );
+  }
+  if (!data) return <Skeleton className="h-96 w-full rounded-[18px]" />;
   if (!data.groups.length) {
     return (
       <>
@@ -134,14 +149,27 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           }
           if (skipped.length) {
             toast.warning(
-              `${skipped.length} sin enviar: ${skipped
-                .slice(0, 3)
-                .map((r) => `${r.groupName} (${r.reason?.toLowerCase()})`)
-                .join(', ')}${skipped.length > 3 ? '…' : ''}`,
+              skipped.length === 1
+                ? `No se ha enviado a ${skipped[0].groupName}`
+                : `${skipped.length} grupos se han quedado sin enviar`,
+              {
+                description: skipped
+                  .slice(0, 3)
+                  .map((r) =>
+                    skipped.length === 1
+                      ? r.reason
+                      : `${r.groupName}: ${r.reason?.toLowerCase()}`,
+                  )
+                  .join('. '),
+              },
             );
           }
           if (failed.length)
-            toast.error(`${failed.length} emails no se pudieron enviar`);
+            toast.error(
+              failed.length === 1
+                ? `No se pudo enviar el email a ${failed[0].groupName}`
+                : `${failed.length} emails no se pudieron enviar`,
+            );
         },
       },
     );
@@ -165,7 +193,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           const total = f.of ?? s.groups;
           const pct = total ? Math.round((f.value / total) * 100) : 0;
           return (
-            <div key={f.label} className="bg-card rounded-[14px] border p-4">
+            <div key={f.label} className="bg-card rounded-[18px] border p-4">
               <div className="text-muted-foreground text-[13px]">{f.label}</div>
               <div className="mt-1 text-[26px] font-extrabold">{f.value}</div>
               <div className="bg-secondary mt-2.5 h-1.5 rounded-full">
@@ -182,11 +210,11 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
       <Panel title="La invitación">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold">
-            Canal para enviar
+            Canal para los envíos en grupo
             <select
               value={channel}
               onChange={(e) => setChannel(e.target.value as Channel)}
-              className="border-input bg-card h-11 w-full min-w-0 rounded-[10px] border px-3 text-sm font-medium"
+              className="border-input bg-card h-11 w-full min-w-0 rounded-[10px] border px-3 text-base font-medium md:text-sm"
             >
               <option value="WHATSAPP">WhatsApp (lo envías tú)</option>
               <option value="EMAIL">Email (sale desde la plataforma)</option>
@@ -249,7 +277,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
               ]}
             />
             {data.canEdit && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 [&>button]:h-11">
                 {drafts.length > 0 && (
                   <Button
                     size="sm"
@@ -261,7 +289,9 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                       )
                     }
                   >
-                    Enviar a los {drafts.length} sin enviar
+                    {drafts.length === 1
+                      ? 'Enviar al que falta'
+                      : `Enviar a los ${drafts.length} sin enviar`}
                   </Button>
                 )}
                 {pendings.length > 0 && (
@@ -282,9 +312,9 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
               </div>
             )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] border-collapse text-sm">
-              <thead>
+          <div className="relative overflow-x-auto">
+            <table className="w-full border-collapse text-sm max-md:block md:min-w-[620px]">
+              <thead className="max-md:hidden">
                 <tr className="text-muted-foreground bg-background text-left text-xs">
                   <th className="px-5 py-3 font-medium">Invitación</th>
                   <th className="px-3 py-3 font-medium">Personas</th>
@@ -295,20 +325,18 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {rows.map((g) => {
                   const st = states.get(g.id)!;
-                  const action =
-                    st === 'draft'
-                      ? 'Enviar'
-                      : PENDING.includes(st)
-                        ? 'Recordar'
-                        : null;
+                  const via = channelFor(g);
+                  const reminder = PENDING.includes(st);
+                  const waiting = st === 'draft' || reminder;
                   return (
                     <tr
                       key={g.id}
                       className={cn(
-                        'border-t',
+                        // En el móvil, cada grupo es una tarjeta: nada queda fuera.
+                        'border-t max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center',
                         g.id === detail.id && 'bg-primary-soft/50',
                       )}
                     >
@@ -321,34 +349,50 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                           <span className="block font-semibold">{g.name}</span>
                           <span className="text-muted-foreground block text-xs">
                             {sideLabel(g.side, w.partnerAName, w.partnerBName)}{' '}
-                            · {channelOf(g)}
+                            ·{' '}
+                            {g.guests.length === 1
+                              ? '1 persona'
+                              : `${g.guests.length} personas`}
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-2">{g.guests.length}</td>
+                      <td className="px-3 py-2 max-md:hidden">
+                        {g.guests.length}
+                      </td>
                       <td className="px-3 py-2">
                         <Pill tone={GROUP_STATE[st].tone}>
                           {GROUP_STATE[st].label}
                         </Pill>
                       </td>
-                      <td className="text-muted-foreground px-3 py-2 text-[13px]">
+                      <td className="text-muted-foreground px-3 py-2 text-[13px] max-md:hidden">
                         {lastActivity(g)}
                       </td>
-                      <td className="px-5 py-2 text-right">
-                        {data.canEdit && action && (
+                      <td className="px-5 py-2 max-md:col-span-2 max-md:pb-4 max-md:empty:hidden md:text-right">
+                        {data.canEdit && waiting && via && (
                           <Button
                             size="sm"
                             variant="outline"
-                            className="text-primary"
+                            className="text-primary h-11 max-md:w-full"
                             disabled={send.isPending}
-                            onClick={() =>
-                              run(
-                                [g.id],
-                                action === 'Recordar' ? 'remind' : 'invite',
-                              )
-                            }
+                            onClick={() => {
+                              setSelected(g.id);
+                              run([g.id], reminder ? 'remind' : 'invite', via);
+                            }}
                           >
-                            {action}
+                            {reminder ? 'Recordar' : 'Enviar'} por{' '}
+                            {CHANNEL_LABEL[via]}
+                          </Button>
+                        )}
+                        {data.canEdit && waiting && !via && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-11 max-md:w-full"
+                            asChild
+                          >
+                            <Link to={`/bodas/${w.id}/invitados`}>
+                              Añadir móvil o email
+                            </Link>
                           </Button>
                         )}
                       </td>
@@ -381,12 +425,16 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
   );
 }
 
-function channelOf(g: GuestGroup): string {
-  if (g.lastInvitation)
-    return g.lastInvitation.channel === 'EMAIL' ? 'Email' : 'WhatsApp';
-  if (g.contactPhone) return 'WhatsApp';
-  if (g.contactEmail) return 'Email';
-  return 'Sin contacto';
+const CHANNEL_LABEL: Record<Channel, string> = {
+  WHATSAPP: 'WhatsApp',
+  EMAIL: 'email',
+};
+
+/** Por dónde escribir a este grupo: como la última vez, o por lo que tenga. */
+function channelFor(g: GuestGroup): Channel | null {
+  if (g.lastInvitation?.channel === 'EMAIL' && g.contactEmail) return 'EMAIL';
+  if (g.contactPhone) return 'WHATSAPP';
+  return g.contactEmail ? 'EMAIL' : null;
 }
 
 function lastActivity(g: GuestGroup): string {
@@ -402,6 +450,7 @@ function lastActivity(g: GuestGroup): string {
 function Deadline({ w, canEdit }: { w: WeddingDetail; canEdit: boolean }) {
   const update = useUpdateWedding(w.id);
   const value = w.rsvpDeadline ? w.rsvpDeadline.slice(0, 10) : '';
+  const [tooLate, setTooLate] = useState(false);
   if (!canEdit) {
     return (
       <div className="flex flex-col gap-1.5 text-[13px] font-semibold">
@@ -413,17 +462,26 @@ function Deadline({ w, canEdit }: { w: WeddingDetail; canEdit: boolean }) {
     );
   }
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] font-semibold">
+    <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold">
       Fecha límite para responder
       <Input
         type="date"
         defaultValue={value}
+        max={w.date?.slice(0, 10)}
+        aria-invalid={tooLate}
         onBlur={(e) => {
+          setTooLate(e.target.validity.rangeOverflow);
+          if (!e.target.validity.valid) return;
           const next = e.target.value || null;
           if (next !== (value || null)) update.mutate({ rsvpDeadline: next });
         }}
-        className="h-11 rounded-[10px]"
+        className="h-11 w-full min-w-0 rounded-[10px]"
       />
+      {tooLate && (
+        <span role="alert" className="text-destructive">
+          Tiene que ser antes de la boda. No se ha guardado.
+        </span>
+      )}
     </label>
   );
 }
@@ -447,6 +505,11 @@ function Detail({
   const reminder = state !== 'draft';
   // A quien ya viene se le mandan los detalles; a quien no, nada.
   const kind = state === 'yes' ? 'details' : reminder ? 'remind' : 'invite';
+  const verb = {
+    invite: 'Enviar',
+    remind: 'Recordar',
+    details: 'Enviar detalles',
+  }[kind];
 
   return (
     <aside
@@ -495,30 +558,28 @@ function Detail({
       {canEdit && g.rsvpUrl && (
         <>
           {state !== 'no' && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-2 [&>button]:h-11">
               <Button
+                variant="outline"
                 disabled={sending || !g.contactPhone}
                 onClick={() => onSend('WHATSAPP', kind)}
               >
                 <MessageCircle />{' '}
-                {
-                  {
-                    invite: 'Enviar',
-                    remind: 'Recordar',
-                    details: 'Enviar detalles',
-                  }[kind]
-                }
+                {g.contactPhone
+                  ? `${verb} por WhatsApp`
+                  : 'WhatsApp: sin móvil'}
               </Button>
               <Button
                 variant="outline"
                 disabled={sending || !g.contactEmail}
                 onClick={() => onSend('EMAIL', kind)}
               >
-                <Mail /> Por email
+                <Mail />{' '}
+                {g.contactEmail ? `${verb} por email` : 'Email: sin dirección'}
               </Button>
             </div>
           )}
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 [&>*]:h-11">
             <Button
               variant="ghost"
               size="sm"

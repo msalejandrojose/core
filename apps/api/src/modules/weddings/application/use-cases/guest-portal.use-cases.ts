@@ -43,6 +43,7 @@ import {
   type WeddingDetail,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { HistoryUseCases } from './history.use-cases';
 
 /** Lo que hace falta del invitado para saber qué enseñarle. */
 export type PortalGuest = Pick<
@@ -162,6 +163,7 @@ export class GuestPortalUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly config: ConfigService,
+    private readonly history: HistoryUseCases,
   ) {}
 
   // ── Novios y organización ──────────────────────────────────────────────
@@ -230,6 +232,14 @@ export class GuestPortalUseCases {
     if (Object.keys(data).length) await this.portal.update(weddingId, data);
     if (input.moments?.length)
       await this.portal.setMoments(weddingId, input.moments);
+    // Sin los textos: pueden llevar el número de cuenta de los regalos.
+    if (Object.keys(data).length || input.moments?.length)
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'WEDDING',
+          action: 'cambió lo que ven los invitados en su enlace',
+        },
+      ]);
     return this.settings(actor, weddingId);
   }
 

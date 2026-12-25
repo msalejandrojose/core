@@ -33,6 +33,7 @@ import {
   centsToInput,
   INVOICE_KIND,
   INVOICE_STATUS,
+  eurosInput,
   parseEuros,
   useCancelInvoice,
   useCreateCommissionInvoice,
@@ -354,9 +355,9 @@ function NewInvoiceDialog({
                 <Field label="Base de la comisión (€)">
                   <Input
                     required
-                    inputMode="decimal"
                     className={fieldClass}
                     placeholder="Lo facturado por la finca"
+                    {...eurosInput}
                     value={f.base}
                     onChange={(e) => setF({ ...f, base: e.target.value })}
                   />
@@ -658,8 +659,8 @@ function EditInvoice({
         <Field label={commission ? 'Base comisión (€)' : 'Importe sin IVA (€)'}>
           <Input
             required
-            inputMode="decimal"
             className={fieldClass}
+            {...eurosInput}
             value={f.amount}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
           />
@@ -871,8 +872,8 @@ function PackDialog({
             <Field label="Precio (€)">
               <Input
                 required
-                inputMode="decimal"
                 className={fieldClass}
+                {...eurosInput}
                 value={f.price}
                 onChange={(e) => setF({ ...f, price: e.target.value })}
               />

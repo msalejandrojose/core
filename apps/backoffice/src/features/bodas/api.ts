@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { formatDay } from './format';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
@@ -60,8 +61,9 @@ export interface WeddingsQuery {
   to?: string;
 }
 
-export function useWeddings(query: WeddingsQuery) {
+export function useWeddings(query: WeddingsQuery, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['weddings', 'list', query],
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -167,12 +169,20 @@ export function useUpdateWedding(id: string) {
       if (error) throw error;
       return data;
     },
-    onSuccess(data) {
+    onSuccess(data, body) {
       qc.setQueryData(['weddings', 'detail', id], data);
       void qc.invalidateQueries({ queryKey: ['weddings', 'list'] });
       void qc.invalidateQueries({ queryKey: ['weddings', 'status-counts'] });
       void qc.invalidateQueries({ queryKey: ['wedding-venues'] });
-      toast.success('Boda actualizada');
+      const onlyDeadline =
+        Object.keys(body).length === 1 && 'rsvpDeadline' in body;
+      toast.success(
+        !onlyDeadline
+          ? 'Boda actualizada'
+          : body.rsvpDeadline
+            ? `Fecha límite guardada: ${formatDay(body.rsvpDeadline)}`
+            : 'Fecha límite quitada',
+      );
     },
     onError: fail('No se pudo guardar la boda'),
   });

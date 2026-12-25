@@ -1,4 +1,5 @@
 import {
+  albumChanges,
   albumToken,
   canSeeAlbum,
   canSeeAlbumPhotos,
@@ -127,5 +128,39 @@ describe('álbum: enlace y ZIP', () => {
       { start: 5, count: 1, from: 'e', to: 'e' },
     ]);
     expect(zipParts([])).toEqual([]);
+  });
+});
+
+describe('historial del álbum', () => {
+  const rules = {
+    acceptsPhotos: true,
+    reviewFirst: false,
+    guestsSeeAll: true,
+    plannerAccessAt: null,
+  };
+
+  it('no apunta nada si no cambia nada', () => {
+    expect(albumChanges(rules, { ...rules })).toEqual([]);
+  });
+
+  it('apunta el ajuste con lo de antes, y el permiso como acceso', () => {
+    expect(
+      albumChanges(rules, {
+        ...rules,
+        reviewFirst: true,
+        plannerAccessAt: new Date(),
+      }),
+    ).toEqual([
+      {
+        section: 'WEDDING',
+        action: 'cambió si revisan las fotos del álbum antes de publicarlas',
+        before: 'No',
+        after: 'Sí',
+      },
+      {
+        section: 'ACCESS',
+        action: 'dejó que la organización vea las fotos del álbum',
+      },
+    ]);
   });
 });

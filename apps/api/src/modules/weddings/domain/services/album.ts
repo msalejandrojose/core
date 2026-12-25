@@ -1,5 +1,6 @@
 // Álbum de fotos de los invitados: quién puede qué, plazos y límites.
 
+import type { ChangeEntry } from './history';
 import { localDate } from './reminders';
 import { plannerCan, type WeddingActor } from './wedding-actor';
 
@@ -174,4 +175,41 @@ export function zipParts(
     bytes = p.sizeBytes;
   });
   return parts;
+}
+
+interface AlbumRules {
+  acceptsPhotos: boolean;
+  reviewFirst: boolean;
+  guestsSeeAll: boolean;
+  plannerAccessAt: Date | null;
+}
+
+const yesNo = (v: boolean) => (v ? 'Sí' : 'No');
+
+/** Qué se apunta en el historial de la boda al cambiar los ajustes. */
+export function albumChanges(
+  before: AlbumRules,
+  after: AlbumRules,
+): ChangeEntry[] {
+  const settings: [keyof AlbumRules, string][] = [
+    ['acceptsPhotos', 'si el álbum acepta fotos nuevas'],
+    ['reviewFirst', 'si revisan las fotos del álbum antes de publicarlas'],
+    ['guestsSeeAll', 'si los invitados ven todas las fotos del álbum'],
+  ];
+  const changes: ChangeEntry[] = settings
+    .filter(([key]) => before[key] !== after[key])
+    .map(([key, what]) => ({
+      section: 'WEDDING',
+      action: `cambió ${what}`,
+      before: yesNo(!!before[key]),
+      after: yesNo(!!after[key]),
+    }));
+  if (!before.plannerAccessAt !== !after.plannerAccessAt)
+    changes.push({
+      section: 'ACCESS',
+      action: after.plannerAccessAt
+        ? 'dejó que la organización vea las fotos del álbum'
+        : 'quitó a la organización el permiso para ver las fotos del álbum',
+    });
+  return changes;
 }

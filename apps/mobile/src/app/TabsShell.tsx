@@ -31,6 +31,8 @@ import MessagesPage from '@/features/wedding/MessagesPage';
 import ThreadPage from '@/features/wedding/ThreadPage';
 import AssistantPage from '@/features/wedding/AssistantPage';
 import RemindersPage from '@/features/wedding/RemindersPage';
+import WeddingNoticesPage from '@/features/wedding/NoticesPage';
+import { useUnreadNotices } from '@/features/wedding/notices';
 import { useUnreadMessages } from '@/features/wedding/messages';
 import SectionScreen from '@/features/sections/SectionScreen';
 import NotificationsPage from '@/features/notifications/NotificationsPage';
@@ -51,18 +53,23 @@ export default function TabsShell() {
   const refreshUnread = useUnreadStore((s) => s.refresh);
   const messages = useUnreadMessages((s) => s.count);
   const refreshMessages = useUnreadMessages((s) => s.refresh);
+  const refreshNotices = useUnreadNotices((s) => s.refresh);
 
   // Push nativas: registra el dispositivo y engancha recepción/tap (no-op en
   // web/PWA). Vive aquí para arrancar una vez al entrar al área autenticada.
   usePushNotifications();
 
-  // Contadores al entrar y, los mensajes, cada minuto mientras la app está abierta.
+  // Contadores al entrar y, los de la boda, cada minuto con la app abierta.
   useEffect(() => {
     void refreshUnread();
-    void refreshMessages();
-    const timer = window.setInterval(() => void refreshMessages(), 60_000);
+    const refreshWedding = () => {
+      void refreshMessages();
+      void refreshNotices();
+    };
+    refreshWedding();
+    const timer = window.setInterval(refreshWedding, 60_000);
     return () => window.clearInterval(timer);
-  }, [refreshUnread, refreshMessages]);
+  }, [refreshUnread, refreshMessages, refreshNotices]);
 
   return (
     <IonTabs className="bodas-shell">
@@ -85,6 +92,7 @@ export default function TabsShell() {
           path="/tabs/home/recordatorios"
           component={RemindersPage}
         />
+        <Route exact path="/tabs/home/avisos" component={WeddingNoticesPage} />
         <Route exact path="/tabs/tareas" component={TasksPage} />
         <Route exact path="/tabs/invitados" component={GuestsPage} />
         <Route exact path="/tabs/home/invitados">

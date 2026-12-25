@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   calendarUrl,
+  isSolo,
   type Course,
   type PortalInfo,
   type PortalMenu,
@@ -99,8 +100,10 @@ export function Details({ view, token }: { view: RsvpView; token: string }) {
         <Section title="¿Dudas?">
           <p className="m-0 text-base text-[#3D3734]">
             {info.contact.name
-              ? `Os ayuda ${info.contact.name}.`
-              : 'Escribid o llamad.'}
+              ? `${isSolo(view) ? 'Te' : 'Os'} ayuda ${info.contact.name}.`
+              : isSolo(view)
+                ? 'Escribe o llama.'
+                : 'Escribid o llamad.'}
           </p>
           <div className="flex flex-wrap gap-2">
             {info.contact.whatsappUrl && (
@@ -258,7 +261,12 @@ function Menus({ view, attending }: { view: RsvpView; attending: Attending }) {
                 <path d="M6 9l6 6 6-6" />
               </svg>
             </summary>
-            <MenuDishes menu={m} people={people} names={names} />
+            <MenuDishes
+              menu={m}
+              people={people}
+              names={names}
+              solo={isSolo(view)}
+            />
           </details>
         );
       })}
@@ -289,10 +297,12 @@ function MenuDishes({
   menu,
   people,
   names,
+  solo,
 }: {
   menu: PortalMenu;
   people: RsvpView['guests'];
   names: Map<string, string>;
+  solo: boolean;
 }) {
   const courses = menu.courses.map((c) => (
     <div key={c.course} className="flex flex-col gap-1.5">
@@ -328,8 +338,9 @@ function MenuDishes({
       {courses}
       {menuClashes(menu, people) && (
         <p className="m-0 rounded-xl bg-[#FBE9E7] px-3.5 py-3 text-base font-semibold text-[#7A1F1F]">
-          Antes de la boda, preguntad a los novios qué plato os pondrán en su
-          lugar.
+          {solo
+            ? 'Antes de la boda, pregunta a los novios qué plato te pondrán en su lugar.'
+            : 'Antes de la boda, preguntad a los novios qué plato os pondrán en su lugar.'}
         </p>
       )}
     </div>

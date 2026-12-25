@@ -60,6 +60,9 @@ function toGuest(r: GuestRow): Guest {
     rsvpStatus: r.rsvpStatus,
     respondedAt: r.respondedAt,
     dietaryNotes: r.dietaryNotes,
+    diet: r.diet,
+    isPregnant: r.isPregnant,
+    severeAllergy: r.severeAllergy,
     needsBus: r.needsBus,
     notes: r.notes,
     allergens: r.allergens
@@ -118,6 +121,9 @@ function guestCreate(
     rsvpStatus: d.rsvpStatus,
     respondedAt: d.rsvpStatus === 'PENDING' ? null : new Date(),
     dietaryNotes: d.dietaryNotes,
+    diet: d.diet,
+    isPregnant: d.isPregnant,
+    severeAllergy: d.severeAllergy,
     needsBus: d.needsBus,
     notes: d.notes,
     menuId: d.menuId,
@@ -276,7 +282,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
         where: {
           weddingId,
           rsvpStatus: { not: 'DECLINED' },
-          OR: [{ dietaryNotes: { not: null } }, { allergens: { some: {} } }],
+          OR: [
+            { dietaryNotes: { not: null } },
+            { diet: { not: null } },
+            { isPregnant: true },
+            { severeAllergy: true },
+            { allergens: { some: {} } },
+          ],
         },
       }),
       this.prisma.weddingGuestGroup.findMany({
@@ -305,7 +317,10 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       babies: age('BABY'),
       needsBus,
       withDiet,
-      groupsInvited: groups.filter((g) => g.invitations.length > 0).length,
+      groupsInvited: groups.filter(
+        // Quien ha respondido la ha recibido, aunque el enlace se pasara a mano.
+        (g) => g.respondedAt || g.invitations.length > 0,
+      ).length,
       groupsOpened: groups.filter(
         (g) => g.respondedAt || g.invitations.some((i) => i.openedAt),
       ).length,
@@ -318,6 +333,14 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       where: { id: menuId, weddingId },
     });
     return n > 0;
+  }
+
+  async menuNames(weddingId: string): Promise<Map<string, string>> {
+    const rows = await this.prisma.weddingMenu.findMany({
+      where: { weddingId },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((m) => [m.id, m.name]));
   }
 
   async listAllergens(): Promise<AllergenRef[]> {
@@ -378,6 +401,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             rsvpStatus: a.rsvpStatus,
             respondedAt: now,
             dietaryNotes: a.dietaryNotes,
+            diet: a.diet,
+            isPregnant: a.isPregnant,
+            severeAllergy: a.severeAllergy,
             needsBus: a.rsvpStatus === 'ATTENDING' && a.needsBus,
             allergens: {
               deleteMany: {},
@@ -419,6 +445,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             rsvpStatus: p.rsvpStatus,
             respondedAt: now,
             dietaryNotes: p.dietaryNotes,
+            diet: p.diet,
+            isPregnant: p.isPregnant,
+            severeAllergy: p.severeAllergy,
             needsBus: p.needsBus,
             allergens: {
               deleteMany: {},

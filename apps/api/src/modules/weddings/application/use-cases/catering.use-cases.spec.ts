@@ -17,6 +17,7 @@ import type {
 } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import { SeatingUseCases } from './seating.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
 
 const WEDDING = 'w1';
 const planner: WeddingActor = {
@@ -95,6 +96,7 @@ describe('reglas de menús', () => {
       menuId: null,
       rsvpStatus: 'ATTENDING' as const,
       dietaryNotes: null,
+      diet: null,
       ...over,
     });
     const res = autoAssignMenus(
@@ -140,6 +142,9 @@ describe('SeatingUseCases.seat', () => {
     ageGroup: 'ADULT',
     rsvpStatus: 'ATTENDING',
     dietaryNotes: null,
+    diet: null,
+    isPregnant: false,
+    severeAllergy: false,
     allergens: [],
     menuId: null,
     tableId: null,
@@ -161,7 +166,11 @@ describe('SeatingUseCases.seat', () => {
     const venues = {
       listSpaces: jest.fn(async () => []),
     } as unknown as WeddingVenueRepositoryPort;
-    return { uc: new SeatingUseCases(catering, weddings, venues), catering };
+    const history = { record: jest.fn() } as unknown as HistoryUseCases;
+    return {
+      uc: new SeatingUseCases(catering, weddings, venues, history),
+      catering,
+    };
   }
 
   it('sienta en la primera silla libre', async () => {

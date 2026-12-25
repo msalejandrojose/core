@@ -5,6 +5,7 @@
 // invitado se le asigna uno. Cocina recibe el recuento por menú y la lista
 // de adaptaciones (alergias y dietas), con los choques detectados.
 
+import type { GuestDiet } from './diet';
 import {
   canEditVenue,
   plannerCan,
@@ -103,11 +104,13 @@ export interface AutoAssignGuest {
   menuId: string | null;
   rsvpStatus: 'PENDING' | 'ATTENDING' | 'DECLINED';
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
 }
 
 /**
  * Menú por defecto para quien aún no tiene: niños al infantil, bebés sin
- * menú, quien pide vegetariano/vegano en sus notas al menú de ese tipo y el
+ * menú, quien es vegetariano/vegano (o lo pide en sus notas) al menú de ese
+ * tipo y el
  * resto al de adultos. No toca a quien ya tiene menú ni a quien no viene.
  */
 export function autoAssignMenus(
@@ -124,9 +127,10 @@ export function autoAssignMenus(
     const notes = (g.dietaryNotes ?? '').toLowerCase();
     let menuId: string | undefined;
     if (g.ageGroup === 'CHILD') menuId = first('CHILD') ?? adult;
-    else if (/vegan/.test(notes))
+    else if (g.diet === 'VEGAN' || (!g.diet && /vegan/.test(notes)))
       menuId = first('VEGAN') ?? first('VEGETARIAN') ?? adult;
-    else if (/vegetarian/.test(notes)) menuId = first('VEGETARIAN') ?? adult;
+    else if (g.diet === 'VEGETARIAN' || (!g.diet && /vegetarian/.test(notes)))
+      menuId = first('VEGETARIAN') ?? adult;
     else if (/cel[ií]ac|sin gluten/.test(notes))
       menuId = first('GLUTEN_FREE') ?? adult;
     else menuId = adult;

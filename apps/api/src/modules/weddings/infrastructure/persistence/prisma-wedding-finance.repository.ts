@@ -19,7 +19,7 @@ import type {
 } from '../../application/ports/wedding-finance-repository.port';
 
 const supplierInclude = {
-  category: { select: { id: true, name: true } },
+  category: { select: { id: true, code: true, name: true } },
   _count: { select: { quotes: true } },
   quotes: { where: { status: 'ACCEPTED' }, select: { id: true } },
 } satisfies Prisma.WeddingSupplierInclude;

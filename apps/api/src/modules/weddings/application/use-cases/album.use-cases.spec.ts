@@ -14,6 +14,7 @@ import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import { AlbumFiles } from './album-files';
 import { AlbumUseCases } from './album.use-cases';
 import { GuestAlbumUseCases } from './guest-album.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -218,6 +219,7 @@ function setup() {
       findUser: () => Promise.resolve({ email: 'quien@x.test' }),
       resolve: (id: string) => Promise.resolve(actors[id]),
     } as unknown as WeddingActorResolver,
+    { record: () => Promise.resolve() } as unknown as HistoryUseCases,
     config,
   );
   const guests = new GuestAlbumUseCases(

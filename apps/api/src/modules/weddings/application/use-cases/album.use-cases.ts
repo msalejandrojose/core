@@ -14,6 +14,7 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  albumChanges,
   albumToken,
   canSeeAlbum,
   canSeeAlbumPhotos,
@@ -49,6 +50,7 @@ import {
 } from '../ports/wedding-repository.port';
 import { AlbumFiles, type AlbumQr } from './album-files';
 import { coupleAppUrl } from './album.links';
+import { HistoryUseCases } from './history.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
 export const ALBUM_VIEWS = ['ALL', 'FAVORITES', 'HIDDEN', 'REVIEW'] as const;
@@ -121,6 +123,7 @@ export class AlbumUseCases {
     private readonly files: AlbumFiles,
     private readonly downloads: AlbumDownloadTokenService,
     private readonly actors: WeddingActorResolver,
+    private readonly history: HistoryUseCases,
     private readonly config: ConfigService,
   ) {}
 
@@ -147,12 +150,14 @@ export class AlbumUseCases {
       plannerAccess !== !!album.plannerAccessAt
     )
       patch.plannerAccessAt = plannerAccess ? now : null;
-    return this.build(
-      actor,
-      await this.albums.update(album.id, patch),
-      wedding,
+    const updated = await this.albums.update(album.id, patch);
+    await this.history.record(
+      { actor },
+      weddingId,
+      albumChanges(album, updated),
       now,
     );
+    return this.build(actor, updated, wedding, now);
   }
 
   /** Enlace y QR nuevos: los de antes dejan de valer al momento. */
@@ -163,6 +168,12 @@ export class AlbumUseCases {
   ): Promise<AlbumOverview> {
     const { album, wedding } = await this.owned(actor, weddingId);
     const updated = await this.albums.update(album.id, { token: newToken() });
+    await this.history.record(
+      { actor },
+      weddingId,
+      [{ section: 'ACCESS', action: 'cambió el enlace y el QR del álbum' }],
+      now,
+    );
     return this.build(actor, updated, wedding, now);
   }
 
@@ -278,6 +289,13 @@ export class AlbumUseCases {
       }),
       text: `${intro}\n${url}`,
     });
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'ACCESS',
+        kind: 'DOWNLOAD',
+        action: 'pidió descargar las fotos del álbum',
+      },
+    ]);
     return { email: user.email, photos, url };
   }
 

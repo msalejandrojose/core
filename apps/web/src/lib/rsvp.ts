@@ -3,6 +3,7 @@
 import { getApiUrl } from './api';
 
 export type AgeGroup = 'ADULT' | 'CHILD' | 'BABY';
+export type Diet = 'VEGETARIAN' | 'VEGAN' | 'PESCATARIAN';
 export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 
 export interface RsvpView {
@@ -27,6 +28,9 @@ export interface RsvpView {
     isPlusOne: boolean;
     rsvpStatus: RsvpStatus;
     dietaryNotes: string | null;
+    diet: Diet | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -42,13 +46,12 @@ export interface RsvpView {
   info: PortalInfo | null;
 }
 
+/** Una persona sola: de tú. Un grupo: de vosotros. */
+export const isSolo = (v: RsvpView) =>
+  v.guests.filter((g) => !g.isPlusOne).length === 1;
+
 export type Course =
-  | 'APPETIZER'
-  | 'STARTER'
-  | 'MAIN'
-  | 'DESSERT'
-  | 'CHILDREN'
-  | 'OTHER';
+  'APPETIZER' | 'STARTER' | 'MAIN' | 'DESSERT' | 'CHILDREN' | 'OTHER';
 
 export interface PortalMenu {
   id: string;
@@ -103,6 +106,9 @@ export interface RsvpAnswer {
   id: string;
   attending: boolean;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -114,6 +120,9 @@ export interface RsvpPlusOne {
   lastName: string | null;
   ageGroup: AgeGroup;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -135,11 +144,11 @@ async function call(token: string, init?: RequestInit): Promise<RsvpView> {
   });
   if (!res.ok) {
     let code: string | undefined;
-    let message = 'No hemos podido cargar la invitación. Inténtalo de nuevo.';
+    let message = 'Algo ha fallado por nuestra parte. Prueba en un momento.';
     try {
       const body = (await res.json()) as { message?: string; code?: string };
       code = body.code;
-      if (body.message) message = body.message;
+      if (body.message && res.status < 500) message = body.message;
     } catch {
       // cuerpo vacío o no JSON: mensaje genérico
     }
@@ -188,6 +197,9 @@ export function saveView(token: string, v: RsvpView): void {
         ...g,
         allergenIds: [],
         dietaryNotes: null,
+        diet: null,
+        isPregnant: false,
+        severeAllergy: false,
       })),
       group: { ...v.group, responseNote: null },
     };

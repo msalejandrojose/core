@@ -6,11 +6,13 @@ import {
   WeddingNotFoundError,
   WeddingThreadNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { catererCanOpen } from '../../domain/services/caterer';
 import {
   canSeeThread,
   normalizeNewThread,
   plannerOnThread,
   roleInThread,
+  type NewThread,
   type PartyRole,
 } from '../../domain/services/operations';
 import {
@@ -30,6 +32,7 @@ import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { NoticesUseCases } from './notices.use-cases';
 
 const MAX_BODY = 5000;
 
@@ -39,6 +42,7 @@ export interface NewThreadInput {
   subject?: string | null;
   includesVenue?: boolean;
   includesCouple?: boolean;
+  includesCaterer?: boolean;
   body: string;
   fileId?: string | null;
 }
@@ -56,9 +60,9 @@ export interface ThreadView {
 }
 
 /**
- * Mensajes entre organizador, finca y novios (fase 6). Cada hilo puede ser de
- * una boda o de una finca; el organizador está siempre y la finca y los novios
- * solo si se les incluye.
+ * Mensajes entre organizador, finca, novios y catering (fase 6). Cada hilo
+ * puede ser de una boda o de una finca; el organizador está siempre y los
+ * demás solo si se les incluye.
  */
 @Injectable()
 export class MessagesUseCases {
@@ -68,6 +72,7 @@ export class MessagesUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly viewTokens: FileViewTokenService,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   async list(
@@ -89,18 +94,30 @@ export class MessagesUseCases {
     const { thread, role } = await this.visible(actor, threadId);
     const messages = await this.ops.messages(threadId);
     await this.ops.markRead(threadId, actor.userId, now);
+    await this.notices.threadRead(actor.userId, threadId, now);
     return { thread: { ...thread, unread: 0 }, myRole: role, messages };
   }
 
   async create(
     actor: WeddingActor,
     input: NewThreadInput,
+    now = new Date(),
   ): Promise<ThreadView> {
-    let wedding: { id: string; venueId: string | null } | null = null;
+    let wedding: NewThread['wedding'] = null;
     if (input.weddingId) {
       const w = await this.weddings.findById(input.weddingId);
-      wedding = w ? { id: w.id, venueId: w.venue?.id ?? null } : null;
-      if (!wedding || !canSeeWedding(actor, wedding))
+      wedding = w
+        ? {
+            id: w.id,
+            venueId: w.venue?.id ?? null,
+            catererId: w.caterer?.id ?? null,
+          }
+        : null;
+      if (
+        !w ||
+        !wedding ||
+        !(canSeeWedding(actor, wedding) || catererCanOpen(actor, w, now))
+      )
         throw new WeddingNotFoundError(input.weddingId);
     } else if (!input.venueId) {
       throw new WeddingInvalidError(
@@ -112,6 +129,7 @@ export class MessagesUseCases {
       venueId: input.venueId ?? null,
       includesVenue: input.includesVenue ?? false,
       includesCouple: input.includesCouple ?? false,
+      includesCaterer: input.includesCaterer ?? false,
     });
     if (!result.ok) throw new WeddingInvalidError(result.reason);
     const body = this.body(input.body);
@@ -127,6 +145,7 @@ export class MessagesUseCases {
       body,
       fileId: input.fileId ?? null,
     });
+    await this.notify(actor, id, body);
     return this.open(actor, id);
   }
 
@@ -149,6 +168,7 @@ export class MessagesUseCases {
       body,
       fileId: input.fileId ?? null,
     });
+    await this.notify(actor, threadId, body);
     return this.open(actor, threadId);
   }
 
@@ -165,6 +185,11 @@ export class MessagesUseCases {
     if (!msg?.file)
       throw new WeddingInvalidError('Ese mensaje no tiene adjunto.');
     return `/files/view?token=${this.viewTokens.issue(msg.file.id, 600)}`;
+  }
+
+  private async notify(actor: WeddingActor, threadId: string, body: string) {
+    const thread = await this.ops.findThread(threadId, actor.userId);
+    if (thread) await this.notices.message(thread, actor.userId, body);
   }
 
   private async visible(actor: WeddingActor, threadId: string) {
@@ -189,6 +214,7 @@ export class MessagesUseCases {
               plannerWeddingIds: plannerCan(actor, 'messages', 'READ')
                 ? (actor.planner.onlyWeddingIds ?? [])
                 : [],
+              catererIds: actor.catererIds ?? [],
             },
       weddingId: query.weddingId,
       venueId: query.venueId,

@@ -23,7 +23,7 @@ import {
   canSeeWedding,
   weddingScopeOf,
   type WeddingActor,
-  type WeddingProfile,
+  type AssistantView,
 } from '../../domain/services/wedding-actor';
 import {
   WEDDING_ASSISTANT_REPOSITORY,
@@ -77,7 +77,7 @@ export class RemindersUseCases {
   ) {}
 
   /** Actor limitado a una vista; falla si no tiene ese perfil. */
-  viewActor(actor: WeddingActor, view: WeddingProfile): WeddingActor {
+  viewActor(actor: WeddingActor, view: AssistantView): WeddingActor {
     const v = actorForView(actor, view);
     if (!v) throw new WeddingForbiddenError(`view:${view}`);
     return v;
@@ -85,7 +85,7 @@ export class RemindersUseCases {
 
   async list(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     now = new Date(),
     timeZone = DEFAULT_TIME_ZONE,
   ): Promise<ReminderList> {
@@ -134,7 +134,7 @@ export class RemindersUseCases {
   /** Frase → recordatorio sin guardar (y la boda si se nombra a la pareja). */
   async parse(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     text: string,
     now = new Date(),
     timeZone = DEFAULT_TIME_ZONE,
@@ -165,7 +165,7 @@ export class RemindersUseCases {
 
   async create(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     input: NewReminderInput,
     origin: ReminderOrigin = 'MANUAL',
   ): Promise<ReminderView> {
@@ -208,7 +208,7 @@ export class RemindersUseCases {
 
   async setDone(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     id: string,
     done: boolean,
     now = new Date(),
@@ -225,7 +225,7 @@ export class RemindersUseCases {
 
   async update(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     id: string,
     input: { title?: string; dueAt?: Date },
   ): Promise<ReminderView> {
@@ -242,7 +242,7 @@ export class RemindersUseCases {
 
   async remove(
     fullActor: WeddingActor,
-    view: WeddingProfile,
+    view: AssistantView,
     id: string,
   ): Promise<void> {
     const actor = this.viewActor(fullActor, view);

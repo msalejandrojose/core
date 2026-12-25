@@ -24,6 +24,10 @@ import {
   type WeddingTeamRepositoryPort,
 } from '../ports/wedding-team-repository.port';
 import {
+  WEDDING_CATERER_REPOSITORY,
+  type WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
+import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
@@ -36,9 +40,9 @@ import {
 export const WEDDINGS_SECTION = 'weddings';
 
 /**
- * Resuelve el perfil de un usuario en bodas (organizador, finca, novios) y
- * da de alta los usuarios que se invitan desde aquí (novios y equipo de la
- * finca). Usa los puertos de IAM: el usuario es el `User` común.
+ * Resuelve el perfil de un usuario en bodas (organizador, finca, novios,
+ * catering) y da de alta los usuarios que se invitan desde aquí (novios y
+ * equipos de la finca y del catering). Usa los puertos de IAM: el usuario es el `User` común.
  */
 @Injectable()
 export class WeddingActorResolver {
@@ -51,15 +55,24 @@ export class WeddingActorResolver {
     @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
     @Inject(WEDDING_TEAM_REPOSITORY)
     private readonly team: WeddingTeamRepositoryPort,
+    @Inject(WEDDING_CATERER_REPOSITORY)
+    private readonly caterers: WeddingCatererRepositoryPort,
   ) {}
 
   async resolve(userId: string): Promise<WeddingActor> {
-    const [planner, venues, coupleWeddingIds] = await Promise.all([
+    const [planner, venues, coupleWeddingIds, caterers] = await Promise.all([
       this.plannerAccess(userId),
       this.venues.membershipsOf(userId),
       this.weddings.coupleWeddingIdsOf(userId),
+      this.caterers.membershipsOf(userId),
     ]);
-    return { userId, planner, venues, coupleWeddingIds };
+    return {
+      userId,
+      planner,
+      venues,
+      coupleWeddingIds,
+      catererIds: caterers.map((c) => c.id),
+    };
   }
 
   /**

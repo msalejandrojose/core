@@ -25,7 +25,7 @@ import { WEDDING_STATUSES } from '../../../domain/services/wedding-actor';
 import { dateOnly } from './venues.dto';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const PROFILES = ['PLANNER', 'VENUE', 'COUPLE'] as const;
+const PROFILES = ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'] as const;
 
 const emptyToNull = ({ value }: { value: unknown }) =>
   value === '' ? null : value;
@@ -110,6 +110,11 @@ export class WeddingPackRefDto {
   @ApiProperty() priceCents!: number;
 }
 
+export class WeddingCatererRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
 export class WeddingCoupleMemberDto extends WeddingPersonDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   lastLoginAt!: Date | null;
@@ -143,6 +148,8 @@ export class WeddingDetailDto extends WeddingListItemDto {
   pack!: WeddingPackRefDto | null;
   @ApiProperty({ type: [WeddingCoupleMemberDto] })
   couple!: WeddingCoupleMemberDto[];
+  @ApiProperty({ type: WeddingCatererRefDto, nullable: true })
+  caterer!: WeddingCatererRefDto | null;
   @ApiProperty() guestsDeclined!: number;
   @ApiProperty() guestsPending!: number;
   @ApiProperty({ type: [WeddingSpaceBookingDto] })
@@ -161,6 +168,7 @@ export class WeddingDetailDto extends WeddingListItemDto {
       rsvpDeadline: dateOnly(w.rsvpDeadline),
       publicSlug: w.publicSlug,
       pack: w.pack,
+      caterer: w.caterer,
       couple: w.couple.map((c) => ({
         ...WeddingPersonDto.from(c),
         lastLoginAt: c.lastLoginAt,
@@ -253,6 +261,11 @@ export class WeddingContextDto {
   venues!: WeddingContextVenueDto[];
   @ApiProperty({ type: [WeddingContextWeddingDto] })
   weddings!: WeddingContextWeddingDto[];
+  @ApiProperty({
+    type: [WeddingCatererRefDto],
+    description: 'Caterings en cuyo equipo está.',
+  })
+  caterers!: WeddingCatererRefDto[];
 
   static from(c: WeddingContext): WeddingContextDto {
     return {
@@ -421,6 +434,17 @@ export class CreateWeddingDto {
 }
 
 export class UpdateWeddingDto {
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Catering de la boda (proveedor de esa categoría). Su equipo verá los menús, alergias y mesas que se entreguen.',
+  })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsUUID()
+  catererId?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

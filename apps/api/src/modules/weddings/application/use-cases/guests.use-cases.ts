@@ -28,9 +28,19 @@ import {
   type RsvpStatus,
 } from '../../domain/services/guests';
 import {
+  dietAdded,
+  guestAdded,
+  guestChanges,
+  guestName,
+  guestRemoved,
+  people,
+  type ChangeEntry,
+} from '../../domain/services/history';
+import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
+import type { GuestDiet } from '../../domain/services/diet';
 import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
@@ -49,6 +59,7 @@ import {
 } from '../ports/wedding-repository.port';
 
 import { DeliveriesUseCases } from './deliveries.use-cases';
+import { HistoryUseCases } from './history.use-cases';
 
 /** Máximo de grupos por importación (una boda grande ronda los 150). */
 export const MAX_IMPORT_GROUPS = 500;
@@ -65,6 +76,9 @@ export interface GuestInput {
   ageGroup?: GuestAgeGroup;
   rsvpStatus?: RsvpStatus;
   dietaryNotes?: string | null;
+  diet?: GuestDiet | null;
+  isPregnant?: boolean;
+  severeAllergy?: boolean;
   needsBus?: boolean;
   notes?: string | null;
   allergenIds?: string[];
@@ -125,6 +139,7 @@ export class GuestsUseCases {
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
     private readonly deliveries: DeliveriesUseCases,
+    private readonly history: HistoryUseCases,
   ) {}
 
   /** Enlace público de confirmación del grupo. */
@@ -159,6 +174,7 @@ export class GuestsUseCases {
     await this.editableWedding(actor, weddingId);
     const group = await this.insertGroup(weddingId, input);
     await this.deliveries.guestsChanged(weddingId);
+    await this.history.record({ actor }, weddingId, groupAdded(group));
     return this.present(group, true);
   }
 
@@ -176,11 +192,21 @@ export class GuestsUseCases {
       );
     }
     let guests = 0;
+    const diets: ChangeEntry[] = [];
     for (const g of groups) {
       const created = await this.insertGroup(weddingId, g);
       guests += created.guests.length;
+      diets.push(...created.guests.flatMap(dietAdded));
     }
     await this.deliveries.guestsChanged(weddingId);
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'GUESTS',
+        action: 'importó una lista de invitados',
+        after: `${groups.length === 1 ? '1 grupo' : `${groups.length} grupos`}, ${people(guests)}`,
+      },
+      ...diets,
+    ]);
     return { groups: groups.length, guests };
   }
 
@@ -205,13 +231,27 @@ export class GuestsUseCases {
       data.contactPhone = clean(input.contactPhone);
     if (input.allowedPlusOnes !== undefined)
       data.allowedPlusOnes = input.allowedPlusOnes;
-    return this.present(await this.guests.updateGroup(group.id, data), true);
+    const updated = await this.guests.updateGroup(group.id, data);
+    await this.history.record(
+      { actor },
+      group.weddingId,
+      groupChanges(group, updated),
+    );
+    return this.present(updated, true);
   }
 
   async deleteGroup(actor: WeddingActor, groupId: string): Promise<void> {
     const group = await this.editableGroup(actor, groupId);
     await this.guests.deleteGroup(group.id);
     await this.deliveries.guestsChanged(group.weddingId);
+    await this.history.record({ actor }, group.weddingId, [
+      {
+        section: 'GUESTS',
+        action: `eliminó el grupo ${group.name}`,
+        before: people(group.guests.length),
+      },
+      ...group.guests.map(guestRemoved),
+    ]);
   }
 
   /** Invalida el enlace anterior del grupo (p. ej. si se reenvió a quien no era). */
@@ -234,6 +274,11 @@ export class GuestsUseCases {
       this.guestData(input),
     );
     await this.deliveries.guestsChanged(group.weddingId);
+    await this.history.record(
+      { actor },
+      group.weddingId,
+      guestAdded(guest, group.name),
+    );
     return guest;
   }
 
@@ -260,6 +305,10 @@ export class GuestsUseCases {
     if (input.rsvpStatus !== undefined) data.rsvpStatus = input.rsvpStatus;
     if (input.dietaryNotes !== undefined)
       data.dietaryNotes = clean(input.dietaryNotes);
+    if (input.diet !== undefined) data.diet = input.diet;
+    if (input.isPregnant !== undefined) data.isPregnant = input.isPregnant;
+    if (input.severeAllergy !== undefined)
+      data.severeAllergy = input.severeAllergy;
     if (input.needsBus !== undefined) data.needsBus = input.needsBus;
     if (input.notes !== undefined) data.notes = clean(input.notes);
     if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
@@ -274,6 +323,15 @@ export class GuestsUseCases {
     }
     const updated = await this.guests.updateGuest(guestId, data);
     await this.deliveries.guestsChanged(guest.weddingId);
+    const menus =
+      guest.menuId === updated.menuId
+        ? new Map<string, string>()
+        : await this.guests.menuNames(guest.weddingId);
+    await this.history.record(
+      { actor },
+      guest.weddingId,
+      guestChanges(guest, updated, (id) => menus.get(id)),
+    );
     return updated;
   }
 
@@ -284,6 +342,9 @@ export class GuestsUseCases {
     }
     await this.guests.deleteGuest(guestId);
     await this.deliveries.guestsChanged(guest.weddingId);
+    await this.history.record({ actor }, guest.weddingId, [
+      guestRemoved(guest),
+    ]);
   }
 
   /**
@@ -355,10 +416,13 @@ export class GuestsUseCases {
           ...r,
         });
       };
+      const guestNames = group.guests
+        .filter((g) => !g.isPlusOne)
+        .map((g) => g.firstName);
       const text = input.details
-        ? detailsText({ groupName: group.name, coupleNames, url })
+        ? detailsText({ guestNames, coupleNames, url })
         : invitationText({
-            groupName: group.name,
+            guestNames,
             coupleNames,
             date: wedding.date,
             venueName: wedding.venue?.name ?? null,
@@ -414,7 +478,7 @@ export class GuestsUseCases {
             title: input.details
               ? `La boda de ${coupleNames}`
               : input.reminder
-                ? '¿Venís a la boda?'
+                ? `Boda de ${coupleNames}`
                 : `${coupleNames} se casan`,
             intro: text.replace(/ aquí: \S+$/, '.'),
             cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
@@ -500,6 +564,9 @@ export class GuestsUseCases {
       isPlusOne: false,
       rsvpStatus: input.rsvpStatus ?? 'PENDING',
       dietaryNotes: clean(input.dietaryNotes),
+      diet: input.diet ?? null,
+      isPregnant: input.isPregnant ?? false,
+      severeAllergy: input.severeAllergy ?? false,
       needsBus: input.needsBus ?? false,
       notes: clean(input.notes),
       allergenIds: input.allergenIds ?? [],
@@ -552,4 +619,48 @@ export class GuestsUseCases {
     }
     return group;
   }
+}
+
+function groupAdded(group: GuestGroup): ChangeEntry[] {
+  return [
+    {
+      section: 'GUESTS',
+      action: `añadió el grupo ${group.name}`,
+      after: group.guests.map(guestName).join(', ') || 'Sin personas todavía',
+    },
+    ...group.guests.flatMap(dietAdded),
+  ];
+}
+
+const SIDE_LABEL: Record<GuestSide, string> = {
+  PARTNER_A: 'De una parte',
+  PARTNER_B: 'De la otra parte',
+  BOTH: 'De los dos',
+};
+
+function groupChanges(before: GuestGroup, after: GuestGroup): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a?: string, b?: string) =>
+    out.push({ section: 'GUESTS', action, before: a, after: b });
+  if (before.name !== after.name)
+    add(`cambió el nombre del grupo ${before.name}`, before.name, after.name);
+  if (before.side !== after.side)
+    add(
+      `cambió de qué parte es el grupo ${after.name}`,
+      SIDE_LABEL[before.side],
+      SIDE_LABEL[after.side],
+    );
+  if (before.allowedPlusOnes !== after.allowedPlusOnes)
+    add(
+      `cambió los acompañantes del grupo ${after.name}`,
+      String(before.allowedPlusOnes),
+      String(after.allowedPlusOnes),
+    );
+  if (
+    before.contactName !== after.contactName ||
+    before.contactEmail !== after.contactEmail ||
+    before.contactPhone !== after.contactPhone
+  )
+    add(`cambió el contacto del grupo ${after.name}`);
+  return out;
 }

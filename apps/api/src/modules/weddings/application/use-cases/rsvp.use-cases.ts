@@ -5,6 +5,7 @@ import {
   WeddingRsvpClosedError,
   WeddingRsvpNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import type { GuestDiet } from '../../domain/services/diet';
 import {
   answersVersion,
   rsvpOpen,
@@ -12,10 +13,16 @@ import {
   type RsvpStatus,
 } from '../../domain/services/guests';
 import {
+  guestAdded,
+  guestChanges,
+  guestRemoved,
+} from '../../domain/services/history';
+import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
   type GuestData,
   type Guest,
+  type GuestGroup,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
 import {
@@ -27,6 +34,8 @@ import {
 import { weddingOver } from '../../domain/services/guest-portal';
 import { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestPortalUseCases, type PortalInfo } from './guest-portal.use-cases';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
 
 /** Lo que ve un invitado al abrir su enlace: sin datos internos de la boda. */
 export interface RsvpView {
@@ -51,6 +60,9 @@ export interface RsvpView {
     isPlusOne: boolean;
     rsvpStatus: RsvpStatus;
     dietaryNotes: string | null;
+    diet: GuestDiet | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -71,6 +83,9 @@ export interface RsvpSubmitInput {
     id: string;
     attending: boolean;
     dietaryNotes?: string | null;
+    diet?: GuestDiet | null;
+    isPregnant?: boolean;
+    severeAllergy?: boolean;
     needsBus?: boolean;
     allergenIds?: string[];
   }[];
@@ -82,6 +97,9 @@ export interface RsvpSubmitInput {
     lastName?: string | null;
     ageGroup?: GuestAgeGroup;
     dietaryNotes?: string | null;
+    diet?: GuestDiet | null;
+    isPregnant?: boolean;
+    severeAllergy?: boolean;
     needsBus?: boolean;
     allergenIds?: string[];
   }[];
@@ -133,6 +151,8 @@ export class RsvpUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly deliveries: DeliveriesUseCases,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
     private readonly portal: GuestPortalUseCases,
   ) {}
 
@@ -161,6 +181,9 @@ export class RsvpUseCases {
         isPlusOne: g.isPlusOne,
         rsvpStatus: g.rsvpStatus,
         dietaryNotes: g.dietaryNotes,
+        diet: g.diet,
+        isPregnant: g.isPregnant,
+        severeAllergy: g.severeAllergy,
         needsBus: g.needsBus,
         allergenIds: g.allergens.map((a) => a.id),
       })),
@@ -208,6 +231,9 @@ export class RsvpUseCases {
           isPlusOne: false,
           rsvpStatus: 'ATTENDING',
           dietaryNotes: null,
+          diet: null,
+          isPregnant: false,
+          severeAllergy: false,
           needsBus: false,
           allergenIds: [],
         },
@@ -272,6 +298,9 @@ export class RsvpUseCases {
         isPlusOne: true,
         rsvpStatus: 'ATTENDING',
         dietaryNotes: clean(or(p.dietaryNotes, was?.dietaryNotes, null)),
+        diet: or(p.diet, was?.diet, null),
+        isPregnant: or(p.isPregnant, was?.isPregnant, false),
+        severeAllergy: or(p.severeAllergy, was?.severeAllergy, false),
         needsBus: or(p.needsBus, was?.needsBus, false),
         notes: was?.notes ?? null,
         allergenIds: validAllergens(
@@ -295,6 +324,10 @@ export class RsvpUseCases {
           guestId: g.id,
           rsvpStatus: a.attending ? 'ATTENDING' : 'DECLINED',
           dietaryNotes: a.attending ? clean(a.dietaryNotes) : null,
+          // Una página abierta de antes no los manda: se quedan como estaban.
+          diet: a.attending ? (a.diet === undefined ? g.diet : a.diet) : null,
+          isPregnant: a.attending && (a.isPregnant ?? g.isPregnant),
+          severeAllergy: a.attending && (a.severeAllergy ?? g.severeAllergy),
           needsBus: a.attending && (a.needsBus ?? false),
           allergenIds: a.attending ? validAllergens(a.allergenIds) : [],
         };
@@ -305,7 +338,28 @@ export class RsvpUseCases {
     );
     if (!saved) throw new WeddingRsvpChangedError();
     await this.deliveries.guestsChanged(group.weddingId);
+    const answered = (await this.guests.findGroup(group.id))!;
+    await this.recordAnswer(group, answered);
+    await this.notices.rsvp(
+      group.weddingId,
+      group,
+      answered.guests.filter((g) => g.rsvpStatus === 'ATTENDING').length,
+      answered.guests.length,
+    );
     return this.view(token);
+  }
+
+  /** En el historial, lo que ha cambiado con la respuesta del grupo. */
+  private async recordAnswer(before: GuestGroup, after: GuestGroup) {
+    const was = new Map(before.guests.map((g) => [g.id, g]));
+    const still = new Set(after.guests.map((g) => g.id));
+    await this.history.record({ guest: before.name }, before.weddingId, [
+      ...after.guests.flatMap((g) => {
+        const old = was.get(g.id);
+        return old ? guestChanges(old, g) : guestAdded(g, after.name);
+      }),
+      ...before.guests.filter((g) => !still.has(g.id)).map(guestRemoved),
+    ]);
   }
 
   private async load(token: string) {
