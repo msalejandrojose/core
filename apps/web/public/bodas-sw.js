@@ -1,8 +1,8 @@
-// Service worker solo de /proveedor: deja abrir la página sin cobertura. Red
-// primero y copia guardada si no hay. Las llamadas a la API no pasan por aquí
-// (la página guarda ella misma la última respuesta).
-const CACHE = 'unaly-proveedor-v1';
-const PAGE = '/proveedor/';
+// Service worker de /proveedor y /rsvp (uno por página, según su ámbito): deja
+// abrirla sin cobertura. Red primero y copia guardada si no hay. Las llamadas a
+// la API no pasan por aquí (la página guarda ella misma la última respuesta).
+const PAGE = new URL(self.registration.scope).pathname.replace(/\/?$/, '/');
+const CACHE = `unaly${PAGE.replaceAll('/', '-')}v1`;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

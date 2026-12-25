@@ -56,6 +56,8 @@ export interface GuestGroup {
   responseNote: string | null;
   /** Consentimiento para tratar alergias y dietas. */
   healthConsentAt: Date | null;
+  /** Última vez que se les mandaron los detalles. */
+  detailsSentAt: Date | null;
   createdAt: Date;
   guests: Guest[];
   /** Último envío (invitación o recordatorio). */
@@ -152,6 +154,7 @@ export interface WeddingGuestRepositoryPort {
   listAllergens(): Promise<AllergenRef[]>;
 
   recordInvitation(data: InvitationRecord): Promise<void>;
+  recordDetailsSent(groupId: string): Promise<void>;
   /** Marca como abiertas las invitaciones enviadas del grupo (visitó su enlace). */
   markOpened(groupId: string): Promise<void>;
   /**
@@ -159,6 +162,8 @@ export interface WeddingGuestRepositoryPort {
    * acompañantes y nota. Los acompañantes que siguen conservan su menú, su
    * mesa y los datos que llevan los novios; los que no vienen en la lista se
    * borran. Marca el grupo como respondido y sus invitaciones como RESPONDED.
+   * Con `version`, solo si el grupo sigue como se cargó: si no, no guarda nada
+   * y devuelve `false`.
    */
   applyRsvp(
     groupId: string,
@@ -167,5 +172,6 @@ export interface WeddingGuestRepositoryPort {
     plusOnes: RsvpPlusOne[],
     note: string | null,
     healthConsent: boolean,
-  ): Promise<void>;
+    version?: string,
+  ): Promise<boolean>;
 }

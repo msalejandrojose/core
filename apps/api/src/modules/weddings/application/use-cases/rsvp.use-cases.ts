@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   WeddingInvalidError,
+  WeddingRsvpChangedError,
   WeddingRsvpClosedError,
   WeddingRsvpNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  answersVersion,
   rsvpOpen,
   type GuestAgeGroup,
   type RsvpStatus,
@@ -19,10 +21,13 @@ import {
 } from '../ports/wedding-guest-repository.port';
 import {
   WEDDING_REPOSITORY,
+  type WeddingDetail,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 
+import { weddingOver } from '../../domain/services/guest-portal';
 import { DeliveriesUseCases } from './deliveries.use-cases';
+import { GuestPortalUseCases, type PortalInfo } from './guest-portal.use-cases';
 
 /** Lo que ve un invitado al abrir su enlace: sin datos internos de la boda. */
 export interface RsvpView {
@@ -54,6 +59,14 @@ export interface RsvpView {
   }[];
   allergens: AllergenRef[];
   isOpen: boolean;
+  /** Huella de lo cargado: se devuelve al enviar. */
+  version: string;
+  /** La boda ya ha pasado. */
+  isOver: boolean;
+  /** Es el ejemplo que ven los novios, no un grupo de verdad. */
+  isPreview: boolean;
+  /** Los detalles; `null` si nadie del grupo viene o la boda ya pasó. */
+  info: PortalInfo | null;
 }
 
 export interface RsvpSubmitInput {
@@ -78,6 +91,8 @@ export interface RsvpSubmitInput {
   note?: string | null;
   /** Obligatorio si alguien indica alergias o dieta (dato de salud). */
   healthConsent?: boolean;
+  /** La de la vista: si ya no coincide, no se guarda. */
+  version?: string;
 }
 
 const clean = (v: string | null | undefined): string | null => {
@@ -123,20 +138,20 @@ export class RsvpUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly deliveries: DeliveriesUseCases,
+    private readonly portal: GuestPortalUseCases,
   ) {}
 
   async view(token: string): Promise<RsvpView> {
+    const preview = token ? await this.portal.weddingIdByPreview(token) : null;
+    if (preview) return this.preview(preview);
     const { group, wedding } = await this.load(token);
     if (!group.respondedAt) await this.guests.markOpened(group.id);
-    const allergens = await this.guests.listAllergens();
+    const [allergens, info] = await Promise.all([
+      this.guests.listAllergens(),
+      this.portal.info(wedding, group.guests),
+    ]);
     return {
-      wedding: {
-        coupleNames: `${wedding.partnerAName} y ${wedding.partnerBName}`,
-        date: wedding.date,
-        venueName: wedding.venue?.name ?? null,
-        venueCity: wedding.venue?.city ?? null,
-        rsvpDeadline: wedding.rsvpDeadline,
-      },
+      wedding: publicWedding(wedding),
       group: {
         name: group.name,
         allowedPlusOnes: group.allowedPlusOnes,
@@ -156,15 +171,68 @@ export class RsvpUseCases {
         allergenIds: g.allergens.map((a) => a.id),
       })),
       allergens,
-      isOpen: rsvpOpen(wedding.rsvpDeadline),
+      isOpen: canAnswer(wedding),
+      version: answersVersion(group.guests, group.responseNote),
+      isOver: weddingOver(wedding.date),
+      isPreview: false,
+      info,
+    };
+  }
+
+  /** Archivo de calendario del grupo (o del ejemplo). */
+  async calendar(token: string): Promise<string> {
+    const preview = token ? await this.portal.weddingIdByPreview(token) : null;
+    const wedding = preview
+      ? await this.liveWedding(preview)
+      : (await this.load(token)).wedding;
+    const file = await this.portal.calendar(wedding, token);
+    if (!file) throw new WeddingRsvpNotFoundError();
+    return file;
+  }
+
+  private async preview(weddingId: string): Promise<RsvpView> {
+    const wedding = await this.liveWedding(weddingId);
+    const guest = await this.portal.sampleGuest(weddingId);
+    const [allergens, info] = await Promise.all([
+      this.guests.listAllergens(),
+      this.portal.info(wedding, [guest]),
+    ]);
+    return {
+      wedding: publicWedding(wedding),
+      group: {
+        name: 'Familia de ejemplo',
+        allowedPlusOnes: 0,
+        respondedAt: new Date(),
+        responseNote: null,
+        healthConsent: false,
+      },
+      guests: [
+        {
+          id: guest.id,
+          firstName: 'Persona',
+          lastName: 'de ejemplo',
+          ageGroup: 'ADULT',
+          isPlusOne: false,
+          rsvpStatus: 'ATTENDING',
+          dietaryNotes: null,
+          needsBus: false,
+          allergenIds: [],
+        },
+      ],
+      allergens,
+      isOpen: false,
+      version: '',
+      isOver: weddingOver(wedding.date),
+      isPreview: true,
+      info,
     };
   }
 
   async submit(token: string, input: RsvpSubmitInput): Promise<RsvpView> {
     const { group, wedding } = await this.load(token);
-    if (!rsvpOpen(wedding.rsvpDeadline)) {
+    if (!canAnswer(wedding)) {
       throw new WeddingRsvpClosedError(
-        wedding.rsvpDeadline!.toISOString().slice(0, 10),
+        (wedding.rsvpDeadline ?? wedding.date)!.toISOString().slice(0, 10),
       );
     }
     const invited = group.guests.filter((g) => !g.isPlusOne);
@@ -245,14 +313,16 @@ export class RsvpUseCases {
       );
     }
 
-    await this.guests.applyRsvp(
+    const saved = await this.guests.applyRsvp(
       group.id,
       group.weddingId,
       answers,
       plusOneData,
       clean(input.note),
       health,
+      input.version,
     );
+    if (!saved) throw new WeddingRsvpChangedError();
     await this.deliveries.guestsChanged(group.weddingId);
     return this.view(token);
   }
@@ -260,10 +330,26 @@ export class RsvpUseCases {
   private async load(token: string) {
     const group = token ? await this.guests.findGroupByToken(token) : null;
     if (!group) throw new WeddingRsvpNotFoundError();
-    const wedding = await this.weddings.findById(group.weddingId);
+    return { group, wedding: await this.liveWedding(group.weddingId) };
+  }
+
+  private async liveWedding(id: string): Promise<WeddingDetail> {
+    const wedding = await this.weddings.findById(id);
     if (!wedding || wedding.status === 'CANCELLED') {
       throw new WeddingRsvpNotFoundError();
     }
-    return { group, wedding };
+    return wedding;
   }
 }
+
+/** Sin fecha límite se puede cambiar la respuesta hasta que pase la boda. */
+const canAnswer = (w: WeddingDetail) =>
+  rsvpOpen(w.rsvpDeadline) && !weddingOver(w.date);
+
+const publicWedding = (w: WeddingDetail): RsvpView['wedding'] => ({
+  coupleNames: `${w.partnerAName} y ${w.partnerBName}`,
+  date: w.date,
+  venueName: w.venue?.name ?? null,
+  venueCity: w.venue?.city ?? null,
+  rsvpDeadline: w.rsvpDeadline,
+});

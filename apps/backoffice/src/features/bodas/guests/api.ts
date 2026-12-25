@@ -16,6 +16,8 @@ export type UpdateGuest = S['UpdateGuestDto'];
 export type SendInvitationsBody = S['SendInvitationsDto'];
 export type SendResult = S['SendResultDto'];
 export type Allergen = S['AllergenDto'];
+export type Portal = S['PortalSettingsDto'];
+export type PortalPatch = S['UpdatePortalDto'];
 
 const fail = (fallback: string) => (error: unknown) =>
   toast.error(getApiErrorMessage(error, fallback));
@@ -241,5 +243,50 @@ export function useSendInvitations(weddingId: string) {
     },
     onSuccess: refresh,
     onError: fail('No se pudieron enviar las invitaciones'),
+  });
+}
+
+const portalKey = (weddingId: string) =>
+  ['weddings', 'guest-portal', weddingId] as const;
+
+/** Lo que ven los invitados en su enlace. */
+export function usePortal(weddingId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: portalKey(weddingId),
+    enabled,
+    // Cuenta menús, mesas y momentos, que se cambian en otras pestañas.
+    refetchOnMount: 'always',
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET(
+        '/weddings/{id}/guest-portal',
+        { params: { path: { id: weddingId } } },
+      );
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useUpdatePortal(weddingId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: PortalPatch) => {
+      const { data, error } = await apiClient.PATCH(
+        '/weddings/{id}/guest-portal',
+        { params: { path: { id: weddingId } }, body },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess(data, body) {
+      qc.setQueryData(portalKey(weddingId), data);
+      // Los momentos son los del cronograma.
+      if (body.moments)
+        void qc.invalidateQueries({
+          queryKey: ['weddings', 'planning', weddingId],
+        });
+      toast.success('Guardado');
+    },
+    onError: fail('No se pudo guardar'),
   });
 }

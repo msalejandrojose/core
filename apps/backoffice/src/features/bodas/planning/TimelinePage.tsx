@@ -127,7 +127,7 @@ function Schedule({ w }: { w: WeddingDetail }) {
                               aria-label="No lo ven los novios"
                             />
                           )}
-                          {i.visibleToGuests && (
+                          {i.visibleToCouple && i.visibleToGuests && (
                             <Users
                               className="text-muted-foreground size-4"
                               aria-label="Lo ven los invitados"
@@ -230,6 +230,17 @@ function TimelineDialog({
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    // Quién lo ve se cambia también desde la app de los novios: solo se manda
+    // si se toca aquí, para no volver a publicar algo recién ocultado.
+    const guests = f.visibleToCouple && f.visibleToGuests;
+    const audience = {
+      ...(f.visibleToCouple !== item?.visibleToCouple
+        ? { visibleToCouple: f.visibleToCouple }
+        : {}),
+      ...(planner && guests !== item?.visibleToGuests
+        ? { visibleToGuests: guests }
+        : {}),
+    };
     const startsAt = new Date(`${f.day}T${f.start}`);
     let endsAt: Date | null = f.end ? new Date(`${f.day}T${f.end}`) : null;
     // Si acaba después de medianoche (fiesta hasta las 2), es el día siguiente.
@@ -247,8 +258,7 @@ function TimelineDialog({
           location: f.where === 'other' ? f.location.trim() || null : null,
           ...(planner ? { supplierId: f.supplierId || null } : {}),
           responsible: f.responsible || null,
-          visibleToCouple: f.visibleToCouple,
-          visibleToGuests: f.visibleToGuests,
+          ...audience,
           description: f.description.trim() || null,
         },
       },
@@ -375,16 +385,20 @@ function TimelineDialog({
               />
               Lo ven los novios
             </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={f.visibleToGuests}
-                onChange={(e) =>
-                  setF({ ...f, visibleToGuests: e.target.checked })
-                }
-              />
-              Lo ven los invitados
-            </label>
+            {/* La web de los invitados no la lleva la finca. */}
+            {planner && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={f.visibleToCouple && f.visibleToGuests}
+                  disabled={!f.visibleToCouple}
+                  onChange={(e) =>
+                    setF({ ...f, visibleToGuests: e.target.checked })
+                  }
+                />
+                Lo ven los invitados
+              </label>
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

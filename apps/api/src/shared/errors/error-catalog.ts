@@ -697,6 +697,11 @@ export const ERROR_CATALOG = {
     level: 'warn',
     defaultMessage: 'El plazo para confirmar ya ha terminado.',
   },
+  WEDDING_RSVP_CHANGED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'La respuesta ha cambiado mientras la rellenabais.',
+  },
   WEDDING_DELIVERY_OUTDATED: {
     httpStatus: 409,
     level: 'info',
