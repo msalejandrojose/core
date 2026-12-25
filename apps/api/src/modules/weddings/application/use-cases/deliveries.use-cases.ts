@@ -110,7 +110,7 @@ const KIND_NAME: Record<DeliveryKind, string> = {
   TABLES: 'mesas',
 };
 
-const revisionOf = (facts: DeliveryFact[]) =>
+export const revisionOf = (facts: DeliveryFact[]) =>
   createHash('sha256')
     .update(JSON.stringify(facts.map((f) => [f.key, f.label, f.value])))
     .digest('hex')

@@ -2,16 +2,16 @@
 // novios). Cada agente solo ve lo que vería esa vista y nunca envía ni cambia
 // nada por su cuenta: deja un borrador que la persona confirma.
 
-import type { WeddingProfile } from './wedding-actor';
+import type { AssistantView } from './wedding-actor';
 
-export const ASSISTANT_AGENTS: Record<WeddingProfile, string> = {
+export const ASSISTANT_AGENTS: Record<AssistantView, string> = {
   PLANNER: 'unaly-organizador',
   VENUE: 'unaly-finca',
   COUPLE: 'unaly-novios',
 };
 
-export function viewOfAgent(code: string | undefined): WeddingProfile | null {
-  const hit = (Object.keys(ASSISTANT_AGENTS) as WeddingProfile[]).find(
+export function viewOfAgent(code: string | undefined): AssistantView | null {
+  const hit = (Object.keys(ASSISTANT_AGENTS) as AssistantView[]).find(
     (v) => ASSISTANT_AGENTS[v] === code,
   );
   return hit ?? null;
@@ -46,7 +46,7 @@ export function daysUntil(date: Date | null, today: string): number | null {
 }
 
 /** Instrucciones base de cada agente (el seed las usa al crearlo). */
-export const ASSISTANT_INSTRUCTIONS: Record<WeddingProfile, string> = {
+export const ASSISTANT_INSTRUCTIONS: Record<AssistantView, string> = {
   PLANNER: [
     'Eres el asistente de Unaly para el equipo organizador de bodas.',
     'Respondes con los datos reales de las bodas, fincas, invitados, pagos, tareas, mensajes y recordatorios usando tus herramientas. No te inventes datos: si una herramienta no lo da, dilo.',

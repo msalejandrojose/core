@@ -20,7 +20,7 @@ import type {
   ReminderView,
 } from '../../../application/use-cases/reminders.use-cases';
 import type { ReminderGroup } from '../../../domain/services/reminders';
-import type { WeddingProfile } from '../../../domain/services/wedding-actor';
+import type { AssistantView } from '../../../domain/services/wedding-actor';
 import { WeddingPersonDto } from './weddings.dto';
 
 const VIEWS = ['PLANNER', 'VENUE', 'COUPLE'] as const;
@@ -33,7 +33,7 @@ export class ViewQueryDto {
     description: 'Vista desde la que se pide (organizador, finca o novios).',
   })
   @IsIn(VIEWS)
-  view!: WeddingProfile;
+  view!: AssistantView;
 }
 
 class ReminderWeddingDto {

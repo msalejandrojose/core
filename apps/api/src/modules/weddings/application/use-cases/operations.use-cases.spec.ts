@@ -386,6 +386,8 @@ const threadRow = (patch: Partial<ThreadRow> = {}): ThreadRow => ({
   venueId: 'v1',
   wedding: { id: 'w1', title: 'Lucía & Marcos', date: null },
   venue: null,
+  caterer: null,
+  catererId: null,
   subject: null,
   includesVenue: true,
   includesCouple: false,
@@ -443,6 +445,7 @@ describe('MessagesUseCases', () => {
     expect(ops.listThreads).toHaveBeenCalledWith('novia', {
       scope: {
         all: false,
+        catererIds: [],
         venueIds: [],
         coupleWeddingIds: ['w1'],
         plannerWeddingIds: [],
