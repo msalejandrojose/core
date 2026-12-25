@@ -150,7 +150,7 @@ function ReviewCard({
     <article className="bg-card rounded-[18px] border px-6 py-5">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-[17px] font-extrabold break-words">
+          <h2 className="text-[18px] font-extrabold break-words">
             {r.signature}
           </h2>
           {r.signsWithNames && (
@@ -266,7 +266,7 @@ function Summary({ data }: { data: VenueReviews }) {
       {data.average !== null && (
         <Panel title="Las parejas">
           <div className="flex items-center gap-3">
-            <span className="text-[44px] leading-none font-extrabold tracking-[-0.03em]">
+            <span className="text-[40px] leading-none font-extrabold tracking-[-0.03em]">
               {rate(data.average)}
             </span>
             <span className="text-body text-sm">

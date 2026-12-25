@@ -230,7 +230,7 @@ function Row({ n, onRead }: { n: Notice; onRead: () => void }) {
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[15px] font-bold">{n.title}</span>
           {n.important && (
-            <Pill tone="amber" className="px-2 py-0.5 text-[11px]">
+            <Pill tone="amber" className="px-2 py-0.5 text-[12px]">
               Importante
             </Pill>
           )}

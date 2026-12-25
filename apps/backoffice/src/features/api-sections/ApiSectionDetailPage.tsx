@@ -141,7 +141,7 @@ export function ApiSectionDetailPage() {
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
             <ArrowLeft size={16} />
           </Button>
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="text-2xl font-extrabold">{title}</h1>
         </div>
 
         <div className="flex gap-2">

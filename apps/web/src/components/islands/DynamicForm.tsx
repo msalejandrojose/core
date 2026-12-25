@@ -176,7 +176,7 @@ function FormBody({ data }: { data: PublicFormResponse }) {
   return (
     <div>
       <header className="mb-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg">
           {form.title}
         </h1>
         {form.description && (

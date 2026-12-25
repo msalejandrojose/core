@@ -28,7 +28,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="bg-card w-full max-w-sm space-y-6 rounded-xl border p-8 shadow-sm">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Recuperar contraseña</h1>
+        <h1 className="text-2xl font-extrabold">Recuperar contraseña</h1>
         <p className="text-muted-foreground text-sm">
           Te enviaremos un enlace para restablecerla.
         </p>

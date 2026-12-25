@@ -166,7 +166,7 @@ export function FormDetailPage() {
           <Button variant="ghost" size="icon" onClick={() => navigate('/forms')}>
             <ArrowLeft size={16} />
           </Button>
-          <h1 className="text-2xl font-semibold">{heading}</h1>
+          <h1 className="text-2xl font-extrabold">{heading}</h1>
           {mode === 'view' && form && <FormStatusBadge status={form.status} />}
         </div>
 

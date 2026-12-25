@@ -717,7 +717,7 @@ function kitchenHtml(s: KitchenSheet): string {
         `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(needsText(a))}${reviewText(a) ? `<br><strong style="color:#8C3B55">${e(reviewText(a))}</strong>` : ''}</td></tr>`,
     )
     .join('');
-  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Arial,sans-serif;color:#1F1B1A">
+  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Nunito,Arial,sans-serif;color:#1F1B1A">
 <div style="max-width:680px;margin:32px auto;background:#fff;border:1px solid #E7E2DC;border-radius:18px;padding:32px">
 <h1 style="margin:0 0 6px;font-size:22px">Hoja de cocina · ${e(s.weddingTitle)}</h1>
 <p style="margin:0;color:#3D3734">${s.date ? e(s.date.toISOString().slice(0, 10)) : ''}${s.venueName ? ` · ${e(s.venueName)}` : ''}</p>
