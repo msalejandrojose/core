@@ -19,6 +19,8 @@ pw -s=ana close               # al terminar, solo la tuya
 ```
 
 - Los refs cambian tras cada gesto: usa siempre los de la última respuesta.
+- En la web sale abajo la barra de desarrollo de Astro, que tapa botones y no es de la app. Quítala: `pw -s=ana eval "() => document.querySelector('astro-dev-toolbar')?.remove()"`.
+- El navegador sale en inglés: las fechas en mm/dd/aaaa no son un fallo de Unaly.
 - Letra grande: `pw -s=ana eval "() => { document.documentElement.style.fontSize = '150%' }"`.
 - Sin conexión: `pw -s=ana network-state-set offline`.
 - Contraste y tamaño: `pw -s=ana eval "(el) => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return [c.color, c.backgroundColor, c.fontSize, r.width, r.height] }" e12`.

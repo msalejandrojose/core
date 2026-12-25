@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { loginPath } from '@/lib/login-path';
 import { useAuthStore } from '@/store/auth.store';
@@ -10,9 +11,14 @@ import { useAuthStore } from '@/store/auth.store';
 export function ProtectedRoute() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const { pathname, search } = useLocation();
+  // Si había sesión y se ha pulsado «Salir», el siguiente empieza por su inicio.
+  const [hadSession] = useState(isAuthenticated);
   return isAuthenticated ? (
     <Outlet />
   ) : (
-    <Navigate to={loginPath(pathname + search)} replace />
+    <Navigate
+      to={hadSession ? '/login' : loginPath(pathname + search)}
+      replace
+    />
   );
 }

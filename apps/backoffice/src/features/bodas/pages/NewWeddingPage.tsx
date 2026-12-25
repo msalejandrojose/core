@@ -144,7 +144,8 @@ export function NewWeddingPage() {
 
   const venues = useVenues({ isActive: true });
   const day = !f.noDateYet && f.date ? f.date : null;
-  const availability = useVenueAvailability(day);
+  // De una fecha pasada no se dice si está libre: no se puede elegir.
+  const availability = useVenueAvailability(day && day >= today() ? day : null);
   const packs = useWeddingPacks();
   const planners = useWeddingPlanners();
   const create = useCreateWedding();
@@ -158,13 +159,14 @@ export function NewWeddingPage() {
     return (venues.data ?? []).map((v) => ({
       ...v,
       // Sin respuesta no se da por libre: se dice que no lo sabemos.
-      status: !day
-        ? null
-        : availability.isError
-          ? 'UNKNOWN'
-          : !availability.data
-            ? 'CHECKING'
-            : (status.get(v.id) ?? 'FREE'),
+      status:
+        !day || day < today()
+          ? null
+          : availability.isError
+            ? 'UNKNOWN'
+            : !availability.data
+              ? 'CHECKING'
+              : (status.get(v.id) ?? 'FREE'),
     }));
   }, [venues.data, availability.data, availability.isError, day]);
 

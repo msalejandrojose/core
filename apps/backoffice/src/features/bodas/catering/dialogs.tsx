@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { fieldClass } from '../components/kit';
-import { centsToInput, parseEuros } from '../finance/api';
+import { centsToInput, eurosInput, parseEuros } from '../finance/api';
 import { useAllergens } from '../guests/api';
 import { Field } from '../pages/NewWeddingPage';
 import {
@@ -290,8 +290,8 @@ export function MenuDialog({
             </Field>
             <Field label="€ / persona">
               <Input
-                inputMode="decimal"
                 className={fieldClass}
+                {...eurosInput}
                 value={f.price}
                 onChange={(e) => setF({ ...f, price: e.target.value })}
                 placeholder="95"

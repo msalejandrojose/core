@@ -43,7 +43,7 @@ import {
   formatEuros,
   personName,
 } from '../format';
-import { centsToInput, parseEuros } from '../finance/api';
+import { centsToInput, eurosInput, parseEuros } from '../finance/api';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from './NewWeddingPage';
 import { WeddingTabs } from '../components/WeddingTabs';
@@ -539,7 +539,7 @@ function EditWeddingDialog({
           </Field>
           <Field label="Presupuesto de la pareja (€)">
             <Input
-              inputMode="decimal"
+              {...eurosInput}
               value={f.budget}
               onChange={(e) => set('budget', e.target.value)}
               className={fieldClass}
@@ -555,6 +555,7 @@ function EditWeddingDialog({
           <Field label="Fecha límite para responder (RSVP)">
             <Input
               type="date"
+              max={f.date || undefined}
               value={f.rsvpDeadline}
               onChange={(e) => set('rsvpDeadline', e.target.value)}
               className={fieldClass}

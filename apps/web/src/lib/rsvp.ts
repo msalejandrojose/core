@@ -67,10 +67,10 @@ async function call(token: string, init?: RequestInit): Promise<RsvpView> {
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
   if (!res.ok) {
-    let message = 'No hemos podido cargar la invitación. Inténtalo de nuevo.';
+    let message = 'Algo ha fallado por nuestra parte. Prueba en un momento.';
     try {
       const body = (await res.json()) as { message?: string };
-      if (body.message) message = body.message;
+      if (body.message && res.status < 500) message = body.message;
     } catch {
       // cuerpo vacío o no JSON: mensaje genérico
     }

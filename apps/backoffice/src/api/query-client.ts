@@ -7,5 +7,9 @@ export const queryClient = new QueryClient({
       retry: 1,
       refetchOnWindowFocus: false,
     },
+    mutations: {
+      // Sin conexión, falla y se avisa: nunca se guarda más tarde a escondidas.
+      networkMode: 'always',
+    },
   },
 });

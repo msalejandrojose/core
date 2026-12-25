@@ -503,18 +503,22 @@ export const INVOICE_KIND: Record<InvoiceKind, string> = {
   VENUE_COMMISSION: 'Comisión finca',
 };
 
-/** "1.234,50", "1234.50" o "35.000 €" → céntimos. Vacío o inválido → null. */
+const EUROS = /^\s*(\d{1,3}(\.\d{3})+(,\d{1,2})?|\d+([.,]\d{1,2})?)\s*€?\s*$/;
+
+/** Para los campos de importe: el navegador avisa si no se entiende. */
+export const eurosInput = {
+  inputMode: 'decimal',
+  pattern: EUROS.source.slice(1, -1),
+  title: 'Escribe solo la cantidad. Por ejemplo: 35.000 o 1.250,50',
+} as const;
+
+/** "35.000", "1.234,50", "1234.50 €" → céntimos. Vacío o si no se entiende → null. */
 export function parseEuros(s: string): number | null {
-  const t = s
-    .trim()
-    // Un solo punto con uno o dos decimales detrás es la coma de otros teclados.
-    .replace(/^(\d+)\.(\d{1,2})$/, '$1,$2')
-    .replace(/\./g, '')
-    .replace(',', '.')
-    .replace(/[^\d.]/g, '');
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
+  const m = EUROS.exec(s);
+  if (!m) return null;
+  // Con miles, el punto separa miles; sin ellos, el punto o la coma es decimal.
+  const t = m[2] ? m[1].replace(/\./g, '') : m[1];
+  return Math.round(Number(t.replace(',', '.')) * 100);
 }
 
 export const centsToInput = (c: number | null | undefined) =>

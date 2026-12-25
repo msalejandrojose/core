@@ -19,6 +19,8 @@ Cada pantalla se mira contra esta lista. Quien usa Unaly no es técnico y a menu
 - Se avisa junto al campo, dice qué pasa y cómo se arregla, y el foco va allí.
 - Nunca se pierde lo escrito: ni al fallar, ni al volver atrás, ni sin conexión.
 - Lo que no se puede deshacer se confirma, y la confirmación dice la consecuencia.
+- Una cantidad se entiende como se escribe aquí: «35.000» son treinta y cinco mil. Si no se entiende, se dice; no se guarda otra cosa ni se borra.
+- Recargar, el «atrás» del navegador, cerrar sesión y cortar la red también son errores normales: pruébalos siempre.
 - Los fallos del servidor se ven. Nunca silencio, ni «Invalid Date», ni un código.
 
 ## 4. Siempre responde

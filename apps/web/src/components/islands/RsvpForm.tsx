@@ -310,7 +310,7 @@ export default function RsvpForm() {
         ? 'Dinos si vienes o no.'
         : `Falta la respuesta de ${list(unanswered.map((g) => g.firstName))}.`
       : unnamed.length
-        ? 'Falta el nombre de quien os acompaña.'
+        ? `Falta el nombre de quien ${solo ? 'te' : 'os'} acompaña.`
         : '';
 
   function leave() {
@@ -451,7 +451,7 @@ export default function RsvpForm() {
                 </>
               )}
             </p>
-            {!view.isOpen && <Closed />}
+            {!view.isOpen && <Closed solo={solo} />}
             <button
               type="button"
               disabled={!view.isOpen}
@@ -574,7 +574,7 @@ export default function RsvpForm() {
               Cambiar la respuesta
             </button>
           ) : (
-            <Closed />
+            <Closed solo={solo} />
           )}
         </div>
       </Screen>
@@ -703,7 +703,7 @@ export default function RsvpForm() {
                       onChange={(e) =>
                         setAnswer(g.id, { needsBus: e.target.checked })
                       }
-                      className="m-0 size-[22px] accent-[#8C3B55]"
+                      className="m-0 size-[22px] flex-none accent-[#8C3B55]"
                     />
                   </label>
                 </>
@@ -973,11 +973,13 @@ function Allergens({
   );
 }
 
-function Closed() {
+function Closed({ solo }: { solo: boolean }) {
   return (
     <p className="m-0 rounded-[14px] bg-[#F4E7EB] px-3.5 py-3 text-sm font-medium text-[#8C3B55]">
-      El plazo para confirmar ya ha terminado. Si necesitáis cambiar algo,
-      escribid a los novios.
+      El plazo para confirmar ya ha terminado.{' '}
+      {solo
+        ? 'Si necesitas cambiar algo, escribe a los novios.'
+        : 'Si necesitáis cambiar algo, escribid a los novios.'}
     </p>
   );
 }
