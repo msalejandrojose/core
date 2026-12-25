@@ -261,7 +261,7 @@ function Line({
       <span className="min-w-0 break-words">
         <span className="block font-bold">{name}</span>
         {hint && (
-          <span className="block text-[14.5px] text-[#6B635E]">{hint}</span>
+          <span className="block text-[15px] text-[#6B635E]">{hint}</span>
         )}
       </span>
       <span className="font-extrabold whitespace-nowrap">{children}</span>
@@ -295,7 +295,7 @@ function More({
           <path d="M6 9l6 6 6-6" />
         </svg>
       </summary>
-      <div className="flex flex-col gap-3 pb-3.5 text-[15.5px] leading-[1.55] break-words whitespace-pre-line">
+      <div className="flex flex-col gap-3 pb-3.5 text-[15px] leading-[1.55] break-words whitespace-pre-line">
         {children}
       </div>
     </details>
@@ -473,7 +473,7 @@ function Sheet({
           Preguntar a la finca
         </button>
         {!closed && !o.asksSignature && (
-          <div className="text-center text-[14.5px] text-[#3D3734]">
+          <div className="text-center text-[15px] text-[#3D3734]">
             Responder no os compromete a nada.
           </div>
         )}
@@ -497,7 +497,7 @@ function TextField({
   ...props
 }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <label className="flex flex-col gap-1.5 text-[14.5px] font-bold">
+    <label className="flex flex-col gap-1.5 text-[15px] font-bold">
       {label}
       <input {...props} className={input} />
       {hint && <span className="font-medium text-[#6B635E]">{hint}</span>}
@@ -763,7 +763,7 @@ function Done({
           : ''}
       </p>
       {o.paymentText && (
-        <div className="rounded-[12px] border border-[#E7E2DC] bg-white px-4 py-3.5 text-[15.5px] leading-normal break-words whitespace-pre-line">
+        <div className="rounded-[12px] border border-[#E7E2DC] bg-white px-4 py-3.5 text-[15px] leading-normal break-words whitespace-pre-line">
           {o.paymentText}
           {o.depositCents ? `\nConcepto: ${o.coupleNames}, ${day}` : ''}
         </div>
