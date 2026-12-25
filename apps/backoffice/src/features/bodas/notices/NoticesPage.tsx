@@ -1,4 +1,5 @@
 import {
+  CalendarHeart,
   Check,
   Clock,
   Lock,
@@ -64,6 +65,13 @@ const TOPIC: Record<
     tone: 'blue',
     label: 'Mensajes',
     when: 'Mensaje nuevo',
+  },
+  APPOINTMENT: {
+    icon: CalendarHeart,
+    tone: 'plum',
+    label: 'Citas',
+    when: 'Se pide, confirma o cambia una cita',
+    hint: 'Pruebas de menú y visitas',
   },
   VENUE_NOTE: {
     icon: MapPin,

@@ -34,6 +34,8 @@ export interface AgentData {
   reasoningEffort: ReasoningEffort;
   maxOutputTokens: number;
   tools: string[];
+  audience: string | null;
+  placements: string[];
   skillIds: string[];
   enabled: boolean;
 }
@@ -102,6 +104,7 @@ export interface AgentsRepositoryPort {
   findAgentByCode(code: string): Promise<AiAgent | null>;
   createAgent(data: AgentData): Promise<AiAgent>;
   updateAgent(id: string, data: AgentData): Promise<AiAgent | null>;
+  setAgentEnabled(id: string, enabled: boolean): Promise<AiAgent | null>;
 
   createConversation(
     agentId: string,
@@ -109,6 +112,18 @@ export interface AgentsRepositoryPort {
     title: string,
   ): Promise<ConversationRow>;
   findConversation(id: string, userId: string): Promise<ConversationRow | null>;
+  /** De alguien sin cuenta: se reconoce por la huella de su clave. */
+  createVisitorConversation(
+    agentId: string,
+    visitorKey: string,
+    title: string,
+  ): Promise<ConversationRow>;
+  findVisitorConversation(visitorKey: string): Promise<ConversationRow | null>;
+  countUserMessages(conversationId: string): Promise<number>;
+  /** Llamadas al proveedor de un agente desde un momento. */
+  countRequests(agentId: string, since: Date): Promise<number>;
+  /** Borra las conversaciones sin cuenta que no se usan desde entonces. */
+  purgeVisitorConversations(before: Date): Promise<number>;
   listConversations(
     agentId: string,
     userId: string,

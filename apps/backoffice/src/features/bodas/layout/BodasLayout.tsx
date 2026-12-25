@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Bell,
+  Bot,
   Building2,
   CalendarDays,
   CalendarHeart,
@@ -244,6 +245,11 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         to: '/legal',
         label: 'Legal',
         icon: <Scale size={16} />,
+      },
+      ctx.canManageAgents && {
+        to: '/agentes',
+        label: 'Agentes',
+        icon: <Bot size={16} />,
       },
     ];
     return tabs.filter((t): t is Tab => Boolean(t));

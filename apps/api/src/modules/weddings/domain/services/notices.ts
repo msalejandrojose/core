@@ -17,6 +17,7 @@ export const NOTICE_TOPICS = [
   'VENUE_NOTE',
   'PAYMENT',
   'RSVP',
+  'APPOINTMENT',
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
@@ -49,6 +50,7 @@ const EMAIL_BY_DEFAULT: Record<NoticeTopic, boolean> = {
   VENUE_NOTE: true,
   PAYMENT: false,
   RSVP: false,
+  APPOINTMENT: true,
 };
 
 /** Lo guardado sobre las opciones por defecto; un tema nuevo sale activado. */
@@ -84,6 +86,7 @@ export const TOPIC_AREA: Record<NoticeTopic, PlannerArea> = {
   VENUE_NOTE: 'weddings',
   PAYMENT: 'finance',
   RSVP: 'guests',
+  APPOINTMENT: 'weddings',
 };
 
 const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
@@ -94,10 +97,19 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
     'MESSAGE',
     'VENUE_NOTE',
     'PAYMENT',
+    'APPOINTMENT',
   ],
-  VENUE: ['DELIVERED', 'CHANGED', 'MESSAGE'],
-  COUPLE: ['DELIVERED', 'CHANGED', 'DEADLINE', 'MESSAGE', 'VENUE_NOTE', 'RSVP'],
-  CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE'],
+  VENUE: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT'],
+  COUPLE: [
+    'DELIVERED',
+    'CHANGED',
+    'DEADLINE',
+    'MESSAGE',
+    'VENUE_NOTE',
+    'RSVP',
+    'APPOINTMENT',
+  ],
+  CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT'],
 };
 
 /** Temas que le pueden llegar, para no enseñar opciones que no hacen nada. */

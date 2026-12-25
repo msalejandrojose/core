@@ -29,6 +29,8 @@ const AGENT: AiAgent = {
   reasoningEffort: 'low',
   maxOutputTokens: 500,
   tools: ['get_day'],
+  audience: null,
+  placements: [],
   skills: [],
   enabled: true,
 };

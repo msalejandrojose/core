@@ -2,18 +2,30 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDateString,
+  IsEmail,
   IsIn,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import type {
+  AppointmentDraftPayload,
   AutoItem,
-  DraftRow,
+  ContactDraftPayload,
   MessageDraftPayload,
+  QuoteDraftPayload,
   ReminderDraftPayload,
 } from '../../../application/ports/wedding-assistant-repository.port';
+import type { DraftView } from '../../../application/use-cases/agent-connectors.use-cases';
+import { contactLines } from '../../../application/use-cases/assistant-scope';
+import {
+  APPOINTMENT_KINDS,
+  APPOINTMENT_STATUSES,
+  type AppointmentKind,
+  type AppointmentStatus,
+} from '../../../domain/services/appointments';
 import type {
   ParsedReminderView,
   ReminderList,
@@ -203,10 +215,52 @@ export class DraftsQueryDto {
   @ApiProperty() @IsUUID() conversationId!: string;
 }
 
+const DRAFT_KINDS = [
+  'MESSAGE',
+  'REMINDER',
+  'APPOINTMENT',
+  'QUOTE',
+  'CONTACT',
+] as const;
+
+export class DraftAppointmentDto {
+  @ApiProperty({ enum: APPOINTMENT_KINDS }) kind!: AppointmentKind;
+  @ApiProperty({ description: 'Finca o catering con quien es.' })
+  placeName!: string;
+  @ApiProperty({ type: [String], description: 'Horas propuestas (ISO).' })
+  options!: string[];
+  @ApiProperty({ type: Number, nullable: true }) people!: number | null;
+  @ApiProperty({
+    enum: APPOINTMENT_STATUSES,
+    nullable: true,
+    description: 'Cómo está, si ya se ha pedido.',
+  })
+  status!: AppointmentStatus | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'La hora pedida.',
+  })
+  startsAt!: string | null;
+
+  static from(d: DraftView): DraftAppointmentDto {
+    const p = d.payload as AppointmentDraftPayload;
+    return {
+      kind: p.kind,
+      placeName: p.placeName,
+      options: p.options,
+      people: p.people,
+      status: d.appointment?.status ?? null,
+      startsAt: d.appointment?.startsAt.toISOString() ?? null,
+    };
+  }
+}
+
 export class AssistantDraftDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, nullable: true }) conversationId!: string | null;
-  @ApiProperty({ enum: ['MESSAGE', 'REMINDER'] }) kind!: 'MESSAGE' | 'REMINDER';
+  @ApiProperty({ enum: DRAFT_KINDS }) kind!: (typeof DRAFT_KINDS)[number];
   @ApiProperty({ enum: ['PENDING', 'DONE', 'DISCARDED'] }) status!:
     | 'PENDING'
     | 'DONE'
@@ -217,11 +271,11 @@ export class AssistantDraftDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Hilo (mensaje) o recordatorio creado al confirmar.',
+    description: 'Hilo, recordatorio o cita que ha salido al confirmar.',
   })
   resultId!: string | null;
 
-  // Mensaje
+  // Mensaje o petición de presupuesto
   @ApiProperty({ type: String, nullable: true }) to!: string | null;
   @ApiProperty({ type: String, nullable: true }) body!: string | null;
   @ApiProperty({ type: String, nullable: true }) threadId!: string | null;
@@ -234,11 +288,19 @@ export class AssistantDraftDto {
   @ApiProperty({ enum: AUDIENCES, nullable: true })
   audience!: (typeof AUDIENCES)[number] | null;
 
+  @ApiProperty({ type: DraftAppointmentDto, nullable: true })
+  appointment!: DraftAppointmentDto | null;
+  @ApiProperty({
+    type: [String],
+    description: 'Interesados: lo que se va a guardar.',
+  })
+  details!: string[];
+
   @ApiProperty({ type: String, nullable: true }) weddingId!: string | null;
   @ApiProperty({ type: String, nullable: true }) weddingTitle!: string | null;
 
-  static from(d: DraftRow): AssistantDraftDto {
-    const base = {
+  static from(d: DraftView): AssistantDraftDto {
+    const empty = {
       id: d.id,
       conversationId: d.conversationId,
       kind: d.kind,
@@ -246,35 +308,66 @@ export class AssistantDraftDto {
       createdAt: d.createdAt.toISOString(),
       resolvedAt: d.resolvedAt?.toISOString() ?? null,
       resultId: d.resultId,
-    };
-    if (d.kind === 'MESSAGE') {
-      const p = d.payload as MessageDraftPayload;
-      return {
-        ...base,
-        to: p.toLabel,
-        body: p.body,
-        threadId: p.threadId,
-        subject: p.subject,
-        title: null,
-        dueAt: null,
-        audience: null,
-        weddingId: p.weddingId,
-        weddingTitle: null,
-      };
-    }
-    const p = d.payload as ReminderDraftPayload;
-    return {
-      ...base,
       to: null,
       body: null,
       threadId: null,
       subject: null,
-      title: p.title,
-      dueAt: p.dueAt,
-      audience: p.audience,
-      weddingId: p.weddingId,
-      weddingTitle: p.weddingTitle,
+      title: null,
+      dueAt: null,
+      audience: null,
+      appointment: null,
+      details: [],
+      weddingId: null,
+      weddingTitle: null,
     };
+    switch (d.kind) {
+      case 'MESSAGE': {
+        const p = d.payload as MessageDraftPayload;
+        return {
+          ...empty,
+          to: p.toLabel,
+          body: p.body,
+          threadId: p.threadId,
+          subject: p.subject,
+          weddingId: p.weddingId,
+        };
+      }
+      case 'REMINDER': {
+        const p = d.payload as ReminderDraftPayload;
+        return {
+          ...empty,
+          title: p.title,
+          dueAt: p.dueAt,
+          audience: p.audience,
+          weddingId: p.weddingId,
+          weddingTitle: p.weddingTitle,
+        };
+      }
+      case 'APPOINTMENT': {
+        const p = d.payload as AppointmentDraftPayload;
+        return {
+          ...empty,
+          appointment: DraftAppointmentDto.from(d),
+          weddingId: p.weddingId,
+          weddingTitle: p.weddingTitle,
+        };
+      }
+      case 'QUOTE': {
+        const p = d.payload as QuoteDraftPayload;
+        return {
+          ...empty,
+          to: p.supplierName,
+          body: p.body,
+          weddingId: p.weddingId,
+          weddingTitle: p.weddingTitle,
+        };
+      }
+      case 'CONTACT':
+        return {
+          ...empty,
+          details: contactLines(d.payload as ContactDraftPayload),
+        };
+    }
   }
 }
 
@@ -293,4 +386,31 @@ export class ConfirmDraftDto {
   @IsOptional()
   @IsDateString()
   dueAt?: string;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Cita: la hora elegida. Si ya está pedida y sin confirmar, la cambia.',
+  })
+  @IsOptional()
+  @IsDateString()
+  startsAt?: string;
+}
+
+const Token = () => Matches(/^[0-9a-f]{64}$/);
+
+export class VisitorDraftsDto {
+  @ApiProperty({ description: 'La clave de la conversación.' })
+  @Token()
+  token!: string;
+}
+
+export class VisitorConfirmDto extends VisitorDraftsDto {
+  @ApiProperty() @IsEmail() @MaxLength(255) email!: string;
+  @ApiProperty({ description: 'Da permiso para que le escriban.' })
+  @IsBoolean()
+  consent!: boolean;
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsDateString()
+  startsAt?: string;
 }

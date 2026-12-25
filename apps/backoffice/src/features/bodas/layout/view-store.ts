@@ -43,7 +43,7 @@ export function useActiveView(
 }
 
 /** Direcciones que valen para cualquier vista. */
-export const SHARED = new Set(['/', '/mensajes', '/avisos']);
+export const SHARED = new Set(['/', '/mensajes', '/avisos', '/citas']);
 
 export const HOME: Record<BodasView, string> = {
   PLANNER: '/bodas',

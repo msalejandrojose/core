@@ -7,6 +7,7 @@ import type {
 } from '../ports/wedding-assistant-repository.port';
 import type { WeddingOpsRepositoryPort } from '../ports/wedding-ops-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
+import type { AgentConnectorsUseCases } from './agent-connectors.use-cases';
 import { AssistantUseCases } from './assistant.use-cases';
 import type { MessagesUseCases } from './messages.use-cases';
 import type { RemindersUseCases } from './reminders.use-cases';
@@ -129,6 +130,7 @@ function setup(actor: WeddingActor) {
     actors,
     messages,
     {} as RemindersUseCases,
+    {} as AgentConnectorsUseCases,
   );
   return { uc, repo, messages, drafts };
 }

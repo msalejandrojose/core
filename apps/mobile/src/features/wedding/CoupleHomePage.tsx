@@ -30,6 +30,8 @@ import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
+import { AppointmentList } from './AppointmentList';
+import { useAppointments } from './appointments';
 import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
@@ -60,6 +62,7 @@ export default function CoupleHomePage() {
   const budget = useBudget(weddingId);
   const docs = useDocuments(weddingId);
   const deliveries = useDeliveries(weddingId);
+  const appointments = useAppointments(weddingId);
   const site = useSite(weddingId);
   const album = useAlbum(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
@@ -82,6 +85,7 @@ export default function CoupleHomePage() {
       album.reload(),
       seating.reload(),
       threads.reload(),
+      appointments.reload(),
     ]);
 
   useIonViewWillEnter(() => {
@@ -95,6 +99,7 @@ export default function CoupleHomePage() {
         site.reload(),
         album.reload(),
         seating.reload(),
+        appointments.reload(),
       ]);
   });
 
@@ -278,6 +283,11 @@ export default function CoupleHomePage() {
           hint="Vuestro asistente"
         />
       </div>
+
+      <AppointmentList
+        items={appointments.data ?? []}
+        onChange={appointments.reload}
+      />
 
       <SectionTitle
         action={

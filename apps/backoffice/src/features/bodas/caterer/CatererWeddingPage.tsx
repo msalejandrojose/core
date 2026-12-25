@@ -11,6 +11,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { AgentButtons } from '../assistant/AgentButton';
 import { KitchenSheetPanel } from '../catering/KitchenSheetPanel';
 import { EmptyState, PageTitle, Panel, Pill, Stat } from '../components/kit';
 import {
@@ -96,6 +97,11 @@ function Detail({ w, updatedAt }: { w: CatererWedding; updatedAt: number }) {
           ]}
           actions={
             <>
+              <AgentButtons
+                audience="CATERER"
+                placement="wedding"
+                wedding={wedding}
+              />
               <Button asChild variant="outline">
                 <Link to={`/mensajes?nueva=${wedding.id}`}>
                   <MessageCircle /> Escribir a la organización

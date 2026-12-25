@@ -48,6 +48,7 @@ import {
 import { formatDateTime, formatDay, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { Field } from '../pages/NewWeddingPage';
+import { AgendaPanel } from '../appointments/AgendaPanel';
 import { CartaTab } from '../catering/CartaTab';
 import { AvailabilityTab } from '../operations/AvailabilityTab';
 import { StaffTab } from '../operations/StaffTab';
@@ -141,6 +142,9 @@ export function VenueDetailPage() {
           canEdit={canEdit}
           isPlanner={isPlanner && ctx.canManage}
         />
+      )}
+      {tab === 'disponibilidad' && canEdit && (
+        <AgendaPanel type="venue" hostId={venue.id} />
       )}
       {tab === 'espacios' && (
         <VenueSpaces venueId={venue.id} canEdit={canEdit} />
