@@ -159,7 +159,10 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     })),
     clearReceipts: jest.fn(async () => undefined),
   };
-  const offers = { find: jest.fn() };
+  const offers = {
+    find: jest.fn(),
+    dateStatus: jest.fn().mockResolvedValue('FREE'),
+  };
   const uc = new WeddingsUseCases(
     weddings,
     venues,
@@ -226,6 +229,8 @@ describe('WeddingsUseCases', () => {
       venueId: VENUE,
       date: DATE.toISOString().slice(0, 10),
       status: 'SIGNED',
+      asksSignature: true,
+      interestedAt: null,
       toldAt: new Date(),
       weddingId: null,
     };
@@ -254,6 +259,34 @@ describe('WeddingsUseCases', () => {
       await expect(create({ status: 'SENT' }).done).rejects.toThrow(/firmado/);
       await expect(create({ weddingId: 'w9' }).done).rejects.toThrow(/ya está/);
       await expect(create({}, { date: null }).done).rejects.toThrow(/fecha/);
+    });
+
+    describe('sin pedirles firma', () => {
+      const unsigned = { status: 'SENT', asksSignature: false };
+      const interested = { ...unsigned, interestedAt: new Date() };
+
+      it('vale si les interesa, y pide la fecha a la finca', async () => {
+        const t = create(interested);
+        await t.done;
+        const [, extra] = t.weddings.create.mock.calls[0] as unknown as [
+          unknown,
+          { offerId: string; hold: { status: string } },
+        ];
+        expect(extra.offerId).toBe('o1');
+        expect(extra.hold.status).toBe('HOLD');
+      });
+
+      it('no vale si aún no han contestado', () =>
+        expect(create(unsigned).done).rejects.toThrow(/le interesa/));
+
+      it('no pisa una fecha que ya se ha ocupado', async () => {
+        const t = setup();
+        t.offers.find.mockResolvedValue({ ...offer, ...interested });
+        t.offers.dateStatus.mockResolvedValue('BOOKED');
+        await expect(
+          t.uc.create(planner, { ...base, offerId: 'o1' }),
+        ).rejects.toMatchObject({ code: 'WEDDING_DATE_TAKEN' });
+      });
     });
   });
 

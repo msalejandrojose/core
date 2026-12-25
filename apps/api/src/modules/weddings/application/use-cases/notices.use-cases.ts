@@ -602,7 +602,7 @@ export class NoticesUseCases {
         INTERESTED: `A ${offer.coupleNames} les interesa el presupuesto`,
         MESSAGE: `Mensaje de ${offer.coupleNames}`,
         SIGNED: `${offer.coupleNames} han firmado`,
-        TOLD: 'Hay una boda firmada por dar de alta',
+        TOLD: 'Hay una boda por dar de alta',
       }[what];
       await this.send(
         ids.map((userId) => ({

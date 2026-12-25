@@ -83,7 +83,15 @@ export function OfferPage() {
           {o.signature && o.state === 'SIGNED' ? (
             <Signed offer={o} />
           ) : (
-            o.canManage && <Answer key={o.revision} offer={o} />
+            <>
+              {o.state !== 'CANCELLED' &&
+                (o.weddingId || o.canCreateWedding || o.toldAt) && (
+                  <Unsigned offer={o} />
+                )}
+              {o.canManage && !o.weddingId && (
+                <Answer key={o.revision} offer={o} />
+              )}
+            </>
           )}
           <Panel padded={false} className="gap-0 overflow-hidden">
             <table className="w-full text-[15px]">
@@ -150,6 +158,7 @@ export function OfferPage() {
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           {o.canManage &&
+            !o.weddingId &&
             ['SENT', 'VIEWED', 'INTERESTED'].includes(o.state) && (
               <Panel title="Mandar el enlace">
                 <ShareOffer offer={o} />
@@ -193,7 +202,7 @@ export function OfferPage() {
               </div>
             </Panel>
           )}
-          {o.canManage && !o.signature && <Remove offer={o} />}
+          {o.canManage && !o.signature && !o.weddingId && <Remove offer={o} />}
           {o.canManage && o.state === 'SIGNED' && !o.weddingId && (
             <Cancel offer={o} />
           )}
@@ -217,6 +226,7 @@ function Answer({ offer: o }: { offer: Offer }) {
   const pricing = useOfferPricing(o.venue.id).data;
   const [deposit, setDeposit] = useState<string | null>(null);
   const ask = useAskSignature();
+  const tell = useTellOrganization(o.id);
   const message = o.events.find((e) => e.kind === 'MESSAGE');
   const live = ['SENT', 'VIEWED', 'INTERESTED'].includes(o.state);
   const value = deposit ?? centsToInput(pricing?.terms.depositCents);
@@ -312,6 +322,20 @@ function Answer({ offer: o }: { offer: Offer }) {
               Pedir firma
             </Button>
           )}
+          {o.state === 'INTERESTED' &&
+            !o.asksSignature &&
+            o.date &&
+            !o.toldAt &&
+            !o.canCreateWedding && (
+              <Button
+                variant="outline"
+                className={action}
+                disabled={tell.isPending}
+                onClick={() => tell.mutate()}
+              >
+                Avisar a la organización
+              </Button>
+            )}
           <Button
             asChild
             variant={live && !o.asksSignature ? 'outline' : 'default'}
@@ -348,6 +372,33 @@ function Answer({ offer: o }: { offer: Offer }) {
         <p className="text-muted-foreground text-sm">
           Contéstales por donde les mandaste el presupuesto.
         </p>
+      )}
+    </Panel>
+  );
+}
+
+/** Sin firma y ya en manos de la organización, o con la boda creada. */
+function Unsigned({ offer: o }: { offer: Offer }) {
+  return (
+    <Panel title={o.weddingId ? 'La boda está creada' : 'Falta crear la boda'}>
+      {!o.weddingId && (
+        <p className="text-body text-[15px]">
+          Les interesa el presupuesto, pero no lo han firmado.{' '}
+          {o.toldAt && !o.canManage
+            ? 'La finca os ha avisado para crear la boda.'
+            : o.toldAt && 'La organización ya está avisada para crear la boda.'}
+        </p>
+      )}
+      {(o.weddingId || o.canCreateWedding) && (
+        <div className="flex flex-wrap gap-2.5">
+          <Button asChild className={action}>
+            {o.weddingId ? (
+              <Link to={`/bodas/${o.weddingId}`}>Abrir la boda</Link>
+            ) : (
+              <Link to={`/bodas/nueva?presupuesto=${o.id}`}>Crear la boda</Link>
+            )}
+          </Button>
+        </div>
       )}
     </Panel>
   );

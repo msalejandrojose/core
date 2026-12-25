@@ -181,6 +181,7 @@ export interface OfferMarks {
   validUntil: string;
   viewedAt: Date | null;
   interestedAt: Date | null;
+  weddingId: string | null;
 }
 
 export const isExpired = (
@@ -190,10 +191,23 @@ export const isExpired = (
 
 export function offerState(o: OfferMarks, today: string): OfferState {
   if (o.status !== 'SENT') return o.status;
-  if (isExpired(o, today)) return 'EXPIRED';
+  // Con la boda dada de alta ya no caduca.
+  if (!o.weddingId && isExpired(o, today)) return 'EXPIRED';
   if (o.interestedAt) return 'INTERESTED';
   return o.viewedAt ? 'VIEWED' : 'SENT';
 }
+
+/**
+ * De aquí puede salir una boda: lo han firmado o, si no se les pidió firma,
+ * les interesa.
+ */
+export const leadsToWedding = (o: {
+  status: OfferStatus;
+  asksSignature: boolean;
+  interestedAt: Date | null;
+}) =>
+  o.status === 'SIGNED' ||
+  (o.status === 'SENT' && !o.asksSignature && o.interestedAt !== null);
 
 // ── Permisos ─────────────────────────────────────────────────────────────
 

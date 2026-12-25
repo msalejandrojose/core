@@ -91,11 +91,14 @@ describe('estado', () => {
     validUntil: '2027-01-10',
     viewedAt: null,
     interestedAt: null,
+    weddingId: null,
   };
   it('vale el último día entero', () => {
     expect(offerState(base, '2027-01-10')).toBe('SENT');
     expect(offerState(base, '2027-01-11')).toBe('EXPIRED');
   });
+  it('con la boda creada tampoco caduca', () =>
+    expect(offerState({ ...base, weddingId: 'w' }, '2030-01-01')).toBe('SENT'));
   it('un firmado no caduca', () =>
     expect(offerState({ ...base, status: 'SIGNED' }, '2030-01-01')).toBe(
       'SIGNED',
