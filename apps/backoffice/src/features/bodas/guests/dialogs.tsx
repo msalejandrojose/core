@@ -23,11 +23,21 @@ import {
   useUpdateGuest,
   type Guest,
   type GuestGroup,
+  type GuestList,
 } from './api';
 import { parseGuestList } from './model';
 
 const selectClass =
   'border-input bg-card h-11 w-full rounded-[10px] border px-3 text-[15px]';
+
+/** Vacío se leería como que no hay: hay que decir que no se puede ver. */
+function Hidden({ children }: { children: string }) {
+  return (
+    <p className="bg-muted text-body m-0 rounded-[10px] px-3.5 py-3 text-sm sm:col-span-2">
+      {children} están ocultos para tu rol. Al guardar no se cambian.
+    </p>
+  );
+}
 
 // ── Grupo ────────────────────────────────────────────────────────────────
 
@@ -35,14 +45,17 @@ export function GroupDialog({
   weddingId,
   w,
   group,
+  canSeeContacts,
   onClose,
 }: {
   weddingId: string;
   w: WeddingDetail;
   group: GuestGroup | null;
+  canSeeContacts: boolean;
   onClose: () => void;
 }) {
   const create = useCreateGroup(weddingId);
+  const hideContacts = !!group && !canSeeContacts;
   const update = useUpdateGroup(weddingId);
   const [f, setF] = useState({
     name: group?.name ?? '',
@@ -61,8 +74,13 @@ export function GroupDialog({
       name: f.name.trim(),
       side: f.side,
       contactName: f.contactName.trim() || null,
-      contactPhone: f.contactPhone.trim() || null,
-      contactEmail: f.contactEmail.trim() || null,
+      // Al editar sin poder verlos llegan vacíos: no se mandan.
+      ...(hideContacts
+        ? {}
+        : {
+            contactPhone: f.contactPhone.trim() || null,
+            contactEmail: f.contactEmail.trim() || null,
+          }),
       allowedPlusOnes: Number(f.allowedPlusOnes) || 0,
     };
     if (group) {
@@ -137,23 +155,29 @@ export function GroupDialog({
               />
             </Field>
           </div>
-          <Field label="Móvil (para WhatsApp)">
-            <Input
-              type="tel"
-              value={f.contactPhone}
-              onChange={(e) => setF({ ...f, contactPhone: e.target.value })}
-              placeholder="600 111 222"
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Email">
-            <Input
-              type="email"
-              value={f.contactEmail}
-              onChange={(e) => setF({ ...f, contactEmail: e.target.value })}
-              className={fieldClass}
-            />
-          </Field>
+          {hideContacts ? (
+            <Hidden>El móvil y el email del grupo</Hidden>
+          ) : (
+            <>
+              <Field label="Móvil (para WhatsApp)">
+                <Input
+                  type="tel"
+                  value={f.contactPhone}
+                  onChange={(e) => setF({ ...f, contactPhone: e.target.value })}
+                  placeholder="600 111 222"
+                  className={fieldClass}
+                />
+              </Field>
+              <Field label="Email">
+                <Input
+                  type="email"
+                  value={f.contactEmail}
+                  onChange={(e) => setF({ ...f, contactEmail: e.target.value })}
+                  className={fieldClass}
+                />
+              </Field>
+            </>
+          )}
           {!group && (
             <div className="sm:col-span-2">
               <Field label="Personas (una por línea)">
@@ -191,14 +215,18 @@ export function GuestDialog({
   weddingId,
   group,
   guest,
+  sees,
   onClose,
 }: {
   weddingId: string;
   group: GuestGroup;
   guest: Guest | null;
+  sees: Pick<GuestList, 'canSeeContacts' | 'canSeeDiets'>;
   onClose: () => void;
 }) {
   const add = useAddGuest(weddingId);
+  const hideContacts = !!guest && !sees.canSeeContacts;
+  const hideDiets = !!guest && !sees.canSeeDiets;
   const update = useUpdateGuest(weddingId);
   const { data: allergens } = useAllergens();
   const [f, setF] = useState({
@@ -225,14 +253,20 @@ export function GuestDialog({
       lastName: f.lastName.trim() || null,
       ageGroup: f.ageGroup,
       rsvpStatus: f.rsvpStatus,
-      allergenIds: f.allergenIds,
-      dietaryNotes: f.dietaryNotes.trim() || null,
-      diet: f.diet || null,
-      isPregnant: f.isPregnant,
-      severeAllergy: f.severeAllergy,
+      // Lo que no puede ver llega vacío: no se manda.
+      ...(hideDiets
+        ? {}
+        : {
+            allergenIds: f.allergenIds,
+            dietaryNotes: f.dietaryNotes.trim() || null,
+            diet: f.diet || null,
+            isPregnant: f.isPregnant,
+            severeAllergy: f.severeAllergy,
+          }),
       needsBus: f.needsBus,
-      email: f.email.trim() || null,
-      phone: f.phone.trim() || null,
+      ...(hideContacts
+        ? {}
+        : { email: f.email.trim() || null, phone: f.phone.trim() || null }),
       notes: f.notes.trim() || null,
     };
     if (guest) update.mutate({ id: guest.id, body }, { onSuccess: onClose });
@@ -300,101 +334,118 @@ export function GuestDialog({
               <option value="DECLINED">No asiste</option>
             </select>
           </Field>
-          {allergens && allergens.length > 0 && (
-            <fieldset className="sm:col-span-2">
-              <legend className="mb-2 text-sm font-semibold">Alergias</legend>
-              <div className="flex flex-wrap gap-2">
-                {allergens.map((a) => {
-                  const on = f.allergenIds.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() =>
-                        setF({
-                          ...f,
-                          allergenIds: on
-                            ? f.allergenIds.filter((x) => x !== a.id)
-                            : [...f.allergenIds, a.id],
-                        })
-                      }
-                      className={cn(
-                        'min-h-9 rounded-full border px-3 text-[13px] font-semibold',
-                        on
-                          ? 'bg-foreground text-background border-foreground'
-                          : 'bg-card text-body',
-                      )}
-                    >
-                      {a.name}
-                    </button>
-                  );
-                })}
+          {hideDiets && <Hidden>Sus alergias y su dieta</Hidden>}
+          {!hideDiets && (
+            <>
+              {allergens && allergens.length > 0 && (
+                <fieldset className="sm:col-span-2">
+                  <legend className="mb-2 text-sm font-semibold">
+                    Alergias
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {allergens.map((a) => {
+                      const on = f.allergenIds.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setF({
+                              ...f,
+                              allergenIds: on
+                                ? f.allergenIds.filter((x) => x !== a.id)
+                                : [...f.allergenIds, a.id],
+                            })
+                          }
+                          className={cn(
+                            'min-h-9 rounded-full border px-3 text-[13px] font-semibold',
+                            on
+                              ? 'bg-foreground text-background border-foreground'
+                              : 'bg-card text-body',
+                          )}
+                        >
+                          {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              <Field label="Dieta">
+                <select
+                  value={f.diet}
+                  onChange={(e) =>
+                    setF({ ...f, diet: e.target.value as typeof f.diet })
+                  }
+                  className={selectClass}
+                >
+                  <option value="">Come de todo</option>
+                  <option value="VEGETARIAN">Vegetariana</option>
+                  <option value="VEGAN">Vegana</option>
+                  <option value="PESCATARIAN">Pescetariana</option>
+                </select>
+              </Field>
+              <div className="flex flex-col justify-end gap-1 text-sm font-semibold">
+                <label className="flex min-h-9 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-primary size-5"
+                    checked={f.severeAllergy}
+                    onChange={(e) =>
+                      setF({ ...f, severeAllergy: e.target.checked })
+                    }
+                  />
+                  Su alergia es grave
+                </label>
+                <label className="flex min-h-9 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-primary size-5"
+                    checked={f.isPregnant}
+                    onChange={(e) =>
+                      setF({ ...f, isPregnant: e.target.checked })
+                    }
+                  />
+                  Embarazo
+                </label>
               </div>
-            </fieldset>
+              <div className="sm:col-span-2">
+                <Field label="Otras intolerancias o indicaciones">
+                  <Input
+                    value={f.dietaryNotes}
+                    onChange={(e) =>
+                      setF({ ...f, dietaryNotes: e.target.value })
+                    }
+                    placeholder="Servir aparte, nada crudo…"
+                    className={fieldClass}
+                  />
+                </Field>
+              </div>
+            </>
           )}
-          <Field label="Dieta">
-            <select
-              value={f.diet}
-              onChange={(e) =>
-                setF({ ...f, diet: e.target.value as typeof f.diet })
-              }
-              className={selectClass}
-            >
-              <option value="">Come de todo</option>
-              <option value="VEGETARIAN">Vegetariana</option>
-              <option value="VEGAN">Vegana</option>
-              <option value="PESCATARIAN">Pescetariana</option>
-            </select>
-          </Field>
-          <div className="flex flex-col justify-end gap-1 text-sm font-semibold">
-            <label className="flex min-h-9 items-center gap-2">
-              <input
-                type="checkbox"
-                className="accent-primary size-5"
-                checked={f.severeAllergy}
-                onChange={(e) =>
-                  setF({ ...f, severeAllergy: e.target.checked })
-                }
-              />
-              Su alergia es grave
-            </label>
-            <label className="flex min-h-9 items-center gap-2">
-              <input
-                type="checkbox"
-                className="accent-primary size-5"
-                checked={f.isPregnant}
-                onChange={(e) => setF({ ...f, isPregnant: e.target.checked })}
-              />
-              Embarazo
-            </label>
-          </div>
-          <div className="sm:col-span-2">
-            <Field label="Otras intolerancias o indicaciones">
-              <Input
-                value={f.dietaryNotes}
-                onChange={(e) => setF({ ...f, dietaryNotes: e.target.value })}
-                placeholder="Servir aparte, nada crudo…"
-                className={fieldClass}
-              />
-            </Field>
-          </div>
-          <Field label="Email">
-            <Input
-              type="email"
-              value={f.email}
-              onChange={(e) => setF({ ...f, email: e.target.value })}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Teléfono">
-            <Input
-              type="tel"
-              value={f.phone}
-              onChange={(e) => setF({ ...f, phone: e.target.value })}
-              className={fieldClass}
-            />
-          </Field>
+          {hideContacts ? (
+            <Hidden>Su email y su teléfono</Hidden>
+          ) : (
+            <>
+              <Field label="Email">
+                <Input
+                  type="email"
+                  value={f.email}
+                  onChange={(e) => setF({ ...f, email: e.target.value })}
+                  className={fieldClass}
+                />
+              </Field>
+              <Field label="Teléfono">
+                <Input
+                  type="tel"
+                  value={f.phone}
+                  onChange={(e) => setF({ ...f, phone: e.target.value })}
+                  className={fieldClass}
+                />
+              </Field>
+            </>
+          )}
           <label className="flex items-center gap-2.5 text-sm font-medium sm:col-span-2">
             <input
               type="checkbox"

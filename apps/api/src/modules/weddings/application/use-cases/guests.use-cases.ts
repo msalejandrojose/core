@@ -15,14 +15,18 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  canDeleteGuests,
   canEditGuests,
+  canSeeDiets,
   canSeeGuestContacts,
   canSeeGuests,
+  canSendInvitations,
   detailsText,
   invitationText,
   rsvpPublicUrl,
   whatsappNumber,
   whatsappUrl,
+  withoutDiet,
   type GuestAgeGroup,
   type GuestSide,
   type RsvpStatus,
@@ -119,9 +123,20 @@ export interface SendResult {
 
 export interface GuestListView {
   canEdit: boolean;
+  canSend: boolean;
+  canDelete: boolean;
+  /** Si no, vienen vacíos y hay que decirlo: no es que no tengan. */
+  canSeeContacts: boolean;
+  canSeeDiets: boolean;
   rsvpDeadline: Date | null;
   summary: GuestSummary;
   groups: (GuestGroup & { rsvpUrl: string | null })[];
+}
+
+/** Qué datos delicados puede ver quien pregunta. */
+interface Sees {
+  contacts: boolean;
+  diets: boolean;
 }
 
 const clean = (v: string | null | undefined): string | null => {
@@ -155,12 +170,16 @@ export class GuestsUseCases {
       this.guests.listGroups(weddingId),
       this.guests.summary(weddingId),
     ]);
-    const contacts = canSeeGuestContacts(actor, weddingId);
+    const sees = this.sees(actor, weddingId, wedding.venue?.id);
     return {
       canEdit: canEditGuests(actor, weddingId),
+      canSend: canSendInvitations(actor, weddingId),
+      canDelete: canDeleteGuests(actor, weddingId),
+      canSeeContacts: sees.contacts,
+      canSeeDiets: sees.diets,
       rsvpDeadline: wedding.rsvpDeadline,
       summary,
-      groups: groups.map((g) => this.present(g, contacts)),
+      groups: groups.map((g) => this.present(g, sees)),
     };
   }
 
@@ -177,7 +196,7 @@ export class GuestsUseCases {
     const group = await this.insertGroup(weddingId, input);
     await this.deliveries.guestsChanged(weddingId);
     await this.history.record({ actor }, weddingId, groupAdded(group));
-    return this.present(group, true);
+    return this.present(group, this.sees(actor, weddingId));
   }
 
   /** Alta masiva (pegar una lista o importar una hoja de cálculo). */
@@ -218,6 +237,9 @@ export class GuestsUseCases {
     input: Partial<Omit<GuestGroupInput, 'guests'>>,
   ) {
     const group = await this.editableGroup(actor, groupId);
+    // Lo que no puede ver le llega vacío: que no lo borre al guardar.
+    if (!this.sees(actor, group.weddingId).contacts)
+      input = { ...input, contactEmail: undefined, contactPhone: undefined };
     const data: Partial<GuestGroupData> = {};
     if (input.name !== undefined) {
       const name = input.name.trim();
@@ -239,11 +261,13 @@ export class GuestsUseCases {
       group.weddingId,
       groupChanges(group, updated),
     );
-    return this.present(updated, true);
+    return this.present(updated, this.sees(actor, group.weddingId));
   }
 
   async deleteGroup(actor: WeddingActor, groupId: string): Promise<void> {
     const group = await this.editableGroup(actor, groupId);
+    if (!canDeleteGuests(actor, group.weddingId))
+      throw new WeddingForbiddenError('guests.delete');
     await this.guests.deleteGroup(group.id);
     await this.deliveries.guestsChanged(group.weddingId);
     await this.history.record({ actor }, group.weddingId, [
@@ -261,7 +285,7 @@ export class GuestsUseCases {
     const group = await this.editableGroup(actor, groupId);
     await this.guests.setGroupToken(group.id, newRsvpToken());
     const updated = await this.guests.findGroup(group.id);
-    return this.present(updated!, true);
+    return this.present(updated!, this.sees(actor, group.weddingId));
   }
 
   async addGuest(
@@ -281,7 +305,7 @@ export class GuestsUseCases {
       group.weddingId,
       guestAdded(guest, group.name),
     );
-    return guest;
+    return this.presentGuest(guest, this.sees(actor, group.weddingId));
   }
 
   async updateGuest(
@@ -293,6 +317,19 @@ export class GuestsUseCases {
     if (!guest || !canEditGuests(actor, guest.weddingId)) {
       throw new WeddingGuestNotFoundError(guestId);
     }
+    // Lo que no puede ver le llega vacío: que no lo borre al guardar.
+    const sees = this.sees(actor, guest.weddingId);
+    if (!sees.contacts)
+      input = { ...input, email: undefined, phone: undefined };
+    if (!sees.diets)
+      input = {
+        ...input,
+        dietaryNotes: undefined,
+        diet: undefined,
+        isPregnant: undefined,
+        severeAllergy: undefined,
+        allergenIds: undefined,
+      };
     const data: Partial<GuestData> = {};
     if (input.firstName !== undefined) {
       const firstName = input.firstName.trim();
@@ -334,7 +371,7 @@ export class GuestsUseCases {
       guest.weddingId,
       guestChanges(guest, updated, (id) => menus.get(id)),
     );
-    return updated;
+    return this.presentGuest(updated, sees);
   }
 
   async deleteGuest(actor: WeddingActor, guestId: string): Promise<void> {
@@ -342,6 +379,8 @@ export class GuestsUseCases {
     if (!guest || !canEditGuests(actor, guest.weddingId)) {
       throw new WeddingGuestNotFoundError(guestId);
     }
+    if (!canDeleteGuests(actor, guest.weddingId))
+      throw new WeddingForbiddenError('guests.delete');
     await this.guests.deleteGuest(guestId);
     await this.deliveries.guestsChanged(guest.weddingId);
     await this.history.record({ actor }, guest.weddingId, [
@@ -361,6 +400,15 @@ export class GuestsUseCases {
     input: SendInvitationsInput,
   ): Promise<SendResult[]> {
     const wedding = await this.editableWedding(actor, weddingId);
+    if (!canSendInvitations(actor, weddingId))
+      throw new WeddingForbiddenError('guests.invite');
+    // El enlace de WhatsApp lleva el teléfono y la página del grupo, donde
+    // salen sus alergias.
+    const sees = this.sees(actor, weddingId);
+    if (input.channel === 'WHATSAPP' && !(sees.contacts && sees.diets))
+      throw new WeddingInvalidError(
+        'Para enviar por WhatsApp hace falta poder ver los teléfonos y las alergias de los invitados. Por email sí puedes.',
+      );
     const all = await this.guests.listGroups(weddingId);
     const wanted = input.groupIds?.length
       ? all.filter((g) => input.groupIds!.includes(g.id))
@@ -523,19 +571,37 @@ export class GuestsUseCases {
 
   // ── Helpers ────────────────────────────────────────────────────────────
 
+  private sees(
+    actor: WeddingActor,
+    weddingId: string,
+    venueId: string | null = null,
+  ): Sees {
+    return {
+      contacts: canSeeGuestContacts(actor, weddingId),
+      diets: canSeeDiets(actor, { id: weddingId, venueId }),
+    };
+  }
+
   private present(
     group: GuestGroup,
-    contacts: boolean,
+    sees: Sees,
   ): GuestGroup & { rsvpUrl: string | null } {
-    if (contacts) return { ...group, rsvpUrl: this.rsvpUrl(group.rsvpToken) };
+    // Con el enlace del grupo se ven y se cambian sus datos: va con los dos.
+    const link = sees.contacts && sees.diets;
     return {
       ...group,
-      rsvpToken: '',
-      rsvpUrl: null,
-      contactEmail: null,
-      contactPhone: null,
-      guests: group.guests.map((g) => ({ ...g, email: null, phone: null })),
+      rsvpToken: link ? group.rsvpToken : '',
+      rsvpUrl: link ? this.rsvpUrl(group.rsvpToken) : null,
+      contactEmail: sees.contacts ? group.contactEmail : null,
+      contactPhone: sees.contacts ? group.contactPhone : null,
+      responseNote: sees.diets ? group.responseNote : null,
+      guests: group.guests.map((g) => this.presentGuest(g, sees)),
     };
+  }
+
+  private presentGuest(guest: Guest, sees: Sees): Guest {
+    const g = sees.diets ? guest : withoutDiet(guest);
+    return sees.contacts ? g : { ...g, email: null, phone: null };
   }
 
   private async insertGroup(

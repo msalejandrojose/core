@@ -1,6 +1,11 @@
 // Fase 4: tareas por fases, cronograma del día, calendario y documentos.
 // Reglas de quién ve y quién toca cada cosa según su perfil.
-import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
+import {
+  plannerCan,
+  plannerMay,
+  venueRoleOf,
+  type WeddingActor,
+} from './wedding-actor';
 
 export type PartyRole = 'PLANNER' | 'VENUE' | 'COUPLE';
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
@@ -315,7 +320,15 @@ export function canUploadDocument(actor: WeddingActor, w: WeddingRef): boolean {
   );
 }
 
-/** Editar visibilidad, pedir firmas y borrar: el organizador. */
+/** Pedir la firma de los novios: la organización con ese permiso. */
+export function canRequestSignatures(
+  actor: WeddingActor,
+  w: WeddingRef,
+): boolean {
+  return plannerMay(actor, 'signatures', w.id);
+}
+
+/** Editar visibilidad y borrar: el organizador. */
 export function canManageDocuments(
   actor: WeddingActor,
   w: WeddingRef,

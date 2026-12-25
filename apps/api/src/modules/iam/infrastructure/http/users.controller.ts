@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -27,6 +28,10 @@ import { DeactivateUserUseCase } from '../../application/use-cases/deactivate-us
 import { GetUserUseCase } from '../../application/use-cases/get-user.use-case';
 import { ListUsersUseCase } from '../../application/use-cases/list-users.use-case';
 import { UpdateUserUseCase } from '../../application/use-cases/update-user.use-case';
+import { type AccessTokenPayload } from '../../application/ports/token-issuer.port';
+import { ResolvePermissionUseCase } from '../../application/use-cases/resolve-permission.use-case';
+import { DEACTIVATE_USERS } from '../../domain/services/special-permissions';
+import { CurrentUser } from './decorators/current-user.decorator';
 import { RequiresPermission } from './decorators/requires-permission.decorator';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -42,6 +47,7 @@ export class UsersController {
     private readonly createUser: CreateUserUseCase,
     private readonly updateUser: UpdateUserUseCase,
     private readonly deactivateUser: DeactivateUserUseCase,
+    private readonly permissions: ResolvePermissionUseCase,
   ) {}
 
   @Get()
@@ -93,13 +99,22 @@ export class UsersController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
+    @CurrentUser() me: AccessTokenPayload,
   ): Promise<UserResponseDto> {
+    // Desactivar por aquí pide lo mismo que hacerlo con DELETE.
+    if (
+      dto.isActive === false &&
+      (!(await this.permissions.isAllowed(me.sub, 'iam.users', 'DELETE')) ||
+        (await this.permissions.blockedSpecials(me.sub, [DEACTIVATE_USERS]))
+          .size)
+    )
+      throw new ForbiddenException('No puedes desactivar cuentas.');
     const user = await this.updateUser.execute(id, dto);
     return UserResponseDto.fromUser(user);
   }
 
   @Delete(':id')
-  @RequiresPermission('iam.users', 'DELETE')
+  @RequiresPermission('iam.users', 'DELETE', DEACTIVATE_USERS)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Desactivar un usuario (soft delete).' })
   @ApiNoContentResponse()

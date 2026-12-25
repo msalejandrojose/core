@@ -11,11 +11,28 @@ import type { RoleRepositoryPort } from '../ports/role-repository.port';
 import { ResolvePermissionUseCase } from './resolve-permission.use-case';
 
 // Helpers
-function makeSection(id: string, code: string, parentId: string | null = null): ApiSection {
+function makeSection(
+  id: string,
+  code: string,
+  parentId: string | null = null,
+): ApiSection {
   return new ApiSection(id, code, code, null, parentId, new Date(), new Date());
 }
-function makeRole(id: string, code: string, parentId: string | null = null): Role {
-  return new Role(id, code, code, null, 'SHARED', parentId, new Date(), new Date());
+function makeRole(
+  id: string,
+  code: string,
+  parentId: string | null = null,
+): Role {
+  return new Role(
+    id,
+    code,
+    code,
+    null,
+    'SHARED',
+    parentId,
+    new Date(),
+    new Date(),
+  );
 }
 
 // Mock factory
@@ -42,6 +59,7 @@ function buildMocks(): {
     sections: {
       findById: jest.fn(),
       findByCode: jest.fn(),
+      findByCodes: jest.fn(),
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -83,7 +101,11 @@ describe('ResolvePermissionUseCase', () => {
   it('niega si la sección no existe', async () => {
     const m = buildMocks();
     m.sections.findByCode.mockResolvedValue(null);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'ghost', 'READ')).toBe(false);
   });
 
@@ -94,7 +116,11 @@ describe('ResolvePermissionUseCase', () => {
     m.sections.findAncestorsIncludingSelf.mockResolvedValue([root]);
     m.permissions.findUserPermissionsForUser.mockResolvedValue([]);
     m.roles.findRolesByUserId.mockResolvedValue([]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'root', 'READ')).toBe(false);
   });
 
@@ -106,7 +132,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findUserPermissionsForUser.mockResolvedValue([
       userPerm('s', 'WRITE'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'READ')).toBe(true);
     expect(await sut.isAllowed(userId, 'users', 'WRITE')).toBe(true);
     expect(await sut.isAllowed(userId, 'users', 'DELETE')).toBe(false);
@@ -122,11 +152,17 @@ describe('ResolvePermissionUseCase', () => {
     ]);
     // No deberían consultarse roles, pero por si lo hace:
     m.roles.findRolesByUserId.mockResolvedValue([makeRole('r', 'admin')]);
-    m.roles.findAncestorsIncludingSelf.mockResolvedValue([makeRole('r', 'admin')]);
+    m.roles.findAncestorsIncludingSelf.mockResolvedValue([
+      makeRole('r', 'admin'),
+    ]);
     m.permissions.findRolePermissionsForRoles.mockResolvedValue([
       rolePerm('r', 's', 'ADMIN'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'READ')).toBe(false);
   });
 
@@ -139,7 +175,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findUserPermissionsForUser.mockResolvedValue([
       userPerm('parent', 'WRITE'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users.create', 'WRITE')).toBe(true);
   });
 
@@ -154,7 +194,11 @@ describe('ResolvePermissionUseCase', () => {
       userPerm('child', 'NONE'),
       userPerm('parent', 'WRITE'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users.create', 'READ')).toBe(false);
   });
 
@@ -170,7 +214,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles.mockResolvedValue([
       rolePerm('r', 's', 'WRITE'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'WRITE')).toBe(true);
     expect(await sut.isAllowed(userId, 'users', 'DELETE')).toBe(false);
   });
@@ -187,7 +235,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles.mockResolvedValue([
       rolePerm('r', 's', 'NONE'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'READ')).toBe(false);
   });
 
@@ -204,7 +256,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles.mockResolvedValue([
       rolePerm('r-parent', 's', 'ADMIN'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'ADMIN')).toBe(true);
   });
 
@@ -221,7 +277,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles.mockResolvedValue([
       rolePerm('r', 's-parent', 'ADMIN'),
     ]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'iam.users', 'DELETE')).toBe(true);
   });
 
@@ -241,7 +301,11 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles
       .mockImplementationOnce(async () => [rolePerm('r1', 's', 'READ')])
       .mockImplementationOnce(async () => [rolePerm('r2', 's', 'DELETE')]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'DELETE')).toBe(true);
   });
 
@@ -260,7 +324,113 @@ describe('ResolvePermissionUseCase', () => {
     m.permissions.findRolePermissionsForRoles
       .mockImplementationOnce(async () => [rolePerm('r1', 's', 'NONE')])
       .mockImplementationOnce(async () => [rolePerm('r2', 's', 'ADMIN')]);
-    const sut = new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    const sut = new ResolvePermissionUseCase(
+      m.roles,
+      m.sections,
+      m.permissions,
+    );
     expect(await sut.isAllowed(userId, 'users', 'READ')).toBe(false);
+  });
+
+  describe('permisos especiales', () => {
+    const section = makeSection('s', 'guests');
+    const special = new ApiSection(
+      'x',
+      'guests.diets',
+      'Alergias',
+      null,
+      's',
+      new Date(),
+      new Date(),
+      'READ',
+    );
+    const r1 = makeRole('r1', 'uno', 'r0');
+    const r0 = makeRole('r0', 'padre');
+    const r2 = makeRole('r2', 'dos');
+
+    function setup(o: {
+      roles?: Role[];
+      role?: RolePermissionEntry[];
+      user?: UserPermissionEntry[];
+      code?: string;
+    }) {
+      const m = buildMocks();
+      const byId = (ids: string[]) => (p: { apiSectionId: string }) =>
+        ids.includes(p.apiSectionId);
+      m.sections.findByCode.mockResolvedValue(special);
+      m.sections.findByCodes.mockResolvedValue([special]);
+      m.sections.findAncestorsIncludingSelf.mockResolvedValue([
+        special,
+        section,
+      ]);
+      m.roles.findRolesByUserId.mockResolvedValue(o.roles ?? [r1]);
+      m.roles.findAncestorsIncludingSelf.mockImplementation((id) =>
+        Promise.resolve(id === 'r1' ? [r1, r0] : [r2]),
+      );
+      m.permissions.findUserPermissionsForUser.mockImplementation((_u, ids) =>
+        Promise.resolve((o.user ?? []).filter(byId(ids))),
+      );
+      m.permissions.findRolePermissionsForRoles.mockImplementation((rs, ids) =>
+        Promise.resolve(
+          (o.role ?? []).filter(
+            (p) => rs.includes(p.userRoleId) && byId(ids)(p),
+          ),
+        ),
+      );
+      return new ResolvePermissionUseCase(m.roles, m.sections, m.permissions);
+    }
+    const can = (o: Parameters<typeof setup>[0]) =>
+      setup(o).isAllowed(userId, 'guests.diets', 'READ');
+
+    it('sin nada puesto va con su sección', async () => {
+      expect(await can({ role: [rolePerm('r1', 's', 'READ')] })).toBe(true);
+      expect(await can({ role: [rolePerm('r1', 's', 'NONE')] })).toBe(false);
+      expect(await can({})).toBe(false);
+    });
+
+    it('el no de un rol manda sobre la sección que fije el usuario', async () => {
+      const role = [rolePerm('r1', 's', 'READ'), rolePerm('r1', 'x', 'NONE')];
+      expect(await can({ role })).toBe(false);
+      expect(await can({ role, user: [userPerm('s', 'WRITE')] })).toBe(false);
+      expect(await can({ role, user: [userPerm('x', 'READ')] })).toBe(true);
+    });
+
+    it('denegado al usuario, aunque el rol lo permita', async () => {
+      const role = [rolePerm('r1', 's', 'WRITE')];
+      expect(await can({ role, user: [userPerm('x', 'NONE')] })).toBe(false);
+    });
+
+    it('permitirlo no da la sección', async () => {
+      expect(await can({ user: [userPerm('x', 'READ')] })).toBe(false);
+    });
+
+    it('hereda del rol padre, que el hijo puede reabrir; con varios, el no gana', async () => {
+      const base = [rolePerm('r1', 's', 'READ'), rolePerm('r0', 'x', 'NONE')];
+      expect(await can({ role: base })).toBe(false);
+      expect(await can({ role: [...base, rolePerm('r1', 'x', 'READ')] })).toBe(
+        true,
+      );
+      expect(
+        await can({
+          roles: [r1, r2],
+          role: [
+            rolePerm('r1', 's', 'READ'),
+            rolePerm('r2', 's', 'READ'),
+            rolePerm('r2', 'x', 'NONE'),
+          ],
+        }),
+      ).toBe(false);
+    });
+
+    it('si aún no existe, no bloquea', async () => {
+      const m = buildMocks();
+      m.sections.findByCodes.mockResolvedValue([]);
+      const sut = new ResolvePermissionUseCase(
+        m.roles,
+        m.sections,
+        m.permissions,
+      );
+      expect(await sut.blockedSpecials(userId, ['nuevo'])).toEqual(new Set());
+    });
   });
 });

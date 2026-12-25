@@ -294,7 +294,13 @@ export class CatererUseCases {
             }))
           : null,
       seating: allergiesReady
-        ? { canEdit: false, tables, guests: coming, spaces: [] }
+        ? {
+            canEdit: false,
+            canSeeDiets: true,
+            tables,
+            guests: coming,
+            spaces: [],
+          }
         : null,
       timeline: timeline.map((i) => ({
         id: i.id,

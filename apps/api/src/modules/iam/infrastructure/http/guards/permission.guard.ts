@@ -16,6 +16,8 @@ export const REQUIRES_PERMISSION_KEY = 'iam:requiresPermission';
 export interface RequiresPermissionMeta {
   section: string;
   level: PermissionLevel;
+  /** Permiso especial que tampoco le pueden haber quitado. */
+  special?: string;
 }
 
 @Injectable()
@@ -33,10 +35,9 @@ export class PermissionGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const meta = this.reflector.getAllAndOverride<RequiresPermissionMeta | undefined>(
-      REQUIRES_PERMISSION_KEY,
-      [ctx.getHandler(), ctx.getClass()],
-    );
+    const meta = this.reflector.getAllAndOverride<
+      RequiresPermissionMeta | undefined
+    >(REQUIRES_PERMISSION_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (!meta) return true;
 
     const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -44,11 +45,21 @@ export class PermissionGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const allowed = await this.resolve.isAllowed(req.user.sub, meta.section, meta.level);
+    const allowed = await this.resolve.isAllowed(
+      req.user.sub,
+      meta.section,
+      meta.level,
+    );
     if (!allowed) {
       throw new ForbiddenException(
         `Falta permiso ${meta.level} sobre "${meta.section}".`,
       );
+    }
+    if (
+      meta.special &&
+      (await this.resolve.blockedSpecials(req.user.sub, [meta.special])).size
+    ) {
+      throw new ForbiddenException(`Falta el permiso "${meta.special}".`);
     }
     return true;
   }

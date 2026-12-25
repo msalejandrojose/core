@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import type { WeddingSpecial } from '../../../domain/services/specials';
 import {
   IsArray,
   IsBoolean,
@@ -249,6 +250,19 @@ export class PlannerAreasDto {
   team!: (typeof ACCESS)[number];
 }
 
+export class PlannerSpecialsDto implements Record<WeddingSpecial, boolean> {
+  @ApiProperty() signatures!: boolean;
+  @ApiProperty() history!: boolean;
+  @ApiProperty() contacts!: boolean;
+  @ApiProperty() diets!: boolean;
+  @ApiProperty() invitations!: boolean;
+  @ApiProperty() deleteGuests!: boolean;
+  @ApiProperty() payments!: boolean;
+  @ApiProperty() issueInvoices!: boolean;
+  @ApiProperty() deletePayments!: boolean;
+  @ApiProperty() commission!: boolean;
+}
+
 export class PlannerPermissionsDto {
   @ApiProperty({ description: 'Ve todas las bodas o solo las que lleva.' })
   allWeddings!: boolean;
@@ -259,6 +273,11 @@ export class PlannerPermissionsDto {
   })
   weddingIds!: string[] | null;
   @ApiProperty({ type: PlannerAreasDto }) areas!: PlannerAreasDto;
+  @ApiProperty({
+    type: PlannerSpecialsDto,
+    description: 'Permisos especiales, ya con el nivel de su área.',
+  })
+  specials!: PlannerSpecialsDto;
 }
 
 export class WeddingContextDto {

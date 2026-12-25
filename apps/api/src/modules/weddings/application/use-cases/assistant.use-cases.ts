@@ -18,7 +18,7 @@ import {
 } from '../../domain/services/reminders';
 import {
   canSeeWedding,
-  plannerCan,
+  plannerMay,
   weddingScopeOf,
   type WeddingActor,
   type AssistantView,
@@ -132,9 +132,9 @@ export class AssistantUseCases {
     // En la vista de organizador, cada área según su rol.
     const amounts =
       s.view === 'COUPLE' ||
-      (s.view === 'PLANNER' && plannerCan(s.actor, 'finance', 'READ', id));
+      (s.view === 'PLANNER' && plannerMay(s.actor, 'payments', id));
     const guestDetail =
-      s.view !== 'PLANNER' || plannerCan(s.actor, 'guests', 'READ', id);
+      s.view !== 'PLANNER' || plannerMay(s.actor, 'diets', id);
     const tasks = w.tasks.filter((t) =>
       s.view === 'PLANNER'
         ? true
@@ -215,8 +215,7 @@ export class AssistantUseCases {
       })
     ).filter(
       (p) =>
-        s.view !== 'PLANNER' ||
-        plannerCan(s.actor, 'finance', 'READ', p.wedding.id),
+        s.view !== 'PLANNER' || plannerMay(s.actor, 'payments', p.wedding.id),
     );
     const total = rows.reduce((acc, p) => acc + p.amountCents, 0);
     return {

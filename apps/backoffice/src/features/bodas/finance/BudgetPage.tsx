@@ -79,6 +79,7 @@ function BudgetView({ w }: { w: WeddingDetail }) {
   if (isLoading || !data)
     return <Skeleton className="h-96 w-full rounded-[18px]" />;
   const t = data.totals;
+  const hidden = !data.canSeePayments;
   const over = data.targetCents != null && t.committedCents > data.targetCents;
 
   return (
@@ -98,12 +99,16 @@ function BudgetView({ w }: { w: WeddingDetail }) {
           }
           hint={`Elegido ${formatEuros(t.acceptedCents)}; el resto, lo previsto`}
         />
-        <Stat label="Pagado" value={formatEuros(t.paidCents)} />
+        <Stat
+          label="Pagado"
+          value={hidden ? '—' : formatEuros(t.paidCents)}
+          hint={hidden ? 'Tu rol no permite ver los pagos' : undefined}
+        />
         <Stat
           label="Pendiente de pago"
-          value={formatEuros(t.pendingCents)}
+          value={hidden ? '—' : formatEuros(t.pendingCents)}
           hint={
-            t.overdueCents ? (
+            hidden ? undefined : t.overdueCents ? (
               <span className="text-destructive">
                 {formatEuros(t.overdueCents)} vencido
               </span>
@@ -146,7 +151,9 @@ function BudgetView({ w }: { w: WeddingDetail }) {
         )}
       </Panel>
 
-      <Payments w={w} data={data} onEdit={(p) => setPayDialog(p)} />
+      {!hidden && (
+        <Payments w={w} data={data} onEdit={(p) => setPayDialog(p)} />
+      )}
 
       {itemDialog !== undefined && (
         <ItemDialog
@@ -232,7 +239,7 @@ function ItemRow({
         </div>
         <div className="w-28 text-right text-sm">
           <div className="text-muted-foreground text-xs">Pagado</div>
-          {formatEuros(item.paidCents)}
+          {data.canSeePayments ? formatEuros(item.paidCents) : '—'}
         </div>
         {data.canEdit && (
           <span className="flex">
@@ -566,22 +573,24 @@ function Payments({
                             >
                               <Pencil />
                             </Button>
-                            <ConfirmDialog
-                              trigger={
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  aria-label="Borrar pago"
-                                >
-                                  <Trash2 />
-                                </Button>
-                              }
-                              title="¿Borrar este pago?"
-                              description={p.concept}
-                              destructiveLabel="Borrar"
-                              isPending={remove.isPending}
-                              onConfirm={() => remove.mutate(p.id)}
-                            />
+                            {data.canDeletePayments && (
+                              <ConfirmDialog
+                                trigger={
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label="Borrar pago"
+                                  >
+                                    <Trash2 />
+                                  </Button>
+                                }
+                                title="¿Borrar este pago?"
+                                description={p.concept}
+                                destructiveLabel="Borrar"
+                                isPending={remove.isPending}
+                                onConfirm={() => remove.mutate(p.id)}
+                              />
+                            )}
                           </>
                         )}
                       </span>

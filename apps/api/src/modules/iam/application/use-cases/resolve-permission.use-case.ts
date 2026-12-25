@@ -3,6 +3,7 @@ import {
   PermissionLevels,
   type PermissionLevel,
 } from '../../domain/entities/permission-level';
+import type { ApiSection } from '../../domain/entities/api-section.entity';
 import {
   API_SECTION_REPOSITORY,
   type ApiSectionRepositoryPort,
@@ -35,6 +36,11 @@ import {
 //      `bestLevel` (max sobre todos los roles directos del usuario).
 //   5. Si no se encontró nivel alguno → DENY. En otro caso compara
 //      `bestLevel` contra `required`.
+//
+// Permisos especiales (secciones con `requiredLevel`): un sí o no sobre un
+// elemento de una sección. Hace falta el nivel en la sección madre y que nadie
+// lo haya quitado (`blockedSpecials`). Nunca se hereda hacia ellos un nivel:
+// lo que fije el usuario en la sección no reabre lo que su rol quitó.
 //
 // Semántica de seguridad por defecto: deny wins (NONE explícito en cualquier
 // rol bloquea). Sin permisos = sin acceso.
@@ -77,9 +83,66 @@ export class ResolvePermissionUseCase {
       return null;
     }
 
-    const sectionPath = await this.sections.findAncestorsIncludingSelf(
-      section.id,
+    if (section.requiredLevel !== null) {
+      const blocked = await this.blockedSpecials(userId, [sectionCode]);
+      if (blocked.has(sectionCode)) return 'NONE';
+    }
+
+    // El especial depende de su sección, así que se mira desde la madre.
+    const sectionPath = (
+      await this.sections.findAncestorsIncludingSelf(section.id)
+    ).filter((s) => s.requiredLevel === null);
+    const level = await this.levelOnPath(userId, sectionPath);
+    if (section.requiredLevel === null || level === null) return level;
+    return PermissionLevels.satisfies(level, section.requiredLevel)
+      ? level
+      : 'NONE';
+  }
+
+  /**
+   * De estos permisos especiales, los que alguien le ha quitado. Manda lo
+   * suyo, si tiene algo puesto; si no, basta con que uno de sus roles diga
+   * que no. Los que no existen todavía (seed sin correr) no bloquean: vale el
+   * nivel de su sección, que siempre se comprueba aparte.
+   */
+  async blockedSpecials(
+    userId: string,
+    codes: readonly string[],
+  ): Promise<Set<string>> {
+    const specials = await this.sections.findByCodes([...codes]);
+    if (!specials.length) return new Set();
+    const ids = specials.map((s) => s.id);
+    const [own, directRoles] = await Promise.all([
+      this.permissions.findUserPermissionsForUser(userId, ids),
+      this.roles.findRolesByUserId(userId),
+    ]);
+    const chains = await Promise.all(
+      directRoles.map((r) => this.roles.findAncestorsIncludingSelf(r.id)),
     );
+    const fromRoles = await this.permissions.findRolePermissionsForRoles(
+      [...new Set(chains.flat().map((r) => r.id))],
+      ids,
+    );
+    const blocked = specials.filter((s) => {
+      const mine = own.find((p) => p.apiSectionId === s.id);
+      if (mine) return mine.permissionLevel === 'NONE';
+      return chains.some((chain) => {
+        for (const r of chain) {
+          const set = fromRoles.find(
+            (p) => p.userRoleId === r.id && p.apiSectionId === s.id,
+          );
+          if (set) return set.permissionLevel === 'NONE';
+        }
+        return false;
+      });
+    });
+    return new Set(blocked.map((s) => s.code));
+  }
+
+  private async levelOnPath(
+    userId: string,
+    sectionPath: ApiSection[],
+  ): Promise<PermissionLevel | null> {
     const sectionIds = sectionPath.map((s) => s.id);
 
     // 1) User overrides

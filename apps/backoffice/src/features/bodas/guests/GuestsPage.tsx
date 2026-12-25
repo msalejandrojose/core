@@ -71,8 +71,12 @@ function Guests({ w }: { w: WeddingDetail }) {
         />
         <Stat
           label="Con alergias o dieta"
-          value={s.withDiet}
-          hint="Entre los que vienen o no han respondido"
+          value={data.canSeeDiets ? s.withDiet : '—'}
+          hint={
+            data.canSeeDiets
+              ? 'Entre los que vienen o no han respondido'
+              : 'Tu rol no permite verlo'
+          }
         />
         <Stat
           label="Autobús"
@@ -99,6 +103,7 @@ function Guests({ w }: { w: WeddingDetail }) {
           weddingId={w.id}
           w={w}
           group={dialog.group}
+          canSeeContacts={data.canSeeContacts}
           onClose={() => setDialog(null)}
         />
       )}
@@ -107,6 +112,7 @@ function Guests({ w }: { w: WeddingDetail }) {
           weddingId={w.id}
           group={dialog.group}
           guest={dialog.guest}
+          sees={data}
           onClose={() => setDialog(null)}
         />
       )}
@@ -211,7 +217,15 @@ function GuestTable({
               label: 'No asisten',
               count: count('DECLINED'),
             },
-            { value: 'diet', label: 'Con dieta', count: count('diet') },
+            ...(data.canSeeDiets
+              ? [
+                  {
+                    value: 'diet' as const,
+                    label: 'Con dieta',
+                    count: count('diet'),
+                  },
+                ]
+              : []),
           ]}
         />
         <label className="relative w-full sm:w-64">
@@ -297,22 +311,24 @@ function GuestTable({
                           >
                             <Pencil />
                           </Button>
-                          <ConfirmDialog
-                            trigger={
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Borrar ${g.name}`}
-                              >
-                                <Trash2 />
-                              </Button>
-                            }
-                            title={`¿Borrar ${g.name}?`}
-                            description="Se borran el grupo, sus invitados y su enlace de confirmación."
-                            destructiveLabel="Borrar"
-                            isPending={removeGroup.isPending}
-                            onConfirm={() => removeGroup.mutate(g.id)}
-                          />
+                          {data.canDelete && (
+                            <ConfirmDialog
+                              trigger={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Borrar ${g.name}`}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              }
+                              title={`¿Borrar ${g.name}?`}
+                              description="Se borran el grupo, sus invitados y su enlace de confirmación."
+                              destructiveLabel="Borrar"
+                              isPending={removeGroup.isPending}
+                              onConfirm={() => removeGroup.mutate(g.id)}
+                            />
+                          )}
                         </span>
                       )}
                     </div>
@@ -350,15 +366,19 @@ function GuestTable({
                       </Pill>
                     </td>
                     <td className="text-body px-3 py-2.5">
-                      {x.dietSummary || (
-                        <span className="text-muted-foreground">—</span>
+                      {!data.canSeeDiets ? (
+                        <span className="text-muted-foreground">Oculto</span>
+                      ) : (
+                        x.dietSummary || (
+                          <span className="text-muted-foreground">—</span>
+                        )
                       )}
                     </td>
                     <td className="text-body px-3 py-2.5">
                       {x.needsBus ? 'Sí' : '—'}
                     </td>
                     <td className="px-6 py-2.5 text-right">
-                      {data.canEdit && (
+                      {data.canDelete && (
                         <ConfirmDialog
                           trigger={
                             <Button

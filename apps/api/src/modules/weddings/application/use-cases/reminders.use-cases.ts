@@ -21,6 +21,7 @@ import {
 } from '../../domain/services/reminders';
 import {
   canSeeWedding,
+  plannerMay,
   weddingScopeOf,
   type WeddingActor,
   type AssistantView,
@@ -114,7 +115,7 @@ export class RemindersUseCases {
         : (
             await Promise.all([
               this.repo.autoItems(weddingScopeOf(actor), {
-                amounts: true,
+                amounts: view !== 'PLANNER' || plannerMay(actor, 'payments'),
                 signerId: view === 'COUPLE' ? actor.userId : null,
                 now,
                 until,

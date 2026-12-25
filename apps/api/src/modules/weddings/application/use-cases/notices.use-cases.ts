@@ -55,6 +55,7 @@ import { giftKey } from '../../domain/services/gifts';
 import {
   canSeeWedding,
   plannerCan,
+  plannerMay,
   venueRoleOf,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
@@ -859,7 +860,11 @@ export class NoticesUseCases {
         w.planners.map((id) => this.actors.resolve(id)),
       );
       const able = actors
-        .filter((a) => plannerCan(a, TOPIC_AREA[topic], 'READ', w.id))
+        .filter(
+          (a) =>
+            plannerCan(a, TOPIC_AREA[topic], 'READ', w.id) &&
+            (topic !== 'PAYMENT' || plannerMay(a, 'payments', w.id)),
+        )
         .map((a) => a.userId);
       add(able.length ? able : await this.notices.admins(), 'PLANNER');
     }

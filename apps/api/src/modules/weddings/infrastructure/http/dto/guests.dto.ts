@@ -209,6 +209,17 @@ export class GuestSummaryDto {
 export class GuestListDto {
   @ApiProperty({ description: 'Puede editar la lista y enviar invitaciones.' })
   canEdit!: boolean;
+  @ApiProperty({ description: 'Puede enviar invitaciones.' }) canSend!: boolean;
+  @ApiProperty() canDelete!: boolean;
+  @ApiProperty({
+    description:
+      'Si no, los teléfonos y correos vienen vacíos aunque los haya.',
+  })
+  canSeeContacts!: boolean;
+  @ApiProperty({
+    description: 'Si no, las alergias y dietas vienen vacías aunque las haya.',
+  })
+  canSeeDiets!: boolean;
   @ApiProperty({ type: String, format: 'date', nullable: true })
   rsvpDeadline!: string | null;
   @ApiProperty({ type: GuestSummaryDto }) summary!: GuestSummaryDto;
@@ -217,6 +228,10 @@ export class GuestListDto {
   static from(v: GuestListView): GuestListDto {
     return {
       canEdit: v.canEdit,
+      canSend: v.canSend,
+      canDelete: v.canDelete,
+      canSeeContacts: v.canSeeContacts,
+      canSeeDiets: v.canSeeDiets,
       rsvpDeadline: day(v.rsvpDeadline),
       summary: GuestSummaryDto.from(v.summary),
       groups: v.groups.map((x) => GuestGroupDto.from(x)),

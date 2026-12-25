@@ -65,6 +65,7 @@ import { ListUserPermissionsUseCase } from './application/use-cases/list-user-pe
 import { ResolvePermissionUseCase } from './application/use-cases/resolve-permission.use-case';
 import { RevokeRolePermissionUseCase } from './application/use-cases/revoke-role-permission.use-case';
 import { RevokeUserPermissionUseCase } from './application/use-cases/revoke-user-permission.use-case';
+import { SavePermissionsUseCase } from './application/use-cases/save-permissions.use-case';
 
 // ===== Ports =====
 import { API_SECTION_REPOSITORY } from './application/ports/api-section-repository.port';
@@ -199,6 +200,7 @@ import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma
     GrantUserPermissionUseCase,
     RevokeUserPermissionUseCase,
     ListUserPermissionsUseCase,
+    SavePermissionsUseCase,
     ResolvePermissionUseCase,
 
     // Puertos → adapters

@@ -5,14 +5,25 @@
 // para confirmar en la web pública, persona a persona.
 
 import { createHash } from 'node:crypto';
-import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
+import type { DietInfo } from './diet';
+import {
+  plannerCan,
+  plannerMay,
+  venueRoleOf,
+  type WeddingActor,
+} from './wedding-actor';
 
 export type GuestAgeGroup = 'ADULT' | 'CHILD' | 'BABY';
 export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 export type GuestSide = 'PARTNER_A' | 'PARTNER_B' | 'BOTH';
 export type InvitationChannel = 'WHATSAPP' | 'EMAIL' | 'SMS' | 'PAPER';
 export type InvitationStatus =
-  'DRAFT' | 'SENT' | 'DELIVERED' | 'OPENED' | 'RESPONDED' | 'FAILED';
+  | 'DRAFT'
+  | 'SENT'
+  | 'DELIVERED'
+  | 'OPENED'
+  | 'RESPONDED'
+  | 'FAILED';
 
 /**
  * Ver la lista de invitados y las invitaciones: organizador con el área de
@@ -38,10 +49,10 @@ export function canEditGuests(actor: WeddingActor, weddingId: string): boolean {
 }
 
 /**
- * Datos de contacto y enlace de RSVP: solo quien edita la lista. La finca ve
- * nombres, respuestas y dietas (lo que necesita para cocina y montaje).
+ * La página de los invitados y la web de la boda: la organización con su área
+ * y los novios. La finca no entra.
  */
-export function canSeeGuestContacts(
+export function canSeeGuestPages(
   actor: WeddingActor,
   weddingId: string,
 ): boolean {
@@ -49,6 +60,64 @@ export function canSeeGuestContacts(
     plannerCan(actor, 'guests', 'READ', weddingId) ||
     actor.coupleWeddingIds.includes(weddingId)
   );
+}
+
+/**
+ * Teléfonos y correos: la organización con ese permiso y los novios. La finca
+ * ve nombres, respuestas y dietas (lo que necesita para cocina y montaje).
+ */
+export function canSeeGuestContacts(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return (
+    plannerMay(actor, 'contacts', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
+}
+
+/** Alergias, dietas y lo que han escrito al responder: datos de salud. */
+export function canSeeDiets(
+  actor: WeddingActor,
+  w: { id: string; venueId: string | null },
+): boolean {
+  return (
+    plannerMay(actor, 'diets', w.id) ||
+    actor.coupleWeddingIds.includes(w.id) ||
+    (w.venueId !== null && venueRoleOf(actor, w.venueId) !== null)
+  );
+}
+
+export function canSendInvitations(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return (
+    plannerMay(actor, 'invitations', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
+}
+
+export function canDeleteGuests(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return (
+    plannerMay(actor, 'deleteGuests', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
+}
+
+/** Una persona sin sus alergias ni su dieta, para quien no las puede ver. */
+export function withoutDiet<T extends DietInfo>(g: T): T {
+  return {
+    ...g,
+    allergens: [],
+    diet: null,
+    dietaryNotes: null,
+    isPregnant: false,
+    severeAllergy: false,
+  };
 }
 
 /**

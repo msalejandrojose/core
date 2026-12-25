@@ -9,8 +9,10 @@ import {
   budgetTotals,
   canEditBudget,
   canEditSuppliers,
+  canDeletePayments,
   canMarkPayment,
   canSeeBudget,
+  canSeePayments,
   canSeeSuppliers,
   canVote,
   DEFAULT_SUPPLIER_CATEGORIES,
@@ -95,6 +97,9 @@ export interface BudgetItemView extends BudgetItem {
 export interface BudgetView {
   canEdit: boolean;
   canMarkPayments: boolean;
+  canDeletePayments: boolean;
+  /** Si no, los pagos y lo pagado vienen vacíos aunque los haya. */
+  canSeePayments: boolean;
   targetCents: number | null;
   totals: {
     estimatedCents: number;
@@ -224,9 +229,10 @@ export class BudgetUseCases {
 
   async budget(actor: WeddingActor, weddingId: string): Promise<BudgetView> {
     const wedding = await this.visible(actor, weddingId);
+    const sees = canSeePayments(actor, weddingId);
     const [items, payments] = await Promise.all([
       this.finance.listBudget(weddingId),
-      this.finance.listPayments(weddingId),
+      sees ? this.finance.listPayments(weddingId) : [],
     ]);
     const today = todayUtc();
     const paidBy = new Map<string, number>();
@@ -262,6 +268,8 @@ export class BudgetUseCases {
     return {
       canEdit: canEditBudget(actor, weddingId),
       canMarkPayments: canMarkPayment(actor, weddingId),
+      canDeletePayments: canDeletePayments(actor, weddingId),
+      canSeePayments: sees,
       targetCents: wedding.budgetTargetCents,
       totals: {
         ...totals,
@@ -450,6 +458,8 @@ export class BudgetUseCases {
   ) {
     await this.visible(actor, weddingId);
     this.assertEdit(actor, weddingId);
+    if (!canSeePayments(actor, weddingId))
+      throw new WeddingForbiddenError('payments.write');
     const data = await this.paymentData(weddingId, input);
     return this.finance.createPayment(weddingId, data);
   }
@@ -462,6 +472,8 @@ export class BudgetUseCases {
     const payment = await this.finance.findPayment(paymentId);
     if (!payment) throw new WeddingInvalidError('No existe ese pago.');
     await this.visible(actor, payment.weddingId);
+    if (!canSeePayments(actor, payment.weddingId))
+      throw new WeddingForbiddenError('payments.write');
     const onlyMark = Object.keys(input).every(
       (k) => k === 'status' || k === 'payer',
     );
@@ -506,6 +518,8 @@ export class BudgetUseCases {
     if (!payment) throw new WeddingInvalidError('No existe ese pago.');
     await this.visible(actor, payment.weddingId);
     this.assertEdit(actor, payment.weddingId);
+    if (!canDeletePayments(actor, payment.weddingId))
+      throw new WeddingForbiddenError('payments.delete');
     await this.finance.deletePayment(paymentId);
   }
 

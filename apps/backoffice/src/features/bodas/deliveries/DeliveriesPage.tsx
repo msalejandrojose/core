@@ -80,6 +80,12 @@ function DeliveriesView({ w }: { w: WeddingDetail }) {
         que cambie después sale aquí hasta que{' '}
         {data.canAcknowledge ? 'lo marquéis como visto' : 'la finca lo ve'}.
       </p>
+      {data.dietsHidden && (
+        <p className="bg-warning-soft max-w-3xl rounded-xl px-4 py-3 text-sm">
+          Tu rol no permite ver las alergias: si cambian después de entregarlas,
+          aquí no sale.
+        </p>
+      )}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {byPriority(data.items).map((d) => (
           <DeliveryPanel key={d.kind} w={w} data={data} d={d} />

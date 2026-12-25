@@ -368,6 +368,9 @@ model ApiSection {
   name            String   @db.VarChar(255)
   description     String?  @db.Text
   parentSectionId String?  @map("parent_section_id") @db.Char(36)
+  /// Solo en los permisos especiales (un elemento dentro de una sección):
+  /// nivel de la sección madre que hace falta para tenerlo. `null` = sección.
+  requiredLevel   PermissionLevel? @map("required_level")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 

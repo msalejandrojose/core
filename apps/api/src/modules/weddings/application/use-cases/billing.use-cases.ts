@@ -5,8 +5,10 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  canIssueInvoices,
   canManageInvoices,
   canSeeInvoice,
+  plannerSeesCommission,
   plannerSeesInvoices,
   commissionAmounts,
   DEFAULT_VAT_BPS,
@@ -155,7 +157,7 @@ export class BillingUseCases {
     actor: WeddingActor,
     filter: { kind?: InvoiceKind; status?: InvoiceStatus; weddingId?: string },
   ): Promise<Invoice[]> {
-    if (plannerSeesInvoices(actor, null))
+    if (plannerSeesInvoices(actor, null) && plannerSeesCommission(actor))
       return this.finance.listInvoices({ ...filter, only: null });
     if (plannerCan(actor, 'finance', 'READ')) {
       // Solo las bodas que lleva (y, si además es finca o novio, las suyas).
@@ -239,6 +241,8 @@ export class BillingUseCases {
     input: CommissionInvoiceInput,
   ) {
     this.assertManage(actor);
+    if (!plannerSeesCommission(actor))
+      throw new WeddingForbiddenError('billing.commission');
     const wedding = await this.weddings.findById(weddingId);
     if (!wedding) throw new WeddingNotFoundError(weddingId);
     if (!wedding.venue)
@@ -334,7 +338,7 @@ export class BillingUseCases {
 
   /** Emite: número correlativo del año y datos congelados. */
   async issue(actor: WeddingActor, id: string) {
-    this.assertManage(actor);
+    this.assertIssue(actor);
     const inv = await this.get(actor, id);
     if (inv.status !== 'DRAFT')
       throw new WeddingInvalidError('Ya está emitida.');
@@ -364,6 +368,7 @@ export class BillingUseCases {
       await this.finance.deleteInvoice(id);
       return null;
     }
+    this.assertIssue(actor);
     if (inv.status === 'CANCELLED') return inv;
     return this.finance.updateInvoice(id, { status: 'CANCELLED' });
   }
@@ -373,6 +378,11 @@ export class BillingUseCases {
   private assertManage(actor: WeddingActor) {
     if (!canManageInvoices(actor))
       throw new WeddingForbiddenError('billing.write');
+  }
+
+  private assertIssue(actor: WeddingActor) {
+    if (!canIssueInvoices(actor))
+      throw new WeddingForbiddenError('billing.issue');
   }
 
   private features(f: string[]) {

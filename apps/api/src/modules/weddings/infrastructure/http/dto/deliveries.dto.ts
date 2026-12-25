@@ -80,6 +80,10 @@ export class DeliveriesDto {
   @ApiProperty() canDeliver!: boolean;
   @ApiProperty() canSetDeadlines!: boolean;
   @ApiProperty() canAcknowledge!: boolean;
+  @ApiProperty({
+    description: 'No puede ver las alergias: sus cambios no vienen.',
+  })
+  dietsHidden!: boolean;
   @ApiProperty({ type: [DeliveryDto] }) items!: DeliveryDto[];
 
   static from(v: DeliveriesView): DeliveriesDto {

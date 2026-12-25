@@ -29,6 +29,14 @@ export class PrismaApiSectionRepository implements ApiSectionRepositoryPort {
     return row ? ApiSectionMapper.toDomain(row) : null;
   }
 
+  async findByCodes(codes: string[]): Promise<ApiSection[]> {
+    if (!codes.length) return [];
+    const rows = await this.prisma.apiSection.findMany({
+      where: { code: { in: codes } },
+    });
+    return rows.map((r) => ApiSectionMapper.toDomain(r));
+  }
+
   // ── getRows / getRow / getCount / getDistinctValues ────────────────────
 
   async getRows(
@@ -42,7 +50,9 @@ export class PrismaApiSectionRepository implements ApiSectionRepositoryPort {
         take,
         skip,
       }),
-      this.prisma.apiSection.count({ where: where as Prisma.ApiSectionWhereInput }),
+      this.prisma.apiSection.count({
+        where: where as Prisma.ApiSectionWhereInput,
+      }),
     ]);
     return { items: rows.map(ApiSectionMapper.toDomain), total };
   }
@@ -73,7 +83,9 @@ export class PrismaApiSectionRepository implements ApiSectionRepositoryPort {
       distinct: [field as Prisma.ApiSectionScalarFieldEnum],
       select: { [field as string]: true } as Prisma.ApiSectionSelect,
     });
-    return rows.map((r) => (r as Record<string, unknown>)[field as string]) as ApiSection[K][];
+    return rows.map(
+      (r) => (r as Record<string, unknown>)[field as string],
+    ) as ApiSection[K][];
   }
 
   // ── Compat shim ────────────────────────────────────────────────────────
@@ -106,10 +118,7 @@ export class PrismaApiSectionRepository implements ApiSectionRepositoryPort {
     return ApiSectionMapper.toDomain(row);
   }
 
-  async update(
-    id: string,
-    patch: UpdateApiSectionPatch,
-  ): Promise<ApiSection> {
+  async update(id: string, patch: UpdateApiSectionPatch): Promise<ApiSection> {
     const row = await this.prisma.apiSection.update({
       where: { id },
       data: {
@@ -128,8 +137,12 @@ export class PrismaApiSectionRepository implements ApiSectionRepositoryPort {
   async isInUse(id: string): Promise<boolean> {
     const [childCount, rolePermCount, userPermCount] = await Promise.all([
       this.prisma.apiSection.count({ where: { parentSectionId: id } }),
-      this.prisma.roleApiSectionPermission.count({ where: { apiSectionId: id } }),
-      this.prisma.userApiSectionPermission.count({ where: { apiSectionId: id } }),
+      this.prisma.roleApiSectionPermission.count({
+        where: { apiSectionId: id },
+      }),
+      this.prisma.userApiSectionPermission.count({
+        where: { apiSectionId: id },
+      }),
     ]);
     return childCount + rolePermCount + userPermCount > 0;
   }

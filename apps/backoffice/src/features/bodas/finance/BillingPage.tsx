@@ -95,6 +95,8 @@ function Invoices({ planner }: { planner: boolean }) {
     kind: kind || undefined,
     status: status || undefined,
   });
+  const { commission } =
+    useOutletContext<BodasOutletContext>().ctx.permissions.specials;
   const [open, setOpen] = useState<Invoice | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -131,11 +133,13 @@ function Invoices({ planner }: { planner: boolean }) {
                 onChange={(e) => setKind(e.target.value as InvoiceKind | '')}
               >
                 <option value="">Todos los tipos</option>
-                {Object.entries(INVOICE_KIND).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
+                {Object.entries(INVOICE_KIND)
+                  .filter(([v]) => commission || v !== 'VENUE_COMMISSION')
+                  .map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
               </select>
             )}
             <select
@@ -242,6 +246,8 @@ function NewInvoiceDialog({
   onClose: () => void;
   onCreated: (i: Invoice) => void;
 }) {
+  const { commission } =
+    useOutletContext<BodasOutletContext>().ctx.permissions.specials;
   const [q, setQ] = useState('');
   const { data: weddings } = useWeddings({ page: 1, q, limit: 20 });
   const { data: packs = [] } = usePacks();
@@ -298,15 +304,17 @@ function NewInvoiceDialog({
               Se crea como borrador; el número se asigna al emitirla.
             </DialogDescription>
           </DialogHeader>
-          <Segmented<InvoiceKind>
-            label="Tipo"
-            value={f.kind}
-            onChange={(kind) => setF({ ...f, kind })}
-            options={[
-              { value: 'COUPLE_PACK', label: 'Pack a los novios' },
-              { value: 'VENUE_COMMISSION', label: 'Comisión a la finca' },
-            ]}
-          />
+          {commission && (
+            <Segmented<InvoiceKind>
+              label="Tipo"
+              value={f.kind}
+              onChange={(kind) => setF({ ...f, kind })}
+              options={[
+                { value: 'COUPLE_PACK', label: 'Pack a los novios' },
+                { value: 'VENUE_COMMISSION', label: 'Comisión a la finca' },
+              ]}
+            />
+          )}
           <Field label="Boda">
             <Input
               className={fieldClass}
@@ -406,6 +414,8 @@ function InvoiceDialog({
 }) {
   const [editing, setEditing] = useState(false);
   const issue = useIssueInvoice();
+  const { issueInvoices } =
+    useOutletContext<BodasOutletContext>().ctx.permissions.specials;
   const paid = useMarkInvoicePaid();
   const cancel = useCancelInvoice();
   const draft = i.status === 'DRAFT';
@@ -465,38 +475,42 @@ function InvoiceDialog({
                     <Button variant="outline" onClick={() => setEditing(true)}>
                       <Pencil /> Editar
                     </Button>
-                    <ConfirmDialog
-                      trigger={
-                        <Button>
-                          <Send /> Emitir
-                        </Button>
-                      }
-                      title="¿Emitir la factura?"
-                      description={
-                        !i.billToTaxId || !i.billToAddress
-                          ? `Falta ${[!i.billToTaxId && 'el NIF', !i.billToAddress && 'la dirección'].filter(Boolean).join(' y ')} del cliente. Si la emites así, se le asigna número y ya no se puede editar: para añadirlo habría que anularla.`
-                          : 'Se le asigna el siguiente número y ya no se puede editar. No se envía a nadie: descárgala o imprímela después.'
-                      }
-                      destructiveLabel="Emitir"
-                      isPending={issue.isPending}
-                      onConfirm={() => issue.mutate(i.id)}
-                    />
+                    {issueInvoices && (
+                      <ConfirmDialog
+                        trigger={
+                          <Button>
+                            <Send /> Emitir
+                          </Button>
+                        }
+                        title="¿Emitir la factura?"
+                        description={
+                          !i.billToTaxId || !i.billToAddress
+                            ? `Falta ${[!i.billToTaxId && 'el NIF', !i.billToAddress && 'la dirección'].filter(Boolean).join(' y ')} del cliente. Si la emites así, se le asigna número y ya no se puede editar: para añadirlo habría que anularla.`
+                            : 'Se le asigna el siguiente número y ya no se puede editar. No se envía a nadie: descárgala o imprímela después.'
+                        }
+                        destructiveLabel="Emitir"
+                        isPending={issue.isPending}
+                        onConfirm={() => issue.mutate(i.id)}
+                      />
+                    )}
                   </>
                 )}
                 {i.status === 'ISSUED' && (
                   <>
-                    <ConfirmDialog
-                      trigger={
-                        <Button variant="ghost">
-                          <X /> Anular
-                        </Button>
-                      }
-                      title="¿Anular la factura?"
-                      description="Queda anulada con su número. Si hace falta, crea otra nueva."
-                      destructiveLabel="Anular"
-                      isPending={cancel.isPending}
-                      onConfirm={() => cancel.mutate(i.id)}
-                    />
+                    {issueInvoices && (
+                      <ConfirmDialog
+                        trigger={
+                          <Button variant="ghost">
+                            <X /> Anular
+                          </Button>
+                        }
+                        title="¿Anular la factura?"
+                        description="Queda anulada con su número. Si hace falta, crea otra nueva."
+                        destructiveLabel="Anular"
+                        isPending={cancel.isPending}
+                        onConfirm={() => cancel.mutate(i.id)}
+                      />
+                    )}
                     <Button
                       disabled={paid.isPending}
                       onClick={() => paid.mutate({ id: i.id, paid: true })}

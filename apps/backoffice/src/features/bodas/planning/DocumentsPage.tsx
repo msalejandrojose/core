@@ -78,7 +78,13 @@ function Docs({ w }: { w: WeddingDetail }) {
         ) : (
           <ul className="pb-2">
             {data.documents.map((d) => (
-              <DocRow key={d.id} w={w} d={d} canManageAll={data.canManage} />
+              <DocRow
+                key={d.id}
+                w={w}
+                d={d}
+                canManageAll={data.canManage}
+                canAskSignature={data.canRequestSignatures}
+              />
             ))}
           </ul>
         )}
@@ -87,6 +93,7 @@ function Docs({ w }: { w: WeddingDetail }) {
         <UploadDialog
           w={w}
           planner={data.canManage}
+          canAskSignature={data.canRequestSignatures}
           onClose={() => setUpload(false)}
         />
       )}
@@ -98,10 +105,12 @@ function DocRow({
   w,
   d,
   canManageAll,
+  canAskSignature,
 }: {
   w: WeddingDetail;
   d: WeddingDocument;
   canManageAll: boolean;
+  canAskSignature: boolean;
 }) {
   const update = useUpdateDocument(w.id);
   const remove = useDeleteDocument(w.id);
@@ -162,7 +171,7 @@ function DocRow({
             />
             Finca
           </label>
-          {!d.requiresSignature && (
+          {canAskSignature && !d.requiresSignature && (
             <Button
               variant="outline"
               size="sm"
@@ -255,10 +264,12 @@ function SignBox({ w, d }: { w: WeddingDetail; d: WeddingDocument }) {
 function UploadDialog({
   w,
   planner,
+  canAskSignature,
   onClose,
 }: {
   w: WeddingDetail;
   planner: boolean;
+  canAskSignature: boolean;
   onClose: () => void;
 }) {
   const upload = useUploadDocument(w.id);
@@ -358,22 +369,24 @@ function UploadDialog({
                 />
                 Lo ve la finca
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={f.requiresSignature}
-                  disabled={w.couple.length === 0}
-                  onChange={(e) =>
-                    setF({ ...f, requiresSignature: e.target.checked })
-                  }
-                />
-                Pedir la firma de los novios
-                {w.couple.length === 0 && (
-                  <span className="text-muted-foreground text-xs">
-                    (aún no tienen acceso)
-                  </span>
-                )}
-              </label>
+              {canAskSignature && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={f.requiresSignature}
+                    disabled={w.couple.length === 0}
+                    onChange={(e) =>
+                      setF({ ...f, requiresSignature: e.target.checked })
+                    }
+                  />
+                  Pedir la firma de los novios
+                  {w.couple.length === 0 && (
+                    <span className="text-muted-foreground text-xs">
+                      (aún no tienen acceso)
+                    </span>
+                  )}
+                </label>
+              )}
             </div>
           )}
           <DialogFooter>
