@@ -138,7 +138,7 @@ function Alert({ alert: a }: { alert: SurveyAlert }) {
   return (
     <section className="bg-warning-soft flex flex-wrap items-center justify-between gap-3.5 rounded-[18px] border px-6 py-4">
       <div className="min-w-0 flex-[1_1_420px]">
-        <h2 className="text-[17px] font-extrabold">
+        <h2 className="text-[18px] font-extrabold">
           {a.couple} pusieron un {a.rating} a la organización
         </h2>
         <p className="text-body mt-1 text-[15px] leading-relaxed break-words">

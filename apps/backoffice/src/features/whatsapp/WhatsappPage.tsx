@@ -29,7 +29,7 @@ export function WhatsappPage() {
   return (
     <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold">
+        <h1 className="flex items-center gap-2 text-2xl font-extrabold">
           <MessageCircle className="h-6 w-6" />
           WhatsApp
         </h1>

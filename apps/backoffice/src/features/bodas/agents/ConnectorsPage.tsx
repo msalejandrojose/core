@@ -38,7 +38,7 @@ export function ConnectorsPage() {
             );
             return (
               <Panel key={c.code} className="gap-2.5 p-5">
-                <h3 className="text-[17px] font-extrabold">{c.label}</h3>
+                <h3 className="text-[18px] font-extrabold">{c.label}</h3>
                 <p className="text-body text-[15px] leading-normal">
                   {c.description}
                 </p>
@@ -71,7 +71,7 @@ export function ConnectorsPage() {
       <Group title="Más adelante">
         {LATER.map((c) => (
           <Panel key={c.label} className="gap-2.5 p-5">
-            <h3 className="text-[17px] font-extrabold">{c.label}</h3>
+            <h3 className="text-[18px] font-extrabold">{c.label}</h3>
             <p className="text-body text-[15px] leading-normal">
               {c.description}
             </p>

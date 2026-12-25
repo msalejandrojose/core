@@ -16,7 +16,7 @@ export function VerifyEmailPage() {
         <>
           <XCircle className="text-destructive mx-auto" size={40} />
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold">No se pudo verificar</h1>
+            <h1 className="text-2xl font-extrabold">No se pudo verificar</h1>
             <p className="text-muted-foreground text-sm">
               {hasToken
                 ? 'El enlace no es válido o ha caducado. Pide que te reenvíen el correo de verificación.'
@@ -31,7 +31,7 @@ export function VerifyEmailPage() {
         <>
           <CheckCircle2 className="mx-auto text-emerald-600" size={40} />
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold">Email verificado</h1>
+            <h1 className="text-2xl font-extrabold">Email verificado</h1>
             <p className="text-muted-foreground text-sm">
               Tu cuenta ha quedado activada. Ya puedes iniciar sesión.
             </p>
