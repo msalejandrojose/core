@@ -10,6 +10,8 @@ const DEFAULT_URL = 'https://graph.instagram.com';
 const VERSION = 'v25.0';
 const TIMEOUT_MS = 10_000;
 const FIELDS = 'messages,comments';
+/** Lo que se contesta desde la app de Instagram, para que el agente se aparte. */
+const ECHOES = 'message_echoes';
 
 type Json = Record<string, unknown>;
 
@@ -27,11 +29,15 @@ export class InstagramGraphClient implements InstagramGraphPort {
   }
 
   async subscribe(token: string, igUserId: string) {
-    await this.call(
-      token,
-      'POST',
-      `/${igUserId}/subscribed_apps?subscribed_fields=${FIELDS}`,
-    );
+    const ask = (fields: string) =>
+      this.call(
+        token,
+        'POST',
+        `/${igUserId}/subscribed_apps?subscribed_fields=${fields}`,
+      );
+    // Según la página de Meta, los ecos van aparte o dentro de `messages`: si
+    // no admite el campo, la cuenta se conecta igual.
+    await ask(`${FIELDS},${ECHOES}`).catch(() => ask(FIELDS));
   }
 
   async unsubscribe(token: string, igUserId: string) {
