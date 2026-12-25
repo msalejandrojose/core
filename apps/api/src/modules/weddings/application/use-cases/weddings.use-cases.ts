@@ -26,6 +26,11 @@ import type { ChangeEntry } from '../../domain/services/history';
 import { partnerNames } from '../../domain/services/onboarding';
 import { personName } from '../../domain/services/team';
 import {
+  WEDDING_OFFER_REPOSITORY,
+  type WeddingOfferRepositoryPort,
+} from '../ports/wedding-offer-repository.port';
+import { canSeeOffer } from '../../domain/services/offers';
+import {
   WEDDING_REPOSITORY,
   type WeddingDetail,
   type WeddingListFilter,
@@ -72,6 +77,8 @@ export interface CreateWeddingInput {
   inviteCouple: boolean;
   /** Pide la fecha a la finca como reserva provisional. */
   requestVenueHold: boolean;
+  /** Presupuesto firmado de la finca del que sale: ya tiene la fecha. */
+  offerId?: string | null;
 }
 
 export interface UpdateWeddingInput {
@@ -130,6 +137,8 @@ export class WeddingsUseCases {
     private readonly notices: NoticesUseCases,
     @Inject(WEDDING_CATERER_REPOSITORY)
     private readonly caterers: WeddingCatererRepositoryPort,
+    @Inject(WEDDING_OFFER_REPOSITORY)
+    private readonly offers: WeddingOfferRepositoryPort,
   ) {}
 
   /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
@@ -226,9 +235,9 @@ export class WeddingsUseCases {
       );
     }
     await this.assertRefs(input);
-    if (input.venueId && input.date) {
+    if (input.offerId) await this.assertOffer(actor, input.offerId, input);
+    else if (input.venueId && input.date)
       await this.assertDateFree(input.venueId, input.date);
-    }
 
     // La cuenta de los novios se resuelve antes de crear la boda: si el email
     // está cogido por un usuario del backoffice, no queda nada a medias.
@@ -259,9 +268,11 @@ export class WeddingsUseCases {
         notes: input.notes?.trim() || null,
       },
       {
-        hold: input.requestVenueHold
-          ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
-          : null,
+        offerId: input.offerId ?? null,
+        hold:
+          input.requestVenueHold && !input.offerId
+            ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
+            : null,
         coupleUserIds: couple ? [couple.id] : [],
       },
     );
@@ -532,6 +543,30 @@ export class WeddingsUseCases {
         'El coordinador tiene que ser del equipo organizador.',
       );
     }
+  }
+
+  /** Solo se da de alta lo que se firmó: esa finca, ese día y una vez. */
+  private async assertOffer(
+    actor: WeddingActor,
+    offerId: string,
+    input: CreateWeddingInput,
+  ) {
+    const offer = await this.offers.find(offerId);
+    if (!offer || !canSeeOffer(actor, offer))
+      throw new WeddingInvalidError('Ese presupuesto ya no existe.');
+    if (offer.status !== 'SIGNED')
+      throw new WeddingInvalidError('Ese presupuesto no está firmado.');
+    if (offer.weddingId)
+      throw new WeddingInvalidError(
+        'La boda de ese presupuesto ya está dada de alta.',
+      );
+    if (
+      input.venueId !== offer.venueId ||
+      input.date?.toISOString().slice(0, 10) !== offer.date
+    )
+      throw new WeddingInvalidError(
+        'La finca y la fecha tienen que ser las del presupuesto firmado.',
+      );
   }
 
   private async assertCaterer(id: string) {

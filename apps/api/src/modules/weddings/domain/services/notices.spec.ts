@@ -43,7 +43,13 @@ describe('avisos', () => {
       venues: [{ venueId: 'v1', role: 'MANAGER' }],
       coupleWeddingIds: [],
     });
-    expect(topics).toEqual(['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT']);
+    expect(topics).toEqual([
+      'DELIVERED',
+      'CHANGED',
+      'MESSAGE',
+      'APPOINTMENT',
+      'OFFER',
+    ]);
   });
 
   it('el email solo dice en qué boda', () => {

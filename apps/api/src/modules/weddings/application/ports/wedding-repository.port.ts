@@ -119,6 +119,8 @@ export interface WeddingRepositoryPort {
     extra: {
       hold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
       coupleUserIds: string[];
+      /** El presupuesto firmado: la fecha que reservó pasa a la boda. */
+      offerId?: string | null;
     },
   ): Promise<string>;
   update(id: string, data: WeddingUpdateData): Promise<void>;

@@ -7,9 +7,10 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth.store';
@@ -23,9 +24,16 @@ import {
   type VenueAvailability,
   type WeddingDetail,
 } from '../api';
-import { fieldClass, PageTitle, Row } from '../components/kit';
+import {
+  EmptyState,
+  fieldClass,
+  PageTitle,
+  Panel,
+  Row,
+} from '../components/kit';
 import { parseEuros } from '../finance/api';
-import { formatDayLong, formatEuros, personName } from '../format';
+import { useOffer, type Offer } from '../offers/api';
+import { formatDay, formatDayLong, formatEuros, personName } from '../format';
 
 const STEPS = ['Pareja', 'Fecha y finca', 'Paquete', 'Equipo'] as const;
 
@@ -110,12 +118,61 @@ const AVAIL: Record<
 
 /** Alta de boda en 4 pasos, como el prototipo (NuevaBoda). */
 export function NewWeddingPage() {
+  const [params] = useSearchParams();
+  const offerId = params.get('presupuesto') ?? undefined;
+  const offer = useOffer(offerId);
+  // Al crearla, el presupuesto deja de poder usarse: aquí se sigue viendo.
+  const [usable, setUsable] = useState<Offer | null>(null);
+  if (offer.data?.canCreateWedding && usable?.id !== offerId)
+    setUsable(offer.data);
+  if (!offerId || usable?.id === offerId)
+    return <NewWedding key={offerId} offer={offerId ? usable : null} />;
+  if (offer.isLoading)
+    return <Skeleton className="h-96 w-full rounded-[18px]" />;
+  const weddingId = offer.data?.weddingId;
+  return (
+    <Panel>
+      <EmptyState
+        title={
+          weddingId
+            ? 'La boda de este presupuesto ya está creada'
+            : 'No podemos crear la boda de este presupuesto'
+        }
+        action={
+          weddingId && (
+            <Button asChild>
+              <Link to={`/bodas/${weddingId}`}>Abrir la boda</Link>
+            </Button>
+          )
+        }
+      />
+    </Panel>
+  );
+}
+
+/** Lo que ya se sabe por el presupuesto firmado. */
+function fromOffer(o: Offer): FormState {
+  const [a, ...rest] = o.coupleNames.split(/\s+(?:y|e|&|\+)\s+/i);
+  return {
+    ...INITIAL,
+    partnerAName: a.trim(),
+    partnerBName: rest.join(' y ').trim(),
+    contactEmail: o.contactEmail ?? '',
+    date: o.date ?? '',
+    estimatedGuests: String(o.guests),
+    venueId: o.venue.id,
+    requestVenueHold: false,
+  };
+}
+
+function NewWedding({ offer }: { offer: Offer | null }) {
   const userId = useAuthStore((s) => s.user?.id);
-  const draftKey = `nueva-boda:${userId ?? ''}`;
+  const draftKey = `nueva-boda:${userId ?? ''}${offer ? `:${offer.id}` : ''}`;
+  const [initial] = useState(() => (offer ? fromOffer(offer) : INITIAL));
   const [draft] = useState(() => readDraft(draftKey));
   const [recovered, setRecovered] = useState(Boolean(draft));
   const [step, setStep] = useState(draft?.step ?? 1);
-  const [f, setF] = useState<FormState>(draft?.f ?? INITIAL);
+  const [f, setF] = useState<FormState>(draft?.f ?? initial);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const form = useRef<HTMLFormElement>(null);
@@ -127,10 +184,10 @@ export function NewWeddingPage() {
   };
 
   useEffect(() => {
-    if (created || JSON.stringify(f) === JSON.stringify(INITIAL))
+    if (created || JSON.stringify(f) === JSON.stringify(initial))
       sessionStorage.removeItem(draftKey);
     else sessionStorage.setItem(draftKey, JSON.stringify({ step, f }));
-  }, [draftKey, step, f, created]);
+  }, [draftKey, step, f, created, initial]);
 
   // Cada paso empieza por arriba, con el foco en su título.
   const shown = useRef(step);
@@ -213,7 +270,8 @@ export function NewWeddingPage() {
 
   function validate(): string {
     // La finca puede faltar: muchas parejas eligen antes la fecha.
-    if (step === 2 && !f.noDateYet && f.venueId) {
+    // La de un presupuesto firmado ya está reservada para ellos.
+    if (step === 2 && !offer && !f.noDateYet && f.venueId) {
       if (venue?.status === 'CHECKING')
         return 'Estamos comprobando la fecha. Prueba en un momento.';
       if (venue?.status === 'UNKNOWN')
@@ -252,7 +310,8 @@ export function NewWeddingPage() {
         budgetTargetCents: budgetCents,
         coordinatorId: f.coordinatorId,
         inviteCouple: f.inviteCouple && emailOk,
-        requestVenueHold: f.requestVenueHold && canHold,
+        requestVenueHold: !offer && f.requestVenueHold && canHold,
+        offerId: offer?.id ?? null,
       },
       {
         onSuccess: (w) => setCreated(w ?? null),
@@ -283,7 +342,7 @@ export function NewWeddingPage() {
             type="button"
             className="min-h-11 font-bold underline"
             onClick={() => {
-              setF(INITIAL);
+              setF(initial);
               setStep(1);
               setErrors({});
               setError('');
@@ -424,139 +483,151 @@ export function NewWeddingPage() {
 
               {step === 2 && (
                 <Step title="Fecha y finca">
-                  <label className="text-body flex min-h-11 items-center gap-2.5 text-sm font-medium">
-                    <input
-                      type="checkbox"
-                      checked={f.noDateYet}
-                      onChange={(e) => set('noDateYet', e.target.checked)}
-                      className="accent-primary size-[22px]"
-                    />
-                    Aún no tienen fecha
-                  </label>
-                  {!f.noDateYet && (
+                  {offer ? (
                     <>
-                      <Grid>
-                        <Field label="Fecha de la boda" error={errors.date}>
-                          <Input
-                            name="date"
-                            aria-invalid={Boolean(errors.date)}
-                            type="date"
-                            min={today()}
-                            value={f.date}
-                            onChange={(e) => set('date', e.target.value)}
-                            className={fieldClass}
-                          />
-                        </Field>
-                        <Field label="Invitados aproximados" hint="Opcional">
-                          <Input
-                            type="number"
-                            min={1}
-                            step={1}
-                            inputMode="numeric"
-                            placeholder="Por ejemplo, 150"
-                            value={f.estimatedGuests}
-                            onChange={(e) =>
-                              set('estimatedGuests', e.target.value)
-                            }
-                            className={fieldClass}
-                          />
-                        </Field>
-                      </Grid>
-                      <div className="flex flex-col gap-0.5">
-                        <div className="text-sm font-semibold">Finca</div>
-                        <div className="text-muted-foreground text-[13px]">
-                          Opcional. Si aún no la tienen, sigue sin elegir
-                          ninguna.
-                        </div>
-                      </div>
-                      {availability.isError && (
-                        <div
-                          role="alert"
-                          className="bg-warning-soft text-warning flex flex-wrap items-center justify-between gap-x-4 rounded-xl px-4 py-1.5 text-sm font-medium"
-                        >
-                          No hemos podido comprobar qué fincas están libres.
-                          <button
-                            type="button"
-                            className="min-h-11 font-bold underline"
-                            onClick={() => void availability.refetch()}
-                          >
-                            Reintentar
-                          </button>
-                        </div>
-                      )}
-                      {venueCards.length === 0 && !venues.isLoading ? (
-                        <p className="text-muted-foreground text-sm">
-                          Aún no hay fincas activas.{' '}
-                          <Link
-                            to="/fincas"
-                            className="text-primary font-semibold hover:underline"
-                          >
-                            Da de alta la primera
-                          </Link>
-                          .
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
-                          {venueCards.map((v) => {
-                            const on = v.id === f.venueId;
-                            return (
+                      <p className="bg-success-soft text-success rounded-xl px-4 py-3 text-[15px] font-semibold">
+                        {offer.venue.name}, {formatDay(offer.date)}. La fecha
+                        quedó reservada al firmar el presupuesto.
+                      </p>
+                      <GuestsField
+                        value={f.estimatedGuests}
+                        onChange={(v) => set('estimatedGuests', v)}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <label className="text-body flex min-h-11 items-center gap-2.5 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={f.noDateYet}
+                          onChange={(e) => set('noDateYet', e.target.checked)}
+                          className="accent-primary size-[22px]"
+                        />
+                        Aún no tienen fecha
+                      </label>
+                      {!f.noDateYet && (
+                        <>
+                          <Grid>
+                            <Field label="Fecha de la boda" error={errors.date}>
+                              <Input
+                                name="date"
+                                aria-invalid={Boolean(errors.date)}
+                                type="date"
+                                min={today()}
+                                value={f.date}
+                                onChange={(e) => set('date', e.target.value)}
+                                className={fieldClass}
+                              />
+                            </Field>
+                            <Field
+                              label="Invitados aproximados"
+                              hint="Opcional"
+                            >
+                              <Input
+                                type="number"
+                                min={1}
+                                step={1}
+                                inputMode="numeric"
+                                placeholder="Por ejemplo, 150"
+                                value={f.estimatedGuests}
+                                onChange={(e) =>
+                                  set('estimatedGuests', e.target.value)
+                                }
+                                className={fieldClass}
+                              />
+                            </Field>
+                          </Grid>
+                          <div className="flex flex-col gap-0.5">
+                            <div className="text-sm font-semibold">Finca</div>
+                            <div className="text-muted-foreground text-[13px]">
+                              Opcional. Si aún no la tienen, sigue sin elegir
+                              ninguna.
+                            </div>
+                          </div>
+                          {availability.isError && (
+                            <div
+                              role="alert"
+                              className="bg-warning-soft text-warning flex flex-wrap items-center justify-between gap-x-4 rounded-xl px-4 py-1.5 text-sm font-medium"
+                            >
+                              No hemos podido comprobar qué fincas están libres.
                               <button
-                                key={v.id}
                                 type="button"
-                                aria-pressed={on}
-                                onClick={() => set('venueId', on ? null : v.id)}
-                                className={cn(
-                                  'flex flex-col items-start gap-0.5 rounded-xl px-4 py-3.5 text-left',
-                                  on
-                                    ? 'bg-primary-soft border-primary border-2'
-                                    : 'bg-card border',
-                                )}
+                                className="min-h-11 font-bold underline"
+                                onClick={() => void availability.refetch()}
                               >
-                                <span className="text-[15px] font-bold">
-                                  {v.name}
-                                </span>
-                                <span className="text-muted-foreground text-[13px]">
-                                  {[
-                                    v.city,
-                                    v.maxCapacity
-                                      ? `hasta ${v.maxCapacity}`
-                                      : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ') || 'Sin aforo indicado'}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'mt-1 text-xs font-semibold',
-                                    v.status
-                                      ? AVAIL[v.status].className
-                                      : 'text-muted-foreground',
-                                  )}
-                                >
-                                  {v.status
-                                    ? AVAIL[v.status].label
-                                    : 'Elige fecha para ver disponibilidad'}
-                                </span>
+                                Reintentar
                               </button>
-                            );
-                          })}
-                        </div>
+                            </div>
+                          )}
+                          {venueCards.length === 0 && !venues.isLoading ? (
+                            <p className="text-muted-foreground text-sm">
+                              Aún no hay fincas activas.{' '}
+                              <Link
+                                to="/fincas"
+                                className="text-primary font-semibold hover:underline"
+                              >
+                                Da de alta la primera
+                              </Link>
+                              .
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
+                              {venueCards.map((v) => {
+                                const on = v.id === f.venueId;
+                                return (
+                                  <button
+                                    key={v.id}
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() =>
+                                      set('venueId', on ? null : v.id)
+                                    }
+                                    className={cn(
+                                      'flex flex-col items-start gap-0.5 rounded-xl px-4 py-3.5 text-left',
+                                      on
+                                        ? 'bg-primary-soft border-primary border-2'
+                                        : 'bg-card border',
+                                    )}
+                                  >
+                                    <span className="text-[15px] font-bold">
+                                      {v.name}
+                                    </span>
+                                    <span className="text-muted-foreground text-[13px]">
+                                      {[
+                                        v.city,
+                                        v.maxCapacity
+                                          ? `hasta ${v.maxCapacity}`
+                                          : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ') || 'Sin aforo indicado'}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        'mt-1 text-xs font-semibold',
+                                        v.status
+                                          ? AVAIL[v.status].className
+                                          : 'text-muted-foreground',
+                                      )}
+                                    >
+                                      {v.status
+                                        ? AVAIL[v.status].label
+                                        : 'Elige fecha para ver disponibilidad'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {f.noDateYet && (
+                        <GuestsField
+                          value={f.estimatedGuests}
+                          onChange={(v) => set('estimatedGuests', v)}
+                        />
                       )}
                     </>
-                  )}
-                  {f.noDateYet && (
-                    <Field label="Invitados aproximados" hint="Opcional">
-                      <Input
-                        type="number"
-                        min={1}
-                        step={1}
-                        inputMode="numeric"
-                        placeholder="Por ejemplo, 150"
-                        value={f.estimatedGuests}
-                        onChange={(e) => set('estimatedGuests', e.target.value)}
-                        className={cn(fieldClass, 'max-w-[280px]')}
-                      />
-                    </Field>
                   )}
                 </Step>
               )}
@@ -661,17 +732,19 @@ export function NewWeddingPage() {
                     disabled={!emailOk}
                     onChange={(v) => set('inviteCouple', v)}
                   />
-                  <Toggle
-                    title="Pedir la fecha a la finca"
-                    text={
-                      canHold
-                        ? 'Le llegará como reserva provisional (14 días) a su panel.'
-                        : 'Hace falta elegir fecha y finca (paso 2).'
-                    }
-                    checked={f.requestVenueHold && canHold}
-                    disabled={!canHold}
-                    onChange={(v) => set('requestVenueHold', v)}
-                  />
+                  {!offer && (
+                    <Toggle
+                      title="Pedir la fecha a la finca"
+                      text={
+                        canHold
+                          ? 'Le llegará como reserva provisional (14 días) a su panel.'
+                          : 'Hace falta elegir fecha y finca (paso 2).'
+                      }
+                      checked={f.requestVenueHold && canHold}
+                      disabled={!canHold}
+                      onChange={(v) => set('requestVenueHold', v)}
+                    />
+                  )}
                 </Step>
               )}
 
@@ -822,6 +895,29 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
       </h2>
       {children}
     </div>
+  );
+}
+
+function GuestsField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <Field label="Invitados aproximados" hint="Opcional">
+      <Input
+        type="number"
+        min={1}
+        step={1}
+        inputMode="numeric"
+        placeholder="Por ejemplo, 150"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(fieldClass, 'max-w-[280px]')}
+      />
+    </Field>
   );
 }
 

@@ -8,6 +8,7 @@ import {
   CalendarHeart,
   CalendarRange,
   ChefHat,
+  FileText,
   Handshake,
   LayoutGrid,
   Loader2,
@@ -219,10 +220,12 @@ function useTabs(ctx: WeddingContext, main: BodasView): Tab[] {
         className: 'bg-role-venue',
       },
       // Sin acceso al listado de fincas, la ficha de la suya cuelga de aquí.
-      also:
-        ctx.permissions.areas.venues === 'NONE'
+      also: [
+        '/presupuestos',
+        ...(ctx.permissions.areas.venues === 'NONE'
           ? ctx.venues.map((v) => `/fincas/${v.id}`)
-          : [],
+          : []),
+      ],
     });
   }
   if (others.includes('CATERER')) {
@@ -335,6 +338,15 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
     { to: '/finca', label: 'Panel', icon: <LayoutGrid size={16} />, end: true },
     { to: '/asistente', label: 'Asistente', icon: <Sparkles size={16} /> },
     { to: '/bodas', label: 'Bodas', icon: <CalendarHeart size={16} /> },
+    ...(ctx.venues.some((v) => v.role === 'MANAGER')
+      ? [
+          {
+            to: '/presupuestos',
+            label: 'Presupuestos',
+            icon: <FileText size={16} />,
+          },
+        ]
+      : []),
     {
       to: '/calendario',
       label: 'Calendario',
@@ -667,7 +679,7 @@ function TabLink({
                 : 'text-body font-medium',
             )
           : cn(
-              'box-border flex min-h-[46px] flex-none items-center gap-1.5 rounded-t-xl px-2 text-sm min-[1400px]:gap-[7px] min-[1400px]:px-3 whitespace-nowrap',
+              'box-border flex min-h-[46px] flex-none items-center gap-1.5 rounded-t-xl px-2 text-sm min-[1400px]:gap-[7px] min-[1400px]:px-[9px] whitespace-nowrap',
               on
                 ? 'bg-background text-primary font-extrabold'
                 : 'font-semibold text-white hover:bg-white/15',
