@@ -1,4 +1,4 @@
-import { greetingNames, invitationText } from './guests';
+import { detailsText, greetingNames, invitationText } from './guests';
 
 const base = {
   coupleNames: 'Lucía y Marcos',
@@ -40,5 +40,17 @@ describe('invitationText', () => {
 
   it('saluda sin nombre si el grupo está vacío', () => {
     expect(invitationText({ ...base, guestNames: [] })).toMatch(/^¡Hola! /);
+  });
+});
+
+describe('detailsText', () => {
+  it('saluda por los nombres y habla de tú a una persona sola', () => {
+    const base = { coupleNames: 'Ana y Leo', url: 'https://x.test/r' };
+    expect(detailsText({ ...base, guestNames: ['Rubén'] })).toBe(
+      '¡Hola, Rubén! Ya puedes ver todos los detalles de la boda de Ana y Leo aquí: https://x.test/r',
+    );
+    expect(detailsText({ ...base, guestNames: ['Rubén', 'Eva'] })).toContain(
+      '¡Hola, Rubén y Eva! Ya podéis ver',
+    );
   });
 });

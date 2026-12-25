@@ -1,3 +1,4 @@
+import { weddingOver } from '../../domain/services/guest-portal';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,7 +18,9 @@ import {
   canEditGuests,
   canSeeGuestContacts,
   canSeeGuests,
+  detailsText,
   invitationText,
+  rsvpPublicUrl,
   whatsappNumber,
   whatsappUrl,
   type GuestAgeGroup,
@@ -36,6 +39,7 @@ import {
   type GuestGroup,
   type GuestGroupData,
   type GuestSummary,
+  type InvitationRecord,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
 import {
@@ -84,6 +88,8 @@ export interface SendInvitationsInput {
   groupIds?: string[];
   /** Recordatorio: solo a los grupos que aún no han respondido. */
   reminder: boolean;
+  /** Los detalles de la boda: solo a los grupos en los que viene alguien. */
+  details?: boolean;
 }
 
 export interface SendResult {
@@ -123,10 +129,7 @@ export class GuestsUseCases {
 
   /** Enlace público de confirmación del grupo. */
   rsvpUrl(token: string): string {
-    const base =
-      this.config.get<string>('RSVP_PUBLIC_URL') ??
-      `${this.config.get<string>('APP_URL') ?? ''}/rsvp`;
-    return `${base}?t=${encodeURIComponent(token)}`;
+    return rsvpPublicUrl(this.config, token);
   }
 
   async list(actor: WeddingActor, weddingId: string): Promise<GuestListView> {
@@ -299,6 +302,11 @@ export class GuestsUseCases {
     const wanted = input.groupIds?.length
       ? all.filter((g) => input.groupIds!.includes(g.id))
       : all;
+    if (input.details && weddingOver(wedding.date)) {
+      throw new WeddingInvalidError(
+        'La boda ya ha pasado: los detalles se han retirado del enlace.',
+      );
+    }
     const coupleNames = `${wedding.partnerAName} y ${wedding.partnerBName}`;
     const results: SendResult[] = [];
 
@@ -308,7 +316,7 @@ export class GuestsUseCases {
         groupName: group.name,
         whatsappUrl: null,
       };
-      if (input.reminder && group.respondedAt) {
+      if (input.reminder && !input.details && group.respondedAt) {
         results.push({
           ...base,
           result: 'SKIPPED',
@@ -316,17 +324,51 @@ export class GuestsUseCases {
         });
         continue;
       }
-      const text = invitationText({
-        guestNames: group.guests
-          .filter((g) => !g.isPlusOne)
-          .map((g) => g.firstName),
-        coupleNames,
-        date: wedding.date,
-        venueName: wedding.venue?.name ?? null,
-        deadline: wedding.rsvpDeadline,
-        url: this.rsvpUrl(group.rsvpToken),
-        isReminder: input.reminder,
-      });
+      if (
+        input.details &&
+        !group.guests.some((g) => g.rsvpStatus === 'ATTENDING')
+      ) {
+        results.push({
+          ...base,
+          result: 'SKIPPED',
+          reason: 'Aún no ha confirmado nadie',
+        });
+        continue;
+      }
+      const url = this.rsvpUrl(group.rsvpToken);
+      // Los detalles no son una invitación: no cambian su estado.
+      const record = async (
+        r: Pick<
+          InvitationRecord,
+          'channel' | 'status' | 'recipient' | 'errorMessage'
+        >,
+      ) => {
+        if (input.details) {
+          if (r.status === 'SENT')
+            await this.guests.recordDetailsSent(group.id);
+          return;
+        }
+        await this.guests.recordInvitation({
+          weddingId,
+          groupId: group.id,
+          isReminder: input.reminder,
+          ...r,
+        });
+      };
+      const guestNames = group.guests
+        .filter((g) => !g.isPlusOne)
+        .map((g) => g.firstName);
+      const text = input.details
+        ? detailsText({ guestNames, coupleNames, url })
+        : invitationText({
+            guestNames,
+            coupleNames,
+            date: wedding.date,
+            venueName: wedding.venue?.name ?? null,
+            deadline: wedding.rsvpDeadline,
+            url,
+            isReminder: input.reminder,
+          });
 
       if (input.channel === 'WHATSAPP') {
         const phone = whatsappNumber(group.contactPhone);
@@ -334,16 +376,15 @@ export class GuestsUseCases {
           results.push({
             ...base,
             result: 'SKIPPED',
-            reason: 'Sin móvil de contacto',
+            reason: group.contactPhone
+              ? `El teléfono «${group.contactPhone}» no es válido`
+              : 'Sin móvil de contacto',
           });
           continue;
         }
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'WHATSAPP',
           status: 'SENT',
-          isReminder: input.reminder,
           recipient: group.contactPhone,
           errorMessage: null,
         });
@@ -367,25 +408,26 @@ export class GuestsUseCases {
       try {
         await this.mailer.send({
           to: group.contactEmail,
-          subject: input.reminder
-            ? `Recordatorio: boda de ${coupleNames}`
-            : `Invitación a la boda de ${coupleNames}`,
+          subject: input.details
+            ? `Los detalles de la boda de ${coupleNames}`
+            : input.reminder
+              ? `Recordatorio: boda de ${coupleNames}`
+              : `Invitación a la boda de ${coupleNames}`,
           html: renderActionEmail({
-            title: input.reminder
-              ? `Boda de ${coupleNames}`
-              : `${coupleNames} se casan`,
+            title: input.details
+              ? `La boda de ${coupleNames}`
+              : input.reminder
+                ? `Boda de ${coupleNames}`
+                : `${coupleNames} se casan`,
             intro: text.replace(/ aquí: \S+$/, '.'),
-            cta: 'Confirmar asistencia',
-            url: this.rsvpUrl(group.rsvpToken),
+            cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
+            url,
           }),
           text,
         });
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'EMAIL',
           status: 'SENT',
-          isReminder: input.reminder,
           recipient: group.contactEmail,
           errorMessage: null,
         });
@@ -394,12 +436,9 @@ export class GuestsUseCases {
         this.logger.error(
           `No se pudo enviar la invitación al grupo ${group.id}: ${String(err)}`,
         );
-        await this.guests.recordInvitation({
-          weddingId,
-          groupId: group.id,
+        await record({
           channel: 'EMAIL',
           status: 'FAILED',
-          isReminder: input.reminder,
           recipient: group.contactEmail,
           errorMessage: String(err).slice(0, 500),
         });

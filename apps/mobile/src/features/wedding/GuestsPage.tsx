@@ -91,14 +91,14 @@ export default function GuestsPage() {
   const [sheet] = useIonActionSheet();
   const [alert] = useIonAlert();
 
-  async function sendWhatsapp(group: GuestGroup) {
+  async function sendWhatsapp(group: GuestGroup, details = false) {
     if (!weddingId) return;
     const reminder = !!group.lastInvitation;
     const { data: res, error: err } = await apiClient.POST(
       '/weddings/{id}/invitations/send',
       {
         params: { path: { id: weddingId } },
-        body: { channel: 'WHATSAPP', groupIds: [group.id], reminder },
+        body: { channel: 'WHATSAPP', groupIds: [group.id], reminder, details },
       },
     );
     const r = res?.[0];
@@ -142,7 +142,9 @@ export default function GuestsPage() {
     void sheet({
       header: group.name,
       buttons: [
-        ...(group.contactPhone && !group.respondedAt
+        ...(group.contactPhone &&
+        !group.respondedAt &&
+        group.guests.some((g) => g.rsvpStatus === 'PENDING')
           ? [
               {
                 text: group.lastInvitation
@@ -152,10 +154,21 @@ export default function GuestsPage() {
               },
             ]
           : []),
+        ...(group.contactPhone &&
+        group.guests.some((g) => g.rsvpStatus === 'ATTENDING')
+          ? [
+              {
+                text: group.detailsSentAt
+                  ? 'Volver a enviar los detalles'
+                  : 'Enviar los detalles por WhatsApp',
+                handler: () => void sendWhatsapp(group, true),
+              },
+            ]
+          : []),
         ...(group.rsvpUrl
           ? [
               {
-                text: 'Copiar enlace de confirmación',
+                text: 'Copiar su enlace',
                 handler: () => {
                   void navigator.clipboard
                     .writeText(group.rsvpUrl!)
@@ -228,6 +241,14 @@ export default function GuestsPage() {
                 no vienen · {data.summary.groupsInvited} de{' '}
                 {data.summary.groups} invitaciones enviadas
               </Muted>
+              <IonButton
+                fill="clear"
+                size="small"
+                routerLink="/tabs/home/web-invitados"
+                style={{ margin: '4px 0 0 -8px', display: 'table' }}
+              >
+                Lo que ven en su enlace
+              </IonButton>
             </div>
             <div style={{ padding: '8px 16px' }}>
               <IonSegment
