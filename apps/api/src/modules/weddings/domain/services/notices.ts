@@ -19,6 +19,7 @@ export const NOTICE_TOPICS = [
   'RSVP',
   'APPOINTMENT',
   'GIFT',
+  'MUSIC',
   'OFFER',
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
@@ -54,6 +55,8 @@ const EMAIL_BY_DEFAULT: Record<NoticeTopic, boolean> = {
   RSVP: false,
   APPOINTMENT: true,
   GIFT: false,
+  // Lo manda la organización a mano: sin email, no se enterarían.
+  MUSIC: true,
   OFFER: true,
 };
 
@@ -91,8 +94,9 @@ export const TOPIC_AREA: Record<NoticeTopic, PlannerArea> = {
   PAYMENT: 'finance',
   RSVP: 'guests',
   APPOINTMENT: 'weddings',
-  // Solo llega a los novios.
+  // Los dos, solo a los novios.
   GIFT: 'guests',
+  MUSIC: 'guests',
   OFFER: 'weddings',
 };
 
@@ -117,6 +121,7 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
     'RSVP',
     'APPOINTMENT',
     'GIFT',
+    'MUSIC',
   ],
   CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT'],
 };

@@ -53,6 +53,7 @@ export interface NewDayEvent {
 export interface DayLink {
   id: string;
   weddingId: string;
+  openedAt: Date | null;
   arrivedAt: Date | null;
   supplier: { id: string; name: string };
   wedding: {
@@ -82,6 +83,8 @@ export interface WeddingDayRepositoryPort {
   /** Crea el enlace o cambia su token (el anterior deja de valer). */
   setLink(weddingId: string, supplierId: string, token: string): Promise<void>;
   findLink(token: string): Promise<DayLink | null>;
+  /** La primera vez que abre el enlace que vale ahora. */
+  markOpened(linkId: string, at: Date): Promise<void>;
   /** Si ya constaba como llegado, conserva la primera hora. */
   markArrived(link: DayLink, eventId: string, at: Date): Promise<boolean>;
 }

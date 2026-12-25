@@ -130,6 +130,15 @@ import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notic
 import { WEDDING_GIFT_REPOSITORY } from './application/ports/wedding-gift-repository.port';
 import { GiftsUseCases } from './application/use-cases/gifts.use-cases';
 import { GuestGiftsUseCases } from './application/use-cases/guest-gifts.use-cases';
+import { WEDDING_MUSIC_REPOSITORY } from './application/ports/wedding-music-repository.port';
+import { GuestMusicUseCases } from './application/use-cases/guest-music.use-cases';
+import { MusicRequests } from './application/use-cases/music-requests';
+import { MusicUseCases } from './application/use-cases/music.use-cases';
+import {
+  GuestMusicController,
+  WeddingMusicController,
+} from './infrastructure/http/wedding-music.controller';
+import { PrismaWeddingMusicRepository } from './infrastructure/persistence/prisma-wedding-music.repository';
 import {
   GuestGiftsController,
   WeddingGiftsController,
@@ -203,6 +212,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     GuestSiteController,
     WeddingGiftsController,
     GuestGiftsController,
+    WeddingMusicController,
+    GuestMusicController,
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
@@ -324,6 +335,13 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     { provide: WEDDING_GIFT_REPOSITORY, useClass: PrismaWeddingGiftRepository },
     GiftsUseCases,
     GuestGiftsUseCases,
+    {
+      provide: WEDDING_MUSIC_REPOSITORY,
+      useClass: PrismaWeddingMusicRepository,
+    },
+    MusicRequests,
+    MusicUseCases,
+    GuestMusicUseCases,
     {
       provide: WEDDING_CATERING_REPOSITORY,
       useClass: PrismaWeddingCateringRepository,

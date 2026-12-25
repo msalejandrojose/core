@@ -11,7 +11,7 @@ import type { PortalMenu } from '../../lib/rsvp';
 import {
   calendarFile,
   hashCode,
-  isGiftsPath,
+  pageOf,
   photoUrl,
   saveSession,
   savedSession,
@@ -20,6 +20,7 @@ import {
   slugOf,
   type MySite,
   type PublicSite,
+  type SitePage,
   type SitePhoto,
 } from '../../lib/wedding-site';
 import {
@@ -33,11 +34,12 @@ import {
 } from './GuestPortal';
 import WeddingSiteAccount, { type AccessStep } from './WeddingSiteAccount';
 import WeddingSiteGifts from './WeddingSiteGifts';
+import WeddingSiteMusic from './WeddingSiteMusic';
 import WeddingSiteMine from './WeddingSiteMine';
 import WeddingSiteScene from './WeddingSiteScene';
 
 // La web de la boda: /boda/<slug>. Lo público lo ve cualquiera con la
-// dirección; el menú, la mesa y los regalos, solo quien entra con su cuenta.
+// dirección; el menú, la mesa, los regalos y las canciones, solo quien entra con su cuenta.
 
 const longDate = new Intl.DateTimeFormat('es-ES', {
   weekday: 'long',
@@ -78,10 +80,8 @@ export default function WeddingSite() {
   /** Los novios, mirando lo que ve un invitado. */
   const [asGuest, setAsGuest] = useState(false);
 
-  /** En la página de los regalos. */
-  const [gifts, setGifts] = useState(() =>
-    isGiftsPath(window.location.pathname),
-  );
+  /** En los regalos o en las canciones. */
+  const [page, setPage] = useState(() => pageOf(window.location.pathname));
 
   const load = useCallback(async () => {
     try {
@@ -135,7 +135,7 @@ export default function WeddingSite() {
   useEffect(() => {
     const back = (e: PopStateEvent) => {
       setAccess((e.state as { access?: AccessStep } | null)?.access ?? null);
-      setGifts(isGiftsPath(window.location.pathname));
+      setPage(pageOf(window.location.pathname));
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
@@ -151,15 +151,14 @@ export default function WeddingSite() {
     window.scrollTo(0, 0);
   }, []);
 
-  /** Los regalos van en su propia dirección, para poder mandarla. */
-  const openGifts = useCallback((open: boolean) => {
+  const openPage = useCallback((next: SitePage | null) => {
     const { hash } = window.location;
     history.pushState(
       null,
       '',
-      `/boda/${slug}${open ? '/regalos' : ''}${hash.startsWith('#ver=') ? hash : ''}`,
+      `/boda/${slug}${next ? `/${next}` : ''}${hash.startsWith('#ver=') ? hash : ''}`,
     );
-    setGifts(open);
+    setPage(next);
     window.scrollTo(0, 0);
   }, []);
 
@@ -213,9 +212,9 @@ export default function WeddingSite() {
     void load();
   };
   const locked = state.site.locked;
-  // La lista es de quien ha entrado: antes, la contraseña.
+  // Son de quien ha entrado: antes, la contraseña.
   const signIn: AccessStep | null =
-    gifts && !mine && !state.site.isPreview ? { step: 'login' } : null;
+    page && !mine && !state.site.isPreview ? { step: 'login' } : null;
   const step = access ?? signIn;
   if (step || locked)
     return (
@@ -230,36 +229,46 @@ export default function WeddingSite() {
             couple={couple}
             go={go}
             onEntered={entered}
-            onBack={access ? leave : () => openGifts(false)}
+            onBack={access ? leave : () => openPage(null)}
           />
         )}
       </div>
     );
 
   const [a, b] = state.site.partners;
-  if (gifts)
+  if (page) {
+    const props = {
+      api,
+      initials: (
+        <>
+          {a?.[0]} &amp; {b?.[0]}
+        </>
+      ),
+      onBack: () => openPage(null),
+      onSignedOut: () => {
+        saveSession(slug, null);
+        void load();
+      },
+    };
     return (
       <div className="wb" data-style={state.site.style}>
         {state.site.isPreview && (
           <div className="wb-preview">
-            <span>Prueba: aquí no salen vuestra cuenta ni lo recaudado.</span>
+            <span>
+              {page === 'regalos'
+                ? 'Prueba: aquí no salen vuestra cuenta ni lo recaudado.'
+                : 'Prueba: así lo ve un invitado. Aquí no se pide nada.'}
+            </span>
           </div>
         )}
-        <WeddingSiteGifts
-          api={api}
-          initials={
-            <>
-              {a?.[0]} &amp; {b?.[0]}
-            </>
-          }
-          onBack={() => openGifts(false)}
-          onSignedOut={() => {
-            saveSession(slug, null);
-            void load();
-          }}
-        />
+        {page === 'regalos' ? (
+          <WeddingSiteGifts {...props} />
+        ) : (
+          <WeddingSiteMusic {...props} />
+        )}
       </div>
     );
+  }
 
   return (
     <div className="wb" data-style={state.site.style}>
@@ -276,7 +285,7 @@ export default function WeddingSite() {
         mine={mine}
         api={api}
         onMine={(m) => setState({ phase: 'ready', site: state.site, mine: m })}
-        onGifts={() => openGifts(true)}
+        onOpen={openPage}
         onEnter={() =>
           state.site.isPreview ? setAsGuest(true) : go({ step: 'login' })
         }
@@ -310,7 +319,7 @@ function Site({
   mine,
   api,
   onMine,
-  onGifts,
+  onOpen,
   onEnter,
   onLogout,
 }: {
@@ -318,7 +327,7 @@ function Site({
   mine: MySite | null;
   api: SiteApi;
   onMine: (m: MySite) => void;
-  onGifts: () => void;
+  onOpen: (page: SitePage) => void;
   onEnter: () => void;
   onLogout: () => void;
 }) {
@@ -419,7 +428,7 @@ function Site({
             isOver={site.isOver}
             api={api}
             onChange={onMine}
-            onGifts={onGifts}
+            onOpen={onOpen}
           />
         )}
 

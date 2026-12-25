@@ -3,6 +3,7 @@ import { PrismaService } from '../../../../infrastructure/database/prisma/prisma
 import { Prisma } from '../../../../generated/prisma/client';
 import { forgetPerson } from '../../domain/services/history-privacy';
 import { FORGOTTEN_GIVER, giftKey } from '../../domain/services/gifts';
+import { forgetIfUnwanted } from './prisma-wedding-music.repository';
 import { rsvpKey } from '../../domain/services/notices';
 import {
   EMPTY_SETTINGS,
@@ -473,6 +474,12 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingGiftContribution.deleteMany({ where });
         await tx.weddingGift.deleteMany({ where });
         await tx.weddingGiftList.deleteMany({ where });
+        await tx.weddingSongVote.deleteMany({
+          where: { song: { weddingId: id } },
+        });
+        await tx.weddingSong.deleteMany({ where });
+        await tx.weddingMusicMoment.deleteMany({ where });
+        await tx.weddingMusic.deleteMany({ where });
         await tx.weddingSitePhoto.deleteMany({ where });
         await tx.weddingSite.deleteMany({ where });
         await tx.weddingGuestAccount.deleteMany({ where });
@@ -939,6 +946,11 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     const gifts = await this.prisma.weddingGiftContribution.count({
       where: { weddingId: g.weddingId, guestId },
     });
+    const songs = await this.prisma.weddingSongVote.findMany({
+      where: { groupId: g.groupId, OR: [{ guestId }, { guestId: null }] },
+      orderBy: { createdAt: 'asc' },
+      select: { note: true, song: { select: { title: true, artist: true } } },
+    });
     const fields: [string, string | null | undefined][] = [
       ['Nombre', fullName(g)],
       ['Boda', g.wedding.title],
@@ -974,6 +986,19 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         gifts
           ? `Ha apuntado ${gifts}. El detalle lo tienen los novios y se ve en la web de la boda, con su cuenta`
           : null,
+      ],
+      [
+        'Canciones que ha pedido su grupo',
+        songs
+          .map(({ note, song: s }) =>
+            [
+              [s.title, s.artist].filter(Boolean).join(', '),
+              note && `«${note}»`,
+            ]
+              .filter(Boolean)
+              .join(': '),
+          )
+          .join('; '),
       ],
       [
         'Invitaciones enviadas',
@@ -1064,6 +1089,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         where: { groupId: g.groupId },
       });
       await this.forgetGifts(tx, g, !left);
+      await this.forgetSongs(tx, g, !left);
       await this.forgetInHistory(
         tx,
         g.weddingId,
@@ -1125,6 +1151,36 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     await tx.weddingNotice.deleteMany({
       where: { weddingId: g.weddingId, key: { in: ids.map(giftKey) } },
     });
+  }
+
+  /**
+   * Sus dedicatorias, y las que no se sabe quién del grupo escribió. Si el
+   * grupo se va entero, también sus votos.
+   */
+  private async forgetSongs(
+    tx: Prisma.TransactionClient,
+    g: { id: string; groupId: string },
+    wholeGroup: boolean,
+  ): Promise<void> {
+    if (!wholeGroup) {
+      await tx.weddingSongVote.updateMany({
+        where: {
+          groupId: g.groupId,
+          OR: [{ guestId: g.id }, { guestId: null }],
+        },
+        data: { note: null, guestId: null },
+      });
+      return;
+    }
+    const votes = await tx.weddingSongVote.findMany({
+      where: { groupId: g.groupId },
+      select: { songId: true },
+    });
+    await tx.weddingSongVote.deleteMany({ where: { groupId: g.groupId } });
+    await forgetIfUnwanted(
+      tx,
+      votes.map((v) => v.songId),
+    );
   }
 
   /** Quita a la persona (y a su grupo, si ya no queda) del historial. */

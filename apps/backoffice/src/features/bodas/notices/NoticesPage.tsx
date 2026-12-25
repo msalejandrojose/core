@@ -8,6 +8,7 @@ import {
   MailOpen,
   MapPin,
   MessageCircle,
+  Music,
   TriangleAlert,
   Wallet,
   type LucideIcon,
@@ -100,6 +101,13 @@ const TOPIC: Record<
     tone: 'plum',
     label: 'Regalos',
     when: 'Un invitado hace un regalo',
+  },
+  // También es solo para los novios.
+  MUSIC: {
+    icon: Music,
+    tone: 'plum',
+    label: 'Música',
+    when: 'Faltan canciones por elegir',
   },
   OFFER: {
     icon: FileText,

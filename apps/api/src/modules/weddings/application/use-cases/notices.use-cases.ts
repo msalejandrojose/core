@@ -519,6 +519,32 @@ export class NoticesUseCases {
     });
   }
 
+  /** Faltan canciones para algún momento: lo recuerda la organización. */
+  async music(
+    weddingId: string,
+    moments: string[],
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('música', async () => {
+      const w = await this.notices.parties(weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'MUSIC', { audiences: ['COUPLE'] }),
+        {
+          topic: 'MUSIC',
+          weddingId,
+          key: `music:${weddingId}`,
+          title: 'Faltan canciones por elegir',
+          body: `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/home/musica',
+        now,
+      );
+    });
+  }
+
   /**
    * Una cita pedida, cambiada o contestada: a quien la recibe, a los novios y
    * a la organización, menos a quien lo ha hecho.

@@ -2,6 +2,7 @@
 // cuenta de cada invitado, lo suyo.
 import { getApiUrl } from './api';
 import type { GiveBody, GuestGiftList } from './wedding-gifts';
+import type { AskSong, GuestMusic } from './wedding-music';
 import type {
   AgeGroup,
   PortalInfo,
@@ -77,6 +78,8 @@ export interface MySite {
   gifts: string | null;
   /** Hay lista: está en `/boda/<slug>/regalos`. */
   hasGiftList: boolean;
+  /** Se piden canciones: en `/boda/<slug>/canciones`. */
+  hasMusic: boolean;
   contact: PortalInfo['contact'];
   rsvpUrl: string | null;
   rsvpOpen: boolean;
@@ -153,6 +156,11 @@ export class SiteApi {
     this.call<GuestGiftList>(`/gifts/${giftId}`, body);
   cancelGift = (id: string) =>
     this.call<GuestGiftList>('/gifts/cancel', { id });
+  music = () => this.call<GuestMusic>('/music');
+  askSong = (body: AskSong) => this.call<GuestMusic>('/music', body);
+  voteSong = (id: string, on: boolean) =>
+    this.call<GuestMusic>(`/music/${id}/vote`, { on });
+  removeSong = (id: string) => this.call<GuestMusic>(`/music/${id}/remove`, {});
   invitation = (token: string) =>
     this.call<Invitation>('/invitation', { token });
   forgot = (email: string) => this.call<void>('/forgot', { email });
@@ -218,8 +226,12 @@ export class SiteApi {
 export const slugOf = (path: string) =>
   decodeURIComponent(/^\/boda\/([^/]+)/.exec(path)?.[1] ?? '').toLowerCase();
 
-export const isGiftsPath = (path: string) =>
-  /^\/boda\/[^/]+\/regalos\/?$/.test(path);
+/** Lo que va en su propia dirección, para poder mandarla. */
+export type SitePage = 'regalos' | 'canciones';
+
+export const pageOf = (path: string) =>
+  (/^\/boda\/[^/]+\/(regalos|canciones)\/?$/.exec(path)?.[1] ??
+    null) as SitePage | null;
 
 /**
  * Los códigos van detrás de `#`, que no llega a los registros de ningún
