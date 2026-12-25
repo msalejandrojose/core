@@ -136,6 +136,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     MailerModule,
     StorageModule,
     AgentsModule,
+    LeadsModule,
     JwtModule.register({}),
   ],
   controllers: [
