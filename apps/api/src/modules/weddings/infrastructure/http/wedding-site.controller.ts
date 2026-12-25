@@ -13,9 +13,7 @@ import {
   Post,
   Put,
   UploadedFiles,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
@@ -33,8 +31,6 @@ import { Public } from '../../../iam/infrastructure/http/decorators/public.decor
 import { GuestSiteUseCases } from '../../application/use-cases/guest-site.use-cases';
 import { SiteUseCases } from '../../application/use-cases/site.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
-import { WeddingInvalidError } from '../../domain/errors/wedding.errors';
-import { MAX_PHOTO_BYTES } from '../../domain/services/site';
 import {
   MySiteDto,
   PublicSiteDto,
@@ -51,35 +47,12 @@ import {
   UpdateSiteDto,
   UpdateSitePhotoDto,
 } from './dto/site.dto';
-
-type PhotoFiles = Partial<Record<'photo' | 'thumb', Express.Multer.File[]>>;
-
-const PhotoUpload = () =>
-  UseInterceptors(
-    FileFieldsInterceptor(
-      [
-        { name: 'photo', maxCount: 1 },
-        { name: 'thumb', maxCount: 1 },
-      ],
-      { limits: { fileSize: MAX_PHOTO_BYTES, files: 2, fields: 0 } },
-    ),
-  );
-const PHOTO_BODY = {
-  schema: {
-    type: 'object',
-    required: ['photo', 'thumb'],
-    properties: {
-      photo: { type: 'string', format: 'binary' },
-      thumb: { type: 'string', format: 'binary' },
-    },
-  },
-};
-
-function photoOf(files: PhotoFiles) {
-  const [photo, thumb] = [files.photo?.[0], files.thumb?.[0]];
-  if (!photo || !thumb) throw new WeddingInvalidError('Falta la foto.');
-  return { photo: photo.buffer, thumb: thumb.buffer };
-}
+import {
+  PHOTO_BODY,
+  PhotoUpload,
+  photoOf,
+  type PhotoFiles,
+} from './photo-upload';
 
 // Los permisos se deciden en los casos de uso por perfil: la montan los novios
 // y la organización; la finca no.

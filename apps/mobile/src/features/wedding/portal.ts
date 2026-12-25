@@ -5,11 +5,7 @@ import { useLoad } from './use-load';
 export type Portal = components['schemas']['PortalSettingsDto'];
 export type PortalPatch = components['schemas']['UpdatePortalDto'];
 export type PortalText =
-  | 'dressCode'
-  | 'transport'
-  | 'lodging'
-  | 'gifts'
-  | 'other';
+  'dressCode' | 'transport' | 'lodging' | 'gifts' | 'other';
 
 export function usePortal(weddingId: string | undefined) {
   return useLoad<Portal>(weddingId, () =>
@@ -58,7 +54,7 @@ export const PORTAL_TEXTS: {
   {
     key: 'gifts',
     title: 'Regalo',
-    hint: 'Solo lo ve quien ha confirmado que viene. Si ponéis la cuenta, podrán copiarla.',
+    hint: 'Solo lo ve quien ha confirmado que viene. Si preferís una lista, montadla en «Regalos», en Inicio.',
     placeholder: 'Vuestra compañía es el mejor regalo. Si aun así queréis…',
   },
   {

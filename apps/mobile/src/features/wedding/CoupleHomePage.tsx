@@ -15,6 +15,7 @@ import {
   alarmOutline,
   globeOutline,
   heartOutline,
+  giftOutline,
   gridOutline,
   imagesOutline,
   paperPlaneOutline,
@@ -40,6 +41,7 @@ import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
+import { giftsHint, useGifts } from './gifts';
 import { deliveriesHint, useDeliveries } from './deliveries';
 import { siteHint, useSite } from './site';
 import {
@@ -75,6 +77,7 @@ export default function CoupleHomePage() {
   const album = useAlbum(weddingId);
   const survey = useSurvey(weddingId);
   const feedback = useFeedback(weddingId);
+  const gifts = useGifts(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -95,6 +98,7 @@ export default function CoupleHomePage() {
       album.reload(),
       survey.reload(),
       feedback.reload(),
+      gifts.reload(),
       seating.reload(),
       threads.reload(),
       appointments.reload(),
@@ -112,6 +116,7 @@ export default function CoupleHomePage() {
         album.reload(),
         survey.reload(),
         feedback.reload(),
+        gifts.reload(),
         seating.reload(),
         appointments.reload(),
       ]);
@@ -190,6 +195,7 @@ export default function CoupleHomePage() {
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
   const albumNow = albumHint(album.data);
+  const giftsNow = giftsHint(gifts.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -264,6 +270,13 @@ export default function CoupleHomePage() {
           icon={globeOutline}
           title="Vuestra web"
           hint={siteHint(site.data)}
+        />
+        <Tile
+          to="/tabs/home/regalos"
+          icon={giftOutline}
+          title="Regalos"
+          hint={giftsNow.text}
+          hot={giftsNow.hot}
         />
         <Tile
           to="/tabs/home/album"

@@ -1,6 +1,7 @@
 // La web de cada boda (`/wedding-sites/:slug`): la parte pública y, con la
 // cuenta de cada invitado, lo suyo.
 import { getApiUrl } from './api';
+import type { GiveBody, GuestGiftList } from './wedding-gifts';
 import type {
   AgeGroup,
   PortalInfo,
@@ -74,6 +75,8 @@ export interface MySite {
   allergens: RsvpView['allergens'];
   picking: { until: string | null; open: boolean; enabled: boolean };
   gifts: string | null;
+  /** Hay lista: está en `/boda/<slug>/regalos`. */
+  hasGiftList: boolean;
   contact: PortalInfo['contact'];
   rsvpUrl: string | null;
   rsvpOpen: boolean;
@@ -138,6 +141,18 @@ export class SiteApi {
   mine = () => this.call<MySite>('/me');
   chooseMenu = (guestId: string, menuId: string) =>
     this.call<MySite>('/me/menu', { guestId, menuId });
+  gifts = () => this.call<GuestGiftList>('/gifts');
+  /** Por qué no puede poner esa cantidad; `null` si puede. */
+  giftProblem = async (giftId: string, amountCents: number) =>
+    (
+      await this.call<{ problem: string | null }>(`/gifts/${giftId}/check`, {
+        amountCents,
+      })
+    ).problem;
+  giveGift = (giftId: string, body: GiveBody) =>
+    this.call<GuestGiftList>(`/gifts/${giftId}`, body);
+  cancelGift = (id: string) =>
+    this.call<GuestGiftList>('/gifts/cancel', { id });
   invitation = (token: string) =>
     this.call<Invitation>('/invitation', { token });
   forgot = (email: string) => this.call<void>('/forgot', { email });
@@ -202,6 +217,9 @@ export class SiteApi {
 /** `/boda/<slug>`; vacío si se abre la página sin boda. */
 export const slugOf = (path: string) =>
   decodeURIComponent(/^\/boda\/([^/]+)/.exec(path)?.[1] ?? '').toLowerCase();
+
+export const isGiftsPath = (path: string) =>
+  /^\/boda\/[^/]+\/regalos\/?$/.test(path);
 
 /**
  * Los códigos van detrás de `#`, que no llega a los registros de ningún

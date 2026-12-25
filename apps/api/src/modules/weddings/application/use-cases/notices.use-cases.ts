@@ -51,6 +51,7 @@ import {
   zonedToUtc,
 } from '../../domain/services/reminders';
 import { personName } from '../../domain/services/team';
+import { giftKey } from '../../domain/services/gifts';
 import {
   canSeeWedding,
   plannerCan,
@@ -484,6 +485,34 @@ export class NoticesUseCases {
           revision: null,
         },
         () => '/tabs/invitados',
+        now,
+      );
+    });
+  }
+
+  /** Un invitado ha hecho un regalo: solo a los novios, y sin la cantidad. */
+  async gift(
+    weddingId: string,
+    gift: { id: string; fromName: string; name: string; money: boolean },
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('regalo', async () => {
+      const w = await this.notices.parties(weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'GIFT', { audiences: ['COUPLE'] }),
+        {
+          topic: 'GIFT',
+          weddingId,
+          key: giftKey(gift.id),
+          title: `Un regalo de ${gift.fromName}`,
+          body: gift.money
+            ? `Para «${gift.name}». Mirad en vuestro banco si ha llegado.`
+            : `Se encargan de «${gift.name}».`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/home/regalos',
         now,
       );
     });
