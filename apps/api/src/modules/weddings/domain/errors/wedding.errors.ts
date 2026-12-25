@@ -131,6 +131,55 @@ export class WeddingDayLinkNotFoundError extends DomainError {
   }
 }
 
+export class WeddingAlbumNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_NOT_FOUND',
+      'Este enlace del álbum no es válido o ha cambiado. Escanea otra vez el QR o pídeselo a los novios.',
+    );
+  }
+}
+
+/** Falta entrar con un nombre, o la clave guardada ya no sirve. */
+export class WeddingAlbumGuestNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_GUEST_NOT_FOUND',
+      'Escribe tu nombre para entrar en el álbum.',
+    );
+  }
+}
+
+export class WeddingAlbumClosedError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_CLOSED',
+      'El álbum ya no acepta fotos nuevas. Puedes seguir viendo las que hay.',
+    );
+  }
+}
+
+export class WeddingAlbumPhotoNotFoundError extends DomainError {
+  constructor() {
+    super('WEDDING_ALBUM_PHOTO_NOT_FOUND', 'Esa foto ya no está en el álbum.');
+  }
+}
+
+export class WeddingAlbumFullError extends DomainError {
+  constructor(reason: string) {
+    super('WEDDING_ALBUM_FULL', reason);
+  }
+}
+
+export class WeddingAlbumDownloadExpiredError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_ALBUM_DOWNLOAD_EXPIRED',
+      'Este enlace de descarga ya no vale. Pide otro desde el álbum.',
+    );
+  }
+}
+
 export class WeddingThreadNotFoundError extends DomainError {
   constructor(id: string) {
     super(

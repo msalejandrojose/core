@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { WEDDING_OPS_REPOSITORY } from './application/ports/wedding-ops-repository.port';
 import { MessagesUseCases } from './application/use-cases/messages.use-cases';
 import { OperationsUseCases } from './application/use-cases/operations.use-cases';
@@ -58,6 +59,18 @@ import { PrismaWeddingDeliveryRepository } from './infrastructure/persistence/pr
 import { WEDDING_DELIVERY_REPOSITORY } from './application/ports/wedding-delivery-repository.port';
 import { DeliveryNoticeScheduler } from './infrastructure/scheduler/delivery-notice.scheduler';
 import { DeliveriesUseCases } from './application/use-cases/deliveries.use-cases';
+import {
+  AlbumDownloadController,
+  GuestAlbumController,
+  WeddingAlbumController,
+} from './infrastructure/http/wedding-album.controller';
+import { AlbumDownloadTokenService } from './infrastructure/http/album-download-token.service';
+import { PrismaWeddingAlbumRepository } from './infrastructure/persistence/prisma-wedding-album.repository';
+import { WEDDING_ALBUM_REPOSITORY } from './application/ports/wedding-album-repository.port';
+import { AlbumExpiryScheduler } from './infrastructure/scheduler/album-expiry.scheduler';
+import { AlbumFiles } from './application/use-cases/album-files';
+import { AlbumUseCases } from './application/use-cases/album.use-cases';
+import { GuestAlbumUseCases } from './application/use-cases/guest-album.use-cases';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -80,10 +93,17 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
+ * Álbum de los invitados: fotos desde un QR, sin cuenta, durante seis meses.
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
-  imports: [IamModule, MailerModule, StorageModule, AgentsModule],
+  imports: [
+    IamModule,
+    MailerModule,
+    StorageModule,
+    AgentsModule,
+    JwtModule.register({}),
+  ],
   controllers: [
     WeddingVenuesController,
     WeddingsController,
@@ -99,6 +119,9 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingDayController,
     SupplierDayController,
     WeddingDeliveriesController,
+    WeddingAlbumController,
+    AlbumDownloadController,
+    GuestAlbumController,
   ],
   providers: [
     {
@@ -116,6 +139,15 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     DeliveriesUseCases,
     DeliveryNoticeScheduler,
+    {
+      provide: WEDDING_ALBUM_REPOSITORY,
+      useClass: PrismaWeddingAlbumRepository,
+    },
+    AlbumFiles,
+    AlbumDownloadTokenService,
+    AlbumUseCases,
+    GuestAlbumUseCases,
+    AlbumExpiryScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,
