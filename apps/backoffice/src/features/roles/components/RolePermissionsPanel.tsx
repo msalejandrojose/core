@@ -9,6 +9,8 @@ import {
   PermissionsSkeleton,
 } from '@/features/permissions/PermissionsEditor';
 
+import { exactly } from '@/features/permissions/model';
+
 export function RolePermissionsPanel({
   roleId,
   name,
@@ -36,7 +38,9 @@ export function RolePermissionsPanel({
     <PermissionsEditor
       catalog={catalog.data}
       subject={{ kind: 'role', parents }}
-      saved={self.grants}
+      saved={Object.fromEntries(
+        Object.entries(self.grants).map(([id, level]) => [id, exactly(level)]),
+      )}
       who={name}
       saving={save.isPending}
       onSave={(changes, done) => save.mutate(changes, { onSuccess: done })}

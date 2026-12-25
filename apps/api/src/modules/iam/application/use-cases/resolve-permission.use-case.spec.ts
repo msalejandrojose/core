@@ -94,8 +94,9 @@ describe('ResolvePermissionUseCase', () => {
   function userPerm(
     apiSectionId: string,
     permissionLevel: PermissionLevel,
+    maxLevel: PermissionLevel | null = permissionLevel,
   ): UserPermissionEntry {
-    return { userId, apiSectionId, permissionLevel };
+    return { userId, apiSectionId, permissionLevel, maxLevel };
   }
 
   it('niega si la sección no existe', async () => {
@@ -200,6 +201,63 @@ describe('ResolvePermissionUseCase', () => {
       m.permissions,
     );
     expect(await sut.isAllowed(userId, 'users.create', 'READ')).toBe(false);
+  });
+
+  describe('aceptar, heredar o denegar por separado', () => {
+    async function levelWith(
+      user: UserPermissionEntry[],
+      fromRole: PermissionLevel | null,
+    ) {
+      const m = buildMocks();
+      const child = makeSection('child', 'users.payments', 'parent');
+      m.sections.findByCode.mockResolvedValue(child);
+      m.sections.findAncestorsIncludingSelf.mockResolvedValue([
+        child,
+        makeSection('parent', 'users'),
+      ]);
+      m.permissions.findUserPermissionsForUser.mockResolvedValue(user);
+      const role = makeRole('r', 'rol');
+      m.roles.findRolesByUserId.mockResolvedValue([role]);
+      m.roles.findAncestorsIncludingSelf.mockResolvedValue([role]);
+      m.permissions.findRolePermissionsForRoles.mockResolvedValue(
+        fromRole ? [rolePerm('r', 'parent', fromRole)] : [],
+      );
+      return new ResolvePermissionUseCase(
+        m.roles,
+        m.sections,
+        m.permissions,
+      ).levelOf(userId, 'users.payments');
+    }
+
+    it('denegar editar deja ver según el rol', async () => {
+      const user = [userPerm('child', 'NONE', 'READ')];
+      expect(await levelWith(user, 'DELETE')).toBe('READ');
+      expect(await levelWith(user, 'NONE')).toBe('NONE');
+      expect(await levelWith(user, null)).not.toBe('READ');
+    });
+
+    it('aceptar ver no quita lo que dé el rol', async () => {
+      const user = [userPerm('child', 'READ', null)];
+      expect(await levelWith(user, 'WRITE')).toBe('WRITE');
+      expect(await levelWith(user, 'NONE')).toBe('READ');
+      expect(await levelWith(user, null)).toBe('READ');
+    });
+
+    it('lo que hereda lo toma de la sección de arriba, si allí hay algo', async () => {
+      const denied = userPerm('parent', 'NONE', 'NONE');
+      expect(
+        await levelWith([denied, userPerm('child', 'READ', null)], 'DELETE'),
+      ).toBe('READ');
+      expect(
+        await levelWith(
+          [
+            userPerm('parent', 'WRITE', null),
+            userPerm('child', 'NONE', 'WRITE'),
+          ],
+          'DELETE',
+        ),
+      ).toBe('WRITE');
+    });
   });
 
   it('rol con permiso directo permite si satisface el nivel', async () => {

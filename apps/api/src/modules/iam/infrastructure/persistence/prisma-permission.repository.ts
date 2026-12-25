@@ -5,6 +5,7 @@ import {
   type PermissionChange,
   PermissionRepositoryPort,
   RolePermissionEntry,
+  type UserPermissionChange,
   UserPermissionEntry,
 } from '../../application/ports/permission-repository.port';
 
@@ -112,14 +113,15 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
         userId,
         apiSectionId: sectionId,
         permissionLevel: level,
+        maxLevel: level,
       },
-      update: { permissionLevel: level },
+      update: { permissionLevel: level, maxLevel: level },
     });
   }
 
   async saveUserPermissions(
     userId: string,
-    changes: PermissionChange[],
+    changes: UserPermissionChange[],
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.userApiSectionPermission.deleteMany({
@@ -137,6 +139,7 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
                   userId: userId,
                   apiSectionId: c.sectionId,
                   permissionLevel: c.level,
+                  maxLevel: c.maxLevel,
                 },
               ],
         ),
@@ -158,6 +161,7 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
       userId: r.userId,
       apiSectionId: r.apiSectionId,
       permissionLevel: r.permissionLevel as PermissionLevel,
+      maxLevel: r.maxLevel as PermissionLevel | null,
     }));
   }
 
@@ -173,6 +177,7 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
       userId: r.userId,
       apiSectionId: r.apiSectionId,
       permissionLevel: r.permissionLevel as PermissionLevel,
+      maxLevel: r.maxLevel as PermissionLevel | null,
     }));
   }
 }

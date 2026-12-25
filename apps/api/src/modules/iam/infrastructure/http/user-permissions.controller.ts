@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -22,7 +23,31 @@ import { SavePermissionsUseCase } from '../../application/use-cases/save-permiss
 import { RequiresPermission } from './decorators/requires-permission.decorator';
 import { GrantPermissionDto } from './dto/grant-permission.dto';
 import { PermissionEntryDto } from './dto/permission-entry.dto';
-import { SavePermissionsDto } from './dto/save-permissions.dto';
+import {
+  type PermissionChangeDto,
+  SavePermissionsDto,
+} from './dto/save-permissions.dto';
+import { PermissionLevels } from '../../domain/entities/permission-level';
+import type { UserPermissionChange } from '../../application/ports/permission-repository.port';
+
+function toUserChange(c: PermissionChangeDto): UserPermissionChange {
+  const maxLevel = c.maxLevel === undefined ? c.level : c.maxLevel;
+  if (
+    c.level &&
+    maxLevel &&
+    PermissionLevels.max(maxLevel, c.level) !== maxLevel
+  )
+    throw new BadRequestException(
+      'No se puede aceptar y denegar lo mismo a la vez.',
+    );
+  // Ni acepta ni deniega: es heredar, y no hace falta guardarlo.
+  const inherits = c.level === 'NONE' && maxLevel === null;
+  return {
+    sectionId: c.sectionId,
+    level: inherits ? null : c.level,
+    maxLevel,
+  };
+}
 
 @ApiTags('user-permissions')
 @Controller('users/:userId/permissions')
@@ -43,7 +68,7 @@ export class UserPermissionsController {
   ): Promise<PermissionEntryDto[]> {
     const entries = await this.listPerms.execute(userId);
     return entries.map((e) =>
-      PermissionEntryDto.of(e.apiSectionId, e.permissionLevel),
+      PermissionEntryDto.of(e.apiSectionId, e.permissionLevel, e.maxLevel),
     );
   }
 
@@ -56,7 +81,7 @@ export class UserPermissionsController {
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: SavePermissionsDto,
   ): Promise<void> {
-    await this.saveAll.forUser(userId, dto.changes);
+    await this.saveAll.forUser(userId, dto.changes.map(toUserChange));
   }
 
   @Put(':sectionId')

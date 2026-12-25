@@ -32,8 +32,18 @@ export interface Catalog {
   groups: Section[];
 }
 
-/** Lo puesto a mano en un rol o en un usuario, por id de sección. */
+/** Lo puesto a mano en un rol, por id de sección: el nivel exacto. */
 export type Grants = Readonly<Record<string, PermissionLevel>>;
+
+/**
+ * Lo puesto a mano aquí: hasta `level` está aceptado, lo que pase de `max` está
+ * denegado y lo de en medio se hereda. En un rol son iguales.
+ */
+export interface Grant {
+  level: PermissionLevel;
+  max: PermissionLevel | null;
+}
+export type Own = Readonly<Record<string, Grant>>;
 
 /** Un rol con lo que hereda de su rol padre: `[él, su padre, …]`. */
 export type RoleChain = { id: string; name: string; grants: Grants }[];
@@ -111,6 +121,11 @@ function fromChain(
   return null;
 }
 
+const clamp = (rank: Rank, g: Grant): Rank => {
+  const up = Math.max(rank, RANK[g.level]);
+  return (g.max ? Math.min(up, RANK[g.max]) : up) as Rank;
+};
+
 export type Subject =
   /** Un rol: `parents` es la cadena de su rol padre. */
   | { kind: 'role'; parents: RoleChain }
@@ -121,13 +136,22 @@ export type Subject =
 export function inherited(
   c: Catalog,
   subject: Subject,
-  own: Grants,
+  own: Own,
   id: string,
 ): Inherited {
   const path = pathOf(c, id);
-  for (const s of path.slice(1))
-    if (own[s.id]) return { rank: RANK[own[s.id]], from: s };
+  let got = fromRoles(subject, path);
+  // Lo puesto aquí en las secciones de arriba, de lejos a cerca.
+  for (const s of path.slice(1).reverse()) {
+    const g = own[s.id];
+    if (!g) continue;
+    const rank = clamp(got.rank, g);
+    if (rank !== got.rank || g.level === g.max) got = { rank, from: s };
+  }
+  return got;
+}
 
+function fromRoles(subject: Subject, path: Section[]): Inherited {
   if (subject.kind === 'role') {
     const got = fromChain(subject.parents, path);
     return got
@@ -148,11 +172,12 @@ export function inherited(
 export function rankOf(
   c: Catalog,
   subject: Subject,
-  own: Grants,
+  own: Own,
   id: string,
 ): Rank {
   const max = c.sections.get(id)?.max ?? 3;
-  const rank = own[id] ? RANK[own[id]] : inherited(c, subject, own, id).rank;
+  const inh = inherited(c, subject, own, id).rank;
+  const rank = own[id] ? clamp(inh, own[id]) : inh;
   return Math.min(rank, max) as Rank;
 }
 
@@ -177,62 +202,119 @@ export interface SpecialState {
 export function specialState(
   c: Catalog,
   subject: Subject,
-  own: Grants,
+  own: Own,
   p: Special,
 ): SpecialState {
   const off = rankOf(c, subject, own, p.sectionId) < p.needs;
   const blockedBy = specialBlockedBy(subject, p.id);
-  const allowed = own[p.id] ? own[p.id] !== 'NONE' : !blockedBy;
+  const allowed = own[p.id] ? own[p.id].level !== 'NONE' : !blockedBy;
   return { off, on: !off && allowed, blockedBy };
 }
+
+// ── Tres estados ─────────────────────────────────────────────────────────
+
+/** En un usuario, cada cosa por separado. */
+export type Tri = 'deny' | 'inherit' | 'allow';
+
+export function triOf(grant: Grant | undefined, r: Rank): Tri {
+  if (!grant) return 'inherit';
+  if (RANK[grant.level] >= r) return 'allow';
+  return grant.max && RANK[grant.max] < r ? 'deny' : 'inherit';
+}
+
+/**
+ * Deja `r` en ese estado. Editar no existe sin ver: aceptar arrastra a lo que
+ * hace falta antes, denegar a lo que viene después, y heredar quita lo que lo
+ * contradiga a los dos lados.
+ */
+export function withTri(
+  s: Section,
+  grant: Grant | undefined,
+  r: Rank,
+  tri: Tri,
+): Grant | null {
+  // Aceptado hasta `up`, denegado desde `down`.
+  let up: number = grant ? RANK[grant.level] : 0;
+  let down: number = grant?.max ? RANK[grant.max] + 1 : 4;
+  up = tri === 'allow' ? Math.max(up, r) : Math.min(up, r - 1);
+  down = tri === 'deny' ? Math.min(down, r) : Math.max(down, r + 1);
+  const max = down > s.max ? null : LEVEL[down - 1];
+  return up === 0 && !max ? null : { level: LEVEL[up], max };
+}
+
+/** Un permiso especial, en un usuario. */
+export const specialTri = (grant: Grant | undefined): Tri =>
+  !grant ? 'inherit' : grant.level === 'NONE' ? 'deny' : 'allow';
+
+export const specialGrant = (tri: Tri): Grant | null =>
+  tri === 'inherit'
+    ? null
+    : tri === 'allow'
+      ? { level: 'READ', max: null }
+      : exactly('NONE');
 
 // ── Cambios ──────────────────────────────────────────────────────────────
 
 /** Lo tocado sin guardar. `null`, quitar lo puesto y volver a heredar. */
-export type Changes = Readonly<Record<string, PermissionLevel | null>>;
+export type Changes = Readonly<Record<string, Grant | null>>;
 
-export function applyChanges(saved: Grants, changes: Changes): Grants {
-  const out: Record<string, PermissionLevel> = { ...saved };
-  for (const [id, level] of Object.entries(changes)) {
-    if (level) out[id] = level;
+/** Justo ese nivel: ni más ni menos. */
+export const exactly = (level: PermissionLevel): Grant => ({
+  level,
+  max: level,
+});
+
+export function applyChanges(saved: Own, changes: Changes): Own {
+  const out: Record<string, Grant> = { ...saved };
+  for (const [id, grant] of Object.entries(changes)) {
+    if (grant) out[id] = grant;
     else delete out[id];
   }
   return out;
 }
 
+/** Dicen lo mismo, aunque uno deniegue algo que en esa sección no existe. */
+function same(s: Section | undefined, a?: Grant, b?: Grant): boolean {
+  if (!s || !a || !b) return specialTri(a) === specialTri(b);
+  return ([1, 2, 3] as Rank[])
+    .filter((r) => r <= s.max)
+    .every((r) => triOf(a, r) === triOf(b, r));
+}
+
 /** Solo lo que de verdad cambia: apagar y volver a encender no es nada. */
-export function realChanges(saved: Grants, changes: Changes) {
+export function realChanges(c: Catalog, saved: Own, changes: Changes) {
   return Object.entries(changes)
-    .filter(([id, level]) => (saved[id] ?? null) !== level)
-    .map(([sectionId, level]) => ({ sectionId, level }));
+    .filter(([id, g]) => !same(c.sections.get(id), saved[id], g ?? undefined))
+    .map(([sectionId, g]) => ({
+      sectionId,
+      level: g?.level ?? null,
+      maxLevel: g?.max ?? null,
+    }));
 }
 
 /**
- * Qué guardar al dejar la sección en `rank`. En un rol, si coincide con lo que
- * hereda no se guarda nada, para que siga a su grupo. En un usuario sí: ha
- * elegido fijarlo.
+ * Qué guardar en un rol al dejar la sección en `rank`: si coincide con lo que
+ * hereda, nada, para que siga a su grupo.
  */
-export function levelFor(
+export function roleGrant(
   c: Catalog,
   subject: Subject,
-  own: Grants,
+  own: Own,
   id: string,
   rank: Rank,
-): PermissionLevel | null {
-  if (subject.kind === 'user') return LEVEL[rank];
+): Grant | null {
   const max = c.sections.get(id)?.max ?? 3;
   const inh = Math.min(inherited(c, subject, own, id).rank, max);
-  return inh === rank ? null : LEVEL[rank];
+  return inh === rank ? null : exactly(LEVEL[rank]);
 }
 
-export function specialLevelFor(
+export function roleSpecialGrant(
   subject: Subject,
   id: string,
   on: boolean,
-): PermissionLevel | null {
-  if (!on) return 'NONE';
-  if (subject.kind === 'role' && !specialBlockedBy(subject, id)) return null;
-  return 'READ';
+): Grant | null {
+  if (!on) return exactly('NONE');
+  return specialBlockedBy(subject, id) ? exactly('READ') : null;
 }
 
 export const needsRank = (level: PermissionLevel) => RANK[level];

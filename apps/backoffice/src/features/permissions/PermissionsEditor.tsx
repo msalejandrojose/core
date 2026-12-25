@@ -7,30 +7,36 @@ import {
   applyChanges,
   inherited,
   isYesNo,
-  levelFor,
   levelWord,
   rankOf,
   realChanges,
+  roleGrant,
+  roleSpecialGrant,
   rowsOf,
-  specialLevelFor,
+  specialGrant,
   specialsOf,
   specialState,
+  specialTri,
+  triOf,
   VERBS,
+  withTri,
   type Catalog,
   type Changes,
-  type Grants,
+  type Own,
   type Rank,
   type Section,
   type Special,
   type Subject,
+  type Tri,
 } from './model';
-import { Switch, type SwitchTone } from './Switch';
+import { Switch } from './Switch';
+import { TriLegend, TriState } from './TriState';
 import type { PermissionChange } from './api';
 
 interface Props {
   catalog: Catalog;
   subject: Subject;
-  saved: Grants;
+  saved: Own;
   /** De quién son, para quien oye la pantalla: «Marta Gil». */
   who: string;
   saving: boolean;
@@ -39,8 +45,9 @@ interface Props {
 
 /**
  * Los permisos de un rol o de un usuario: los grupos a un lado y, en cada uno,
- * sus apartados con un interruptor por cosa que se puede hacer. Lo gris viene
- * heredado; lo de color está puesto aquí. Nada se guarda hasta pulsar Guardar.
+ * sus apartados. En un rol, un interruptor por cosa que se puede hacer; en un
+ * usuario, cada cosa se deniega, se hereda del rol o se acepta. Nada se guarda
+ * hasta pulsar Guardar.
  */
 export function PermissionsEditor({
   catalog,
@@ -60,7 +67,7 @@ export function PermissionsEditor({
   const selectId = useId();
 
   const own = applyChanges(saved, changes);
-  const pending = realChanges(saved, changes);
+  const pending = realChanges(catalog, saved, changes);
   const dirty = pending.length > 0;
   const user = subject.kind === 'user';
 
@@ -77,8 +84,8 @@ export function PermissionsEditor({
       <p className="text-muted-foreground text-sm">No hay secciones todavía.</p>
     );
 
-  const set = (id: string, level: Changes[string]) =>
-    setChanges((c) => ({ ...c, [id]: level }));
+  const set = (id: string, grant: Changes[string]) =>
+    setChanges((c) => ({ ...c, [id]: grant }));
 
   /** Cuántos cambios propios hay dentro, para verlo sin entrar. */
   const count = (g: Section) =>
@@ -103,24 +110,27 @@ export function PermissionsEditor({
   const rows = rowsOf(catalog, group);
   const cols = Math.max(...rows.map((s) => s.max));
 
-  const describe = (id: string, grants: Grants): string => {
+  const describe = (id: string, grants: Own, r: Rank): string => {
     const s = catalog.sections.get(id);
-    const level = grants[id];
-    if (s) {
-      if (user && !level) return 'hereda';
-      if (user && level === 'NONE') return 'denegado';
-      return levelWord(s, rankOf(catalog, subject, grants, id));
-    }
-    if (!level) return user ? 'hereda' : 'sí';
-    if (level !== 'NONE') return 'permitido';
-    return user ? 'denegado' : 'no';
+    if (user)
+      return TRI_WORD[s ? triOf(grants[id], r) : specialTri(grants[id])];
+    if (s) return levelWord(s, rankOf(catalog, subject, grants, id));
+    return grants[id]?.level === 'NONE' ? 'no' : 'sí';
   };
-  const summary = pending.map(({ sectionId: id }) => {
-    const name =
-      catalog.sections.get(id)?.name ??
-      catalog.specials.find((p) => p.id === id)?.name;
-    const [from, to] = [describe(id, saved), describe(id, own)];
-    return from === to ? `${name}: ${to}` : `${name}: ${from} → ${to}`;
+  const summary = pending.flatMap(({ sectionId: id }) => {
+    const s = catalog.sections.get(id);
+    const name = s?.name ?? catalog.specials.find((p) => p.id === id)?.name;
+    // En un usuario, cada cosa cambia por su cuenta.
+    const verbs = user && s ? ranksOf(s) : [1 as Rank];
+    const lines = verbs
+      .map((r) => ({
+        what: user && s ? `${name}, ${VERBS[r].toLowerCase()}` : name,
+        from: describe(id, saved, r),
+        to: describe(id, own, r),
+      }))
+      .filter((l) => l.from !== l.to)
+      .map((l) => `${l.what}: ${l.from} → ${l.to}`);
+    return lines.length ? lines : [`${name}: ${describe(id, own, 1)}`];
   });
 
   return (
@@ -209,12 +219,16 @@ export function PermissionsEditor({
               className="text-muted-foreground hidden self-end text-sm font-bold @4xl:flex"
             >
               {VERBS.slice(1, cols + 1).map((v) => (
-                <span key={v} className="w-[68px] text-center">
+                <span
+                  key={v}
+                  className={cn('text-center', user ? TRI_COL : 'w-[68px]')}
+                >
                   {v}
                 </span>
               ))}
             </div>
           </div>
+          {user && <TriLegend />}
           {rows.map((s) => (
             <SectionRow
               key={s.id}
@@ -278,12 +292,25 @@ export function PermissionsEditor({
   );
 }
 
+const TRI_COL = 'w-[132px]';
+
+const TRI_WORD: Record<Tri, string> = {
+  deny: 'denegado',
+  inherit: 'hereda',
+  allow: 'aceptado',
+};
+
+const ranksOf = (s: Section) => ([1, 2, 3] as Rank[]).filter((r) => r <= s.max);
+
+const toneOf = (grant: Own[string] | undefined) =>
+  !grant ? 'inherited' : grant.level === 'NONE' ? 'denied' : 'own';
+
 interface RowProps {
   catalog: Catalog;
   subject: Subject;
-  own: Grants;
+  own: Own;
   who: string;
-  set: (id: string, level: Changes[string]) => void;
+  set: (id: string, grant: Changes[string]) => void;
 }
 
 function SectionRow({
@@ -305,17 +332,11 @@ function SectionRow({
   onToggle: () => void;
 }) {
   const user = subject.kind === 'user';
-  const level = own[s.id];
+  const grant = own[s.id];
   const inh = inherited(catalog, subject, own, s.id);
   const rank = rankOf(catalog, subject, own, s.id);
   const same = rank === Math.min(inh.rank, s.max);
-  const tone: SwitchTone = !level
-    ? 'inherited'
-    : level === 'NONE'
-      ? 'denied'
-      : 'own';
   const specials = specialsOf(catalog, s.id);
-  const pick = (r: Rank) => set(s.id, levelFor(catalog, subject, own, s.id, r));
 
   return (
     <div
@@ -340,8 +361,8 @@ function SectionRow({
           ) : (
             <RoleSource
               // Lo de un grupo entero no se compara con la plataforma.
-              own={!!level}
-              hide={!!level && isGroup}
+              own={!!grant}
+              hide={!!grant && isGroup}
               same={same}
               from={
                 inh.from?.name ?? (inh.role ? `el rol ${inh.role}` : undefined)
@@ -352,25 +373,38 @@ function SectionRow({
         </div>
       </div>
 
-      {user && (
-        <Modes
-          label={`Permiso de ${who} en ${s.name}`}
-          value={!level ? 'inherit' : level === 'NONE' ? 'deny' : 'set'}
-          options={{ inherit: 'Heredar', set: 'Fijar', deny: 'Denegar' }}
-          onPick={(m) =>
-            m === 'inherit'
-              ? set(s.id, null)
-              : pick(m === 'deny' ? 0 : (Math.max(1, rank) as Rank))
-          }
-        />
-      )}
-
-      <div className="flex w-full gap-x-3.5 @4xl:w-auto @4xl:gap-0">
-        {([1, 2, 3] as const).slice(0, cols).map((r) => {
+      <div
+        className={cn(
+          'flex w-full @4xl:w-auto @4xl:gap-0',
+          user ? 'flex-col gap-2 @4xl:flex-row' : 'gap-x-3.5',
+        )}
+      >
+        {([1, 2, 3] as Rank[]).slice(0, cols).map((r) => {
+          const col = user ? TRI_COL : 'w-[68px]';
           if (r > s.max)
-            return <span key={r} className="hidden w-[68px] @4xl:block" />;
+            return <span key={r} className={cn('hidden @4xl:block', col)} />;
+          const label = isYesNo(s) ? s.name : `${VERBS[r]} en ${s.name}`;
+          if (user)
+            return (
+              <div
+                key={r}
+                className="flex items-center gap-3 @4xl:w-[132px] @4xl:justify-center"
+              >
+                <span
+                  aria-hidden="true"
+                  className="text-body w-12 shrink-0 text-sm @4xl:hidden"
+                >
+                  {VERBS[r]}
+                </span>
+                <TriState
+                  label={label}
+                  value={triOf(grant, r)}
+                  inherits={inh.rank >= r}
+                  onPick={(t) => set(s.id, withTri(s, grant, r, t))}
+                />
+              </div>
+            );
           const on = rank >= r;
-          const verb = isYesNo(s) ? 'Sí' : VERBS[r];
           return (
             <div
               key={r}
@@ -380,13 +414,24 @@ function SectionRow({
                 aria-hidden="true"
                 className="text-body text-sm @4xl:hidden"
               >
-                {verb}
+                {isYesNo(s) ? 'Sí' : VERBS[r]}
               </span>
               <Switch
                 on={on}
-                tone={tone}
-                label={isYesNo(s) ? s.name : `${VERBS[r]} en ${s.name}`}
-                onChange={() => pick((on ? r - 1 : r) as Rank)}
+                tone={toneOf(grant)}
+                label={label}
+                onChange={() =>
+                  set(
+                    s.id,
+                    roleGrant(
+                      catalog,
+                      subject,
+                      own,
+                      s.id,
+                      (on ? r - 1 : r) as Rank,
+                    ),
+                  )
+                }
               />
             </div>
           );
@@ -425,7 +470,6 @@ function SectionRow({
                   catalog={catalog}
                   subject={subject}
                   own={own}
-                  who={who}
                   set={set}
                 />
               ))}
@@ -500,18 +544,17 @@ function SpecialRow({
   catalog,
   subject,
   own,
-  who,
   set,
-}: RowProps & { p: Special; section: Section }) {
+}: Omit<RowProps, 'who'> & { p: Special; section: Section }) {
   const user = subject.kind === 'user';
-  const level = own[p.id];
+  const grant = own[p.id];
   const { off, on, blockedBy } = specialState(catalog, subject, own, p);
   const verb = VERBS[p.needs];
 
   let source: string;
   if (off) source = `Necesita ${verb} en ${section.name}`;
   else if (blockedBy) source = `Rol ${blockedBy}: no`;
-  else if (!user && level === 'NONE') source = 'Quitado en este rol';
+  else if (!user && grant?.level === 'NONE') source = 'Quitado en este rol';
   else source = `Va con ${verb} en ${section.name}`;
 
   return (
@@ -520,87 +563,26 @@ function SpecialRow({
         <div className="text-[15px] font-semibold">{p.name}</div>
         <div className="text-muted-foreground text-[13px]">{source}</div>
       </div>
-      {user && (
-        <Modes
-          className="order-2 @4xl:order-none"
-          label={`${p.name}, permiso de ${who}`}
+      {user ? (
+        <div className="flex w-full items-center @4xl:w-[132px] @4xl:justify-center">
+          <TriState
+            label={p.name}
+            value={specialTri(grant)}
+            inherits={!off && !blockedBy}
+            disabled={off}
+            onPick={(t) => set(p.id, specialGrant(t))}
+          />
+        </div>
+      ) : (
+        <Switch
+          on={on}
+          tone={toneOf(grant)}
+          label={p.name}
           disabled={off}
-          value={!level ? 'inherit' : level === 'NONE' ? 'deny' : 'set'}
-          options={{ inherit: 'Heredar', set: 'Permitir', deny: 'Denegar' }}
-          onPick={(m) =>
-            set(
-              p.id,
-              m === 'inherit'
-                ? null
-                : specialLevelFor(subject, p.id, m === 'set'),
-            )
-          }
+          onChange={() => set(p.id, roleSpecialGrant(subject, p.id, !on))}
         />
       )}
-      <Switch
-        className="order-1 @4xl:order-none"
-        on={on}
-        tone={!level ? 'inherited' : level === 'NONE' ? 'denied' : 'own'}
-        label={p.name}
-        disabled={off}
-        onChange={() => set(p.id, specialLevelFor(subject, p.id, !on))}
-      />
     </li>
-  );
-}
-
-type Mode = 'inherit' | 'set' | 'deny';
-
-const MODE_ON: Record<Mode, string> = {
-  inherit: 'border-[#a79d95] bg-card text-foreground',
-  set: 'border-primary bg-primary-soft text-primary',
-  deny: 'border-destructive bg-destructive/10 text-destructive',
-};
-
-/** Qué manda para esta persona: su rol, lo suyo o un no. */
-function Modes({
-  label,
-  value,
-  options,
-  disabled,
-  onPick,
-  className,
-}: {
-  label: string;
-  value: Mode;
-  options: Record<Mode, string>;
-  disabled?: boolean;
-  onPick: (m: Mode) => void;
-  className?: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn('flex w-full gap-0.5 @4xl:w-auto', className)}
-    >
-      {(['inherit', 'set', 'deny'] as const).map((m) => {
-        const on = value === m;
-        return (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={on}
-            disabled={disabled}
-            onClick={() => onPick(m)}
-            className={cn(
-              'min-h-10 flex-1 cursor-pointer rounded-full border px-3 text-sm disabled:cursor-default @4xl:flex-none',
-              on && !disabled
-                ? cn('font-extrabold', MODE_ON[m])
-                : 'text-muted-foreground border-transparent font-semibold',
-              !on && !disabled && 'hover:bg-secondary',
-            )}
-          >
-            {options[m]}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

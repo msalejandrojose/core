@@ -10,6 +10,7 @@ import {
   PERMISSION_REPOSITORY,
   type PermissionChange,
   type PermissionRepositoryPort,
+  type UserPermissionChange,
 } from '../ports/permission-repository.port';
 import {
   ROLE_REPOSITORY,
@@ -41,7 +42,10 @@ export class SavePermissionsUseCase {
     );
   }
 
-  async forUser(userId: string, changes: PermissionChange[]): Promise<void> {
+  async forUser(
+    userId: string,
+    changes: UserPermissionChange[],
+  ): Promise<void> {
     if (!(await this.users.findById(userId)))
       throw new UserNotFoundError(userId);
     await this.permissions.saveUserPermissions(
@@ -51,9 +55,9 @@ export class SavePermissionsUseCase {
   }
 
   /** Sin repetir sección (vale el último) y todas existentes. */
-  private async checked(
-    changes: PermissionChange[],
-  ): Promise<PermissionChange[]> {
+  private async checked<T extends PermissionChange>(
+    changes: T[],
+  ): Promise<T[]> {
     const last = new Map(changes.map((c) => [c.sectionId, c]));
     for (const id of last.keys())
       if (!(await this.sections.findById(id)))

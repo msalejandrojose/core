@@ -13,6 +13,7 @@ import {
   needsRank,
   type Catalog,
   type Grants,
+  type Own,
   type RoleChain,
   type Section,
   type Special,
@@ -146,7 +147,12 @@ export function useUserGrants(userId: string) {
         { params: { path: { userId } } },
       );
       if (error) throw error;
-      return toGrants(data);
+      return Object.fromEntries(
+        (data ?? []).map((r) => [
+          r.apiSectionId,
+          { level: r.level, max: r.maxLevel },
+        ]),
+      ) as Own;
     },
   });
 }
@@ -154,6 +160,8 @@ export function useUserGrants(userId: string) {
 export interface PermissionChange {
   sectionId: string;
   level: PermissionLevel | null;
+  /** Solo cuenta en un usuario: lo que pase de aquí, denegado. */
+  maxLevel: PermissionLevel | null;
 }
 
 /** Guarda todos los cambios a la vez: o entran todos o ninguno. */

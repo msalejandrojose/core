@@ -11,6 +11,7 @@ import {
 import {
   PERMISSION_REPOSITORY,
   type PermissionRepositoryPort,
+  type UserPermissionEntry,
 } from '../ports/permission-repository.port';
 import {
   ROLE_REPOSITORY,
@@ -24,11 +25,12 @@ import {
 //
 //   1. Resolver `sectionCode` → ApiSection. Si no existe → DENY.
 //   2. Construir `sectionPath = [section, parent, ..., root]`.
-//   3. **Override de usuario**: por cada s en sectionPath, busca
-//      `user_api_section_permission(userId, s.id)`. El primer match gana —
-//      `NONE` bloquea explícitamente; cualquier otro nivel se compara con
-//      `required`.
-//   4. Si no hubo override: por cada rol directamente asignado al usuario,
+//   3. **Lo puesto en el usuario** (`user_api_section_permission`) manda sobre
+//      sus roles. Cada fila acepta hasta `permissionLevel`, deniega lo que
+//      pase de `maxLevel` y hereda lo de en medio; las de las secciones más
+//      cercanas mandan sobre las de sus antecesoras. Si la más cercana fija
+//      el nivel exacto no hace falta mirar más.
+//   4. Lo que hereda: por cada rol directamente asignado al usuario,
 //      construye su `roleChain = [role, parent, ..., root]`. Por cada r en
 //      la cadena, busca permisos sobre cada s del sectionPath; el primer
 //      match en (rol, sección) detiene el walk para ese roleChain. Si el
@@ -150,15 +152,33 @@ export class ResolvePermissionUseCase {
       userId,
       sectionIds,
     );
-    const userPermBySection = new Map(
-      userPerms.map((p) => [p.apiSectionId, p.permissionLevel]),
-    );
+    const own: UserPermissionEntry[] = [];
+    let level: PermissionLevel | null | undefined;
     for (const s of sectionPath) {
-      const level = userPermBySection.get(s.id);
-      if (level !== undefined) return level;
+      const p = userPerms.find((x) => x.apiSectionId === s.id);
+      if (!p) continue;
+      if (p.permissionLevel === p.maxLevel) {
+        level = p.permissionLevel;
+        break;
+      }
+      own.unshift(p);
     }
 
-    // 2) Roles + herencia
+    // 2) Lo que hereda de sus roles, con lo suyo encima: de lejos a cerca.
+    if (level === undefined)
+      level = await this.levelFromRoles(userId, sectionPath);
+    for (const p of own) {
+      level = PermissionLevels.max(level, p.permissionLevel);
+      if (p.maxLevel) level = PermissionLevels.min(level, p.maxLevel);
+    }
+    return level;
+  }
+
+  private async levelFromRoles(
+    userId: string,
+    sectionPath: ApiSection[],
+  ): Promise<PermissionLevel | null> {
+    const sectionIds = sectionPath.map((s) => s.id);
     const directRoles = await this.roles.findRolesByUserId(userId);
     if (directRoles.length === 0) return null;
 
