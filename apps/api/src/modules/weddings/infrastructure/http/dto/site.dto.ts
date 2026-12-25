@@ -234,6 +234,7 @@ export class MySiteDto {
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
   @ApiProperty({ type: MySitePickingDto }) picking!: MySitePickingDto;
   @ApiProperty(text) gifts!: string | null;
+  @ApiProperty() hasGiftList!: boolean;
   @ApiProperty({ type: PortalContactDto, nullable: true })
   contact!: PortalContactDto | null;
   @ApiProperty(text) rsvpUrl!: string | null;

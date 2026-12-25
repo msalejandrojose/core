@@ -3,6 +3,7 @@ import {
   Check,
   Clock,
   Lock,
+  Gift,
   MailOpen,
   MapPin,
   MessageCircle,
@@ -91,6 +92,13 @@ const TOPIC: Record<
     tone: 'green',
     label: 'Respuestas',
     when: 'Un invitado responde',
+  },
+  // Solo les llega a los novios, en su app.
+  GIFT: {
+    icon: Gift,
+    tone: 'plum',
+    label: 'Regalos',
+    when: 'Un invitado hace un regalo',
   },
 };
 

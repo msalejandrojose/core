@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { Prisma } from '../../../../generated/prisma/client';
 import { forgetPerson } from '../../domain/services/history-privacy';
+import { FORGOTTEN_GIVER, giftKey } from '../../domain/services/gifts';
 import { rsvpKey } from '../../domain/services/notices';
 import {
   EMPTY_SETTINGS,
@@ -440,6 +441,9 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingAppointment.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
+        await tx.weddingGiftContribution.deleteMany({ where });
+        await tx.weddingGift.deleteMany({ where });
+        await tx.weddingGiftList.deleteMany({ where });
         await tx.weddingSitePhoto.deleteMany({ where });
         await tx.weddingSite.deleteMany({ where });
         await tx.weddingGuestAccount.deleteMany({ where });
@@ -848,6 +852,9 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       },
     });
     if (!g) return null;
+    const gifts = await this.prisma.weddingGiftContribution.count({
+      where: { weddingId: g.weddingId, guestId },
+    });
     const fields: [string, string | null | undefined][] = [
       ['Nombre', fullName(g)],
       ['Boda', g.wedding.title],
@@ -877,6 +884,13 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       ['Notas', g.notes],
       ['Cuenta en la web de la boda', g.account?.email],
       ['Creó la cuenta el', moment(g.account?.createdAt ?? null)],
+      // Quién regala y cuánto solo lo ven los novios, tampoco la organización.
+      [
+        'Regalos de la lista',
+        gifts
+          ? `Ha apuntado ${gifts}. El detalle lo tienen los novios y se ve en la web de la boda, con su cuenta`
+          : null,
+      ],
       [
         'Invitaciones enviadas',
         g.group.invitations
@@ -959,6 +973,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       const left = await tx.weddingGuest.count({
         where: { groupId: g.groupId },
       });
+      await this.forgetGifts(tx, g, !left);
       await this.forgetInHistory(
         tx,
         g.weddingId,
@@ -993,6 +1008,35 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       }
     });
   }
+  /** Lo que regaló sigue contando para los novios, pero sin decir de quién es. */
+  private async forgetGifts(
+    tx: Prisma.TransactionClient,
+    g: { id: string; weddingId: string; groupId: string; firstName: string },
+    wholeGroup: boolean,
+  ): Promise<void> {
+    const mine = await tx.weddingGiftContribution.findMany({
+      where: {
+        weddingId: g.weddingId,
+        OR: [
+          { guestId: g.id },
+          wholeGroup
+            ? { groupId: g.groupId }
+            : { groupId: g.groupId, fromName: { contains: g.firstName } },
+        ],
+      },
+      select: { id: true },
+    });
+    const ids = mine.map((c) => c.id);
+    if (!ids.length) return;
+    await tx.weddingGiftContribution.updateMany({
+      where: { id: { in: ids } },
+      data: { fromName: FORGOTTEN_GIVER, message: null, guestId: null },
+    });
+    await tx.weddingNotice.deleteMany({
+      where: { weddingId: g.weddingId, key: { in: ids.map(giftKey) } },
+    });
+  }
+
   /** Quita a la persona (y a su grupo, si ya no queda) del historial. */
   private async forgetInHistory(
     tx: Prisma.TransactionClient,

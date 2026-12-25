@@ -11,6 +11,7 @@ import type { PortalMenu } from '../../lib/rsvp';
 import {
   calendarFile,
   hashCode,
+  isGiftsPath,
   photoUrl,
   saveSession,
   savedSession,
@@ -31,6 +32,7 @@ import {
   time,
 } from './GuestPortal';
 import WeddingSiteAccount, { type AccessStep } from './WeddingSiteAccount';
+import WeddingSiteGifts from './WeddingSiteGifts';
 import WeddingSiteMine from './WeddingSiteMine';
 import WeddingSiteScene from './WeddingSiteScene';
 
@@ -75,6 +77,11 @@ export default function WeddingSite() {
   );
   /** Los novios, mirando lo que ve un invitado. */
   const [asGuest, setAsGuest] = useState(false);
+
+  /** En la página de los regalos. */
+  const [gifts, setGifts] = useState(() =>
+    isGiftsPath(window.location.pathname),
+  );
 
   const load = useCallback(async () => {
     try {
@@ -126,8 +133,10 @@ export default function WeddingSite() {
 
   // «Atrás» en el móvil sale del acceso, no de la web.
   useEffect(() => {
-    const back = (e: PopStateEvent) =>
+    const back = (e: PopStateEvent) => {
       setAccess((e.state as { access?: AccessStep } | null)?.access ?? null);
+      setGifts(isGiftsPath(window.location.pathname));
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
@@ -139,6 +148,18 @@ export default function WeddingSite() {
   const leave = useCallback(() => {
     history.pushState(null, '', window.location.pathname);
     setAccess(null);
+    window.scrollTo(0, 0);
+  }, []);
+
+  /** Los regalos van en su propia dirección, para poder mandarla. */
+  const openGifts = useCallback((open: boolean) => {
+    const { hash } = window.location;
+    history.pushState(
+      null,
+      '',
+      `/boda/${slug}${open ? '/regalos' : ''}${hash.startsWith('#ver=') ? hash : ''}`,
+    );
+    setGifts(open);
     window.scrollTo(0, 0);
   }, []);
 
@@ -192,22 +213,51 @@ export default function WeddingSite() {
     void load();
   };
   const locked = state.site.locked;
-  if (access || locked)
+  // La lista es de quien ha entrado: antes, la contraseña.
+  const signIn: AccessStep | null =
+    gifts && !mine && !state.site.isPreview ? { step: 'login' } : null;
+  const step = access ?? signIn;
+  if (step || locked)
     return (
       <div className="wb" data-style={state.site.style}>
-        {locked && !access ? (
+        {locked && !step ? (
           <Locked couple={couple} onEnter={() => go({ step: 'login' })} />
         ) : (
           <WeddingSiteAccount
-            key={access!.step}
+            key={step!.step}
             api={api}
-            access={access!}
+            access={step!}
             couple={couple}
             go={go}
             onEntered={entered}
-            onBack={leave}
+            onBack={access ? leave : () => openGifts(false)}
           />
         )}
+      </div>
+    );
+
+  const [a, b] = state.site.partners;
+  if (gifts)
+    return (
+      <div className="wb" data-style={state.site.style}>
+        {state.site.isPreview && (
+          <div className="wb-preview">
+            <span>Prueba: aquí no salen vuestra cuenta ni lo recaudado.</span>
+          </div>
+        )}
+        <WeddingSiteGifts
+          api={api}
+          initials={
+            <>
+              {a?.[0]} &amp; {b?.[0]}
+            </>
+          }
+          onBack={() => openGifts(false)}
+          onSignedOut={() => {
+            saveSession(slug, null);
+            void load();
+          }}
+        />
       </div>
     );
 
@@ -226,6 +276,7 @@ export default function WeddingSite() {
         mine={mine}
         api={api}
         onMine={(m) => setState({ phase: 'ready', site: state.site, mine: m })}
+        onGifts={() => openGifts(true)}
         onEnter={() =>
           state.site.isPreview ? setAsGuest(true) : go({ step: 'login' })
         }
@@ -259,6 +310,7 @@ function Site({
   mine,
   api,
   onMine,
+  onGifts,
   onEnter,
   onLogout,
 }: {
@@ -266,6 +318,7 @@ function Site({
   mine: MySite | null;
   api: SiteApi;
   onMine: (m: MySite) => void;
+  onGifts: () => void;
   onEnter: () => void;
   onLogout: () => void;
 }) {
@@ -366,6 +419,7 @@ function Site({
             isOver={site.isOver}
             api={api}
             onChange={onMine}
+            onGifts={onGifts}
           />
         )}
 

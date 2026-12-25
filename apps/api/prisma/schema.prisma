@@ -3124,6 +3124,9 @@ model Wedding {
   guestPortal     WeddingGuestPortal?
   site            WeddingSite?
   sitePhotos      WeddingSitePhoto[]
+  giftList        WeddingGiftList?
+  gifts           WeddingGift[]
+  giftsGiven      WeddingGiftContribution[]
   guestAccounts   WeddingGuestAccount[]
   album           WeddingAlbum?
   dataRequests    WeddingDataRequest[]
@@ -3215,9 +3218,10 @@ model WeddingGuestGroup {
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  wedding     Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  wedding     Wedding                   @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   guests      WeddingGuest[]
   invitations WeddingInvitation[]
+  gifts       WeddingGiftContribution[]
 
   @@index([weddingId])
   @@map("wedding_guest_group")
@@ -3741,6 +3745,93 @@ model WeddingGuestSession {
 
   @@index([accountId])
   @@map("wedding_guest_session")
+}
+
+enum WeddingGiftKind {
+  /// Entre varios: cada uno pone lo que quiere.
+  MONEY
+  /// Un objeto que compra una sola persona.
+  THING
+}
+
+enum WeddingGiftMethod {
+  TRANSFER
+  BIZUM
+}
+
+/// Cómo reciben los novios los regalos. El dinero va de banco a banco: aquí
+/// solo se apunta. Solo lo ven los novios y quien entra con su cuenta.
+model WeddingGiftList {
+  weddingId     String   @id @map("wedding_id") @db.Char(36)
+  /// Lo que se lee antes de la lista.
+  intro         String?  @db.VarChar(1000)
+  accountHolder String?  @map("account_holder") @db.VarChar(160)
+  /// Sin espacios.
+  iban          String?  @db.VarChar(34)
+  bizumPhone    String?  @map("bizum_phone") @db.VarChar(30)
+  acceptsBizum  Boolean  @default(false) @map("accepts_bizum")
+  /// Los invitados ven cuánto falta de cada regalo.
+  showProgress  Boolean  @default(true) @map("show_progress")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_gift_list")
+}
+
+model WeddingGift {
+  id         String          @id @default(uuid()) @db.Char(36)
+  weddingId  String          @map("wedding_id") @db.Char(36)
+  kind       WeddingGiftKind
+  name       String          @db.VarChar(120)
+  note       String?         @db.VarChar(300)
+  /// Lo que cuesta. Entre varios y sin precio: no tiene límite.
+  priceCents Int?            @map("price_cents")
+  shopUrl    String?         @map("shop_url") @db.VarChar(1000)
+  /// Foto en el storage; sin ella, un dibujo.
+  photoKey   String?         @map("photo_key") @db.VarChar(255)
+  thumbKey   String?         @map("thumb_key") @db.VarChar(255)
+  sortOrder  Int             @default(0) @map("sort_order")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  wedding       Wedding                   @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  contributions WeddingGiftContribution[]
+
+  @@index([weddingId, sortOrder])
+  @@map("wedding_gift")
+}
+
+/// Lo que un invitado dice que regala. Los novios lo confirman al verlo en su
+/// banco; un objeto no necesita confirmación.
+model WeddingGiftContribution {
+  id          String             @id @default(uuid()) @db.Char(36)
+  weddingId   String             @map("wedding_id") @db.Char(36)
+  giftId      String             @map("gift_id") @db.Char(36)
+  /// `null` si el grupo ya no está en la lista de invitados.
+  groupId     String?            @map("group_id") @db.Char(36)
+  /// Quién lo apuntó. Sin relación: solo sirve para borrar sus datos.
+  guestId     String?            @map("guest_id") @db.Char(36)
+  fromName    String             @map("from_name") @db.VarChar(120)
+  message     String?            @db.VarChar(1000)
+  /// `null` en los objetos.
+  amountCents Int?               @map("amount_cents")
+  method      WeddingGiftMethod?
+  receivedAt  DateTime?          @map("received_at")
+  /// Los novios no lo encuentran en su banco.
+  askedAt     DateTime?          @map("asked_at")
+  thankedAt   DateTime?          @map("thanked_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  wedding Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  gift    WeddingGift        @relation(fields: [giftId], references: [id], onDelete: Cascade)
+  group   WeddingGuestGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([weddingId, createdAt])
+  @@index([giftId])
+  @@index([groupId])
+  @@map("wedding_gift_contribution")
 }
 
 /// Lo que los novios cierran para la finca. Sin fila, la entrega está
@@ -4350,6 +4441,8 @@ enum WeddingNoticeTopic {
   RSVP
   /// Prueba de menú o visita a la finca: pedida, confirmada o cancelada.
   APPOINTMENT
+  /// Un invitado ha hecho un regalo de la lista (solo novios).
+  GIFT
 }
 
 enum WeddingNoticeEmail {
