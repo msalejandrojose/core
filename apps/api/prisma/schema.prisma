@@ -448,6 +448,7 @@ model StoredFile {
   weddingInvoicePdfs     WeddingInvoice[]            @relation("WeddingInvoicePdf")
   weddingAgreements      WeddingProcessorAgreement[]
   weddingFilePurge       WeddingFilePurge?
+  weddingSignedOffers    WeddingVenueOffer[]
 
   @@map("stored_file")
 }
@@ -2869,6 +2870,9 @@ model WeddingVenue {
   agendaHours  WeddingAgendaHour[]
   appointments WeddingAppointment[]
   reviews      WeddingReview[]
+  offers       WeddingVenueOffer[]
+  offerExtras  WeddingVenueExtra[]
+  offerTerms   WeddingVenueOfferTerms?
 
   @@index([municipalityId])
   @@map("wedding_venue")
@@ -2898,6 +2902,8 @@ model WeddingVenueSpace {
   isIndoor         Boolean  @default(false) @map("is_indoor")
   seatedCapacity   Int?     @map("seated_capacity")
   standingCapacity Int?     @map("standing_capacity")
+  /// Para los presupuestos de la finca, con el IVA incluido.
+  priceCents       Int?     @map("price_cents")
   sortOrder        Int      @default(0) @map("sort_order")
   isActive         Boolean  @default(true) @map("is_active")
   createdAt        DateTime @default(now()) @map("created_at")
@@ -2923,6 +2929,8 @@ model WeddingVenueAvailability {
   /// Fin de una pre-reserva (HOLD).
   holdUntil DateTime?                 @map("hold_until")
   weddingId String?                   @map("wedding_id") @db.Char(36)
+  /// El presupuesto que guarda la fecha (HOLD) o que la reservó al firmarse (BOOKED).
+  offerId   String?                   @map("offer_id") @db.Char(36)
   notes     String?                   @db.VarChar(500)
   createdAt DateTime                  @default(now()) @map("created_at")
   updatedAt DateTime                  @updatedAt @map("updated_at")
@@ -2930,6 +2938,7 @@ model WeddingVenueAvailability {
   venue   WeddingVenue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
   space   WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   wedding Wedding?           @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+  offer   WeddingVenueOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
   @@unique([venueId, spaceId, date])
   @@index([venueId, date])
@@ -3033,6 +3042,8 @@ model WeddingMenu {
   name                String          @db.VarChar(160)
   kind                WeddingMenuKind @default(ADULT)
   pricePerPersonCents Int?            @map("price_per_person_cents")
+  /// Por debajo de estos invitados, el presupuesto avisa.
+  minGuests           Int?            @map("min_guests")
   description         String?         @db.Text
   isActive            Boolean         @default(true) @map("is_active")
   /// Cuándo se envió el menú cerrado a cocina.
@@ -3147,6 +3158,7 @@ model Wedding {
   surveyMails     WeddingSurveyMail[]
   surveyResponses WeddingSurveyResponse[]
   review          WeddingReview?
+  venueOffers     WeddingVenueOffer[]
 
   @@index([catererId])
   @@index([date])
@@ -4567,6 +4579,8 @@ enum WeddingNoticeTopic {
   GIFT
   /// Faltan canciones para los momentos de la boda (solo novios).
   MUSIC
+  /// Movimiento de un presupuesto de la finca (gerencia y, si les avisan, la organización).
+  OFFER
 }
 
 enum WeddingNoticeEmail {
@@ -4922,4 +4936,162 @@ model WeddingReview {
 
   @@index([venueId, withdrawnAt, weddingDate])
   @@map("wedding_review")
+}
+
+// ---------------------------------------------------------------------------
+// Presupuestos de la finca, con firma opcional
+// ---------------------------------------------------------------------------
+
+enum WeddingVenueOfferStatus {
+  DRAFT
+  SENT
+  SIGNED
+  /// Estaba firmado y se ha anulado: la fecha vuelve a estar libre.
+  CANCELLED
+}
+
+enum WeddingVenueOfferEventKind {
+  CREATED
+  SENT
+  /// Ya estaba enviado y la finca lo ha cambiado.
+  CHANGED
+  VIEWED
+  INTERESTED
+  /// Mensaje de la pareja.
+  MESSAGE
+  /// La finca pide la firma de uno que ya estaba enviado.
+  SIGNATURE_ASKED
+  SIGNED
+  DEPOSIT_PAID
+  /// La finca avisa a la organización para que dé de alta la boda.
+  ORGANIZATION_TOLD
+  WEDDING_CREATED
+  CANCELLED
+}
+
+/// Lo que la finca cobra aparte de espacios y menús. Precio con IVA incluido.
+model WeddingVenueExtra {
+  id         String  @id @default(uuid()) @db.Char(36)
+  venueId    String  @map("venue_id") @db.Char(36)
+  name       String  @db.VarChar(120)
+  priceCents Int     @map("price_cents")
+  perGuest   Boolean @default(false) @map("per_guest")
+  sortOrder  Int     @default(0) @map("sort_order")
+
+  venue WeddingVenue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@index([venueId])
+  @@map("wedding_venue_extra")
+}
+
+/// Con qué opciones nace un presupuesto y las condiciones que se firman.
+model WeddingVenueOfferTerms {
+  venueId          String  @id @map("venue_id") @db.Char(36)
+  validityDays     Int     @default(21) @map("validity_days")
+  asksSignature    Boolean @default(false) @map("asks_signature")
+  depositCents     Int?    @map("deposit_cents")
+  cancellationText String? @map("cancellation_text") @db.Text
+  paymentText      String? @map("payment_text") @db.Text
+
+  venue WeddingVenue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_venue_offer_terms")
+}
+
+/// Presupuesto que una finca manda a una pareja que aún no tiene boda en la
+/// aplicación. La pareja lo abre con su enlace, sin cuenta.
+model WeddingVenueOffer {
+  id               String                  @id @default(uuid()) @db.Char(36)
+  venueId          String                  @map("venue_id") @db.Char(36)
+  status           WeddingVenueOfferStatus @default(DRAFT)
+  /// El código del enlace.
+  token            String                  @unique @db.VarChar(64)
+  coupleNames      String                  @map("couple_names") @db.VarChar(160)
+  contactEmail     String?                 @map("contact_email") @db.VarChar(255)
+  date             DateTime?               @db.Date
+  guests           Int
+  /// Conceptos con el precio que tenían al hacerlo (ver `offers.ts`).
+  lines            Json
+  discountCents    Int                     @default(0) @map("discount_cents")
+  totalCents       Int                     @map("total_cents")
+  validUntil       DateTime                @map("valid_until") @db.Date
+  asksSignature    Boolean                 @default(false) @map("asks_signature")
+  /// La fecha queda guardada mientras sea válido.
+  holdsDate        Boolean                 @default(false) @map("holds_date")
+  depositCents     Int?                    @map("deposit_cents")
+  /// Condiciones tal como estaban al enviarlo.
+  cancellationText String?                 @map("cancellation_text") @db.Text
+  paymentText      String?                 @map("payment_text") @db.Text
+  /// Sube con cada cambio: se firma exactamente lo que se ha visto.
+  revision         Int                     @default(1)
+
+  sentAt       DateTime? @map("sent_at")
+  viewedAt     DateTime? @map("viewed_at")
+  interestedAt DateTime? @map("interested_at")
+
+  signedAt        DateTime? @map("signed_at")
+  signerName      String?   @map("signer_name") @db.VarChar(160)
+  signerIdNumber  String?   @map("signer_id_number") @db.VarChar(20)
+  signerEmail     String?   @map("signer_email") @db.VarChar(255)
+  signerIp        String?   @map("signer_ip") @db.VarChar(45)
+  signerUserAgent String?   @map("signer_user_agent") @db.VarChar(500)
+  signedFileId    String?   @map("signed_file_id") @db.Char(36)
+  /// SHA-256 del PDF firmado.
+  signedHash      String?   @map("signed_hash") @db.Char(64)
+  depositPaidAt   DateTime? @map("deposit_paid_at")
+  /// Desde aquí la organización también lo ve.
+  toldAt          DateTime? @map("told_at")
+  cancelledAt     DateTime? @map("cancelled_at")
+  /// La boda que la organización creó a partir de él.
+  weddingId       String?   @map("wedding_id") @db.Char(36)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  venue        WeddingVenue               @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  wedding      Wedding?                   @relation(fields: [weddingId], references: [id], onDelete: SetNull)
+  signedFile   StoredFile?                @relation(fields: [signedFileId], references: [id], onDelete: SetNull)
+  events       WeddingVenueOfferEvent[]
+  code         WeddingVenueOfferCode?
+  availability WeddingVenueAvailability[]
+
+  @@index([venueId, updatedAt])
+  @@index([weddingId])
+  @@map("wedding_venue_offer")
+}
+
+model WeddingVenueOfferEvent {
+  id        String                     @id @default(uuid()) @db.Char(36)
+  offerId   String                     @map("offer_id") @db.Char(36)
+  kind      WeddingVenueOfferEventKind
+  /// Lo que escribe la pareja.
+  text      String?                    @db.Text
+  createdAt DateTime                   @default(now()) @map("created_at")
+
+  offer WeddingVenueOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, createdAt])
+  @@map("wedding_venue_offer_event")
+}
+
+/// Firma a medias: quién va a firmar y el código que se le ha mandado al
+/// correo. Se borra al firmar.
+model WeddingVenueOfferCode {
+  offerId   String   @id @map("offer_id") @db.Char(36)
+  revision  Int
+  name      String   @db.VarChar(160)
+  idNumber  String   @map("id_number") @db.VarChar(20)
+  email     String   @db.VarChar(255)
+  codeHash  String   @map("code_hash") @db.Char(64)
+  /// Intentos fallidos con este código.
+  attempts  Int      @default(0)
+  /// Códigos mandados desde `firstAt`.
+  sends     Int      @default(1)
+  firstAt   DateTime @map("first_at")
+  sentAt    DateTime @map("sent_at")
+  expiresAt DateTime @map("expires_at")
+
+  offer WeddingVenueOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_venue_offer_code")
 }

@@ -449,6 +449,16 @@ export class CreateWeddingDto {
   @IsBoolean()
   requestVenueHold?: boolean;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Presupuesto firmado de la finca del que sale: hereda la fecha reservada.',
+  })
+  @IsOptional()
+  @IsUUID()
+  offerId?: string | null;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()

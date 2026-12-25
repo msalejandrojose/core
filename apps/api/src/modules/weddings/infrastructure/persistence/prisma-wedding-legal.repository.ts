@@ -31,6 +31,7 @@ import type {
   RetentionWedding,
   WeddingLegalRepositoryPort,
 } from '../../application/ports/wedding-legal-repository.port';
+import { eraseOffers } from './prisma-wedding-offer.repository';
 
 const documentSelect = {
   id: true,
@@ -464,6 +465,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingAppointment.deleteMany({ where });
+        await eraseOffers(tx, where);
         // La reseña de la finca se queda: es pública y la quita la pareja.
         await tx.weddingSurveyResponse.deleteMany({ where });
         await tx.weddingSurveyMail.deleteMany({ where });
@@ -600,6 +602,13 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     });
   }
 
+  async queueFile(fileId: string): Promise<void> {
+    await this.prisma.weddingFilePurge.createMany({
+      data: [{ fileId }],
+      skipDuplicates: true,
+    });
+  }
+
   async unqueueUsedFiles(): Promise<void> {
     await this.prisma.weddingFilePurge.deleteMany({
       where: { file: { NOT: UNUSED_FILE } },
@@ -650,6 +659,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           orderBy: { createdAt: 'asc' },
         },
         review: true,
+        venueOffers: { orderBy: { createdAt: 'asc' } },
         documents: {
           include: { file: { select: { originalName: true } } },
           orderBy: { createdAt: 'asc' },
@@ -748,6 +758,20 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             euros(b.estimatedCents),
             euros(b.acceptedQuote?.amountCents ?? null),
             b.acceptedQuote?.supplier?.name ?? '',
+          ]),
+        ],
+      },
+      {
+        name: 'Presupuesto firmado',
+        rows: [
+          ['Pareja', 'Total (€)', 'Señal (€)', 'Firmante', 'Correo', 'Firmado'],
+          ...w.venueOffers.map((o) => [
+            o.coupleNames,
+            euros(o.totalCents),
+            euros(o.depositCents),
+            o.signerName ?? '',
+            o.signerEmail ?? '',
+            moment(o.signedAt),
           ]),
         ],
       },
@@ -1203,4 +1227,5 @@ const UNUSED_FILE = {
   weddingMessageFiles: { none: {} },
   weddingInvoicePdfs: { none: {} },
   weddingAgreements: { none: {} },
+  weddingSignedOffers: { none: {} },
 } satisfies Prisma.StoredFileWhereInput;

@@ -57,7 +57,7 @@ export function LeadDetailPage() {
             <ArrowLeft className="size-4" />
           </Button>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="text-2xl font-extrabold tracking-tight">
               {leadDisplayName(lead)}
             </h1>
             <div className="mt-1 flex items-center gap-2">

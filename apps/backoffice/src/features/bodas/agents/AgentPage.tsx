@@ -540,7 +540,7 @@ function ConnectorBox({
   return (
     <div className="overflow-hidden rounded-xl border">
       <div className="bg-background flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3">
-        <h3 className="text-[15.5px] font-extrabold">{connector.label}</h3>
+        <h3 className="text-[15px] font-extrabold">{connector.label}</h3>
         {locked && (
           <span className="text-warning text-sm font-semibold">{locked}</span>
         )}
@@ -562,7 +562,7 @@ function ConnectorBox({
             </Check>
             <span
               className={cn(
-                'pb-2.5 pl-8 text-[13.5px] font-bold sm:pb-0 sm:pl-0',
+                'pb-2.5 pl-8 text-[13px] font-bold sm:pb-0 sm:pl-0',
                 off
                   ? 'text-muted-foreground'
                   : a.mine?.confirms

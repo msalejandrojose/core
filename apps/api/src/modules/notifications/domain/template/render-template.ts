@@ -18,7 +18,7 @@ type ResolvedTheme = Required<EmailTheme>;
 
 const DEFAULT_THEME: ResolvedTheme = {
   fontFamily:
-    "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    "Nunito, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
   containerWidth: 600,
   backgroundColor: '#f4f4f5',
   contentBackgroundColor: '#ffffff',

@@ -26,7 +26,12 @@ export type VenueMemberRole = 'MANAGER' | 'STAFF';
  * tareas, cronograma, documentos, menús y operativa.
  */
 export type PlannerArea =
-  'weddings' | 'guests' | 'finance' | 'venues' | 'messages' | 'team';
+  | 'weddings'
+  | 'guests'
+  | 'finance'
+  | 'venues'
+  | 'messages'
+  | 'team';
 export type AccessLevel = 'NONE' | 'READ' | 'WRITE';
 
 export interface PlannerAccess {
@@ -56,7 +61,8 @@ export interface WeddingActor {
 
 /** Filtro de bodas visibles: todas, o las de unas fincas o ids concretos. */
 export type WeddingScope =
-  { all: true } | { all: false; venueIds: string[]; weddingIds: string[] };
+  | { all: true }
+  | { all: false; venueIds: string[]; weddingIds: string[] };
 
 export function profilesOf(actor: WeddingActor): WeddingProfile[] {
   const out: WeddingProfile[] = [];

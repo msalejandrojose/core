@@ -4,7 +4,7 @@
 ALTER TABLE `wedding_day_link` ADD COLUMN `opened_at` DATETIME(3) NULL;
 
 -- AlterTable
-ALTER TABLE `wedding_notice` MODIFY `topic` ENUM('DELIVERED', 'CHANGED', 'DEADLINE', 'MESSAGE', 'VENUE_NOTE', 'PAYMENT', 'RSVP', 'APPOINTMENT', 'GIFT', 'MUSIC') NOT NULL;
+ALTER TABLE `wedding_notice` MODIFY `topic` ENUM('DELIVERED', 'CHANGED', 'DEADLINE', 'MESSAGE', 'VENUE_NOTE', 'PAYMENT', 'RSVP', 'APPOINTMENT', 'GIFT', 'MUSIC', 'OFFER') NOT NULL;
 
 -- CreateTable
 CREATE TABLE `wedding_music` (

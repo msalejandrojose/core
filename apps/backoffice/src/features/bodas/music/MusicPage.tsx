@@ -60,7 +60,7 @@ function Content({ weddingId, title }: { weddingId: string; title: string }) {
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
       <section className="flex min-w-0 flex-1 flex-col gap-3">
         <div>
-          <h2 className="m-0 text-xl font-extrabold tracking-[-0.02em]">
+          <h2 className="m-0 text-lg font-extrabold tracking-[-0.02em]">
             {n
               ? `${n} ${n === 1 ? 'canción' : 'canciones'} para el DJ`
               : 'Canciones para el DJ'}
@@ -197,7 +197,7 @@ function Dj({
   return (
     <Panel title="Quién lleva la música">
       <div>
-        <div className="text-[17px] font-extrabold break-words">
+        <div className="text-lg font-extrabold break-words">
           {dj.name},{' '}
           {dj.to
             ? `de ${time(dj.from)} a ${time(dj.to)}`

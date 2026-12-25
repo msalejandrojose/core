@@ -12,7 +12,12 @@ export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 export type GuestSide = 'PARTNER_A' | 'PARTNER_B' | 'BOTH';
 export type InvitationChannel = 'WHATSAPP' | 'EMAIL' | 'SMS' | 'PAPER';
 export type InvitationStatus =
-  'DRAFT' | 'SENT' | 'DELIVERED' | 'OPENED' | 'RESPONDED' | 'FAILED';
+  | 'DRAFT'
+  | 'SENT'
+  | 'DELIVERED'
+  | 'OPENED'
+  | 'RESPONDED'
+  | 'FAILED';
 
 /**
  * Ver la lista de invitados y las invitaciones: organizador con el área de

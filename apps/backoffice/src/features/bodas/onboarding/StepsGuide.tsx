@@ -36,7 +36,7 @@ export function StepsGuide({ view }: { view: BodasView }) {
     return justHidden ? (
       <div
         role="status"
-        className="text-body flex flex-wrap items-center gap-x-3.5 text-[14.5px]"
+        className="text-body flex flex-wrap items-center gap-x-3.5 text-[15px]"
       >
         Ocultos. Los tienes arriba, en «Primeros pasos», hasta que los termines.
         <Button
@@ -96,7 +96,7 @@ function Strip({
         <div className="text-muted-foreground text-[13px]">
           Primeros pasos · {progressText(guide)}
         </div>
-        <h2 className="mt-0.5 text-[17px] font-extrabold">{text.title}</h2>
+        <h2 className="mt-0.5 text-[18px] font-extrabold">{text.title}</h2>
         {next.status === 'WAITING' && (
           <p className="text-body text-sm">{text.wait}</p>
         )}
@@ -135,7 +135,7 @@ function Full({
       className="bg-card overflow-hidden rounded-[18px] border"
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b px-4.5 py-3 sm:px-7">
-        <h2 className="text-[19px] font-extrabold">Primeros pasos</h2>
+        <h2 className="text-[18px] font-extrabold">Primeros pasos</h2>
         <span className="text-body text-sm font-semibold">
           {progressText(guide)}
         </span>
@@ -258,10 +258,10 @@ function StepDetail({
   return (
     <>
       <div>
-        <h3 className="text-[25px] leading-tight font-extrabold tracking-[-0.02em]">
+        <h3 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em]">
           {text.title}
         </h3>
-        <p className="text-body mt-2 max-w-[60ch] text-[15.5px] leading-relaxed">
+        <p className="text-body mt-2 max-w-[60ch] text-[15px] leading-relaxed">
           {text.why}
         </p>
       </div>
@@ -272,7 +272,7 @@ function StepDetail({
         {text.example.map(([a, b]) => (
           <div
             key={a}
-            className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t py-2.5 text-[14.5px]"
+            className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-t py-2.5 text-[15px]"
           >
             <span className="font-bold">{a}</span>
             <span className="text-body">{b}</span>
@@ -330,10 +330,10 @@ function Finished({ view, guide }: { view: BodasView; guide: Guide }) {
       >
         <Check size={26} strokeWidth={2.6} />
       </span>
-      <h3 className="text-[25px] leading-tight font-extrabold tracking-[-0.02em]">
+      <h3 className="text-[26px] leading-tight font-extrabold tracking-[-0.02em]">
         {END[view].title}
       </h3>
-      <p className="text-body max-w-[56ch] text-[15.5px] leading-relaxed">
+      <p className="text-body max-w-[56ch] text-[15px] leading-relaxed">
         {END[view].text}
       </p>
       <Button

@@ -129,7 +129,7 @@ export function MessageTypeEditorPage() {
           <ArrowLeft className="size-4" />
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-extrabold tracking-tight">
             {messageType.name}
           </h1>
           <p className="text-muted-foreground font-mono text-sm">

@@ -4,7 +4,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 import { MailDeliveryError } from '../../domain/errors/mail-delivery.error';
-import { type MailerPort, type SendMailOptions } from '../../application/ports/mailer.port';
+import {
+  type MailerPort,
+  type SendMailOptions,
+} from '../../application/ports/mailer.port';
 
 @Injectable()
 export class ResendMailerAdapter implements MailerPort {
@@ -25,6 +28,7 @@ export class ResendMailerAdapter implements MailerPort {
         subject: options.subject,
         html: options.html,
         text: options.text,
+        attachments: options.attachments,
       });
       if (error) {
         throw new Error(error.message);
@@ -36,8 +40,16 @@ export class ResendMailerAdapter implements MailerPort {
   }
 
   /** Carga una plantilla HTML desde disco y reemplaza las variables {{key}}. */
-  static renderTemplate(templateName: string, vars: Record<string, string>): string {
-    const templatePath = join(__dirname, '..', 'templates', `${templateName}.html`);
+  static renderTemplate(
+    templateName: string,
+    vars: Record<string, string>,
+  ): string {
+    const templatePath = join(
+      __dirname,
+      '..',
+      'templates',
+      `${templateName}.html`,
+    );
     let html = readFileSync(templatePath, 'utf-8');
     for (const [key, value] of Object.entries(vars)) {
       html = html.replaceAll(`{{${key}}}`, value);

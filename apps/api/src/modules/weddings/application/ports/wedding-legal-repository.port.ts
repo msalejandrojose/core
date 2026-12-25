@@ -148,6 +148,8 @@ export interface WeddingLegalRepositoryPort {
   eraseCoupleLeft(weddingId: string): Promise<void>;
   /** Ficheros en cola que ya no usa nadie. */
   purgeableFiles(limit: number): Promise<{ id: string; storageKey: string }[]>;
+  /** Pone un fichero en la cola de borrado. */
+  queueFile(fileId: string): Promise<void>;
   /** Saca de la cola los que se han vuelto a usar. */
   unqueueUsedFiles(): Promise<void>;
   deleteFile(id: string): Promise<void>;
