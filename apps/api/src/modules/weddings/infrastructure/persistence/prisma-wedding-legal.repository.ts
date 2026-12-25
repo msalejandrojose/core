@@ -6,6 +6,7 @@ import {
   type LegalKind,
   type LegalSettings,
 } from '../../domain/services/legal';
+import { DIET_LABEL } from '../../domain/services/diet';
 import type { DeliveryFact } from '../../domain/services/deliveries';
 import type {
   AgreementVenue,
@@ -545,7 +546,10 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             'Edad',
             'Respuesta',
             'Alergias',
+            'Alergia grave',
             'Dieta',
+            'Embarazo',
+            'Indicaciones',
             'Menú',
             'Mesa',
             'Autobús',
@@ -559,6 +563,9 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             AGE[g.ageGroup],
             RSVP[g.rsvpStatus],
             g.allergens.map((a) => a.allergen.name).join(', '),
+            yes(g.severeAllergy),
+            g.diet ? DIET_LABEL[g.diet] : '',
+            yes(g.isPregnant),
             g.dietaryNotes ?? '',
             g.menu?.name ?? '',
             g.table?.name ?? '',
@@ -753,7 +760,10 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       ['Respuesta', RSVP[g.rsvpStatus]],
       ['Respondió el', moment(g.respondedAt)],
       ['Alergias', g.allergens.map((a) => a.allergen.name).join(', ')],
-      ['Dieta e intolerancias', g.dietaryNotes],
+      ['Alergia grave', g.severeAllergy ? 'Sí' : null],
+      ['Dieta', g.diet && DIET_LABEL[g.diet]],
+      ['Embarazo', g.isPregnant ? 'Sí' : null],
+      ['Intolerancias e indicaciones', g.dietaryNotes],
       [
         'Consentimiento para datos de salud',
         g.group.healthConsentAt ? moment(g.group.healthConsentAt) : 'No consta',
@@ -792,10 +802,26 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         where: { weddingId: g.weddingId },
         select: { id: true, snapshot: true },
       });
+      const current = new Set(
+        (
+          await tx.weddingGuest.findMany({
+            where: { weddingId: g.weddingId },
+            select: { id: true },
+          })
+        ).map((x) => x.id),
+      );
       for (const d of deliveries) {
         if (!Array.isArray(d.snapshot)) continue;
         const facts = d.snapshot as unknown as DeliveryFact[];
-        const rest = facts.filter((f) => f.key !== guestId);
+        // También lo de una ficha anterior suya, si la quitaron y la volvieron
+        // a añadir: en la foto sigue con el identificador de antes.
+        const rest = facts.filter(
+          (f) =>
+            f.key !== guestId &&
+            (current.has(f.key) ||
+              f.label !== fullName(g) ||
+              f.group !== g.group.name),
+        );
         if (rest.length === facts.length) continue;
         await tx.weddingDelivery.update({
           where: { id: d.id },

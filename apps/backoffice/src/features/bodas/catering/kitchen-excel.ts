@@ -1,5 +1,11 @@
 import type { KitchenSheet, Seating } from './api';
 import { formatDayLong } from '../format';
+import {
+  DIET_LABEL,
+  NO_TABLE,
+  sortTables,
+  tableSummary,
+} from './table-summary';
 import { workbook, type Cell, type Sheet } from './xlsx';
 
 const AGE = { ADULT: 'Adulto', CHILD: 'Niño/a', BABY: 'Bebé' } as const;
@@ -8,7 +14,6 @@ const RSVP = {
   PENDING: 'Sin responder',
   DECLINED: 'No asiste',
 } as const;
-const NO_TABLE = 'Sin mesa';
 
 const stamp = (at: Date) =>
   at.toLocaleString('es-ES', {
@@ -25,8 +30,14 @@ const review = (a: KitchenSheet['adaptations'][number]) =>
     .filter(Boolean)
     .join('. ') || 'Ninguno';
 
+const allergy = (a: KitchenSheet['adaptations'][number]) => {
+  const names = a.allergens.join(', ');
+  return a.severeAllergy ? `GRAVE: ${names || 'sin concretar'}` : names;
+};
+
 /**
- * Las hojas que usa cocina: por mesa, recuento por menú, alergias y mensajes.
+ * Las hojas que usa cocina: por mesa, recuento por menú, registro alimentario,
+ * resumen por mesas y mensajes.
  * Cada una dice de qué boda es y de cuándo son los datos, porque se imprimen.
  */
 export function kitchenSheets(
@@ -46,15 +57,13 @@ export function kitchenSheets(
     .join(' · ');
   const menus = new Map(k.menus.map((m) => [m.id, m.name]));
   const needs = new Map(k.adaptations.map((a) => [a.guestId, a]));
-  const tables = [...seating.tables].sort(
-    (a, b) =>
-      Number(b.isHeadTable) - Number(a.isHeadTable) ||
-      (a.number ?? 999) - (b.number ?? 999) ||
-      a.name.localeCompare(b.name, 'es', { numeric: true }),
-  );
+  const tables = sortTables(seating.tables);
+  const tableOf = new Map(seating.guests.map((g) => [g.id, g.tableId]));
+  const summary = tableSummary(k, seating);
   const order = new Map(tables.map((t, i) => [t.id, i]));
   const names = new Map(tables.map((t) => [t.id, t.name]));
-  const place = (id: string | null) => order.get(id ?? '') ?? tables.length;
+  const place = (id: string | null | undefined) =>
+    order.get(id ?? '') ?? tables.length;
 
   const guests = [...seating.guests].sort(
     (a, b) =>
@@ -77,8 +86,16 @@ export function kitchenSheets(
       g.groupName,
       AGE[g.ageGroup],
       menus.get(g.menuId ?? '') ?? (g.ageGroup === 'BABY' ? '—' : 'Sin menú'),
-      n?.allergens.join(', ') ?? null,
-      n?.dietaryNotes ?? null,
+      n ? allergy(n) : null,
+      n
+        ? [
+            n.diet && DIET_LABEL[n.diet],
+            n.isPregnant && 'Embarazo',
+            n.dietaryNotes,
+          ]
+            .filter(Boolean)
+            .join('. ')
+        : null,
       n ? review(n) : null,
       RSVP[g.rsvpStatus],
     ];
@@ -131,29 +148,66 @@ export function kitchenSheets(
       ],
     },
     {
-      name: 'Alergias',
+      // Las columnas de siempre en cocina: una fila por persona con algo.
+      name: 'Registro alimentario',
       title,
-      widths: [26, 24, 16, 20, 28, 32, 34, 14],
+      widths: [16, 26, 28, 20, 9, 12, 13, 12, 32, 34, 14, 24],
       rows: [
         [
-          'Invitado',
-          'Grupo',
           'Mesa',
-          'Menú',
-          'Alergias',
-          'Dieta e indicaciones',
+          'Nombre',
+          'Alergia',
+          'Principal',
+          'Vegano',
+          'Vegetariano',
+          'Pescetariano',
+          'Embarazada',
+          'Notas',
           'Platos a adaptar',
           'Respuesta',
+          'Grupo',
         ],
-        ...k.adaptations.map((a): Cell[] => [
-          a.name,
-          a.groupName,
-          a.tableName ?? NO_TABLE,
-          a.menuName ?? 'Sin menú',
-          a.allergens.join(', '),
-          a.dietaryNotes,
-          review(a),
-          RSVP[a.rsvpStatus],
+        ...[...k.adaptations]
+          .sort(
+            (a, b) =>
+              place(tableOf.get(a.guestId)) - place(tableOf.get(b.guestId)),
+          )
+          .map((a): Cell[] => [
+            a.tableName ?? NO_TABLE,
+            a.name,
+            allergy(a),
+            a.menuName ?? 'Sin menú',
+            a.diet === 'VEGAN' ? 'X' : null,
+            a.diet === 'VEGETARIAN' ? 'X' : null,
+            a.diet === 'PESCATARIAN' ? 'X' : null,
+            a.isPregnant ? 'X' : null,
+            a.dietaryNotes,
+            review(a),
+            RSVP[a.rsvpStatus],
+            a.groupName,
+          ]),
+      ],
+    },
+    {
+      name: 'Resumen por mesas',
+      title,
+      widths: [18, 10, 14, ...k.menus.map(() => 16), 10, 60],
+      rows: [
+        [
+          'Mesa',
+          'Personas',
+          'Sin responder',
+          ...k.menus.map((m) => m.name),
+          'Sin menú',
+          'Necesidades',
+        ],
+        ...[...summary.rows, summary.total].map((r): Cell[] => [
+          r.name,
+          r.people,
+          r.pending,
+          ...r.menus,
+          r.withoutMenu,
+          r.needs,
         ]),
       ],
     },

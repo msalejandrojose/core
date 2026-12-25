@@ -26,6 +26,11 @@ import type {
   WeddingMenusView,
 } from '../../../application/use-cases/catering.use-cases';
 import type { SeatingView } from '../../../application/use-cases/seating.use-cases';
+import {
+  GUEST_DIETS,
+  hasNeeds,
+  type GuestDiet,
+} from '../../../domain/services/diet';
 import { DISH_COURSES, MENU_KINDS } from '../../../domain/services/menus';
 import { AllergenDto } from './guests.dto';
 
@@ -150,6 +155,9 @@ export class KitchenAdaptationDto {
   @ApiProperty({ type: String, nullable: true }) menuName!: string | null;
   @ApiProperty({ type: [String] }) allergens!: string[];
   @ApiProperty({ type: String, nullable: true }) dietaryNotes!: string | null;
+  @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
+  @ApiProperty() isPregnant!: boolean;
+  @ApiProperty() severeAllergy!: boolean;
   @ApiProperty({
     type: [String],
     description: 'Platos de su menú con alguno de sus alérgenos.',
@@ -268,7 +276,7 @@ export class SeatGuestDto {
       menuId: g.menuId,
       tableId: g.tableId,
       seatNumber: g.seatNumber,
-      hasDiet: g.allergens.length > 0 || !!g.dietaryNotes,
+      hasDiet: hasNeeds(g),
     };
   }
 }

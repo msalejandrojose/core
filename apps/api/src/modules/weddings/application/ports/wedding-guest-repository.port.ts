@@ -1,3 +1,4 @@
+import type { GuestDiet } from '../../domain/services/diet';
 import type {
   GuestAgeGroup,
   GuestSide,
@@ -26,6 +27,9 @@ export interface Guest {
   rsvpStatus: RsvpStatus;
   respondedAt: Date | null;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   notes: string | null;
   allergens: AllergenRef[];
@@ -83,6 +87,9 @@ export interface GuestData {
   isPlusOne: boolean;
   rsvpStatus: RsvpStatus;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   notes: string | null;
   allergenIds: string[];
@@ -115,6 +122,9 @@ export interface RsvpAnswer {
   guestId: string;
   rsvpStatus: Exclude<RsvpStatus, 'PENDING'>;
   dietaryNotes: string | null;
+  diet: GuestDiet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }

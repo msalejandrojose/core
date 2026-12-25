@@ -413,7 +413,12 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
           where: {
             weddingId: id,
             rsvpStatus: { not: 'DECLINED' },
-            dietaryNotes: { not: null },
+            OR: [
+              { dietaryNotes: { not: null } },
+              { diet: { not: null } },
+              { isPregnant: true },
+              { severeAllergy: true },
+            ],
           },
         }),
         this.prisma.weddingGuestAllergen.findMany({

@@ -38,10 +38,13 @@ import {
   useSendToKitchen,
   useWeddingMenus,
   type Menu,
+  type KitchenSheet,
+  type Seating,
   type WeddingMenus,
 } from './api';
 import { MenuDialog, selectClass } from './dialogs';
 import { downloadKitchenExcel } from './kitchen-excel';
+import { DIET_LABEL, tableSummary, type TableRow } from './table-summary';
 
 type Section = 'menus' | 'invitados' | 'cocina';
 
@@ -402,13 +405,15 @@ function GuestMenuRow({
         </div>
       </td>
       <td className="px-3 py-2.5">
-        {x.allergens.length > 0 && (
-          <div className="text-warning text-xs font-semibold">
-            {x.allergens.map((a) => a.name).join(' · ')}
+        {x.dietSummary && (
+          <div
+            className={cn(
+              'text-xs font-semibold',
+              x.severeAllergy ? 'text-destructive' : 'text-warning',
+            )}
+          >
+            {x.dietSummary}
           </div>
-        )}
-        {x.dietaryNotes && (
-          <div className="text-body text-xs">{x.dietaryNotes}</div>
         )}
         {conflicts.length > 0 && (
           <div className="text-destructive mt-1 text-xs font-semibold">
@@ -442,6 +447,91 @@ function GuestMenuRow({
 }
 
 // ── Hoja de cocina ───────────────────────────────────────────────────────
+
+/** Qué va a cada mesa: menús y necesidades. También sale al imprimir. */
+function TableSummary({ k, seating }: { k: KitchenSheet; seating: Seating }) {
+  const { rows, total } = tableSummary(k, seating);
+  const num = 'px-2 py-2 text-right tabular-nums';
+  const cells = (r: TableRow) => (
+    <>
+      <td className={num}>
+        {r.people}
+        {r.pending > 0 && (
+          <span className="text-muted-foreground block text-xs">
+            {r.pending} sin responder
+          </span>
+        )}
+      </td>
+      {r.menus.map((n, i) => (
+        <td key={k.menus[i].id} className={num}>
+          {n || '—'}
+        </td>
+      ))}
+      <td
+        className={cn(num, r.withoutMenu > 0 && 'text-warning font-semibold')}
+      >
+        {r.withoutMenu || '—'}
+      </td>
+      <td
+        className={cn(
+          'py-2 pl-3',
+          r.severe && r !== total && 'text-destructive font-semibold',
+        )}
+      >
+        {r.needs || '—'}
+      </td>
+    </>
+  );
+  return (
+    <>
+      <h3 className="mt-2 font-extrabold">Por mesas</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm print:min-w-0">
+          <thead className="text-muted-foreground text-xs">
+            <tr>
+              <th className="py-2 pr-3 text-left font-semibold">Mesa</th>
+              <th className="px-2 py-2 text-right font-semibold">Personas</th>
+              {k.menus.map((m) => (
+                <th key={m.id} className="px-2 py-2 text-right font-semibold">
+                  {m.name}
+                </th>
+              ))}
+              <th className="px-2 py-2 text-right font-semibold">Sin menú</th>
+              <th className="py-2 pl-3 text-left font-semibold">Necesidades</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.id ?? 'sin-mesa'}
+                className="dark:border-border break-inside-avoid border-t border-[#F1EEEA] align-top"
+              >
+                <th
+                  scope="row"
+                  className={cn(
+                    'py-2 pr-3 text-left font-semibold',
+                    !r.id && 'text-primary',
+                  )}
+                >
+                  {r.name}
+                </th>
+                {cells(r)}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 align-top font-extrabold">
+              <th scope="row" className="py-2 pr-3 text-left font-extrabold">
+                {total.name}
+              </th>
+              {cells(total)}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </>
+  );
+}
 
 function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
   const { view, ctx } = useOutletContext<BodasOutletContext>();
@@ -606,6 +696,10 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
           </div>
         )}
 
+        {seating.data && seating.data.guests.length > 0 && (
+          <TableSummary k={k} seating={seating.data} />
+        )}
+
         <h3 className="mt-2 font-extrabold">Alergias y adaptaciones</h3>
         {k.adaptations.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -639,9 +733,24 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
                     <td className="py-2 pr-3">{a.tableName ?? '—'}</td>
                     <td className="py-2 pr-3">{a.menuName ?? 'Sin menú'}</td>
                     <td className="py-2 pr-3">
+                      {a.severeAllergy && (
+                        <div className="text-destructive font-extrabold">
+                          GRAVE{!a.allergens.length && ': sin concretar'}
+                        </div>
+                      )}
                       {a.allergens.length > 0 && (
                         <div className="text-warning font-semibold">
                           {a.allergens.join(', ')}
+                        </div>
+                      )}
+                      {(a.diet || a.isPregnant) && (
+                        <div className="font-semibold">
+                          {[
+                            a.diet && DIET_LABEL[a.diet],
+                            a.isPregnant && 'Embarazo',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </div>
                       )}
                       {a.dietaryNotes && (

@@ -14,6 +14,7 @@ import {
   saveView,
   submitRsvp,
   type AgeGroup,
+  type Diet,
   type RsvpView,
 } from '../../lib/rsvp';
 import DataRequestDialog from './DataRequestDialog';
@@ -28,25 +29,71 @@ import { Details, Section } from './GuestPortal';
 
 type Phase = 'loading' | 'error' | 'intro' | 'form' | 'done';
 
-interface Answer {
-  attending: boolean | null;
+/** Lo que hay que saber de cada persona que viene. */
+interface Needs {
   dietaryNotes: string;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
+}
+
+const NO_NEEDS: Needs = {
+  dietaryNotes: '',
+  diet: null,
+  isPregnant: false,
+  severeAllergy: false,
+  needsBus: false,
+  allergenIds: [],
+};
+
+const DIETS: { value: Diet | null; label: string }[] = [
+  { value: null, label: 'Como de todo' },
+  { value: 'VEGETARIAN', label: 'Vegetariana' },
+  { value: 'VEGAN', label: 'Vegana' },
+  { value: 'PESCATARIAN', label: 'Pescetariana' },
+];
+
+const needsOf = (g: RsvpView['guests'][number]): Needs => ({
+  dietaryNotes: g.dietaryNotes ?? '',
+  diet: g.diet,
+  isPregnant: g.isPregnant,
+  severeAllergy: g.severeAllergy,
+  needsBus: g.needsBus,
+  allergenIds: g.allergenIds,
+});
+
+const sendNeeds = (n: Needs) => ({
+  dietaryNotes: n.dietaryNotes.trim() || null,
+  diet: n.diet,
+  isPregnant: n.isPregnant,
+  severeAllergy: n.severeAllergy,
+  needsBus: n.needsBus,
+  allergenIds: n.allergenIds,
+});
+
+/** Algo que solo se puede guardar con su permiso. */
+const hasHealth = (n: Needs) =>
+  n.allergenIds.length > 0 ||
+  n.severeAllergy ||
+  n.diet !== null ||
+  n.isPregnant ||
+  !!n.dietaryNotes.trim();
+
+interface Answer extends Needs {
+  attending: boolean | null;
 }
 
 /** Lo que se rellena en el formulario. */
 type Draft = [Record<string, Answer>, PlusOne[], string];
 
-interface PlusOne {
+interface PlusOne extends Needs {
   key: number;
   id?: string;
   firstName: string;
   lastName: string;
   ageGroup: AgeGroup;
-  dietaryNotes: string;
-  needsBus: boolean;
-  allergenIds: string[];
 }
 
 const longDate = new Intl.DateTimeFormat('es-ES', {
@@ -105,9 +152,7 @@ function draftOf(v: RsvpView): Draft {
     a[g.id] = {
       attending:
         g.rsvpStatus === 'PENDING' ? null : g.rsvpStatus === 'ATTENDING',
-      dietaryNotes: g.dietaryNotes ?? '',
-      needsBus: g.needsBus,
-      allergenIds: g.allergenIds,
+      ...needsOf(g),
     };
   }
   const p = v.guests
@@ -118,9 +163,7 @@ function draftOf(v: RsvpView): Draft {
       firstName: g.firstName,
       lastName: g.lastName ?? '',
       ageGroup: g.ageGroup,
-      dietaryNotes: g.dietaryNotes ?? '',
-      needsBus: g.needsBus,
-      allergenIds: g.allergenIds,
+      ...needsOf(g),
     }));
   return [a, p, v.group.responseNote ?? ''];
 }
@@ -145,6 +188,13 @@ function merge(before: Draft, mine: Draft, latest: Draft): Draft {
             was?.dietaryNotes,
             now.dietaryNotes,
             last.dietaryNotes,
+          ),
+          diet: pick(was?.diet, now.diet, last.diet),
+          isPregnant: pick(was?.isPregnant, now.isPregnant, last.isPregnant),
+          severeAllergy: pick(
+            was?.severeAllergy,
+            now.severeAllergy,
+            last.severeAllergy,
           ),
           needsBus: pick(was?.needsBus, now.needsBus, last.needsBus),
           allergenIds: pick(
@@ -177,7 +227,7 @@ export default function RsvpForm() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [plusOnes, setPlusOnes] = useState<PlusOne[]>([]);
   const [note, setNote] = useState('');
-  /** Permiso para guardar alergias y menús especiales. */
+  /** Permiso para guardar alergias, dieta y embarazo. */
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -330,14 +380,13 @@ export default function RsvpForm() {
   const unnamed = anyAttending
     ? plusOnes.filter((p) => !p.firstName.trim())
     : [];
-  // Las alergias son datos de salud: hace falta su permiso para guardarlas.
+  // Son datos de salud: hace falta su permiso para guardarlos.
   const health =
     invited.some((g) => {
       const a = answers[g.id];
-      return a?.attending && (a.allergenIds.length || a.dietaryNotes.trim());
+      return a?.attending && hasHealth(a);
     }) ||
-    (anyAttending &&
-      plusOnes.some((p) => p.allergenIds.length || p.dietaryNotes.trim()));
+    (anyAttending && plusOnes.some(hasHealth));
   const noConsent = health && !consent;
   // Se recalcula al responder: el aviso desaparece solo cuando ya no falta nada.
   const missing = !tried
@@ -349,7 +398,7 @@ export default function RsvpForm() {
       : unnamed.length
         ? 'Escribe el nombre de cada acompañante.'
         : noConsent
-          ? 'Marcad la casilla para que podamos guardar las alergias y menús.'
+          ? 'Marcad la casilla para que podamos guardar los datos de salud y dieta.'
           : '';
   const dirty = JSON.stringify([answers, plusOnes, note]) !== initial;
 
@@ -408,9 +457,7 @@ export default function RsvpForm() {
           return {
             id: g.id,
             attending: a.attending === true,
-            dietaryNotes: a.dietaryNotes.trim() || null,
-            needsBus: a.needsBus,
-            allergenIds: a.allergenIds,
+            ...sendNeeds(a),
           };
         }),
         plusOnes: anyAttending
@@ -419,9 +466,7 @@ export default function RsvpForm() {
               firstName: p.firstName.trim(),
               lastName: p.lastName.trim() || null,
               ageGroup: p.ageGroup,
-              dietaryNotes: p.dietaryNotes.trim() || null,
-              needsBus: p.needsBus,
-              allergenIds: p.allergenIds,
+              ...sendNeeds(p),
             }))
           : [],
         note: note.trim() || null,
@@ -754,9 +799,10 @@ export default function RsvpForm() {
                       volved a marcarlas.
                     </p>
                   )}
-                  <Needs
-                    all={view.allergens}
+                  <NeedsFields
+                    allergens={view.allergens}
                     value={a}
+                    adult={g.ageGroup === 'ADULT'}
                     onChange={(patch) => setAnswer(g.id, patch)}
                   />
                 </>
@@ -816,9 +862,10 @@ export default function RsvpForm() {
                     />
                   </label>
                 </div>
-                <Needs
-                  all={view.allergens}
+                <NeedsFields
+                  allergens={view.allergens}
                   value={p}
+                  adult={p.ageGroup === 'ADULT'}
                   onChange={(patch) =>
                     setPlusOnes((all) =>
                       all.map((x, j) => (j === i ? { ...x, ...patch } : x)),
@@ -864,9 +911,7 @@ export default function RsvpForm() {
                       firstName: '',
                       lastName: '',
                       ageGroup: 'ADULT',
-                      dietaryNotes: '',
-                      needsBus: false,
-                      allergenIds: [],
+                      ...NO_NEEDS,
                     },
                   ])
                 }
@@ -902,9 +947,9 @@ export default function RsvpForm() {
               className="m-0 mt-0.5 size-[22px] flex-none accent-[#8C3B55]"
             />
             <span>
-              Acepto que guardéis las alergias y menús especiales que he
-              indicado. Solo los verán los novios, la organización, la finca y
-              el catering, para preparar la comida.
+              Acepto que guardéis los datos de salud y dieta que he indicado.
+              Solo los verán los novios, la organización, la finca y el
+              catering, para preparar la comida.
             </span>
           </label>
         )}
@@ -1008,36 +1053,73 @@ function Choice({
   );
 }
 
-/** Alergias, dieta y autobús de una persona. */
-function Needs({
-  all,
+/** Alergias, dieta, embarazo y autobús de una persona. */
+function NeedsFields({
+  allergens,
   value,
+  adult,
   onChange,
 }: {
-  all: RsvpView['allergens'];
-  value: Pick<Answer, 'allergenIds' | 'dietaryNotes' | 'needsBus'>;
-  onChange: (
-    patch: Partial<Pick<Answer, 'allergenIds' | 'dietaryNotes' | 'needsBus'>>,
-  ) => void;
+  allergens: RsvpView['allergens'];
+  value: Needs;
+  adult: boolean;
+  onChange: (patch: Partial<Needs>) => void;
 }) {
+  // Solo se pregunta si hay algo que pueda serlo.
+  const maySevere =
+    value.severeAllergy ||
+    value.allergenIds.length > 0 ||
+    !!value.dietaryNotes.trim();
   return (
     <>
       <Allergens
-        all={all}
+        all={allergens}
         value={value.allergenIds}
         onChange={(allergenIds) => onChange({ allergenIds })}
       />
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
-        Otras intolerancias o menú especial
+        Dieta
+        <select
+          className={field}
+          value={value.diet ?? ''}
+          onChange={(e) =>
+            onChange({ diet: (e.target.value || null) as Diet | null })
+          }
+        >
+          {DIETS.map((d) => (
+            <option key={d.label} value={d.value ?? ''}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Otras intolerancias o indicaciones
         <input
           type="text"
           className={field}
-          placeholder="Por ejemplo: vegetariano"
+          placeholder="Por ejemplo: alergia al kiwi"
           value={value.dietaryNotes}
           maxLength={500}
           onChange={(e) => onChange({ dietaryNotes: e.target.value })}
         />
       </label>
+      {maySevere && (
+        <Check
+          checked={value.severeAllergy}
+          onChange={(severeAllergy) => onChange({ severeAllergy })}
+        >
+          La alergia es grave
+        </Check>
+      )}
+      {(adult || value.isPregnant) && (
+        <Check
+          checked={value.isPregnant}
+          onChange={(isPregnant) => onChange({ isPregnant })}
+        >
+          Embarazo (para adaptar el menú)
+        </Check>
+      )}
       <Check
         checked={value.needsBus}
         onChange={(needsBus) => onChange({ needsBus })}
@@ -1122,7 +1204,11 @@ function People({ view }: { view: RsvpView }) {
             .filter((a) => g.allergenIds.includes(a.id))
             .map((a) => a.name.toLowerCase()),
         )}`,
-      g.dietaryNotes && `Dieta: ${g.dietaryNotes}`,
+      g.severeAllergy && 'La alergia es grave',
+      g.diet &&
+        `Dieta ${DIETS.find((d) => d.value === g.diet)!.label.toLowerCase()}`,
+      g.isPregnant && 'Embarazo',
+      g.dietaryNotes && `Indicaciones: ${g.dietaryNotes}`,
       g.needsBus && 'Usará el autobús',
     ].filter(Boolean) as string[];
   return (

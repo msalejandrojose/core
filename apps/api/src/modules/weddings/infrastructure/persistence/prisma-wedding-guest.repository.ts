@@ -60,6 +60,9 @@ function toGuest(r: GuestRow): Guest {
     rsvpStatus: r.rsvpStatus,
     respondedAt: r.respondedAt,
     dietaryNotes: r.dietaryNotes,
+    diet: r.diet,
+    isPregnant: r.isPregnant,
+    severeAllergy: r.severeAllergy,
     needsBus: r.needsBus,
     notes: r.notes,
     allergens: r.allergens
@@ -119,6 +122,9 @@ function guestCreate(
     rsvpStatus: d.rsvpStatus,
     respondedAt: d.rsvpStatus === 'PENDING' ? null : new Date(),
     dietaryNotes: d.dietaryNotes,
+    diet: d.diet,
+    isPregnant: d.isPregnant,
+    severeAllergy: d.severeAllergy,
     needsBus: d.needsBus,
     notes: d.notes,
     menuId: d.menuId,
@@ -277,7 +283,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
         where: {
           weddingId,
           rsvpStatus: { not: 'DECLINED' },
-          OR: [{ dietaryNotes: { not: null } }, { allergens: { some: {} } }],
+          OR: [
+            { dietaryNotes: { not: null } },
+            { diet: { not: null } },
+            { isPregnant: true },
+            { severeAllergy: true },
+            { allergens: { some: {} } },
+          ],
         },
       }),
       this.prisma.weddingGuestGroup.findMany({
@@ -380,6 +392,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             rsvpStatus: a.rsvpStatus,
             respondedAt: now,
             dietaryNotes: a.dietaryNotes,
+            diet: a.diet,
+            isPregnant: a.isPregnant,
+            severeAllergy: a.severeAllergy,
             needsBus: a.rsvpStatus === 'ATTENDING' && a.needsBus,
             allergens: {
               deleteMany: {},
@@ -421,6 +436,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             rsvpStatus: p.rsvpStatus,
             respondedAt: now,
             dietaryNotes: p.dietaryNotes,
+            diet: p.diet,
+            isPregnant: p.isPregnant,
+            severeAllergy: p.severeAllergy,
             needsBus: p.needsBus,
             allergens: {
               deleteMany: {},

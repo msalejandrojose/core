@@ -3,6 +3,7 @@
 import { getApiUrl } from './api';
 
 export type AgeGroup = 'ADULT' | 'CHILD' | 'BABY';
+export type Diet = 'VEGETARIAN' | 'VEGAN' | 'PESCATARIAN';
 export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 
 export interface RsvpView {
@@ -18,7 +19,7 @@ export interface RsvpView {
     allowedPlusOnes: number;
     respondedAt: string | null;
     responseNote: string | null;
-    /** Ya dieron su permiso para guardar alergias y menús especiales. */
+    /** Ya dieron su permiso para guardar alergias, dieta y embarazo. */
     healthConsent: boolean;
   };
   guests: {
@@ -29,6 +30,9 @@ export interface RsvpView {
     isPlusOne: boolean;
     rsvpStatus: RsvpStatus;
     dietaryNotes: string | null;
+    diet: Diet | null;
+    isPregnant: boolean;
+    severeAllergy: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -105,6 +109,9 @@ export interface RsvpAnswer {
   id: string;
   attending: boolean;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -116,6 +123,9 @@ export interface RsvpPlusOne {
   lastName: string | null;
   ageGroup: AgeGroup;
   dietaryNotes: string | null;
+  diet: Diet | null;
+  isPregnant: boolean;
+  severeAllergy: boolean;
   needsBus: boolean;
   allergenIds: string[];
 }
@@ -215,6 +225,9 @@ export function saveView(token: string, v: RsvpView): void {
         ...g,
         allergenIds: [],
         dietaryNotes: null,
+        diet: null,
+        isPregnant: false,
+        severeAllergy: false,
       })),
       group: { ...v.group, responseNote: null },
     };

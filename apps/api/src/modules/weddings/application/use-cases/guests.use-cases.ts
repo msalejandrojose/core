@@ -31,6 +31,7 @@ import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
+import type { GuestDiet } from '../../domain/services/diet';
 import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
@@ -65,6 +66,9 @@ export interface GuestInput {
   ageGroup?: GuestAgeGroup;
   rsvpStatus?: RsvpStatus;
   dietaryNotes?: string | null;
+  diet?: GuestDiet | null;
+  isPregnant?: boolean;
+  severeAllergy?: boolean;
   needsBus?: boolean;
   notes?: string | null;
   allergenIds?: string[];
@@ -260,6 +264,10 @@ export class GuestsUseCases {
     if (input.rsvpStatus !== undefined) data.rsvpStatus = input.rsvpStatus;
     if (input.dietaryNotes !== undefined)
       data.dietaryNotes = clean(input.dietaryNotes);
+    if (input.diet !== undefined) data.diet = input.diet;
+    if (input.isPregnant !== undefined) data.isPregnant = input.isPregnant;
+    if (input.severeAllergy !== undefined)
+      data.severeAllergy = input.severeAllergy;
     if (input.needsBus !== undefined) data.needsBus = input.needsBus;
     if (input.notes !== undefined) data.notes = clean(input.notes);
     if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
@@ -500,6 +508,9 @@ export class GuestsUseCases {
       isPlusOne: false,
       rsvpStatus: input.rsvpStatus ?? 'PENDING',
       dietaryNotes: clean(input.dietaryNotes),
+      diet: input.diet ?? null,
+      isPregnant: input.isPregnant ?? false,
+      severeAllergy: input.severeAllergy ?? false,
       needsBus: input.needsBus ?? false,
       notes: clean(input.notes),
       allergenIds: input.allergenIds ?? [],
