@@ -18,6 +18,7 @@ import { ChatWithAgentUseCase } from '../../../agents/application/use-cases/chat
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
+import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { AgentConnectorsUseCases } from '../../application/use-cases/agent-connectors.use-cases';
 import { AppointmentsUseCases } from '../../application/use-cases/appointments.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
@@ -140,6 +141,7 @@ export class WeddingAppointmentsController {
  * conversación va en el cuerpo para que no quede en los registros.
  */
 @ApiTags('wedding-appointments')
+@Public()
 @Controller('public/wedding-assistant/drafts')
 export class PublicWeddingDraftsController {
   constructor(

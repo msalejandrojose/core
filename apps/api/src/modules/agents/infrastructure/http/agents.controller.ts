@@ -16,6 +16,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
+import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
 import {
   AGENTS_REPOSITORY,
@@ -54,6 +55,7 @@ export class AvailableAgentsController {
 
 /** Agentes de la web pública, sin cuenta. */
 @ApiTags('ai')
+@Public()
 @Controller('public/ai/agents')
 export class PublicAgentsController {
   constructor(private readonly chat: ChatWithAgentUseCase) {}
