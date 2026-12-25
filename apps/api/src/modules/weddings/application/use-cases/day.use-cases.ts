@@ -41,6 +41,8 @@ import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { supplierDayUrl } from './day.links';
+import { MusicUseCases, type SupplierMusic } from './music.use-cases';
 
 const EVENTS_SHOWN = 20;
 /** El enlace del proveedor deja de valer dos días después de la boda. */
@@ -112,6 +114,8 @@ export interface SupplierDayView {
     expectedStartsAt: Date;
     expectedEndsAt: Date | null;
   }[];
+  /** `null` si no pone música. */
+  music: SupplierMusic | null;
 }
 
 /** El día de la boda en directo, para el equipo, la finca, los novios y los proveedores. */
@@ -122,6 +126,7 @@ export class DayUseCases {
     private readonly day: WeddingDayRepositoryPort,
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
+    private readonly music: MusicUseCases,
     private readonly config: ConfigService,
   ) {}
 
@@ -216,11 +221,32 @@ export class DayUseCases {
 
   // ── Proveedor, con su enlace ───────────────────────────────────────────
 
+  /** Con `peek` lo mira la organización: no cuenta como que lo ha abierto. */
   async supplierView(
     token: string,
+    opts: { peek?: boolean } = {},
     now = new Date(),
   ): Promise<SupplierDayView> {
-    return this.supplierDay(await this.link(token, now), now);
+    const link = await this.link(token, now);
+    if (!opts.peek && !link.openedAt) await this.day.markOpened(link.id, now);
+    return this.supplierDay(link, now);
+  }
+
+  /** El DJ marca si una canción ya ha sonado. */
+  async supplierPlayed(
+    token: string,
+    input: { songId: string; played: boolean },
+    now = new Date(),
+  ): Promise<SupplierDayView> {
+    const link = await this.link(token, now);
+    await this.music.played(
+      link.weddingId,
+      link.supplier.id,
+      input.songId,
+      input.played,
+      now,
+    );
+    return this.supplierDay(link, now);
   }
 
   async supplierArrived(
@@ -256,7 +282,10 @@ export class DayUseCases {
     link: DayLink,
     now: Date,
   ): Promise<SupplierDayView> {
-    const all = await this.day.items(link.weddingId);
+    const [all, music] = await Promise.all([
+      this.day.items(link.weddingId),
+      this.music.forSupplier(link.weddingId, link.supplier.id),
+    ]);
     const { title, date, venue } = link.wedding;
     return {
       now,
@@ -288,6 +317,7 @@ export class DayUseCases {
           expectedEndsAt: expectedEnd(i),
         };
       }),
+      music,
     };
   }
 
@@ -325,25 +355,10 @@ export class DayUseCases {
         name: s.name,
         phone: planner ? s.phone : null,
         arrivedAt: s.arrivedAt,
-        url: canEdit && s.token ? this.supplierUrl(s.token) : null,
+        url: canEdit && s.token ? supplierDayUrl(this.config, s.token) : null,
       })),
       events,
     };
-  }
-
-  /**
-   * El token va detrás de `#`: el navegador no lo manda al pedir la página, así
-   * que no queda en registros ni en la cabecera Referer.
-   */
-  private supplierUrl(token: string): string {
-    const own = this.config.get<string>('SUPPLIER_DAY_PUBLIC_URL');
-    const rsvp = this.config.get<string>('RSVP_PUBLIC_URL');
-    const base =
-      own ??
-      (rsvp
-        ? new URL('/proveedor', rsvp).toString()
-        : `${this.config.get<string>('APP_URL') ?? ''}/proveedor`);
-    return `${base}#${token}`;
   }
 
   private async visible(

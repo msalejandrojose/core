@@ -3133,6 +3133,9 @@ model Wedding {
   giftList        WeddingGiftList?
   gifts           WeddingGift[]
   giftsGiven      WeddingGiftContribution[]
+  music           WeddingMusic?
+  songs           WeddingSong[]
+  musicMoments    WeddingMusicMoment[]
   guestAccounts   WeddingGuestAccount[]
   album           WeddingAlbum?
   dataRequests    WeddingDataRequest[]
@@ -3232,6 +3235,7 @@ model WeddingGuestGroup {
   guests      WeddingGuest[]
   invitations WeddingInvitation[]
   gifts       WeddingGiftContribution[]
+  songVotes   WeddingSongVote[]
 
   @@index([weddingId])
   @@map("wedding_guest_group")
@@ -3565,11 +3569,12 @@ model WeddingTimelineItem {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
-  dayEvents WeddingDayEvent[]
-  wedding   Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
-  space     WeddingVenueSpace? @relation(fields: [spaceId], references: [id], onDelete: SetNull)
-  supplier  WeddingSupplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  quote     WeddingQuote?      @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  dayEvents    WeddingDayEvent[]
+  musicMoments WeddingMusicMoment[]
+  wedding      Wedding              @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  space        WeddingVenueSpace?   @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  supplier     WeddingSupplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  quote        WeddingQuote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
 
   @@index([weddingId, startsAt])
   @@map("wedding_timeline_item")
@@ -3614,6 +3619,8 @@ model WeddingDayLink {
   weddingId  String    @map("wedding_id") @db.Char(36)
   supplierId String    @map("supplier_id") @db.Char(36)
   token      String    @unique @db.VarChar(64)
+  /// La primera vez que lo abre con el enlace que vale ahora.
+  openedAt   DateTime? @map("opened_at")
   arrivedAt  DateTime? @map("arrived_at")
   createdAt  DateTime  @default(now()) @map("created_at")
 
@@ -3844,6 +3851,109 @@ model WeddingGiftContribution {
   @@index([giftId])
   @@index([groupId])
   @@map("wedding_gift_contribution")
+}
+
+/// La música de la boda: lo que los novios le dicen al DJ y cómo piden
+/// canciones los invitados. Sin fila valen los valores por defecto.
+model WeddingMusic {
+  weddingId    String    @id @map("wedding_id") @db.Char(36)
+  /// Cómo quieren la fiesta.
+  djNote       String?   @map("dj_note") @db.VarChar(1000)
+  /// Lo que no debe sonar: canciones, artistas o estilos (lista de textos).
+  banned       Json?
+  /// Se puede pedir hasta tantos días antes de la boda.
+  deadlineDays Int       @default(4) @map("deadline_days")
+  guestsCanAsk Boolean   @default(true) @map("guests_can_ask")
+  /// Los invitados ven lo que piden los demás y pueden sumarse.
+  showRequests Boolean   @default(true) @map("show_requests")
+  /// También se puede pedir el día de la boda.
+  openAtParty  Boolean   @default(false) @map("open_at_party")
+  /// Última vez que la organización recordó los momentos sin canción.
+  remindedAt   DateTime? @map("reminded_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_music")
+}
+
+/// Una canción que piden los invitados.
+model WeddingSong {
+  id        String    @id @default(uuid()) @db.Char(36)
+  weddingId String    @map("wedding_id") @db.Char(36)
+  title     String    @db.VarChar(120)
+  artist    String?   @db.VarChar(120)
+  /// Título y artista sin acentos ni signos: la misma no sale dos veces.
+  songKey   String    @map("song_key") @db.VarChar(255)
+  /// Los novios la marcan como imprescindible.
+  mustPlay  Boolean   @default(false) @map("must_play")
+  /// La han quitado los novios: no llega al DJ.
+  removedAt DateTime? @map("removed_at")
+  /// El DJ la ha marcado como que ya ha sonado.
+  playedAt  DateTime? @map("played_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  votes   WeddingSongVote[]
+
+  @@unique([weddingId, songKey])
+  @@map("wedding_song")
+}
+
+/// Un grupo de invitados que quiere una canción: la ha pedido o se ha sumado.
+model WeddingSongVote {
+  songId    String   @map("song_id") @db.Char(36)
+  groupId   String   @map("group_id") @db.Char(36)
+  /// Quién lo apuntó, si entró con su cuenta. Sin relación: solo sirve para
+  /// borrar sus datos.
+  guestId   String?  @map("guest_id") @db.Char(36)
+  /// La escribieron ellos; si no, se sumaron a la de otro.
+  asked     Boolean  @default(false)
+  /// Dedicatoria: la leen los novios, la organización y el DJ.
+  note      String?  @db.VarChar(300)
+  /// Durante la boda.
+  live      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  song  WeddingSong       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  group WeddingGuestGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([songId, groupId])
+  @@index([groupId])
+  @@map("wedding_song_vote")
+}
+
+enum WeddingMusicMomentCode {
+  CEREMONY
+  BANQUET
+  CAKE
+  FIRST_DANCE
+  LAST_SONG
+}
+
+/// La canción de un momento (primer baile, tarta…). Los de siempre llevan
+/// `code` y solo tienen fila cuando los novios los tocan.
+model WeddingMusicMoment {
+  id             String                  @id @default(uuid()) @db.Char(36)
+  weddingId      String                  @map("wedding_id") @db.Char(36)
+  code           WeddingMusicMomentCode?
+  /// Solo en los que añaden ellos.
+  name           String?                 @db.VarChar(120)
+  /// De dónde sale la hora, en los que añaden ellos.
+  timelineItemId String?                 @map("timeline_item_id") @db.Char(36)
+  song           String?                 @db.VarChar(200)
+  /// Algo que deba saber el DJ.
+  tip            String?                 @db.VarChar(300)
+  /// Uno de los de siempre que no va a haber.
+  hidden         Boolean                 @default(false)
+  createdAt      DateTime                @default(now()) @map("created_at")
+
+  wedding      Wedding              @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  timelineItem WeddingTimelineItem? @relation(fields: [timelineItemId], references: [id], onDelete: SetNull)
+
+  @@unique([weddingId, code])
+  @@map("wedding_music_moment")
 }
 
 /// Lo que los novios cierran para la finca. Sin fila, la entrega está
@@ -4455,6 +4565,8 @@ enum WeddingNoticeTopic {
   APPOINTMENT
   /// Un invitado ha hecho un regalo de la lista (solo novios).
   GIFT
+  /// Faltan canciones para los momentos de la boda (solo novios).
+  MUSIC
 }
 
 enum WeddingNoticeEmail {

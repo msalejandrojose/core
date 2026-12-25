@@ -1251,3 +1251,115 @@ button[aria-expanded='true'] > .bodas-steps__title {
   gap: 4px;
   margin-top: auto;
 }
+/* ---- Música ---- */
+.bodas-music__dj,
+.bodas-music__text {
+  margin: 0 4px;
+  font-size: var(--fs-md);
+  line-height: 1.45;
+}
+.bodas-music__dj {
+  font-weight: 700;
+}
+.bodas-music__rows {
+  margin: 0;
+  padding-block: 0;
+  list-style: none;
+}
+.bodas-music__rows > li {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.bodas-music__rows > li + li {
+  border-top: 1px solid var(--core-border);
+}
+.bodas-music__rows > .bodas-music__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bodas-music__row > div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.bodas-music__row [data-missing] {
+  color: var(--bodas-amber);
+}
+.bodas-music__hour {
+  width: 46px;
+  flex: none;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.bodas-music__votes {
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+.bodas-music__must {
+  color: var(--ion-color-primary);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+.bodas-music__buttons {
+  display: flex;
+  gap: 8px;
+}
+.bodas-music__buttons button,
+.bodas-music__button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--core-muted) 60%, transparent);
+  border-radius: 12px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+.bodas-music__buttons button:first-child {
+  flex: 1;
+}
+.bodas-music__buttons button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+}
+.bodas-music__form {
+  display: grid;
+  gap: 12px;
+}
+.bodas-music__form h3 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+.bodas-music__bans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bodas-music__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.bodas-music__add ion-input {
+  min-width: 0;
+  flex: 1;
+}
+.bodas-music__add button {
+  min-height: 56px;
+  flex: none;
+}
+.bodas-music__until {
+  font-weight: 700;
+}

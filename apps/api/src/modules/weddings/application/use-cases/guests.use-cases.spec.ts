@@ -16,6 +16,7 @@ import type {
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 import type { HistoryUseCases } from './history.use-cases';
+import type { MusicRequests } from './music-requests';
 import type { NoticesUseCases } from './notices.use-cases';
 import type { DeliveriesUseCases } from './deliveries.use-cases';
 import type { GuestPortalUseCases } from './guest-portal.use-cases';
@@ -155,12 +156,25 @@ function setup(w = wedding(), groups = [group()]) {
     }),
     calendar: async (w: WeddingDetail) => (w.date ? 'BEGIN:VCALENDAR' : null),
   } as unknown as GuestPortalUseCases;
+  const ask = jest.fn(async () => undefined);
+  const music = {
+    view: async () => ({
+      state: 'OPEN',
+      until: '2027-10-01',
+      isComing: true,
+      left: 3,
+      own: [],
+      songs: [],
+    }),
+    ask,
+  } as unknown as MusicRequests;
   return {
     repo,
     mailer,
     guestsChanged,
     record,
     answered,
+    ask,
     guests: new GuestsUseCases(
       repo,
       weddings,
@@ -176,6 +190,7 @@ function setup(w = wedding(), groups = [group()]) {
       history,
       notices,
       portal,
+      music,
     ),
   };
 }
@@ -330,6 +345,27 @@ describe('RsvpUseCases', () => {
     expect(view.wedding.coupleNames).toBe('Lucía y Marcos');
     expect(view.guests).toHaveLength(2);
     expect(repo.markOpened).toHaveBeenCalledWith('g1');
+  });
+
+  it('con su enlace pide una canción para el DJ, sin cuenta', async () => {
+    const { rsvp, ask } = setup();
+    expect((await rsvp.view('tok')).music).toEqual({
+      until: '2027-10-01',
+      left: 3,
+      own: [],
+    });
+    await rsvp.askSong('tok', { title: 'Bailar pegados' });
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({ id: WEDDING }),
+      expect.objectContaining({ id: 'g1' }),
+      null,
+      { title: 'Bailar pegados' },
+    );
+    // En la prueba de los novios no se pide nada.
+    expect((await rsvp.view('demo')).music).toBeNull();
+    await expect(rsvp.askSong('demo', { title: 'x' })).rejects.toMatchObject({
+      code: 'WEDDING_RSVP_NOT_FOUND',
+    });
   });
 
   it('hay que responder por cada persona del grupo', async () => {

@@ -114,7 +114,7 @@ export class PrismaWeddingDayRepository implements WeddingDayRepositoryPort {
     await this.prisma.weddingDayLink.upsert({
       where: { weddingId_supplierId: { weddingId, supplierId } },
       create: { weddingId, supplierId, token },
-      update: { token },
+      update: { token, openedAt: null },
     });
   }
 
@@ -124,6 +124,7 @@ export class PrismaWeddingDayRepository implements WeddingDayRepositoryPort {
       select: {
         id: true,
         weddingId: true,
+        openedAt: true,
         arrivedAt: true,
         supplier: { select: { id: true, name: true } },
         wedding: {
@@ -143,6 +144,13 @@ export class PrismaWeddingDayRepository implements WeddingDayRepositoryPort {
       ...r,
       wedding: { title, date, venue, cancelled: status === 'CANCELLED' },
     };
+  }
+
+  async markOpened(linkId: string, at: Date): Promise<void> {
+    await this.prisma.weddingDayLink.updateMany({
+      where: { id: linkId, openedAt: null },
+      data: { openedAt: at },
+    });
   }
 
   async markArrived(link: DayLink, eventId: string, at: Date) {

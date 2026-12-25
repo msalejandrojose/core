@@ -18,6 +18,7 @@ import {
   giftOutline,
   gridOutline,
   imagesOutline,
+  musicalNotesOutline,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
@@ -44,6 +45,7 @@ import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
 import { giftsHint, useGifts } from './gifts';
 import { deliveriesHint, useDeliveries } from './deliveries';
+import { musicHint, useMusic } from './music';
 import { useOnboarding } from './onboarding';
 import { siteHint, useSite } from './site';
 import {
@@ -82,6 +84,7 @@ export default function CoupleHomePage() {
   const survey = useSurvey(weddingId);
   const feedback = useFeedback(weddingId);
   const gifts = useGifts(weddingId);
+  const music = useMusic(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -103,6 +106,7 @@ export default function CoupleHomePage() {
       survey.reload(),
       feedback.reload(),
       gifts.reload(),
+      music.reload(),
       seating.reload(),
       threads.reload(),
       appointments.reload(),
@@ -122,6 +126,7 @@ export default function CoupleHomePage() {
         survey.reload(),
         feedback.reload(),
         gifts.reload(),
+        music.reload(),
         seating.reload(),
         appointments.reload(),
         steps.reload(),
@@ -203,6 +208,7 @@ export default function CoupleHomePage() {
   const toDeliver = deliveriesHint(deliveries.data);
   const albumNow = albumHint(album.data);
   const giftsNow = giftsHint(gifts.data);
+  const musicNow = musicHint(music.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -301,6 +307,13 @@ export default function CoupleHomePage() {
           title="Regalos"
           hint={giftsNow.text}
           hot={giftsNow.hot}
+        />
+        <Tile
+          to="/tabs/home/musica"
+          icon={musicalNotesOutline}
+          title="Música"
+          hint={musicNow.text}
+          hot={musicNow.hot}
         />
         <Tile
           to="/tabs/home/album"
