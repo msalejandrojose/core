@@ -1,7 +1,11 @@
+import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   Inject,
   Injectable,
   Logger,
+  HttpException,
+  HttpStatus,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -16,7 +20,9 @@ import {
 } from '../../domain/agents';
 import {
   AGENTS_REPOSITORY,
+  type AgentData,
   type AgentsRepositoryPort,
+  type ConversationRow,
   type MessageRow,
 } from '../ports/agents-repository.port';
 import {
@@ -25,12 +31,23 @@ import {
   type LlmInputItem,
   type LlmResponse,
 } from '../ports/llm-client.port';
-import { AgentToolRegistry, type AgentToolContext } from '../tool-registry';
+import {
+  AgentToolRegistry,
+  toolAllowed,
+  type ActionPreview,
+  type AgentTool,
+  type AgentToolContext,
+} from '../tool-registry';
 
 /** Rondas máximas de herramientas por mensaje, para no quedarse en bucle. */
 const MAX_ROUNDS = 6;
 /** Mensajes anteriores que se mandan como contexto. */
 const HISTORY = 20;
+/** Mensajes que puede mandar alguien sin cuenta en una conversación. */
+const VISITOR_MESSAGES = 30;
+/** Llamadas al proveedor en 24 h desde la web, entre todas las visitas. */
+const PUBLIC_DAILY_LIMIT = 500;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ChatInput {
   agentCode: string;
@@ -40,6 +57,47 @@ export interface ChatInput {
   /** Fotos como data URL. Se mandan al modelo, pero no se guardan. */
   images?: string[];
   timeZone?: string;
+}
+
+export interface VisitorChatInput {
+  agentCode: string;
+  /** Clave de la conversación; sin ella se empieza una nueva. */
+  token?: string;
+  message: string;
+}
+
+export interface TestChatInput {
+  /** El agente tal como está en pantalla, aunque no se haya guardado. */
+  agent: AgentData;
+  agentId: string | null;
+  /** Quien prueba. */
+  userId: string;
+  sampleId: string | null;
+  history: { role: 'USER' | 'ASSISTANT'; content: string }[];
+  message: string;
+}
+
+export interface TestChatResult {
+  reply: string;
+  toolsUsed: string[];
+  previews: ActionPreview[];
+  costUsd: number;
+}
+
+interface RunInput {
+  agent: AiAgent;
+  ctx: AgentToolContext;
+  userName: string | null;
+  history: Pick<MessageRow, 'role' | 'content' | 'imageCount'>[];
+  message: string;
+  images: string[];
+}
+
+interface RunResult {
+  reply: string;
+  toolsUsed: string[];
+  usage: TokenUsage;
+  costUsd: number;
 }
 
 export interface ChatResult {
@@ -68,11 +126,7 @@ export class ChatWithAgentUseCase {
   ) {}
 
   async execute(input: ChatInput): Promise<ChatResult> {
-    const agent = await this.repo.findAgentByCode(input.agentCode);
-    if (!agent || !agent.enabled || !agent.model.enabled) {
-      throw new NotFoundException('AGENT_NOT_FOUND');
-    }
-
+    const agent = await this.usableBy(input.agentCode, input.userId);
     const conversation = input.conversationId
       ? await this.repo.findConversation(input.conversationId, input.userId)
       : await this.repo.createConversation(
@@ -80,43 +134,212 @@ export class ChatWithAgentUseCase {
           input.userId,
           conversationTitle(input.message),
         );
-    if (!conversation || conversation.agentId !== agent.id) {
-      throw new NotFoundException('CONVERSATION_NOT_FOUND');
+    return this.reply(agent, conversation, {
+      userId: input.userId,
+      userName: await this.repo.userFirstName(input.userId),
+      message: input.message,
+      images: input.images ?? [],
+      timeZone: input.timeZone,
+    });
+  }
+
+  /** El agente, si está encendido y esta persona es de quienes lo usan. */
+  async usableBy(code: string, userId: string): Promise<AiAgent> {
+    const agent = await this.enabledAgent(code);
+    if (
+      agent.audience !== null &&
+      !(await this.registry.audience(agent.audience)?.includes(userId))
+    )
+      throw new NotFoundException('AGENT_NOT_FOUND');
+    return agent;
+  }
+
+  /** Agentes encendidos de una pantalla que esta persona puede usar. */
+  async available(
+    audience: string,
+    placement: string,
+    userId: string | null,
+  ): Promise<AiAgent[]> {
+    const who = this.registry.audience(audience);
+    if (!who) return [];
+    if (userId === null ? !who.open : !(await who.includes(userId))) return [];
+    return (await this.repo.listAgents()).filter(
+      (a) =>
+        a.enabled &&
+        a.model.enabled &&
+        a.audience === audience &&
+        a.placements.includes(placement),
+    );
+  }
+
+  /** Un mensaje desde la web pública, sin cuenta y con topes de uso. */
+  async visitor(
+    input: VisitorChatInput,
+  ): Promise<ChatResult & { token: string }> {
+    const agent = await this.enabledAgent(input.agentCode);
+    if (!agent.audience || !this.registry.audience(agent.audience)?.open)
+      throw new NotFoundException('AGENT_NOT_FOUND');
+    const limit =
+      Number(process.env.AI_PUBLIC_DAILY_LIMIT) || PUBLIC_DAILY_LIMIT;
+    const today = await this.repo.countRequests(
+      agent.id,
+      new Date(Date.now() - DAY_MS),
+    );
+    if (today >= limit) {
+      this.logger.warn(`Tope diario de ${agent.code} alcanzado (${limit}).`);
+      throw new HttpException('AI_BUSY', HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    const token = input.token ?? randomBytes(32).toString('hex');
+    const conversation = input.token
+      ? await this.repo.findVisitorConversation(visitorKey(token))
+      : await this.repo.createVisitorConversation(
+          agent.id,
+          visitorKey(token),
+          conversationTitle(input.message),
+        );
+    if (
+      conversation &&
+      (await this.repo.countUserMessages(conversation.id)) >= VISITOR_MESSAGES
+    )
+      throw new HttpException(
+        'AI_CONVERSATION_FULL',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    const out = await this.reply(agent, conversation, {
+      userId: null,
+      userName: null,
+      message: input.message,
+      images: [],
+    });
+    return { ...out, token };
+  }
+
+  /** La conversación de una clave de la web, para lo que se propuso en ella. */
+  async visitorConversationId(token: string): Promise<string | null> {
+    const row = await this.repo.findVisitorConversation(visitorKey(token));
+    return row?.id ?? null;
+  }
+
+  /**
+   * Prueba desde el panel con lo que hay en pantalla. No guarda la
+   * conversación ni nada de lo que se proponga; solo queda el consumo.
+   */
+  async test(input: TestChatInput): Promise<TestChatResult> {
+    const { modelId, skillIds, ...data } = input.agent;
+    const model = await this.repo.findModel(modelId);
+    if (!model) throw new BadRequestException('AI_MODEL_NOT_FOUND');
+    const skills = await this.repo.listSkills();
+    const previews: ActionPreview[] = [];
+    const out = await this.run({
+      agent: {
+        ...data,
+        id: input.agentId ?? '',
+        model,
+        skills: skills.filter((s) => skillIds.includes(s.id)),
+      },
+      ctx: {
+        userId: input.userId,
+        timeZone: 'Europe/Madrid',
+        agentCode: data.code,
+        audience: data.audience,
+        test: { sampleId: input.sampleId, previews },
+      },
+      userName: null,
+      history: input.history
+        .slice(-HISTORY)
+        .map((m) => ({ ...m, imageCount: 0 })),
+      message: input.message,
+      images: [],
+    });
+    return {
+      reply: out.reply,
+      toolsUsed: out.toolsUsed,
+      previews,
+      costUsd: out.costUsd,
+    };
+  }
+
+  private async enabledAgent(code: string): Promise<AiAgent> {
+    const agent = await this.repo.findAgentByCode(code);
+    if (!agent || !agent.enabled || !agent.model.enabled)
+      throw new NotFoundException('AGENT_NOT_FOUND');
+    return agent;
+  }
+
+  /** Guarda el mensaje, responde y guarda la respuesta. */
+  private async reply(
+    agent: AiAgent,
+    conversation: ConversationRow | null,
+    input: {
+      userId: string | null;
+      userName: string | null;
+      message: string;
+      images: string[];
+      timeZone?: string;
+    },
+  ): Promise<ChatResult> {
+    if (!conversation || conversation.agentId !== agent.id)
+      throw new NotFoundException('CONVERSATION_NOT_FOUND');
     const history = await this.repo.listMessages(conversation.id, HISTORY);
-    const images = input.images ?? [];
     await this.repo.addMessage(
       conversation.id,
       'USER',
       input.message,
       [],
-      images.length,
+      input.images.length,
     );
-
-    const ctx: AgentToolContext = {
-      userId: input.userId,
-      timeZone: input.timeZone || 'Europe/Madrid',
-      agentCode: agent.code,
+    const out = await this.run({
+      agent,
+      ctx: {
+        userId: input.userId,
+        timeZone: input.timeZone || 'Europe/Madrid',
+        agentCode: agent.code,
+        audience: agent.audience,
+        conversationId: conversation.id,
+      },
+      userName: input.userName,
+      history,
+      message: input.message,
+      images: input.images,
+    });
+    const message = await this.repo.addMessage(
+      conversation.id,
+      'ASSISTANT',
+      out.reply,
+      out.toolsUsed,
+    );
+    await this.repo.touchConversation(conversation.id);
+    return {
       conversationId: conversation.id,
+      message,
+      usage: out.usage,
+      costUsd: out.costUsd,
     };
+  }
+
+  /** Pregunta al modelo y ejecuta las herramientas que pida hasta que conteste. */
+  private async run(input: RunInput): Promise<RunResult> {
+    const { agent, ctx } = input;
     const instructions = buildInstructions(agent, {
       now: new Date(),
       timeZone: ctx.timeZone,
-      userName: await this.repo.userFirstName(input.userId),
+      userName: input.userName,
     });
+    // Se vuelve a mirar quién lo usa: lo marcado en el panel no basta.
     const tools = agent.tools
       .map((code) => this.registry.get(code))
-      .filter((t): t is NonNullable<typeof t> => !!t);
+      .filter((t) => t !== undefined)
+      .filter((t) => toolAllowed(t, agent.audience));
 
     let next: LlmInputItem[] = [
-      ...history.map((m) => ({
+      ...input.history.map((m) => ({
         role: m.role === 'USER' ? ('user' as const) : ('assistant' as const),
         content: m.imageCount
           ? `${m.content}\n(Con ${m.imageCount} foto${m.imageCount > 1 ? 's' : ''} que ya no está${m.imageCount > 1 ? 'n' : ''} disponible${m.imageCount > 1 ? 's' : ''}.)`
           : m.content,
       })),
-      { role: 'user', content: input.message, images },
+      { role: 'user', content: input.message, images: input.images },
     ];
     let previousResponseId: string | undefined;
     let usage: TokenUsage = {
@@ -130,7 +353,7 @@ export class ChatWithAgentUseCase {
     const used = new Set<string>();
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const response = await this.call(agent, conversation.id, input.userId, {
+      const response = await this.call(agent, ctx, {
         model: agent.model.modelId,
         instructions,
         input: next,
@@ -157,7 +380,7 @@ export class ChatWithAgentUseCase {
         next.push({
           type: 'function_call_output',
           callId: fc.callId,
-          output: await this.runTool(agent, fc.name, fc.arguments, ctx),
+          output: await this.runTool(tools, fc.name, fc.arguments, ctx),
         });
       }
       previousResponseId = response.id;
@@ -167,16 +390,9 @@ export class ChatWithAgentUseCase {
       reply =
         'No he podido terminar la respuesta. ¿Me lo preguntas de otra forma?';
     }
-    const message = await this.repo.addMessage(
-      conversation.id,
-      'ASSISTANT',
-      reply,
-      [...used],
-    );
-    await this.repo.touchConversation(conversation.id);
     return {
-      conversationId: conversation.id,
-      message,
+      reply,
+      toolsUsed: [...used],
       usage,
       costUsd: Math.round(cost * 1_000_000) / 1_000_000,
     };
@@ -185,15 +401,14 @@ export class ChatWithAgentUseCase {
   /** Llama al proveedor y deja constancia de la llamada, vaya bien o mal. */
   private async call(
     agent: AiAgent,
-    conversationId: string,
-    userId: string,
+    ctx: AgentToolContext,
     request: Parameters<LlmClientPort['respond']>[0],
   ): Promise<LlmResponse> {
     const started = Date.now();
     const base = {
-      agentId: agent.id,
-      userId,
-      conversationId,
+      agentId: agent.id || null,
+      userId: ctx.userId,
+      conversationId: ctx.conversationId ?? null,
       provider: agent.model.provider,
       modelId: agent.model.modelId,
       reasoningEffort: request.effort,
@@ -233,14 +448,12 @@ export class ChatWithAgentUseCase {
 
   /** Ejecuta una herramienta permitida y devuelve su resultado como texto. */
   private async runTool(
-    agent: AiAgent,
+    tools: AgentTool[],
     name: string,
     rawArgs: string,
     ctx: AgentToolContext,
   ): Promise<string> {
-    const tool = agent.tools.includes(name)
-      ? this.registry.get(name)
-      : undefined;
+    const tool = tools.find((t) => t.code === name);
     if (!tool)
       return JSON.stringify({ error: `Herramienta no disponible: ${name}` });
     try {
@@ -257,4 +470,9 @@ export class ChatWithAgentUseCase {
       });
     }
   }
+}
+
+/** Lo que se guarda de la clave: con la base de datos no se puede suplantar. */
+function visitorKey(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }

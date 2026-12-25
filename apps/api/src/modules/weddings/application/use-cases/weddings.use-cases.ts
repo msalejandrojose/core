@@ -97,6 +97,7 @@ export interface WeddingContext {
   profiles: WeddingProfile[];
   primaryProfile: WeddingProfile | null;
   canManage: boolean;
+  canManageAgents: boolean;
   /** Nivel del organizador por área y si ve todas las bodas. */
   permissions: PlannerPermissions;
   venues: { id: string; name: string; role: 'MANAGER' | 'STAFF' }[];
@@ -155,6 +156,7 @@ export class WeddingsUseCases {
       profiles: profilesOf(actor),
       primaryProfile: primaryProfile(actor),
       canManage: plannerCan(actor, 'weddings', 'WRITE'),
+      canManageAgents: await this.actors.managesAgents(actor.userId),
       permissions: plannerPermissions(actor),
       venues: venues.map((v) => ({
         id: v.id,

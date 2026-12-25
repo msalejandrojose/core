@@ -265,6 +265,8 @@ export class WeddingContextDto {
   primaryProfile!: (typeof PROFILES)[number] | null;
   @ApiProperty({ description: 'Puede dar de alta y editar bodas y fincas.' })
   canManage!: boolean;
+  @ApiProperty({ description: 'Puede configurar los agentes de IA.' })
+  canManageAgents!: boolean;
   @ApiProperty({ type: PlannerPermissionsDto })
   permissions!: PlannerPermissionsDto;
   @ApiProperty({ type: [WeddingContextVenueDto] })

@@ -6,14 +6,13 @@ import type {
   AssistantWedding,
   AssistantWeddingDetail,
   AutoItem,
+  DraftPayload,
   DraftRow,
-  MessageDraftPayload,
+  WeddingAssistantRepositoryPort,
   ReminderData,
-  ReminderDraftPayload,
   ReminderRow,
   ReminderVisibility,
   VenueDay,
-  WeddingAssistantRepositoryPort,
 } from '../../application/ports/wedding-assistant-repository.port';
 import type { WeddingScope } from '../../domain/services/wedding-actor';
 
@@ -81,8 +80,9 @@ function toDraft(d: DraftRecord): DraftRow {
     userId: d.userId,
     conversationId: d.conversationId,
     agentCode: d.agentCode,
+    audience: d.audience,
     kind: d.kind,
-    payload: d.payload as unknown as MessageDraftPayload | ReminderDraftPayload,
+    payload: d.payload as unknown as DraftPayload,
     status: d.status,
     resultId: d.resultId,
     createdAt: d.createdAt,
@@ -526,13 +526,9 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
 
   // ── Borradores ─────────────────────────────────────────────────────────
 
-  async createDraft(data: {
-    userId: string;
-    conversationId: string | null;
-    agentCode: string;
-    kind: 'MESSAGE' | 'REMINDER';
-    payload: MessageDraftPayload | ReminderDraftPayload;
-  }): Promise<DraftRow> {
+  async createDraft(
+    data: Parameters<WeddingAssistantRepositoryPort['createDraft']>[0],
+  ): Promise<DraftRow> {
     const d = await this.prisma.weddingAssistantDraft.create({
       data: {
         ...data,
@@ -550,7 +546,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
   }
 
   async listDrafts(
-    userId: string,
+    userId: string | null,
     conversationId: string,
   ): Promise<DraftRow[]> {
     const rows = await this.prisma.weddingAssistantDraft.findMany({
@@ -565,7 +561,7 @@ export class PrismaWeddingAssistantRepository implements WeddingAssistantReposit
     id: string,
     status: 'DONE' | 'DISCARDED',
     resultId: string | null,
-    payload?: MessageDraftPayload | ReminderDraftPayload,
+    payload?: DraftPayload,
   ): Promise<DraftRow> {
     const d = await this.prisma.weddingAssistantDraft.update({
       where: { id },
