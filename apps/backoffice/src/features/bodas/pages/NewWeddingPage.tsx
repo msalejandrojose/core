@@ -212,8 +212,8 @@ export function NewWeddingPage() {
   }
 
   function validate(): string {
-    if (step === 2 && !f.noDateYet) {
-      if (!f.venueId) return 'Elige una finca o marca que aún no la tienen.';
+    // La finca puede faltar: muchas parejas eligen antes la fecha.
+    if (step === 2 && !f.noDateYet && f.venueId) {
       if (venue?.status === 'CHECKING')
         return 'Estamos comprobando la fecha. Prueba en un momento.';
       if (venue?.status === 'UNKNOWN')
@@ -431,7 +431,7 @@ export function NewWeddingPage() {
                       onChange={(e) => set('noDateYet', e.target.checked)}
                       className="accent-primary size-[22px]"
                     />
-                    Aún no tienen fecha ni finca
+                    Aún no tienen fecha
                   </label>
                   {!f.noDateYet && (
                     <>
@@ -462,7 +462,13 @@ export function NewWeddingPage() {
                           />
                         </Field>
                       </Grid>
-                      <div className="text-sm font-semibold">Finca</div>
+                      <div className="flex flex-col gap-0.5">
+                        <div className="text-sm font-semibold">Finca</div>
+                        <div className="text-muted-foreground text-[13px]">
+                          Opcional. Si aún no la tienen, sigue sin elegir
+                          ninguna.
+                        </div>
+                      </div>
                       {availability.isError && (
                         <div
                           role="alert"
@@ -498,7 +504,7 @@ export function NewWeddingPage() {
                                 key={v.id}
                                 type="button"
                                 aria-pressed={on}
-                                onClick={() => set('venueId', v.id)}
+                                onClick={() => set('venueId', on ? null : v.id)}
                                 className={cn(
                                   'flex flex-col items-start gap-0.5 rounded-xl px-4 py-3.5 text-left',
                                   on

@@ -104,6 +104,8 @@ export interface SendInvitationsInput {
   reminder: boolean;
   /** Los detalles de la boda: solo a los grupos en los que viene alguien. */
   details?: boolean;
+  /** Solo los enlaces de WhatsApp: el envío se apunta al abrir cada uno. */
+  prepare?: boolean;
 }
 
 export interface SendResult {
@@ -368,6 +370,11 @@ export class GuestsUseCases {
         'La boda ya ha pasado: los detalles se han retirado del enlace.',
       );
     }
+    if (input.prepare && input.channel !== 'WHATSAPP') {
+      throw new WeddingInvalidError(
+        'Solo se preparan los envíos por WhatsApp.',
+      );
+    }
     const coupleNames = `${wedding.partnerAName} y ${wedding.partnerBName}`;
     const results: SendResult[] = [];
 
@@ -404,6 +411,7 @@ export class GuestsUseCases {
           'channel' | 'status' | 'recipient' | 'errorMessage'
         >,
       ) => {
+        if (input.prepare) return;
         if (input.details) {
           if (r.status === 'SENT')
             await this.guests.recordDetailsSent(group.id);

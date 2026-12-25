@@ -270,6 +270,24 @@ describe('GuestsUseCases', () => {
     expect(repo.recordDetailsSent.mock.calls).toEqual([['g1']]);
   });
 
+  it('preparar los WhatsApp da los enlaces sin apuntar ningún envío', async () => {
+    const { guests, repo } = setup();
+    const res = await guests.sendInvitations(planner, WEDDING, {
+      channel: 'WHATSAPP',
+      reminder: false,
+      prepare: true,
+    });
+    expect(res[0].whatsappUrl).toMatch(/^https:\/\/wa\.me\//);
+    expect(repo.recordInvitation).not.toHaveBeenCalled();
+    await expect(
+      guests.sendInvitations(planner, WEDDING, {
+        channel: 'EMAIL',
+        reminder: false,
+        prepare: true,
+      }),
+    ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+
   it('pasada la boda ya no hay detalles que mandar', async () => {
     const { guests } = setup(
       wedding({ date: new Date('2020-06-06T00:00:00Z') }),
