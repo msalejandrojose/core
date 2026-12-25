@@ -26,6 +26,7 @@ import DeliveriesPage from '@/features/wedding/DeliveriesPage';
 import AlbumPage from '@/features/wedding/AlbumPage';
 import GuestMessagesPage from '@/features/wedding/GuestMessagesPage';
 import GuestPortalPage from '@/features/wedding/GuestPortalPage';
+import StoryPage from '@/features/wedding/StoryPage';
 import SurveyPage from '@/features/wedding/SurveyPage';
 import GiftsPage from '@/features/wedding/GiftsPage';
 import SitePage from '@/features/wedding/SitePage';
@@ -93,6 +94,7 @@ export default function TabsShell() {
         />
         <Route exact path="/tabs/home/regalos" component={GiftsPage} />
         <Route exact path="/tabs/home/album" component={AlbumPage} />
+        <Route exact path="/tabs/home/historia" component={StoryPage} />
         <Route exact path="/tabs/home/encuesta" component={SurveyPage} />
         <Route
           exact

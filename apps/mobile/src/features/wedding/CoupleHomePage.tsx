@@ -18,13 +18,14 @@ import {
   giftOutline,
   gridOutline,
   imagesOutline,
+  logoInstagram,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
   settingsOutline,
   walletOutline,
 } from 'ionicons/icons';
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
@@ -50,6 +51,8 @@ import {
   useFeedback,
   useSurvey,
 } from './survey';
+import { daysTo, markSeen, readSeen, storyOffer } from './story';
+import { StoryCard } from './StoryCard';
 import { SurveyCard } from './SurveyCard';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
@@ -78,6 +81,7 @@ export default function CoupleHomePage() {
   const survey = useSurvey(weddingId);
   const feedback = useFeedback(weddingId);
   const gifts = useGifts(weddingId);
+  const [seenStories, setSeenStories] = useState<string[] | null>(null);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -105,6 +109,8 @@ export default function CoupleHomePage() {
     ]);
 
   useIonViewWillEnter(() => {
+    // Puede que la acaben de compartir.
+    setSeenStories(null);
     void refreshNotices();
     if (weddingId)
       void Promise.all([
@@ -196,6 +202,17 @@ export default function CoupleHomePage() {
   const toDeliver = deliveriesHint(deliveries.data);
   const albumNow = albumHint(album.data);
   const giftsNow = giftsHint(gifts.data);
+  const w = wedding.status === 'ok' ? wedding.wedding : null;
+  const days = daysTo(w?.date);
+  const story =
+    w && site.data && album.data && w.status !== 'CANCELLED' && !w.dataErasedAt
+      ? storyOffer({
+          days,
+          published: site.data.isPublished,
+          photos: album.data.photos,
+          seen: seenStories ?? readSeen(w.id),
+        })
+      : null;
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -230,6 +247,14 @@ export default function CoupleHomePage() {
       </div>
       <MyWeddingCard progress={tasks.data?.progress} />
       {isSurveyPending(survey.data) && <SurveyCard survey={survey.data} />}
+      {w && story && (
+        <StoryCard
+          offer={story}
+          wedding={w}
+          siteUrl={site.data?.url}
+          onDismiss={() => setSeenStories(markSeen(w.id, story.key))}
+        />
+      )}
 
       <div className="bodas-tiles">
         <Tile
@@ -284,6 +309,16 @@ export default function CoupleHomePage() {
           title="Álbum de los invitados"
           hint={albumNow.text}
           hot={albumNow.hot}
+        />
+        <Tile
+          to="/tabs/home/historia"
+          icon={logoInstagram}
+          title="Historia de Instagram"
+          hint={
+            days !== null && days < 0
+              ? 'Contad cómo fue'
+              : 'Contad que os casáis'
+          }
         />
         <Tile
           to="/tabs/home/mensajes-invitados"
