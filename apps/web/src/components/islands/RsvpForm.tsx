@@ -742,7 +742,14 @@ export default function RsvpForm() {
         >
           {sending ? 'Enviando…' : 'Enviar confirmación'}
         </button>
-        {yourData}
+        <a
+          href="/legal/privacidad"
+          target="_blank"
+          rel="noreferrer"
+          className="-mt-3 min-h-11 content-center text-center text-sm text-[#6B635E] underline"
+        >
+          Cómo cuidamos vuestros datos
+        </a>
       </form>
       <dialog
         ref={leaving}

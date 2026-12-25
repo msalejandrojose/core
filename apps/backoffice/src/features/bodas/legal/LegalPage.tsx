@@ -39,6 +39,9 @@ const td =
   'dark:border-border border-t border-[#F1EEEA] px-3 py-3 align-top first:pl-5';
 const link = 'text-primary text-left font-semibold hover:underline';
 
+/** Lo único que no se rellena con los datos del titular, sino más abajo. */
+const RETENTION_LABEL = 'Plazo de borrado';
+
 /** Bodas de cada lista antes de "Ver todas". */
 const SHOWN = 5;
 
@@ -84,9 +87,11 @@ export function LegalPage() {
                 <strong>Hay textos que aún no se pueden publicar.</strong>{' '}
                 Falta: {missing.join(', ').toLowerCase().replace('nif', 'NIF')}.
               </p>
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                Completar datos
-              </Button>
+              {missing.some((m) => m !== RETENTION_LABEL) && (
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  Completar datos
+                </Button>
+              )}
             </section>
           )}
           <div className="flex flex-wrap items-start gap-5">
@@ -132,8 +137,8 @@ function DocumentsPanel({ documents }: { documents: LegalDocumentStatus[] }) {
       title="Textos legales"
     >
       <p className="text-muted-foreground -mt-2 px-6 text-[13px]">
-        Son borradores: pide a un abogado que los revise antes de publicarlos.
-        Al publicar una versión nueva de condiciones o privacidad, todos la
+        Los textos de partida son borradores: pide a un abogado que los revise
+        antes de publicarlos. Al publicar una versión nueva de condiciones o privacidad, todos la
         aceptan en su siguiente acceso.
       </p>
       <div className="overflow-x-auto">

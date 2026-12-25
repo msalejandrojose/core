@@ -72,7 +72,7 @@ const HOLES: Record<
   nif: { label: 'NIF', value: (s) => s.taxId },
   domicilio: { label: 'Domicilio', value: (s) => s.address },
   email: { label: 'Email de privacidad', value: (s) => s.privacyEmail },
-  tribunales: { label: 'Ley y tribunales', value: (s) => s.jurisdiction },
+  tribunales: { label: 'Juzgados y tribunales', value: (s) => s.jurisdiction },
   alojamiento: {
     label: 'Dónde se alojan los datos',
     value: (s) => s.hosting,

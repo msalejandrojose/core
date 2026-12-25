@@ -54,7 +54,7 @@ Puedes dejar de usar Unaly y pedir la baja cuando quieras en {{email}}. Los dato
 Si cambiamos estas condiciones, te pediremos que aceptes la versión nueva la próxima vez que entres.
 
 ## Ley y tribunales
-{{tribunales}}
+Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribunales de {{tribunales}}, o en los de tu domicilio si eres consumidor.
 `,
 
   PRIVACY: `Aquí te contamos qué datos tratamos en Unaly, para qué, con quién los compartimos y cómo puedes decidir sobre ellos.
@@ -124,7 +124,7 @@ La marca Unaly, el diseño, los textos y el código son del titular o se usan co
 Si enlazamos a otros sitios, no respondemos de su contenido.
 
 ## Ley y tribunales
-{{tribunales}}
+Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribunales de {{tribunales}}, o en los de tu domicilio si eres consumidor.
 `,
 
   DPA: `Este acuerdo regula cómo la finca (en adelante, el encargado) trata datos personales por cuenta de {{titular}} (en adelante, el responsable), conforme al artículo 28 del Reglamento General de Protección de Datos.
@@ -156,7 +156,7 @@ El encargado puede compartir con el catering de la boda los datos de menús y al
 Pasados {{conservacion}} desde cada boda, el encargado destruye las copias que tenga, en papel o en archivos, salvo lo que la ley obligue a conservar.
 
 ## Ley y tribunales
-{{tribunales}}
+Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribunales de {{tribunales}}.
 `,
 
   RETENTION: `Guardamos los datos de cada boda solo el tiempo necesario. Este es el detalle.

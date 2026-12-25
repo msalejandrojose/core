@@ -486,8 +486,12 @@ ion-tab-button {
   font-size: var(--fs-md);
   line-height: 1.55;
 }
+.bodas-legal-accept ion-checkbox::part(label) {
+  white-space: normal;
+}
 .bodas-legal-accept {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding-top: calc(32px + env(safe-area-inset-top));
 }
