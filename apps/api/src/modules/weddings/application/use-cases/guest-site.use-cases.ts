@@ -80,6 +80,7 @@ import {
   type PortalMenuView,
 } from './guest-portal.use-cases';
 import { HistoryUseCases } from './history.use-cases';
+import { MusicRequests } from './music-requests';
 import { SiteFiles, type SitePhotoView } from './site-files';
 
 const DAY = 86_400_000;
@@ -154,6 +155,8 @@ export interface MySiteView {
   gifts: string | null;
   /** Los novios tienen lista de regalos. */
   hasGiftList: boolean;
+  /** Los invitados piden canciones para el DJ. */
+  hasMusic: boolean;
   contact: PortalInfo['contact'];
   /** Su enlace para responder; `null` en el ejemplo. */
   rsvpUrl: string | null;
@@ -200,6 +203,7 @@ export class GuestSiteUseCases {
     private readonly files: SiteFiles,
     private readonly albumFiles: AlbumFiles,
     private readonly history: HistoryUseCases,
+    private readonly requests: MusicRequests,
     private readonly config: ConfigService,
   ) {}
 
@@ -401,7 +405,7 @@ export class GuestSiteUseCases {
     return this.mine(slug, { session }, now);
   }
 
-  /** Quién abre la web, para lo que va en otras páginas: los regalos. */
+  /** Quién abre la web, para lo que va en otras páginas: regalos y canciones. */
   async visit(slug: string, visitor: SiteVisitor) {
     const { site, wedding, isPreview } = await this.open(slug, visitor);
     const account = await this.accountOf(site, visitor);
@@ -418,7 +422,7 @@ export class GuestSiteUseCases {
     now: Date,
     owner: { account: GuestAccount; group: GuestGroup } | null,
   ): Promise<MySiteView> {
-    const [info, picking, menus, allergens, album, hasGiftList] =
+    const [info, picking, menus, allergens, album, hasGiftList, music] =
       await Promise.all([
         this.portal.info(wedding, people, now),
         this.picking(site, wedding, now),
@@ -426,6 +430,7 @@ export class GuestSiteUseCases {
         this.guests.listAllergens(),
         this.albums.find(wedding.id),
         this.hasGiftList(wedding.id),
+        this.requests.state(wedding, now),
       ]);
     const over = weddingOver(wedding.date, now);
     const attending = info?.attending ?? null;
@@ -468,6 +473,7 @@ export class GuestSiteUseCases {
       picking: { ...picking, enabled },
       gifts: hasGiftList ? null : (attending?.gifts ?? null),
       hasGiftList,
+      hasMusic: music === 'PARTY' || (music !== 'OFF' && !over),
       contact: info?.contact ?? null,
       rsvpUrl: owner && rsvpPublicUrl(this.config, owner.group.rsvpToken),
       rsvpOpen: rsvpOpen(wedding.rsvpDeadline, now) && !over,

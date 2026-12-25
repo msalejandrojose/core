@@ -31,6 +31,7 @@ import type {
   SendResult,
 } from '../../../application/use-cases/guests.use-cases';
 import type { RsvpView } from '../../../application/use-cases/rsvp.use-cases';
+import { RsvpMusicDto } from './music.dto';
 import { PortalInfoDto } from './portal.dto';
 
 const AGE_GROUPS = ['ADULT', 'CHILD', 'BABY'] as const;
@@ -539,6 +540,12 @@ export class RsvpViewDto {
     description: 'La web de la boda, si está publicada.',
   })
   site!: RsvpSiteDto | null;
+  @ApiProperty({
+    type: RsvpMusicDto,
+    nullable: true,
+    description: 'Para pedir canciones; null si ahora no puede.',
+  })
+  music!: RsvpMusicDto | null;
 
   static from(v: RsvpView): RsvpViewDto {
     return {
@@ -556,6 +563,7 @@ export class RsvpViewDto {
       isPreview: v.isPreview,
       info: v.info && PortalInfoDto.from(v.info),
       site: v.site,
+      music: v.music,
     };
   }
 }

@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -19,6 +20,7 @@ import type {
   SupplierDayView,
 } from '../../../application/use-cases/day.use-cases';
 import { MAX_DELAY_MIN } from '../../../domain/services/day';
+import { SupplierMusicDto } from './music.dto';
 import { TimelineSpaceDto, TimelineSupplierDto } from './planning.dto';
 
 const STATES = ['PENDING', 'LATE', 'LIVE', 'DONE'] as const;
@@ -202,6 +204,11 @@ export class SupplierArrivedDto {
   @ApiProperty({ format: 'date-time' }) @IsDateString() at!: string;
 }
 
+export class SupplierPlayedDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() songId!: string;
+  @ApiProperty() @IsBoolean() played!: boolean;
+}
+
 export class SupplierDayWeddingDto {
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true })
@@ -232,6 +239,12 @@ export class SupplierDayDto {
   arrivedAt!: string | null;
   @ApiProperty({ type: SupplierDayWeddingDto }) wedding!: SupplierDayWeddingDto;
   @ApiProperty({ type: [SupplierDayItemDto] }) items!: SupplierDayItemDto[];
+  @ApiProperty({
+    type: SupplierMusicDto,
+    nullable: true,
+    description: 'null si no pone música.',
+  })
+  music!: SupplierMusicDto | null;
 
   static from(v: SupplierDayView): SupplierDayDto {
     return {
@@ -246,6 +259,7 @@ export class SupplierDayDto {
         expectedStartsAt: i.expectedStartsAt.toISOString(),
         expectedEndsAt: iso(i.expectedEndsAt),
       })),
+      music: v.music && SupplierMusicDto.from(v.music),
     };
   }
 }

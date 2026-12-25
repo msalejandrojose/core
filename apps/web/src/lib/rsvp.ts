@@ -1,6 +1,7 @@
 // Confirmación de asistencia a una boda (`GET/POST /rsvp/:token`). Sin login:
 // el token del enlace identifica al grupo de invitados.
 import { getApiUrl } from './api';
+import type { AskSong, RsvpMusic } from './wedding-music';
 
 export type AgeGroup = 'ADULT' | 'CHILD' | 'BABY';
 export type Diet = 'VEGETARIAN' | 'VEGAN' | 'PESCATARIAN';
@@ -48,6 +49,8 @@ export interface RsvpView {
   info: PortalInfo | null;
   /** La web de la boda, si está publicada: allí están su menú y su mesa. */
   site: { url: string; accountUrl: string } | null;
+  /** Para pedir canciones; `null` si no viene nadie o ya no se puede. */
+  music: RsvpMusic | null;
 }
 
 /** Una persona sola: de tú. Un grupo: de vosotros. */
@@ -55,12 +58,7 @@ export const isSolo = (v: RsvpView) =>
   v.guests.filter((g) => !g.isPlusOne).length === 1;
 
 export type Course =
-  | 'APPETIZER'
-  | 'STARTER'
-  | 'MAIN'
-  | 'DESSERT'
-  | 'CHILDREN'
-  | 'OTHER';
+  'APPETIZER' | 'STARTER' | 'MAIN' | 'DESSERT' | 'CHILDREN' | 'OTHER';
 
 export interface PortalMenu {
   id: string;
@@ -187,6 +185,10 @@ export function submitRsvp(
 ): Promise<RsvpView> {
   return call(token, { method: 'POST', body: JSON.stringify(body) });
 }
+
+/** Una canción para el DJ. */
+export const askSong = (token: string, body: AskSong) =>
+  call(token, { method: 'POST', body: JSON.stringify(body) }, '/songs');
 
 export type DataRequestKind = 'ACCESS' | 'RECTIFY' | 'ERASE';
 

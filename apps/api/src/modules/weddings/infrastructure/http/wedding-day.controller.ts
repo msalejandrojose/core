@@ -27,6 +27,7 @@ import {
   DayActionsResultDto,
   SupplierArrivedDto,
   SupplierDayDto,
+  SupplierPlayedDto,
   WeddingDayDto,
 } from './dto/day.dto';
 
@@ -35,6 +36,7 @@ import {
 const LIVE_THROTTLE = { default: { limit: 900, ttl: 60_000 } };
 
 const SUPPLIER_TOKEN = 'x-day-token';
+const SUPPLIER_PEEK = 'x-day-peek';
 
 @ApiTags('wedding-day')
 @Auth()
@@ -108,14 +110,33 @@ export class SupplierDayController {
   constructor(private readonly day: DayUseCases) {}
 
   @Get()
+  @ApiHeader({
+    name: SUPPLIER_PEEK,
+    required: false,
+    description: 'Lo mira la organización: no cuenta como abierto.',
+  })
   @ApiOperation({
     summary: 'El día para un proveedor: sus horas y el programa',
   })
   @ApiOkResponse({ type: SupplierDayDto })
   async view(
     @Headers(SUPPLIER_TOKEN) token: string | undefined,
+    @Headers(SUPPLIER_PEEK) peek: string | undefined,
   ): Promise<SupplierDayDto> {
-    return SupplierDayDto.from(await this.day.supplierView(token ?? ''));
+    return SupplierDayDto.from(
+      await this.day.supplierView(token ?? '', { peek: !!peek }),
+    );
+  }
+
+  @Post('played')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'El DJ marca si una canción ya ha sonado' })
+  @ApiOkResponse({ type: SupplierDayDto })
+  async played(
+    @Headers(SUPPLIER_TOKEN) token: string | undefined,
+    @Body() dto: SupplierPlayedDto,
+  ): Promise<SupplierDayDto> {
+    return SupplierDayDto.from(await this.day.supplierPlayed(token ?? '', dto));
   }
 
   @Post('arrived')

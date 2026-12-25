@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import type { PortalMenu } from '../../lib/rsvp';
-import type { MySite, MySiteGuest, SiteApi } from '../../lib/wedding-site';
+import type {
+  MySite,
+  MySiteGuest,
+  SiteApi,
+  SitePage,
+} from '../../lib/wedding-site';
 import { clashes, COURSE, list } from './GuestPortal';
 
 // Lo que solo ve cada grupo al entrar con su cuenta: su menú, su mesa y su
@@ -21,13 +26,13 @@ export default function WeddingSiteMine({
   isOver,
   api,
   onChange,
-  onGifts,
+  onOpen,
 }: {
   mine: MySite;
   isOver: boolean;
   api: SiteApi;
   onChange: (m: MySite) => void;
-  onGifts: () => void;
+  onOpen: (page: SitePage) => void;
 }) {
   const [saving, setSaving] = useState<{ guest: string; menu: string }>();
   const [status, setStatus] = useState<{ ok: boolean; text: string }>();
@@ -157,14 +162,27 @@ export default function WeddingSiteMine({
           </>
         )}
 
-        {mine.hasGiftList && (
-          <button
-            type="button"
-            className="wb-button wb-mine__gifts"
-            onClick={onGifts}
-          >
-            Ver los regalos
-          </button>
+        {(mine.hasGiftList || mine.hasMusic) && (
+          <div className="wb-mine__pages">
+            {mine.hasMusic && (
+              <button
+                type="button"
+                className="wb-button wb-mine__gifts"
+                onClick={() => onOpen('canciones')}
+              >
+                Canciones para el DJ
+              </button>
+            )}
+            {mine.hasGiftList && (
+              <button
+                type="button"
+                className="wb-button wb-mine__gifts"
+                onClick={() => onOpen('regalos')}
+              >
+                Ver los regalos
+              </button>
+            )}
+          </div>
         )}
 
         {mine.albumUrl && !mine.isPreview && (
