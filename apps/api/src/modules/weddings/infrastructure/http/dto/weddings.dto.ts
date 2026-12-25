@@ -62,7 +62,8 @@ export class WeddingListItemDto {
   @ApiProperty() partnerAName!: string;
   @ApiProperty() partnerBName!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    string | null;
+    | string
+    | null;
   @ApiProperty({ enum: WEDDING_STATUSES })
   status!: (typeof WEDDING_STATUSES)[number];
   @ApiProperty({ type: WeddingVenueRefDto, nullable: true })
@@ -70,7 +71,8 @@ export class WeddingListItemDto {
   @ApiProperty({ type: WeddingPersonDto, nullable: true })
   coordinator!: WeddingPersonDto | null;
   @ApiProperty({ type: Number, nullable: true }) estimatedGuests!:
-    number | null;
+    | number
+    | null;
   @ApiProperty() guestsTotal!: number;
   @ApiProperty() guestsAttending!: number;
   @ApiProperty({
@@ -141,7 +143,8 @@ export class WeddingDetailDto extends WeddingListItemDto {
   @ApiProperty({ type: String, nullable: true }) leadSource!: string | null;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) rsvpDeadline!:
-    string | null;
+    | string
+    | null;
   @ApiProperty({ type: String, nullable: true }) publicSlug!: string | null;
   @ApiProperty({ type: WeddingPackRefDto, nullable: true })
   pack!: WeddingPackRefDto | null;
@@ -220,7 +223,8 @@ export class WeddingContextWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    string | null;
+    | string
+    | null;
 }
 
 const ACCESS = ['NONE', 'READ', 'WRITE'] as const;
@@ -441,6 +445,16 @@ export class CreateWeddingDto {
   @IsOptional()
   @IsBoolean()
   requestVenueHold?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Presupuesto firmado de la finca del que sale: hereda la fecha reservada.',
+  })
+  @IsOptional()
+  @IsUUID()
+  offerId?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()

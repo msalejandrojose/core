@@ -283,6 +283,28 @@ export class WeddingSurveyClosedError extends DomainError {
   }
 }
 
+export class WeddingOfferNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('WEDDING_OFFER_NOT_FOUND', 'Ese presupuesto ya no existe.', { id });
+  }
+}
+
+export class WeddingOfferLinkError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_OFFER_LINK',
+      'Este enlace no funciona. Pide a la finca que te lo mande otra vez.',
+    );
+  }
+}
+
+/** Ha cambiado mientras lo tenía delante, o ya no está como él cree. */
+export class WeddingOfferChangedError extends DomainError {
+  constructor(message = 'El presupuesto ha cambiado. Míralo otra vez.') {
+    super('WEDDING_OFFER_CHANGED', message);
+  }
+}
+
 export class WeddingReviewNotFoundError extends DomainError {
   constructor() {
     super('WEDDING_REVIEW_NOT_FOUND', 'Esa reseña ya no está.');

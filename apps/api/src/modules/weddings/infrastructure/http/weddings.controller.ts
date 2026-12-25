@@ -165,6 +165,7 @@ export class WeddingsController {
       notes: dto.notes ?? null,
       inviteCouple: dto.inviteCouple ?? false,
       requestVenueHold: dto.requestVenueHold ?? false,
+      offerId: dto.offerId ?? null,
     });
     return WeddingDetailDto.fromDetail(wedding);
   }

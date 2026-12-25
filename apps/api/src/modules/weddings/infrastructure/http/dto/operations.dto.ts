@@ -64,6 +64,12 @@ class ManualDayDto {
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ description: 'La puso el alta de una boda.' })
   fromWedding!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'La guarda o la reservó este presupuesto.',
+  })
+  offerId!: string | null;
 }
 
 export class CalendarDayDto {

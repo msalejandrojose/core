@@ -1,6 +1,7 @@
 import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { WeddingOfferChangedError } from '../../domain/errors/wedding.errors';
 import type { Prisma } from '../../../../generated/prisma/client';
 import {
   WEDDING_STATUSES,
@@ -177,6 +178,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
     extra: {
       hold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
       coupleUserIds: string[];
+      offerId?: string | null;
     },
   ): Promise<string> {
     return this.prisma.$transaction(async (tx) => {
@@ -190,6 +192,21 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
             holdUntil: extra.hold.holdUntil,
             weddingId: wedding.id,
           },
+        });
+      }
+      if (extra.offerId) {
+        const offerId = extra.offerId;
+        const { count } = await tx.weddingVenueOffer.updateMany({
+          where: { id: offerId, status: 'SIGNED', weddingId: null },
+          data: { weddingId: wedding.id },
+        });
+        if (!count) throw new WeddingOfferChangedError();
+        await tx.weddingVenueAvailability.updateMany({
+          where: { offerId },
+          data: { weddingId: wedding.id },
+        });
+        await tx.weddingVenueOfferEvent.create({
+          data: { offerId, kind: 'WEDDING_CREATED' },
         });
       }
       if (extra.coupleUserIds.length) {

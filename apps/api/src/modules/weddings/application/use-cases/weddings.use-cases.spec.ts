@@ -14,6 +14,7 @@ import type {
 import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
 import type { HistoryUseCases } from './history.use-cases';
 import type { NoticesUseCases } from './notices.use-cases';
+import type { WeddingOfferRepositoryPort } from '../ports/wedding-offer-repository.port';
 import type { WeddingCatererRepositoryPort } from '../ports/wedding-caterer-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import {
@@ -157,6 +158,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     })),
     clearReceipts: jest.fn(async () => undefined),
   };
+  const offers = { find: jest.fn() };
   const uc = new WeddingsUseCases(
     weddings,
     venues,
@@ -166,8 +168,10 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     { record } as unknown as HistoryUseCases,
     { venueChanged, catererAssigned } as unknown as NoticesUseCases,
     caterers as unknown as WeddingCatererRepositoryPort,
+    offers as unknown as WeddingOfferRepositoryPort,
   );
   return {
+    offers,
     caterers,
     record,
     venueChanged,
@@ -214,6 +218,42 @@ describe('WeddingsUseCases', () => {
     expect(w.venueHold?.status).toBe('HOLD');
     const days = (w.venueHold!.holdUntil!.getTime() - Date.now()) / 86_400_000;
     expect(Math.round(days)).toBe(14);
+  });
+
+  describe('desde un presupuesto firmado', () => {
+    const offer = {
+      venueId: VENUE,
+      date: DATE.toISOString().slice(0, 10),
+      status: 'SIGNED',
+      toldAt: new Date(),
+      weddingId: null,
+    };
+    const create = (over: object, input: Partial<CreateWeddingInput> = {}) => {
+      const t = setup({ taken: new Map([[VENUE, 'BOOKED']]) });
+      t.offers.find.mockResolvedValue({ ...offer, ...over });
+      const done = t.uc.create(planner, {
+        ...base,
+        requestVenueHold: true,
+        offerId: 'o1',
+        ...input,
+      });
+      return { ...t, done };
+    };
+
+    it('hereda la fecha que ya reservó la firma, sin pedir otra', async () => {
+      const t = create({});
+      await t.done;
+      expect(t.weddings.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ offerId: 'o1', hold: null }),
+      );
+    });
+
+    it('no vale sin firmar, ya usado, ni para otro día', async () => {
+      await expect(create({ status: 'SENT' }).done).rejects.toThrow(/firmado/);
+      await expect(create({ weddingId: 'w9' }).done).rejects.toThrow(/ya está/);
+      await expect(create({}, { date: null }).done).rejects.toThrow(/fecha/);
+    });
   });
 
   it('no deja coger una fecha ocupada en la finca', async () => {

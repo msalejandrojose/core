@@ -11,6 +11,7 @@ import {
   canSeeOperations,
   dayStatus,
   overlaps,
+  type ManualDay,
   type ManualDayStatus,
   type VenueDayStatus,
   type WeddingRef,
@@ -51,6 +52,8 @@ export interface CalendarDay {
     notes: string | null;
     /** Lo puso el alta de una boda: se cambia desde la boda. */
     fromWedding: boolean;
+    /** Lo puso un presupuesto: se cambia desde ahí. */
+    offerId: string | null;
   } | null;
 }
 
@@ -178,6 +181,7 @@ export class OperationsUseCases {
                 holdUntil: m.holdUntil,
                 notes: m.notes,
                 fromWedding: m.weddingId !== null,
+                offerId: heldByOffer(m, now) ? m.offerId! : null,
               }
             : null,
       });
@@ -201,6 +205,10 @@ export class OperationsUseCases {
     if (current?.weddingId)
       throw new WeddingInvalidError(
         'Esta fecha la retiene una boda: cámbiala desde la ficha de la boda.',
+      );
+    if (current && heldByOffer(current, now))
+      throw new WeddingInvalidError(
+        'Esta fecha la guarda un presupuesto: cámbiala desde Presupuestos.',
       );
     if (input.status === 'AVAILABLE') {
       await this.ops.clearManualDay(venueId, day);
@@ -414,3 +422,8 @@ export class OperationsUseCases {
     return v;
   }
 }
+
+/** Si la fecha guardada ya caducó, el día vuelve a ser de la finca. */
+const heldByOffer = (m: ManualDay, now: Date) =>
+  Boolean(m.offerId) &&
+  (m.status === 'BOOKED' || (m.holdUntil !== null && m.holdUntil > now));
