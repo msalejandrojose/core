@@ -30,6 +30,10 @@ export function WeddingTabs({ id }: { id: string }) {
           { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
         ]
       : []),
+    // La finca y el catering no entran en el álbum.
+    ...(planner && guests
+      ? [{ to: `/bodas/${id}/album`, label: 'Álbum' }]
+      : []),
     { to: `/bodas/${id}/menus`, label: 'Menús' },
     ...(guests
       ? [

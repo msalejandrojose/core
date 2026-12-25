@@ -488,3 +488,157 @@ ion-tab-button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Álbum de los invitados */
+.bodas-album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.bodas-album button {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--core-muted) 20%, transparent);
+}
+.bodas-album img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bodas-album span {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  color: #8c3b55;
+  font-size: 14px;
+}
+.bodas-review {
+  overflow: hidden;
+  border: 1px solid var(--core-border);
+  border-radius: 16px;
+  background: var(--core-surface);
+}
+.bodas-review > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  object-fit: contain;
+  background: #1f1b1a;
+}
+.bodas-review > div {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+.bodas-review__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.bodas-qr {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.bodas-qr > svg {
+  width: 190px;
+  height: 190px;
+  border-radius: 8px;
+}
+.bodas-qr__url {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* La foto a pantalla completa va siempre en oscuro, también en ordenador. */
+.bodas-photo-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+  --background: #1f1b1a;
+}
+.bodas-photo {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: #1f1b1a;
+  color: #fff;
+}
+.bodas-photo button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.bodas-photo button:disabled {
+  opacity: 0.5;
+}
+.bodas-photo__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.bodas-photo__top button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #3a3432;
+  font-size: 22px;
+}
+.bodas-photo__top strong,
+.bodas-photo__top span {
+  display: block;
+  font-size: var(--fs-md);
+}
+.bodas-photo__top span {
+  color: #cfc7bf;
+  font-size: var(--fs-sm);
+}
+.bodas-photo__image {
+  flex: 1;
+  min-height: 0;
+}
+.bodas-photo__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: center / contain no-repeat;
+}
+.bodas-photo__actions {
+  display: flex;
+  justify-content: space-around;
+  padding: 12px 16px 20px;
+}
+.bodas-photo__actions button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 88px;
+  min-height: 56px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-photo__actions ion-icon {
+  font-size: 22px;
+}
+.bodas-photo__actions button[aria-pressed='true'] ion-icon {
+  color: #f2b8c8;
+}
