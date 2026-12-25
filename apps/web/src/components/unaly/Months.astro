@@ -1,0 +1,111 @@
+---
+/** De la petición a la víspera: qué se resuelve en cada momento. */
+const months = [
+  { when: '12', unit: 'meses', title: 'Fecha y finca', text: 'Ponéis el día, el sitio y cuántos seréis. El plan de tareas se monta solo.' },
+  { when: '9', unit: 'meses', title: 'Quién lo hace', text: 'Comparáis presupuestos uno al lado del otro y votáis los dos. Los pagos avisan antes de vencer.' },
+  { when: '6', unit: 'meses', title: 'Las invitaciones', text: 'Salen por WhatsApp o por email, y contestar cuesta un minuto.' },
+  { when: '3', unit: 'meses', title: 'Menús y contratos', text: 'Cada invitado dice qué no puede comer. Los contratos se firman desde el móvil.' },
+  { when: '1', unit: 'mes', title: 'Las mesas', text: 'Sentáis a todos tocando el plano, y la finca lo recibe igual que lo dejáis.' },
+  { when: '1', unit: 'día', title: 'Nada', text: 'Finca, cocina y proveedores ya lo tienen todo. A dormir.' },
+];
+---
+
+<section class="months" id="como-funciona">
+  <div class="wrap">
+    <h2>Y hasta entonces, sin agobios.</h2>
+  </div>
+  <ol class="months__track" tabindex="0" aria-label="Lo que se hace cada mes">
+    {
+      months.map((m, i) => (
+        <li style={`--n:${i}`}>
+          <p class="months__when">
+            <span class="display">{m.when}</span> {m.unit}
+          </p>
+          <h3>{m.title}</h3>
+          <p>{m.text}</p>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<script>
+  // Con ratón, la fila también se arrastra.
+  const track = document.querySelector<HTMLElement>('.months__track')!;
+  let from: { x: number; left: number } | null = null;
+  track.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    from = { x: e.clientX, left: track.scrollLeft };
+    track.setPointerCapture(e.pointerId);
+    track.classList.add('is-dragged');
+  });
+  track.addEventListener('pointermove', (e) => {
+    if (from) track.scrollLeft = from.left - (e.clientX - from.x);
+  });
+  const drop = () => {
+    from = null;
+    track.classList.remove('is-dragged');
+  };
+  track.addEventListener('pointerup', drop);
+  track.addEventListener('pointercancel', drop);
+</script>
+
+<style>
+  .months {
+    padding-block: clamp(5rem, 11vw, 9rem);
+    overflow: hidden;
+  }
+  .months h2 {
+    max-width: 11em;
+  }
+  .months__track {
+    --side: max(clamp(1.25rem, 4vw, 3.5rem), calc((100vw - 1320px) / 2 + 3.5rem));
+    display: flex;
+    margin-top: clamp(2.5rem, 5vw, 4.5rem);
+    padding: 0.5rem var(--side) 1.5rem;
+    scroll-padding-inline: var(--side);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--plum) transparent;
+    cursor: grab;
+  }
+  .months__track:global(.is-dragged) {
+    cursor: grabbing;
+    scroll-snap-type: none;
+    user-select: none;
+  }
+  li {
+    flex: 0 0 clamp(250px, 25vw, 330px);
+    padding-right: 2.5rem;
+    scroll-snap-align: start;
+  }
+  /* Cuanto más cerca, más color: el último ya es el día. */
+  .months__when {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 2px solid var(--petal);
+    margin-right: -2.5rem;
+    color: color-mix(in oklab, var(--plum) calc(40% + var(--n) * 12%), #c98a9a);
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+  .months__when span {
+    font-size: clamp(6rem, 10vw, 9rem);
+    font-weight: 300;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+  }
+  h3 {
+    font-family: var(--display);
+    font-size: 1.7rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  li > p:last-child {
+    margin-top: 0.5rem;
+    color: var(--muted);
+  }
+</style>

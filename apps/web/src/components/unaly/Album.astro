@@ -1,0 +1,199 @@
+---
+/** El álbum de los invitados: fotos sueltas sobre la mesa que se pueden mover. */
+const photos = [
+  { src: 'album-manteo', alt: 'Los amigos lanzan al novio por los aires', w: 640, h: 877, x: 53, y: 6, r: -7, s: 21 },
+  { src: 'album-abuela', alt: 'Una abuela baila a carcajadas con su nieto', w: 640, h: 877, x: 76, y: 2, r: 5, s: 20 },
+  { src: 'album-perro', alt: 'Un perro con pajarita mira un plato en la mesa', w: 640, h: 640, x: 35, y: 48, r: 4, s: 20 },
+  { src: 'album-amigos', alt: 'Cuatro amigos se ríen apretados en una foto', w: 640, h: 467, x: 60, y: 57, r: 3, s: 27 },
+  { src: 'album-pies', alt: 'Pies descalzos alrededor de unos tacones abandonados', w: 640, h: 877, x: 83, y: 47, r: -6, s: 16 },
+  { src: 'album-tarta', alt: 'La pareja corta la tarta y todos sacan el móvil', w: 640, h: 467, x: 8, y: 62, r: -5, s: 25 },
+];
+---
+
+<section class="album on-dark" id="album">
+  <div class="album__say wrap">
+    <h2>Las mejores fotos las hacen vuestros amigos.</h2>
+    <p class="lead">
+      Un código QR en cada mesa y las suben al momento, sin registrarse ni instalar nada. A la mañana
+      siguiente las tenéis todas.
+    </p>
+  </div>
+  <ul class="album__table" aria-label="Fotos de ejemplo">
+    {
+      photos.map((p) => (
+        <li style={`--x:${p.x}%;--y:${p.y}%;--r:${p.r}deg;--s:${p.s}`}>
+          <img
+            src={`/media/unaly/${p.src}.webp`}
+            alt={p.alt}
+            width={p.w}
+            height={p.h}
+            loading="lazy"
+            draggable="false"
+          />
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<script>
+  import { calm, clamp, onProgress } from '../../lib/unaly/motion';
+
+  const table = document.querySelector<HTMLElement>('.album__table')!;
+  const photos = [...table.querySelectorAll<HTMLElement>('li')];
+  let top = photos.length;
+
+  // Al entrar están amontonadas y se van repartiendo.
+  if (!calm.matches) {
+    onProgress(table, false, (p) =>
+      table.style.setProperty('--spread', (1 - (1 - clamp(p * 2.3)) ** 3).toFixed(4)),
+    );
+  }
+
+  photos.forEach((el) => {
+    let x = 0;
+    let y = 0;
+    let last: { x: number; y: number; t: number } | null = null;
+    let vx = 0;
+    let vy = 0;
+    let glide = 0;
+    const place = () => {
+      const box = table.getBoundingClientRect();
+      const left = el.offsetLeft;
+      const upper = el.offsetTop;
+      x = clamp(x, -left - el.offsetWidth / 2, box.width - left - el.offsetWidth / 2);
+      y = clamp(y, -upper - el.offsetHeight / 2, box.height - upper - el.offsetHeight / 2);
+      el.style.setProperty('--dx', `${x}px`);
+      el.style.setProperty('--dy', `${y}px`);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      cancelAnimationFrame(glide);
+      el.setPointerCapture(e.pointerId);
+      el.style.zIndex = String(++top);
+      el.classList.add('is-held');
+      last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      vx = vy = 0;
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!last) return;
+      const dt = Math.max(1, e.timeStamp - last.t);
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      vx = vx * 0.6 + (dx / dt) * 0.4;
+      vy = vy * 0.6 + (dy / dt) * 0.4;
+      x += dx;
+      y += dy;
+      last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      place();
+    });
+    const release = () => {
+      if (!last) return;
+      last = null;
+      el.classList.remove('is-held');
+      if (calm.matches) return;
+      let then = performance.now();
+      const slide = (now: number) => {
+        const dt = Math.min(40, now - then);
+        then = now;
+        x += vx * dt;
+        y += vy * dt;
+        const drag = Math.exp(-dt / 160);
+        vx *= drag;
+        vy *= drag;
+        place();
+        if (Math.hypot(vx, vy) > 0.02) glide = requestAnimationFrame(slide);
+      };
+      glide = requestAnimationFrame(slide);
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+  });
+</script>
+
+<style>
+  .album {
+    position: relative;
+    background: var(--olive);
+    color: #f6f3ea;
+    overflow: hidden;
+  }
+  .album__say {
+    position: relative;
+    display: grid;
+    gap: 1.5rem;
+    padding-top: clamp(5rem, 10vw, 8.5rem);
+  }
+  h2 {
+    max-width: 7em;
+  }
+  .album__table {
+    position: relative;
+    height: clamp(520px, 62vw, 900px);
+    margin-top: clamp(-30rem, -27vw, -4rem);
+  }
+  li {
+    --away: calc(1 - var(--spread, 1));
+    position: absolute;
+    left: calc(var(--x) + (58% - var(--x)) * var(--away));
+    top: calc(var(--y) + (30% - var(--y)) * var(--away));
+    width: calc(var(--s) * 1%);
+    padding: 0.6%;
+    background: #fff;
+    box-shadow: 0 24px 40px -22px rgb(0 0 0 / 0.65);
+    transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--r));
+    transition:
+      scale 0.25s var(--ease),
+      box-shadow 0.25s ease;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  li:global(.is-held) {
+    scale: 1.05;
+    box-shadow: 0 50px 60px -30px rgb(0 0 0 / 0.7);
+    cursor: grabbing;
+  }
+  li img {
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+  @media (max-width: 860px) {
+    h2 {
+      max-width: 9em;
+    }
+    .album__table {
+      height: 150vw;
+      margin-top: 2rem;
+    }
+    li {
+      width: calc(var(--s) * 2.05%);
+      padding: 1.4%;
+    }
+    li:nth-child(1) {
+      --x: 4% !important;
+      --y: 2% !important;
+    }
+    li:nth-child(2) {
+      --x: 54% !important;
+      --y: 5% !important;
+    }
+    li:nth-child(3) {
+      --x: 55% !important;
+      --y: 41% !important;
+    }
+    li:nth-child(4) {
+      --x: 3% !important;
+      --y: 39% !important;
+    }
+    li:nth-child(5) {
+      --x: 62% !important;
+      --y: 66% !important;
+    }
+    li:nth-child(6) {
+      --x: 7% !important;
+      --y: 69% !important;
+    }
+  }
+</style>
