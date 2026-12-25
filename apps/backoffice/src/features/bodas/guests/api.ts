@@ -246,6 +246,38 @@ export function useSendInvitations(weddingId: string) {
   });
 }
 
+/** Los enlaces de WhatsApp ya escritos. No apunta ningún envío. */
+export function useWhatsappLinks(
+  weddingId: string,
+  kind: 'invite' | 'remind' | 'details',
+  groupIds: string[],
+) {
+  return useQuery({
+    queryKey: ['weddings', 'whatsapp-links', weddingId, kind, groupIds],
+    enabled: groupIds.length > 0,
+    // Una foto del momento: al abrir cada uno no se vuelve a pedir.
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await apiClient.POST(
+        '/weddings/{id}/invitations/send',
+        {
+          params: { path: { id: weddingId } },
+          body: {
+            channel: 'WHATSAPP',
+            groupIds,
+            reminder: kind === 'remind',
+            details: kind === 'details',
+            prepare: true,
+          },
+        },
+      );
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 const portalKey = (weddingId: string) =>
   ['weddings', 'guest-portal', weddingId] as const;
 
