@@ -11,11 +11,12 @@ import {
   canSeeTimelineItem,
   canUpdateTaskStatus,
   DEFAULT_PLAN,
-  dueDateFor,
+  planSchedule,
   type PartyRole,
   type TaskStatus,
   type WeddingRef,
 } from '../../domain/services/planning';
+import { localDate } from '../../domain/services/reminders';
 import { canSeeSuppliers } from '../../domain/services/finance';
 import { canEditGuests } from '../../domain/services/guests';
 import {
@@ -163,9 +164,11 @@ export class PlanningUseCases {
   async applyDefaultPlan(
     actor: WeddingActor,
     weddingId: string,
+    now = new Date(),
   ): Promise<TasksView> {
     const { wedding, ref } = await this.visible(actor, weddingId);
     this.assertManage(actor, ref);
+    const plan = planSchedule(wedding.date, new Date(localDate(now)));
     if ((await this.planning.listPhases(weddingId)).length) {
       throw new WeddingInvalidError(
         'Esta boda ya tiene plan. Añade las tareas a mano.',
@@ -175,7 +178,8 @@ export class PlanningUseCases {
       weddingId,
       DEFAULT_PLAN.map((p, i) => ({
         name: p.name,
-        monthsBefore: Math.round(p.monthsBefore),
+        // Con los plazos apretados, «9 meses antes» ya no sería verdad.
+        monthsBefore: plan.squeezed ? null : Math.round(p.monthsBefore),
         sortOrder: i,
         tasks: p.tasks.map((t, j) => ({
           title: t.title,
@@ -186,7 +190,7 @@ export class PlanningUseCases {
               ? (wedding.coordinator?.id ?? null)
               : null,
           status: 'TODO' as const,
-          dueDate: dueDateFor(wedding.date, t.monthsBefore),
+          dueDate: plan.dueDate(t.monthsBefore),
           completedAt: null,
           visibleToCouple: t.visibleToCouple ?? true,
           sortOrder: j,

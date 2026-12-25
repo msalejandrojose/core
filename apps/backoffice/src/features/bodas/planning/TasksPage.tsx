@@ -89,7 +89,7 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
           }
         >
           {data.canManage
-            ? 'El plan por defecto trae 5 fases (arranque, proveedores, invitados, menú y últimos detalles) con fechas según el día de la boda.'
+            ? 'El plan por defecto trae 5 fases (arranque, proveedores, invitados, menú y últimos detalles) con fechas según el día de la boda. Si falta menos de un año, reparte los plazos en el tiempo que queda.'
             : 'El organizador aún no ha preparado las tareas.'}
         </EmptyState>
         {dialog && (
