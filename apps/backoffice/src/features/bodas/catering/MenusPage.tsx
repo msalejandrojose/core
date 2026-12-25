@@ -43,6 +43,7 @@ import {
   type WeddingMenus,
 } from './api';
 import { MenuDialog, selectClass } from './dialogs';
+import { logKitchenDownload } from '../history/api';
 import { downloadKitchenExcel } from './kitchen-excel';
 import { DIET_LABEL, tableSummary, type TableRow } from './table-summary';
 
@@ -558,8 +559,10 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
         refetch({ throwOnError: true }),
         seating.refetch({ throwOnError: true }),
       ]);
-      if (sheet.data && tables.data)
+      if (sheet.data && tables.data) {
         downloadKitchenExcel(sheet.data, tables.data, draft);
+        void logKitchenDownload(w.id);
+      }
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'No se pudo preparar el Excel'));
     } finally {

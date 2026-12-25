@@ -11,6 +11,7 @@ import type {
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import { TeamUseCases, teamRoleOf } from './team.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
 
 const admin: WeddingActor = {
   userId: 'me',
@@ -80,6 +81,7 @@ function setup(opts: { venueMember?: boolean } = {}) {
     venues as unknown as WeddingVenueRepositoryPort,
     actors as unknown as WeddingActorResolver,
     magicLink as unknown as MagicLinkUseCase,
+    { record: jest.fn() } as unknown as HistoryUseCases,
   );
   return { uc, team, magicLink, actors };
 }

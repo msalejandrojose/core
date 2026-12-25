@@ -22,6 +22,8 @@ import {
   type WeddingProfile,
   type WeddingStatus,
 } from '../../domain/services/wedding-actor';
+import type { ChangeEntry } from '../../domain/services/history';
+import { personName } from '../../domain/services/team';
 import {
   WEDDING_REPOSITORY,
   type WeddingDetail,
@@ -40,6 +42,8 @@ import {
   WEDDING_TEAM_REPOSITORY,
   type WeddingTeamRepositoryPort,
 } from '../ports/wedding-team-repository.port';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
 /** Días que la finca guarda una pre-reserva antes de liberarla. */
@@ -113,6 +117,8 @@ export class WeddingsUseCases {
     private readonly magicLink: MagicLinkUseCase,
     @Inject(WEDDING_TEAM_REPOSITORY)
     private readonly team: WeddingTeamRepositoryPort,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
@@ -248,6 +254,10 @@ export class WeddingsUseCases {
       await this.team.addToWedding(id, actor.userId);
     if (couple)
       await this.sendCoupleInvite(couple.id, partnerAName, partnerBName);
+    await this.history.record({ actor }, id, [
+      { section: 'WEDDING', action: 'dio de alta la boda' },
+      ...(couple ? [COUPLE_INVITED] : []),
+    ]);
     return (await this.weddings.findById(id))!;
   }
 
@@ -357,7 +367,11 @@ export class WeddingsUseCases {
       await this.weddings.setVenueHold(id, null);
     }
 
-    return (await this.weddings.findById(id))!;
+    const updated = (await this.weddings.findById(id))!;
+    if (updated.venue?.id !== current.venue?.id)
+      await this.notices.venueChanged(id);
+    await this.history.record({ actor }, id, weddingChanges(current, updated));
+    return updated;
   }
 
   /** Crea (si hace falta) la cuenta de los novios y les reenvía el enlace a su app. */
@@ -391,6 +405,7 @@ export class WeddingsUseCases {
       wedding.partnerAName,
       wedding.partnerBName,
     );
+    await this.history.record({ actor }, id, [COUPLE_INVITED]);
     return (await this.weddings.findById(id))!;
   }
 
@@ -466,4 +481,72 @@ export class WeddingsUseCases {
 
 function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+const COUPLE_INVITED: ChangeEntry = {
+  section: 'ACCESS',
+  action: 'mandó a la pareja el enlace para entrar en la app',
+};
+
+const STATUS_LABEL: Record<WeddingStatus, string> = {
+  INQUIRY: 'Solicitud',
+  BOOKED: 'Confirmada',
+  CELEBRATED: 'Celebrada',
+  CLOSED: 'Cerrada',
+  CANCELLED: 'Cancelada',
+};
+
+const dateText = (d: Date | null) =>
+  d
+    ? d.toLocaleDateString('es-ES', { dateStyle: 'long', timeZone: 'UTC' })
+    : 'Sin fecha';
+
+/** Lo del dinero no se apunta: el historial también lo ven quienes no lo ven. */
+function weddingChanges(
+  before: WeddingDetail,
+  after: WeddingDetail,
+): ChangeEntry[] {
+  const out: ChangeEntry[] = [];
+  const add = (action: string, a: string, b: string) => {
+    if (a !== b) out.push({ section: 'WEDDING', action, before: a, after: b });
+  };
+  add('cambió el nombre de la boda', before.title, after.title);
+  add(
+    'cambió la fecha de la boda',
+    dateText(before.date),
+    dateText(after.date),
+  );
+  add(
+    'cambió el estado de la boda',
+    STATUS_LABEL[before.status],
+    STATUS_LABEL[after.status],
+  );
+  add(
+    'cambió la finca',
+    before.venue?.name ?? 'Sin finca',
+    after.venue?.name ?? 'Sin finca',
+  );
+  add(
+    'cambió la fecha límite para confirmar',
+    dateText(before.rsvpDeadline),
+    dateText(after.rsvpDeadline),
+  );
+  const coordinator = (w: WeddingDetail) =>
+    w.coordinator ? personName(w.coordinator) : 'Nadie';
+  if (before.coordinator?.id !== after.coordinator?.id)
+    out.push({
+      section: 'ACCESS',
+      action: 'cambió quién coordina la boda',
+      before: coordinator(before),
+      after: coordinator(after),
+    });
+  if (
+    before.contactEmail !== after.contactEmail ||
+    before.contactPhone !== after.contactPhone
+  )
+    out.push({
+      section: 'WEDDING',
+      action: 'cambió el contacto de la pareja',
+    });
+  return out;
 }

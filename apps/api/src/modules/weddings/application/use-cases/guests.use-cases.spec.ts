@@ -11,6 +11,8 @@ import type {
   WeddingDetail,
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 import type { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestsUseCases } from './guests.use-cases';
 import { RsvpUseCases, type RsvpSubmitInput } from './rsvp.use-cases';
@@ -106,6 +108,7 @@ function setup(w = wedding(), groups = [group()]) {
       async (t: string) => groups.find((g) => g.rsvpToken === t) ?? null,
     ),
     summary: jest.fn(async () => ({})),
+    menuNames: jest.fn(async () => new Map()),
     listAllergens: jest.fn(async () => [
       { id: 'al-gluten', code: 'gluten', name: 'Gluten' },
     ]),
@@ -126,12 +129,27 @@ function setup(w = wedding(), groups = [group()]) {
   } as unknown as ConfigService;
   const guestsChanged = jest.fn(async () => undefined);
   const deliveries = { guestsChanged } as unknown as DeliveriesUseCases;
+  const record = jest.fn<Promise<void>, Parameters<HistoryUseCases['record']>>(
+    async () => undefined,
+  );
+  const history = { record } as unknown as HistoryUseCases;
+  const answered = jest.fn(async () => undefined);
+  const notices = { rsvp: answered } as unknown as NoticesUseCases;
   return {
     repo,
     mailer,
     guestsChanged,
-    guests: new GuestsUseCases(repo, weddings, mailer, config, deliveries),
-    rsvp: new RsvpUseCases(repo, weddings, deliveries),
+    record,
+    answered,
+    guests: new GuestsUseCases(
+      repo,
+      weddings,
+      mailer,
+      config,
+      deliveries,
+      history,
+    ),
+    rsvp: new RsvpUseCases(repo, weddings, deliveries, history, notices),
   };
 }
 

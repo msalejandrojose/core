@@ -356,6 +356,16 @@ const VenueDeliveriesPage = lazy(() =>
     default: m.DeliveriesPage,
   })),
 );
+const HistoryPage = lazy(() =>
+  import('@/features/bodas/history/HistoryPage').then((m) => ({
+    default: m.HistoryPage,
+  })),
+);
+const WeddingNoticesPage = lazy(() =>
+  import('@/features/bodas/notices/NoticesPage').then((m) => ({
+    default: m.NoticesPage,
+  })),
+);
 const TasksPage = lazy(() =>
   import('@/features/bodas/planning/TasksPage').then((m) => ({
     default: m.TasksPage,
@@ -484,6 +494,8 @@ export default function App() {
                 path="/bodas/:id/mensajes"
                 element={<WeddingMessagesPage />}
               />
+              <Route path="/bodas/:id/historial" element={<HistoryPage />} />
+              <Route path="/avisos" element={<WeddingNoticesPage />} />
               <Route path="/mensajes" element={<MessagesPage />} />
               <Route path="/calendario" element={<CalendarPage />} />
               <Route path="/proveedores" element={<SuppliersPage />} />

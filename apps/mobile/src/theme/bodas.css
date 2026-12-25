@@ -164,6 +164,33 @@ ion-tab-button {
   color: var(--bodas-blue);
 }
 
+/* Aviso que la finca deja fijado para los novios. */
+.bodas-note {
+  background: var(--bodas-blue-soft);
+  color: var(--bodas-blue);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.bodas-note strong {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.bodas-note p {
+  margin: 6px 0 0;
+  color: var(--ion-text-color);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bodas-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+}
+
 .bodas-big {
   font-size: var(--fs-xl);
   font-weight: 800;

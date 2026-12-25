@@ -30,6 +30,7 @@ import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { NoticesUseCases } from './notices.use-cases';
 
 const MAX_BODY = 5000;
 
@@ -68,6 +69,7 @@ export class MessagesUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly viewTokens: FileViewTokenService,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   async list(
@@ -89,6 +91,7 @@ export class MessagesUseCases {
     const { thread, role } = await this.visible(actor, threadId);
     const messages = await this.ops.messages(threadId);
     await this.ops.markRead(threadId, actor.userId, now);
+    await this.notices.threadRead(actor.userId, threadId, now);
     return { thread: { ...thread, unread: 0 }, myRole: role, messages };
   }
 
@@ -127,6 +130,7 @@ export class MessagesUseCases {
       body,
       fileId: input.fileId ?? null,
     });
+    await this.notify(actor, id, body);
     return this.open(actor, id);
   }
 
@@ -149,6 +153,7 @@ export class MessagesUseCases {
       body,
       fileId: input.fileId ?? null,
     });
+    await this.notify(actor, threadId, body);
     return this.open(actor, threadId);
   }
 
@@ -165,6 +170,11 @@ export class MessagesUseCases {
     if (!msg?.file)
       throw new WeddingInvalidError('Ese mensaje no tiene adjunto.');
     return `/files/view?token=${this.viewTokens.issue(msg.file.id, 600)}`;
+  }
+
+  private async notify(actor: WeddingActor, threadId: string, body: string) {
+    const thread = await this.ops.findThread(threadId, actor.userId);
+    if (thread) await this.notices.message(thread, actor.userId, body);
   }
 
   private async visible(actor: WeddingActor, threadId: string) {

@@ -32,6 +32,7 @@ import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
+import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
 import { deliveriesHint, useDeliveries } from './deliveries';
 import { Muted, Screen, SectionTitle } from './ui';
@@ -45,7 +46,10 @@ export default function CoupleHomePage() {
   const wedding = useMyWedding();
   const reloadWedding = useWeddingStore((s) => s.load);
   const user = useAuthStore((s) => s.user);
-  const unreadNotifications = useUnreadStore((s) => s.unread);
+  // Las generales de la app se abren desde la misma pantalla de avisos.
+  const generalUnread = useUnreadStore((s) => s.unread);
+  const notices = useUnreadNotices((s) => s.count) + generalUnread;
+  const refreshNotices = useUnreadNotices((s) => s.refresh);
   const weddingId = wedding.status === 'ok' ? wedding.wedding.id : undefined;
 
   const tasks = useTasks(weddingId);
@@ -73,6 +77,7 @@ export default function CoupleHomePage() {
     ]);
 
   useIonViewWillEnter(() => {
+    void refreshNotices();
     if (weddingId)
       void Promise.all([
         tasks.reload(),
@@ -91,9 +96,12 @@ export default function CoupleHomePage() {
       >
         <IonIcon slot="icon-only" icon={sparklesOutline} />
       </IonButton>
-      <IonButton routerLink="/tabs/notifications" aria-label="Notificaciones">
+      <IonButton
+        routerLink="/tabs/home/avisos"
+        aria-label={notices ? `Avisos, ${notices} sin leer` : 'Avisos'}
+      >
         <IonIcon slot="icon-only" icon={notificationsOutline} />
-        {unreadNotifications > 0 && (
+        {notices > 0 && (
           <IonBadge
             color="primary"
             style={{
@@ -103,7 +111,7 @@ export default function CoupleHomePage() {
               fontSize: 'var(--fs-xs)',
             }}
           >
-            {unreadNotifications}
+            {notices}
           </IonBadge>
         )}
       </IonButton>
