@@ -30,7 +30,7 @@ import type {
   BodasOutletContext,
   SharedOutletContext,
 } from '../layout/BodasLayout';
-import { HOME } from '../layout/view-store';
+import { HOME } from '../layout/views';
 
 type Filter = 'active' | 'INQUIRY' | 'BOOKED' | 'past' | 'CANCELLED' | 'all';
 

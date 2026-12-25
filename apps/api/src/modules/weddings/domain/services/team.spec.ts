@@ -141,6 +141,7 @@ describe('roles del equipo', () => {
   it('el front recibe el nivel de cada área', () => {
     expect(plannerPermissions(ext)).toEqual({
       allWeddings: false,
+      weddingIds: [MINE],
       areas: {
         weddings: 'READ',
         guests: 'READ',

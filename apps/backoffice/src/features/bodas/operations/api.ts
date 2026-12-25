@@ -266,7 +266,7 @@ export const DAY_STATUS: Record<
   CalendarDay['status'],
   { label: string; tone: 'plum' | 'amber' | 'neutral'; cell: string }
 > = {
-  BOOKED: { label: 'Boda', tone: 'plum', cell: 'bg-primary text-white' },
+  BOOKED: { label: 'Boda', tone: 'plum', cell: 'bg-plum text-white' },
   HOLD: {
     label: 'Pre-reserva',
     tone: 'amber',

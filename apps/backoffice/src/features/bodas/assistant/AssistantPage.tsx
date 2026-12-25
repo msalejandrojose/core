@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { useWeddings } from '../api';
 import { personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
-import type { WorkView } from '../layout/view-store';
+import type { WorkView } from '../layout/views';
 import {
   AGENT,
   useAsk,
