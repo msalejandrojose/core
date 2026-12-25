@@ -4,6 +4,7 @@ import {
   Bot,
   Building2,
   CalendarDays,
+  CalendarClock,
   CalendarHeart,
   CalendarRange,
   ChefHat,
@@ -260,6 +261,7 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         icon: <MessageCircle size={16} />,
         badge: unread,
       },
+      { to: '/citas', label: 'Citas', icon: <CalendarClock size={16} /> },
     ];
   if (view === 'PLANNER') {
     // Cada pestaña según el nivel del rol en su área, o si le toca por su
@@ -483,7 +485,7 @@ function TopNav({
             {t.sep && (
               <span aria-hidden="true" className="mx-2 my-3 w-px bg-white/35" />
             )}
-            <TabLink tab={t} view={view} />
+            <TabLink tab={t} view={view} plain={tabs.length > 9} />
           </span>
         ))}
       </nav>
@@ -639,11 +641,14 @@ function TabLink({
   tab,
   view,
   drawer,
+  plain,
   onClick,
 }: {
   tab: Tab;
   view: BodasView;
   drawer?: boolean;
+  /** Sin icono: con muchas pestañas, las últimas no caben ni se ven. */
+  plain?: boolean;
   onClick?: () => void;
 }) {
   const { pathname, search } = useLocation();
@@ -680,7 +685,7 @@ function TabLink({
           {tab.mark.text}
         </span>
       ) : (
-        tab.icon
+        !plain && tab.icon
       )}
       {tab.label}
       {tab.badge ? (

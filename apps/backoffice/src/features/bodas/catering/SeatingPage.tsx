@@ -189,13 +189,13 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
           value={capacity - seatedCount}
           hint={
             capacity < data.guests.length
-              ? `Faltan ${data.guests.length - capacity} sitios`
+              ? `Faltan ${data.guests.length - capacity} para sentar a todos`
               : 'Caben todos'
           }
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
         <Panel padded={false} title="Sin sentar" className="max-h-[640px]">
           <div className="px-6">
             <Input
@@ -254,7 +254,7 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
           </ul>
         </Panel>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <Panel
             padded={false}
             title="Plano"

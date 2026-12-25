@@ -15,6 +15,25 @@ import { StarPicker } from './Stars';
 
 const token = readToken();
 
+// Lo que lleva a medias, por si recarga o se le cierra el navegador. Solo en
+// esta pestaña, y se borra al enviar.
+const DRAFT = `unaly-encuesta-${token.slice(-16)}`;
+const readDraft = (): SurveyAnswers | null => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+const saveDraft = (answers: SurveyAnswers | null) => {
+  try {
+    if (answers) sessionStorage.setItem(DRAFT, JSON.stringify(answers));
+    else sessionStorage.removeItem(DRAFT);
+  } catch {
+    // Sin almacenamiento (modo privado) se sigue sin borrador.
+  }
+};
+
 type State =
   | { phase: 'loading' }
   | { phase: 'missing' }
@@ -95,12 +114,18 @@ const filled = (v: string | number | undefined) =>
   typeof v === 'string' ? v.trim() !== '' : v !== undefined;
 
 function Open({ survey }: { survey: Survey }) {
-  const [answers, setAnswers] = useState<SurveyAnswers>(survey.answers ?? {});
+  const [answers, setAnswers] = useState<SurveyAnswers>(
+    () => readDraft() ?? survey.answers ?? {},
+  );
+  const [changing, setChanging] = useState(!!survey.answers);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const message = survey.questions.find((q) => q.isMessage);
+  const missing = survey.questions.filter(
+    (q) => q.required && !filled(answers[q.key]),
+  );
   const ready =
     survey.questions.every((q) => !q.required || filled(answers[q.key])) &&
     survey.questions.some((q) => filled(answers[q.key]));
@@ -116,6 +141,7 @@ function Open({ survey }: { survey: Survey }) {
     setError('');
     try {
       await sendSurvey(token, answers);
+      saveDraft(null);
       setDone(true);
     } catch (err) {
       setError((err as Error).message);
@@ -134,7 +160,7 @@ function Open({ survey }: { survey: Survey }) {
           role="status"
           className="m-0 text-[30px] leading-tight font-black tracking-[-0.02em]"
         >
-          Gracias, {survey.firstName}
+          {changing ? 'Cambios guardados' : `Gracias, ${survey.firstName}`}
         </h1>
         <p className="m-0 text-[17px] leading-normal text-[#3D3734]">
           {message && filled(answers[message.key])
@@ -148,8 +174,11 @@ function Open({ survey }: { survey: Survey }) {
         )}
         <button
           type="button"
-          onClick={() => setDone(false)}
-          className="min-h-11 text-base font-extrabold text-[#8C3B55]"
+          onClick={() => {
+            setChanging(true);
+            setDone(false);
+          }}
+          className="min-h-11 text-left text-base font-extrabold text-[#8C3B55]"
         >
           Cambiar mis respuestas
         </button>
@@ -175,7 +204,7 @@ function Open({ survey }: { survey: Survey }) {
               {survey.firstName}, ¿qué tal la boda?
             </h1>
             <p className="mt-1.5 mb-0 text-base leading-normal text-[#3D3734]">
-              {survey.answers
+              {changing
                 ? 'Ya contestaste. Puedes cambiar lo que quieras.'
                 : intro(survey)}
             </p>
@@ -185,7 +214,11 @@ function Open({ survey }: { survey: Survey }) {
               key={q.key}
               question={q}
               value={answers[q.key]}
-              onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
+              onChange={(v) => {
+                const next = { ...answers, [q.key]: v };
+                setAnswers(next);
+                saveDraft(next);
+              }}
             />
           ))}
         </div>
@@ -202,6 +235,11 @@ function Open({ survey }: { survey: Survey }) {
             Privacidad
           </a>
         </p>
+        {missing.length > 0 && missing.length < survey.questions.length && (
+          <p role="status" className="m-0 text-[15px] font-bold">
+            Para enviar falta: {missing.map((q) => q.label).join(', ')}
+          </p>
+        )}
         {error && (
           <p role="alert" className="m-0 text-[15px] font-bold text-[#A32E2E]">
             {error}
@@ -254,7 +292,10 @@ function Question({
       <div className={heading}>
         {q.label}
         {!q.required && (
-          <span className="text-sm font-medium text-[#6B635E]"> (opcional)</span>
+          <span className="text-sm font-medium text-[#6B635E]">
+            {' '}
+            (opcional)
+          </span>
         )}
       </div>
       {q.kind === 'STARS' ? (
