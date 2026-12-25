@@ -83,6 +83,8 @@ export class WeddingListItemDto {
   budgetTargetCents!: number | null;
   @ApiProperty() tasksTotal!: number;
   @ApiProperty() tasksDone!: number;
+  @ApiProperty({ description: 'Sin hacer y con la fecha límite pasada.' })
+  tasksLate!: number;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 
   static from(w: WeddingListItem): WeddingListItemDto {
@@ -101,6 +103,7 @@ export class WeddingListItemDto {
       budgetTargetCents: w.budgetTargetCents,
       tasksTotal: w.tasksTotal,
       tasksDone: w.tasksDone,
+      tasksLate: w.tasksLate,
       createdAt: w.createdAt,
     };
   }

@@ -378,10 +378,17 @@ export default function CoupleHomePage() {
         />
       </div>
 
-      <AppointmentList
-        items={appointments.data ?? []}
-        onChange={appointments.reload}
-      />
+      {w && appointments.data && (
+        <AppointmentList
+          items={appointments.data}
+          weddingId={w.id}
+          canAsk={
+            (w.status === 'INQUIRY' || w.status === 'BOOKED') &&
+            (days === null || days > 0)
+          }
+          onChange={appointments.reload}
+        />
+      )}
 
       <SectionTitle
         action={

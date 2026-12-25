@@ -12,7 +12,12 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ChatWithAgentUseCase } from '../../../agents/application/use-cases/chat.use-case';
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
@@ -26,7 +31,10 @@ import type { AppointmentHost } from '../../domain/services/appointments';
 import {
   AgendaDto,
   AppointmentDto,
+  AppointmentOptionDto,
+  AppointmentOptionsQueryDto,
   AppointmentsQueryDto,
+  CreateAppointmentDto,
   SaveAgendaDto,
 } from './dto/appointments.dto';
 import {
@@ -42,8 +50,8 @@ const HostPipe = new ParseEnumPipe(HOSTS);
 const hostFrom = (type: HostType, id: string): AppointmentHost =>
   type === 'venue' ? { venueId: id } : { supplierId: id };
 
-// Pruebas de menú y visitas. Se piden desde un agente; aquí se ven, se
-// contestan y se dice en qué horas se atiende. Los permisos se deciden en los
+// Pruebas de menú y visitas: se piden sobre un hueco libre (aquí o con un
+// agente), se ven, se contestan y se dice en qué horas se atiende. Los permisos se deciden en los
 // casos de uso por perfil.
 @ApiTags('wedding-appointments')
 @Auth()
@@ -64,6 +72,40 @@ export class WeddingAppointmentsController {
     const actor = await this.actors.resolve(user.sub);
     return (await this.appointments.list(actor, q.weddingId)).map((a) =>
       AppointmentDto.from(a),
+    );
+  }
+
+  @Get('options')
+  @ApiOperation({ summary: 'Qué citas se pueden pedir para una boda y cuándo' })
+  @ApiOkResponse({ type: [AppointmentOptionDto] })
+  async options(
+    @CurrentUser() user: AccessTokenPayload,
+    @Query() q: AppointmentOptionsQueryDto,
+  ): Promise<AppointmentOptionDto[]> {
+    const actor = await this.actors.resolve(user.sub);
+    return (await this.appointments.options(actor, q.weddingId)).map((o) =>
+      AppointmentOptionDto.from(o),
+    );
+  }
+
+  @Post()
+  @ApiOperation({
+    summary:
+      'Pedir una cita. Queda confirmada si la pone la finca o el catering.',
+  })
+  @ApiCreatedResponse({ type: AppointmentDto })
+  async create(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() body: CreateAppointmentDto,
+  ): Promise<AppointmentDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return AppointmentDto.from(
+      await this.appointments.ask(actor, {
+        kind: body.kind,
+        weddingId: body.weddingId,
+        startsAt: new Date(body.startsAt),
+        people: body.people ?? null,
+      }),
     );
   }
 

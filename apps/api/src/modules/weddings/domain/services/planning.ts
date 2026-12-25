@@ -100,6 +100,43 @@ export function dueDateFor(
   return d;
 }
 
+/** Con menos de esto no se guarda aparte el último mes: se aprieta todo. */
+const KEEP_LAST_MONTH_DAYS = 60;
+const DAY_MS = 86_400_000;
+
+/**
+ * Fechas límite del plan por defecto. Si la boda está más cerca de lo que dura
+ * el plan, las tareas se reparten en el tiempo que queda, en el mismo orden,
+ * para no empezar con retrasos. Las del último mes conservan su fecha mientras
+ * quepan.
+ */
+export function planSchedule(
+  weddingDate: Date | null,
+  today: Date,
+): { squeezed: boolean; dueDate: (monthsBefore: number) => Date | null } {
+  const natural = (m: number) => dueDateFor(weddingDate, m);
+  const longest = Math.max(
+    ...DEFAULT_PLAN.flatMap((p) => p.tasks.map((t) => t.monthsBefore)),
+  );
+  if (!weddingDate || weddingDate <= today || natural(longest)! >= today)
+    return { squeezed: false, dueDate: natural };
+
+  const left = (weddingDate.getTime() - today.getTime()) / DAY_MS;
+  const kept = left >= KEEP_LAST_MONTH_DAYS ? 1 : 0;
+  const days = (natural(kept)!.getTime() - today.getTime()) / DAY_MS;
+  // Una semana de margen para lo primero, si cabe.
+  const first = Math.min(7, Math.round(days / 10));
+  return {
+    squeezed: true,
+    dueDate: (m) => {
+      if (m <= kept) return natural(m);
+      const progress = (longest - m) / (longest - kept);
+      const offset = Math.round(first + progress * (days - first));
+      return new Date(today.getTime() + offset * DAY_MS);
+    },
+  };
+}
+
 export interface PlanTemplatePhase {
   name: string;
   monthsBefore: number;

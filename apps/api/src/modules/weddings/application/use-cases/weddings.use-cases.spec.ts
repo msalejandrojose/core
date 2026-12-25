@@ -65,6 +65,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     budgetTargetCents: d.budgetTargetCents,
     tasksTotal: 0,
     tasksDone: 0,
+    tasksLate: 0,
     createdAt: new Date(),
     contactEmail: d.contactEmail,
     contactPhone: d.contactPhone,
