@@ -38,6 +38,7 @@ import { dueCount, useReminders } from '../assistant/api';
 import { AcceptLegal } from '../legal/AcceptLegal';
 import { canManageLegal } from '../legal/model';
 import { useUnreadNotices } from '../notices/api';
+import { StepBanner, StepsPill } from '../onboarding/StepBanner';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
 import {
@@ -145,6 +146,7 @@ export function BodasLayout() {
           chat ? 'p-0 lg:px-10 lg:py-7' : 'px-5 py-7 sm:px-10',
         )}
       >
+        <StepBanner view={view} />
         <Outlet context={{ ctx, view }} />
       </main>
     </div>
@@ -399,6 +401,7 @@ function TopNav({
               <Settings size={18} />
             </Link>
           )}
+          <StepsPill view={view} />
           <NoticesBell />
           <Link
             to="/profile"

@@ -111,6 +111,10 @@ import {
   WeddingSiteController,
 } from './infrastructure/http/wedding-site.controller';
 import { PrismaWeddingSiteRepository } from './infrastructure/persistence/prisma-wedding-site.repository';
+import { WEDDING_ONBOARDING_REPOSITORY } from './application/ports/wedding-onboarding-repository.port';
+import { OnboardingUseCases } from './application/use-cases/onboarding.use-cases';
+import { WeddingOnboardingController } from './infrastructure/http/wedding-onboarding.controller';
+import { PrismaWeddingOnboardingRepository } from './infrastructure/persistence/prisma-wedding-onboarding.repository';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -138,6 +142,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
+ * Primeros pasos de cada perfil, que se marcan solos (`onboarding.ts`).
  * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
  * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
@@ -166,6 +171,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingAppointmentsController,
     PublicWeddingDraftsController,
     WeddingTeamController,
+    WeddingOnboardingController,
     WeddingDayController,
     SupplierDayController,
     WeddingDeliveriesController,
@@ -229,6 +235,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,
+    {
+      provide: WEDDING_ONBOARDING_REPOSITORY,
+      useClass: PrismaWeddingOnboardingRepository,
+    },
+    OnboardingUseCases,
     {
       provide: WEDDING_GUEST_REPOSITORY,
       useClass: PrismaWeddingGuestRepository,

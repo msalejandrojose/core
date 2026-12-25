@@ -119,6 +119,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
       else holds.delete(id);
     }),
     addCouple: jest.fn(),
+    removeCouple: jest.fn(),
     packExists: jest.fn(async () => true),
     isPlanner: jest.fn(async () => true),
     coupleWeddingIdsOf: jest.fn(async () => []),
@@ -239,6 +240,69 @@ describe('WeddingsUseCases', () => {
       expect.objectContaining({ coupleUserIds: ['u1'] }),
     );
     expect(magicLink.send).toHaveBeenCalledTimes(1);
+  });
+
+  describe('un novio invita a su pareja', () => {
+    const couple = (id: string): WeddingActor => ({
+      userId: 'u1',
+      planner: { read: false, write: false },
+      venues: [],
+      coupleWeddingIds: [id],
+    });
+    async function wedding() {
+      const s = setup();
+      const w = await s.uc.create(planner, { ...base, inviteCouple: true });
+      s.magicLink.send.mockClear();
+      return { ...s, id: w.id };
+    }
+
+    it('le da acceso y le manda su enlace', async () => {
+      const { uc, id, weddings, magicLink } = await wedding();
+      await uc.invitePartner(couple(id), id, 'Hugo@Correo.es');
+      expect(weddings.addCouple).toHaveBeenCalledTimes(1);
+      expect(magicLink.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('no puede en una boda que no es la suya', async () => {
+      const { uc, id, weddings } = await wedding();
+      await expect(
+        uc.invitePartner(couple('otra'), id, 'hugo@correo.es'),
+      ).rejects.toMatchObject({ code: 'WEDDING_FORBIDDEN' });
+      expect(weddings.addCouple).not.toHaveBeenCalled();
+    });
+
+    it('no mete a quien ya está en otra boda', async () => {
+      const { uc, id, weddings, magicLink } = await wedding();
+      jest.mocked(weddings.coupleWeddingIdsOf).mockResolvedValue(['otra']);
+      await expect(
+        uc.invitePartner(couple(id), id, 'hugo@correo.es'),
+      ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+      expect(weddings.addCouple).not.toHaveBeenCalled();
+      expect(magicLink.send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [null, true],
+      [new Date(), false],
+    ])(
+      'cambia el email solo si la otra persona no ha entrado (%s)',
+      async (lastLoginAt, ok) => {
+        const { uc, id, weddings } = await wedding();
+        const w = (await weddings.findById(id))!;
+        jest.mocked(weddings.findById).mockResolvedValue({
+          ...w,
+          couple: [w.couple[0], { ...w.couple[0], id: 'mal', lastLoginAt }],
+        });
+        const run = uc.invitePartner(couple(id), id, 'bien@correo.es');
+        if (ok) {
+          await run;
+          expect(weddings.removeCouple).toHaveBeenCalledWith(id, 'mal');
+        } else {
+          await expect(run).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+          expect(weddings.removeCouple).not.toHaveBeenCalled();
+        }
+      },
+    );
   });
 
   it('para invitar a la pareja hace falta su email', async () => {

@@ -22,6 +22,7 @@ import {
 import { AppointmentsSummary } from '../appointments/AppointmentsPage';
 import { AgentButtons } from '../assistant/AgentButton';
 import { DeliveriesOverviewPanel } from '../deliveries/OverviewPanel';
+import { StepsGuide } from '../onboarding/StepsGuide';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Inicio del portal de la finca: próximas bodas y pre-reservas. Sin importes. */
@@ -54,6 +55,8 @@ export function VenuePanelPage() {
         subtitle={ctx.venues.map((v) => v.name).join(' · ')}
         actions={<AgentButtons audience="VENUE" placement="panel" />}
       />
+
+      <StepsGuide view="VENUE" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat

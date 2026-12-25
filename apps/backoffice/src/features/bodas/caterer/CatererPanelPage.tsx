@@ -8,6 +8,7 @@ import { AgentButtons } from '../assistant/AgentButton';
 import { EmptyState, PageTitle, Panel, Stat } from '../components/kit';
 import { byPriority, KIND_LABEL } from '../deliveries/api';
 import { daysUntil, formatDay, personName } from '../format';
+import { StepsGuide } from '../onboarding/StepsGuide';
 import type { SharedOutletContext } from '../layout/BodasLayout';
 import {
   sectionMeta,
@@ -54,6 +55,8 @@ export function CatererPanelPage() {
           .join(' · ')}
         actions={<AgentButtons audience="CATERER" placement="panel" />}
       />
+
+      <StepsGuide view="CATERER" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat

@@ -30,6 +30,7 @@ import type {
   BodasOutletContext,
   SharedOutletContext,
 } from '../layout/BodasLayout';
+import { StepsGuide } from '../onboarding/StepsGuide';
 import { HOME } from '../layout/view-store';
 
 type Filter = 'active' | 'INQUIRY' | 'BOOKED' | 'past' | 'CANCELLED' | 'all';
@@ -118,6 +119,8 @@ export function WeddingsPage() {
           ) : undefined
         }
       />
+
+      {isPlanner && <StepsGuide view="PLANNER" />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented

@@ -35,15 +35,18 @@ import { useAppointments } from './appointments';
 import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
+import { FirstSteps } from './FirstSteps';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
 import { deliveriesHint, useDeliveries } from './deliveries';
+import { useOnboarding } from './onboarding';
 import { siteHint, useSite } from './site';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
+import { WelcomeModal } from './WelcomeModal';
 
 type Seating = components['schemas']['SeatingDto'];
 
@@ -65,6 +68,7 @@ export default function CoupleHomePage() {
   const appointments = useAppointments(weddingId);
   const site = useSite(weddingId);
   const album = useAlbum(weddingId);
+  const steps = useOnboarding(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -86,6 +90,7 @@ export default function CoupleHomePage() {
       seating.reload(),
       threads.reload(),
       appointments.reload(),
+      steps.reload(),
     ]);
 
   useIonViewWillEnter(() => {
@@ -100,8 +105,10 @@ export default function CoupleHomePage() {
         album.reload(),
         seating.reload(),
         appointments.reload(),
+        steps.reload(),
       ]);
-  });
+    // Ionic se queda con la primera función si no se le dice cuándo cambia.
+  }, [weddingId]);
 
   const end = (
     <>
@@ -209,6 +216,23 @@ export default function CoupleHomePage() {
         </h2>
       </div>
       <MyWeddingCard progress={tasks.data?.progress} />
+      {wedding.status === 'ok' && (
+        <>
+          <WelcomeModal
+            isOpen={steps.guide?.couple?.welcome ?? false}
+            wedding={wedding.wedding}
+            onDone={() => steps.change({ seen: 'datos' })}
+          />
+          {steps.guide && (
+            <FirstSteps
+              guide={steps.guide}
+              weddingId={wedding.wedding.id}
+              change={steps.change}
+              reload={steps.reload}
+            />
+          )}
+        </>
+      )}
 
       <div className="bodas-tiles">
         <Tile

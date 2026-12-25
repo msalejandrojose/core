@@ -310,6 +310,7 @@ model User {
   weddingNotices               WeddingNotice[]
   weddingNoticePreference      WeddingNoticePreference?
   weddingVenueNotes            WeddingVenueNote[]
+  weddingOnboardings           WeddingOnboarding[]
   weddingAppointmentsRequested WeddingAppointment[]       @relation("WeddingAppointmentRequester")
   weddingAppointmentsDecided   WeddingAppointment[]       @relation("WeddingAppointmentDecider")
 
@@ -4549,4 +4550,38 @@ model WeddingAppointment {
   @@index([venueId, startsAt])
   @@index([supplierId, startsAt])
   @@map("wedding_appointment")
+}
+
+// ---------------------------------------------------------------------------
+// Primeros pasos
+// ---------------------------------------------------------------------------
+
+enum WeddingOnboardingView {
+  PLANNER
+  VENUE
+  CATERER
+  COUPLE
+}
+
+/// Primeros pasos de una persona. Casi todos los pasos se dan por hechos con
+/// los datos de la boda, la finca…; aquí va solo lo que esos datos no dicen.
+model WeddingOnboarding {
+  userId    String                @map("user_id") @db.Char(36)
+  view      WeddingOnboardingView
+  /// Finca, catering o boda; `org` para la organización.
+  scopeId   String                @map("scope_id") @db.VarChar(36)
+  /// Pasos que solo hay que abrir y ya ha abierto.
+  seen      Json
+  /// Pasos que ha dicho que no le hacen falta: valen para todo su equipo.
+  skipped   Json
+  startedAt DateTime              @default(now()) @map("started_at")
+  hiddenAt  DateTime?             @map("hidden_at")
+  /// Terminados y cerrados: no vuelven a salir.
+  closedAt  DateTime?             @map("closed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, view, scopeId])
+  @@index([view, scopeId])
+  @@map("wedding_onboarding")
 }
