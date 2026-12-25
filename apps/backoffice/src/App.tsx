@@ -466,6 +466,26 @@ const WeddingMessagesPage = lazy(() =>
     default: m.WeddingMessagesPage,
   })),
 );
+const OffersPage = lazy(() =>
+  import('@/features/bodas/offers/OffersPage').then((m) => ({
+    default: m.OffersPage,
+  })),
+);
+const OfferFormPage = lazy(() =>
+  import('@/features/bodas/offers/OfferFormPage').then((m) => ({
+    default: m.OfferFormPage,
+  })),
+);
+const OfferPricingPage = lazy(() =>
+  import('@/features/bodas/offers/OfferPricingPage').then((m) => ({
+    default: m.OfferPricingPage,
+  })),
+);
+const OfferPage = lazy(() =>
+  import('@/features/bodas/offers/OfferPage').then((m) => ({
+    default: m.OfferPage,
+  })),
+);
 const VenuePanelPage = lazy(() =>
   import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
     default: m.VenuePanelPage,
@@ -584,6 +604,17 @@ export default function App() {
                 <Route path="nuevo" element={<AgentPage />} />
                 <Route path=":id" element={<AgentPage />} />
               </Route>
+              <Route path="/presupuestos" element={<OffersPage />} />
+              <Route path="/presupuestos/nuevo" element={<OfferFormPage />} />
+              <Route
+                path="/presupuestos/precios"
+                element={<OfferPricingPage />}
+              />
+              <Route path="/presupuestos/:id" element={<OfferPage />} />
+              <Route
+                path="/presupuestos/:id/editar"
+                element={<OfferFormPage />}
+              />
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />

@@ -113,7 +113,14 @@ export function VenueDetailPage() {
             : undefined
         }
         actions={
-          !venue.isActive ? <Pill tone="neutral">De baja</Pill> : undefined
+          <>
+            {!venue.isActive && <Pill tone="neutral">De baja</Pill>}
+            {(canEdit || (isPlanner && ctx.canManage)) && (
+              <Button asChild variant="outline" className="h-11 rounded-xl">
+                <Link to={`/presupuestos?finca=${venue.id}`}>Presupuestos</Link>
+              </Button>
+            )}
+          </>
         }
       />
       <Segmented

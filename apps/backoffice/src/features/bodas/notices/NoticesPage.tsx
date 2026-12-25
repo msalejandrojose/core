@@ -2,6 +2,7 @@ import {
   CalendarHeart,
   Check,
   Clock,
+  FileText,
   Lock,
   Gift,
   MailOpen,
@@ -99,6 +100,12 @@ const TOPIC: Record<
     tone: 'plum',
     label: 'Regalos',
     when: 'Un invitado hace un regalo',
+  },
+  OFFER: {
+    icon: FileText,
+    tone: 'blue',
+    label: 'Presupuestos',
+    when: 'Una pareja contesta o firma un presupuesto',
   },
 };
 
