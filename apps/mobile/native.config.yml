@@ -104,6 +104,8 @@ ios:
     CFBundleName: Core
     # Cada permiso que pida un plugin necesita su texto, p. ej.:
     # NSCameraUsageDescription: Core usa la cámara para …
+    # «Guardar imagen» en el menú de compartir: sin este texto, iOS cierra la app.
+    NSPhotoLibraryAddUsageDescription: Para guardar en vuestras fotos las imágenes que elijáis.
 
   # Esquemas de URL propios de la app (deep links). El de Google (reversed
   # client id) se añade solo si hay `integrations.google.iosClientId`.
