@@ -79,6 +79,8 @@ export interface RsvpView {
   isPreview: boolean;
   /** Los detalles; `null` si nadie del grupo viene o la boda ya pasó. */
   info: PortalInfo | null;
+  /** La web de la boda, si está publicada, con el enlace para crear cuenta. */
+  site: { url: string; accountUrl: string | null } | null;
 }
 
 export interface RsvpSubmitInput {
@@ -166,9 +168,10 @@ export class RsvpUseCases {
     if (preview) return this.preview(preview);
     const { group, wedding } = await this.load(token);
     if (!group.respondedAt) await this.guests.markOpened(group.id);
-    const [allergens, info] = await Promise.all([
+    const [allergens, info, site] = await Promise.all([
       this.guests.listAllergens(),
       this.portal.info(wedding, group.guests),
+      this.portal.publishedSite(wedding.id),
     ]);
     return {
       wedding: publicWedding(wedding),
@@ -198,7 +201,10 @@ export class RsvpUseCases {
       version: answersVersion(group.guests, group.responseNote),
       isOver: weddingOver(wedding.date),
       isPreview: false,
-      info,
+      info: site ? withoutPersonal(info) : info,
+      site: site
+        ? { url: site, accountUrl: `${site}#invitacion=${group.rsvpToken}` }
+        : null,
     };
   }
 
@@ -216,9 +222,10 @@ export class RsvpUseCases {
   private async preview(weddingId: string): Promise<RsvpView> {
     const wedding = await this.liveWedding(weddingId);
     const guest = await this.portal.sampleGuest(weddingId);
-    const [allergens, info] = await Promise.all([
+    const [allergens, info, site] = await Promise.all([
       this.guests.listAllergens(),
       this.portal.info(wedding, [guest]),
+      this.portal.publishedSite(weddingId),
     ]);
     return {
       wedding: publicWedding(wedding),
@@ -250,7 +257,8 @@ export class RsvpUseCases {
       version: '',
       isOver: weddingOver(wedding.date),
       isPreview: true,
-      info,
+      info: site ? withoutPersonal(info) : info,
+      site: site ? { url: site, accountUrl: null } : null,
     };
   }
 
@@ -395,6 +403,19 @@ export class RsvpUseCases {
     return wedding;
   }
 }
+
+/** Con la web publicada, el menú y la mesa se ven en ella, con cuenta. */
+const withoutPersonal = (info: PortalInfo | null): PortalInfo | null =>
+  info && {
+    ...info,
+    attending: info.attending && {
+      ...info.attending,
+      showMenu: false,
+      showTables: false,
+      menus: [],
+      guests: [],
+    },
+  };
 
 /** Sin fecha límite se puede cambiar la respuesta hasta que pase la boda. */
 const canAnswer = (w: WeddingDetail) =>

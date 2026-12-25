@@ -97,15 +97,3 @@ export function tablesNote(p: Portal): string {
     return `${plural(p.withoutTable, 'persona que viene está', 'personas que vienen están')} sin sitio: verán «Mesa por asignar».`;
   return 'Cada persona ve el nombre de la suya.';
 }
-
-/** Resumen para la portada. */
-export function portalHint(p: Portal | null): string {
-  if (!p) return 'Su enlace';
-  const shown = [p.showMenu && 'menú', p.showTables && 'mesas'].filter(Boolean);
-  if (shown.length) return `Ya ven ${shown.join(' y ')}`;
-  const something =
-    p.moments.some((m) => m.visible) ||
-    !!p.contactPhone ||
-    PORTAL_TEXTS.some((t) => p[t.key]);
-  return something ? 'Mesa y menú, ocultos' : 'Por rellenar';
-}

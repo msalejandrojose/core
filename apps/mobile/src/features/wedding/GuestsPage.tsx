@@ -241,10 +241,10 @@ export default function GuestsPage() {
               <IonButton
                 fill="clear"
                 size="small"
-                routerLink="/tabs/home/web-invitados"
+                routerLink="/tabs/home/web"
                 style={{ margin: '4px 0 0 -8px', display: 'table' }}
               >
-                Lo que ven en su enlace
+                Vuestra web para ellos
               </IonButton>
             </div>
             <div style={{ padding: '8px 16px' }}>

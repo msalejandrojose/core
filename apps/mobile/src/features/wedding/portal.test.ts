@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   menuNote,
-  portalHint,
   tablesNote,
   validPhone,
   type Portal,
@@ -37,11 +36,4 @@ describe('web de los invitados', () => {
       expect(validPhone(no)).toBe(false);
   });
 
-  it('la portada resume lo publicado', () => {
-    expect(portalHint(portal())).toBe('Por rellenar');
-    expect(portalHint(portal({ dressCode: 'Cóctel' }))).toContain('ocultos');
-    expect(portalHint(portal({ showMenu: true, showTables: true }))).toBe(
-      'Ya ven menú y mesas',
-    );
-  });
 });

@@ -4,10 +4,12 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
+  IonItem,
   IonPage,
   IonRefresher,
   IonRefresherContent,
   IonTitle,
+  IonToggle,
   IonToolbar,
 } from '@ionic/react';
 
@@ -147,5 +149,37 @@ export function Progress({ value, label }: { value: number; label?: string }) {
     >
       <span style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
     </div>
+  );
+}
+
+/** Fila con interruptor: lo que hace y, debajo, cómo queda. */
+export function Switch({
+  title,
+  note,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  note: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <IonItem lines="inset">
+      <IonToggle
+        className="bodas-switch"
+        checked={checked}
+        disabled={disabled}
+        justify="space-between"
+        onIonChange={(e) => onChange(e.detail.checked)}
+      >
+        <div style={{ padding: '10px 0' }}>
+          <div style={{ fontWeight: 700 }}>{title}</div>
+          <Muted>{note}</Muted>
+        </div>
+      </IonToggle>
+    </IonItem>
   );
 }

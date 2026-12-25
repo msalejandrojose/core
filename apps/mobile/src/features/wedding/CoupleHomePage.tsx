@@ -38,7 +38,7 @@ import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
 import { deliveriesHint, useDeliveries } from './deliveries';
-import { portalHint, usePortal } from './portal';
+import { siteHint, useSite } from './site';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
@@ -60,7 +60,7 @@ export default function CoupleHomePage() {
   const budget = useBudget(weddingId);
   const docs = useDocuments(weddingId);
   const deliveries = useDeliveries(weddingId);
-  const portal = usePortal(weddingId);
+  const site = useSite(weddingId);
   const album = useAlbum(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
@@ -78,7 +78,7 @@ export default function CoupleHomePage() {
       budget.reload(),
       docs.reload(),
       deliveries.reload(),
-      portal.reload(),
+      site.reload(),
       album.reload(),
       seating.reload(),
       threads.reload(),
@@ -92,7 +92,7 @@ export default function CoupleHomePage() {
         budget.reload(),
         threads.reload(),
         deliveries.reload(),
-        portal.reload(),
+        site.reload(),
         album.reload(),
         seating.reload(),
       ]);
@@ -240,10 +240,10 @@ export default function CoupleHomePage() {
           hot={toDeliver.hot}
         />
         <Tile
-          to="/tabs/home/web-invitados"
+          to="/tabs/home/web"
           icon={globeOutline}
-          title="Web de invitados"
-          hint={portalHint(portal.data)}
+          title="Vuestra web"
+          hint={siteHint(site.data)}
         />
         <Tile
           to="/tabs/home/album"
