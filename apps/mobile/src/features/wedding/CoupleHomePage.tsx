@@ -119,6 +119,7 @@ export default function CoupleHomePage() {
     void refreshNotices();
     if (weddingId)
       void Promise.all([
+        reloadWedding(true),
         tasks.reload(),
         budget.reload(),
         threads.reload(),

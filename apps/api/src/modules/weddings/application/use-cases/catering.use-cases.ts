@@ -606,12 +606,16 @@ export class CateringUseCases {
  * Un hueco en "platos a adaptar" se lee como "no hay que adaptar nada". Si no
  * se ha podido cruzar con los platos, hay que decirlo.
  */
-function uncheckedReason(
+export function uncheckedReason(
   g: DietInfo,
-  menu: { kind: MenuKind; dishes: unknown[] } | null,
+  menu: Pick<Menu, 'kind' | 'dishes'> | null,
 ): string | null {
   if (!menu) return 'sin menú asignado';
   if (!menu.dishes.length) return 'el menú no tiene platos';
+  // El nombre del menú no basta: un plato de un menú vegetariano puede llevar
+  // pescado, y uno sin alérgenos marcados puede llevarlos.
+  const notDiet = g.diet ? menu.dishes.filter((d) => !dishFitsDiet(g, d)) : [];
+  const unmarked = menu.dishes.filter((d) => !d.allergens.length);
   return (
     [
       // Con una alergia que no está en la lista no hay nada que cruzar.
@@ -621,6 +625,14 @@ function uncheckedReason(
       g.diet &&
         !menuFitsDiet(g.diet, menu.kind) &&
         `su menú no es ${DIET_LABEL[g.diet].toLowerCase()}`,
+      g.diet &&
+        menuFitsDiet(g.diet, menu.kind) &&
+        notDiet.length &&
+        `sin marcar como ${DIET_LABEL[g.diet].toLowerCase()}: ${names(notDiet)}`,
+      g.severeAllergy &&
+        g.allergens.length &&
+        unmarked.length &&
+        `sin alérgenos marcados: ${names(unmarked)}`,
       g.isPregnant && 'embarazo',
       g.dietaryNotes && 'leer su indicación',
     ]
@@ -628,6 +640,19 @@ function uncheckedReason(
       .join(', ') || null
   );
 }
+
+const names = (dishes: { name: string }[]) =>
+  dishes.map((d) => d.name).join(' y ');
+
+const dishFitsDiet = (
+  g: DietInfo,
+  d: { isVegetarian: boolean; isVegan: boolean },
+) =>
+  g.diet === 'VEGETARIAN'
+    ? d.isVegetarian || d.isVegan
+    : g.diet === 'VEGAN'
+      ? d.isVegan
+      : true;
 
 const needsText = (a: KitchenSheet['adaptations'][number]): string =>
   dietText({ ...a, allergens: a.allergens.map((name) => ({ name })) }) ?? '';

@@ -189,7 +189,9 @@ export function KitchenSheetPanel({
           <table className="w-full text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr>
-                <th className="py-2 pr-3 font-semibold">Invitado</th>
+                <th className="bg-card sticky left-0 max-w-36 py-2 pr-3 font-semibold">
+                  Invitado
+                </th>
                 <th className="py-2 pr-3 font-semibold">Mesa</th>
                 <th className="py-2 pr-3 font-semibold">Menú</th>
                 <th className="py-2 pr-3 font-semibold">Alergias / dieta</th>
@@ -202,7 +204,7 @@ export function KitchenSheetPanel({
                   key={a.guestId}
                   className="dark:border-border border-t border-[#F1EEEA] align-top"
                 >
-                  <td className="py-2 pr-3">
+                  <td className="bg-card sticky left-0 max-w-36 py-2 pr-3">
                     <div className="font-semibold">{a.name}</div>
                     <div className="text-muted-foreground text-xs">
                       {a.groupName}
