@@ -30,7 +30,8 @@ export class PrismaFormRepository implements FormRepositoryPort {
     const data: Prisma.FormUncheckedUpdateInput = {};
     if (patch.title !== undefined) data.title = patch.title;
     if (patch.description !== undefined) data.description = patch.description;
-    if (patch.schema !== undefined) data.schema = patch.schema as Prisma.InputJsonValue;
+    if (patch.schema !== undefined)
+      data.schema = patch.schema as Prisma.InputJsonValue;
     if (patch.status !== undefined) data.status = patch.status;
 
     const row = await this.prisma.form.update({ where: { id }, data });
@@ -49,7 +50,9 @@ export class PrismaFormRepository implements FormRepositoryPort {
   async list(opts: ListFormsOptions): Promise<CursorPage<Form>> {
     const filters: Prisma.FormWhereInput = {
       ...(opts.status ? { status: opts.status } : {}),
-      ...(opts.titleContains ? { title: { contains: opts.titleContains } } : {}),
+      ...(opts.titleContains
+        ? { title: { contains: opts.titleContains } }
+        : {}),
     };
 
     const where: Prisma.FormWhereInput = opts.cursor
@@ -68,7 +71,10 @@ export class PrismaFormRepository implements FormRepositoryPort {
     return {
       items: slice.map((r) => this.toDomain(r)),
       nextCursor: last
-        ? CursorCodec.encode({ id: last.id, createdAt: last.createdAt.toISOString() })
+        ? CursorCodec.encode({
+            id: last.id,
+            createdAt: last.createdAt.toISOString(),
+          })
         : null,
     };
   }
@@ -84,7 +90,17 @@ export class PrismaFormRepository implements FormRepositoryPort {
     };
   }
 
-  private toDomain(row: { id: string; title: string; description: string | null; schema: unknown; status: string; createdById: string | null; managedBy: string | null; createdAt: Date; updatedAt: Date }): Form {
+  private toDomain(row: {
+    id: string;
+    title: string;
+    description: string | null;
+    schema: unknown;
+    status: string;
+    createdById: string | null;
+    managedBy: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): Form {
     return {
       id: row.id,
       title: row.title,

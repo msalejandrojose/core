@@ -245,7 +245,7 @@ function Question({
           {!q.required && 'Opcional. '}
           {q.isMessage
             ? 'Solo lo leen ellos, con tu nombre.'
-            : 'Lo leen la finca y la organización, sin tu nombre.'}
+            : 'Lo lee la organización, sin tu nombre.'}
         </span>
       </label>
     );

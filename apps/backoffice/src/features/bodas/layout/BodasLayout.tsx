@@ -17,6 +17,7 @@ import {
   Scale,
   Settings,
   Sparkles,
+  Star,
   UserRound,
   Users,
   X,
@@ -296,6 +297,11 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         icon: <MessageCircle size={16} />,
         badge: unread,
       },
+      {
+        to: '/encuestas',
+        label: 'Encuestas',
+        icon: <Star size={16} />,
+      },
       (can('finance') || manager) && {
         to: '/facturacion',
         label: 'Facturación',
@@ -346,6 +352,11 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
             to: `/fincas/${venue.id}?tab=personal`,
             label: 'Personal',
             icon: <UserRound size={16} />,
+          },
+          {
+            to: `/fincas/${venue.id}?tab=resenas`,
+            label: 'Reseñas',
+            icon: <Star size={16} />,
           },
         ]
       : []),
@@ -709,7 +720,7 @@ function isTabActive(
 }
 
 /** Pestañas de la finca con entrada propia en el menú de la finca. */
-const TAB_ITEMS = new Set(['disponibilidad', 'personal']);
+const TAB_ITEMS = new Set(['disponibilidad', 'personal', 'resenas']);
 
 function NoAccess({ title, text }: { title: string; text: string }) {
   const signOut = useSignOut();
