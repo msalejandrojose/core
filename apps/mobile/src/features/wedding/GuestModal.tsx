@@ -23,6 +23,7 @@ import { apiClient } from '@/api/client';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
 import { Muted } from './ui';
+import { useBackCloses } from './use-back-closes';
 import { useLoad } from './use-load';
 import type { Guest } from './use-guests';
 
@@ -49,6 +50,9 @@ export function GuestModal({
     dirty.current = v;
   }, []);
   const [alert] = useIonAlert();
+  const modal = useRef<HTMLIonModalElement>(null);
+  const dismiss = useCallback(() => void modal.current?.dismiss(), []);
+  useBackCloses(!!guest, dismiss);
 
   /** Cerrar sin guardar, por donde sea, pregunta antes si hay algo cambiado. */
   const canDismiss = () =>
@@ -75,6 +79,7 @@ export function GuestModal({
 
   return (
     <IonModal
+      ref={modal}
       isOpen={!!guest}
       htmlAttributes={{
         'aria-label': guest ? `Ficha de ${fullName(guest)}` : 'Ficha',

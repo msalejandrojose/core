@@ -13,6 +13,7 @@ import {
   calendarClearOutline,
   documentTextOutline,
   alarmOutline,
+  globeOutline,
   gridOutline,
   paperPlaneOutline,
   notificationsOutline,
@@ -34,6 +35,7 @@ import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useDocuments, useTasks } from './data';
 import { deliveriesHint, useDeliveries } from './deliveries';
+import { portalHint, usePortal } from './portal';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
@@ -52,6 +54,7 @@ export default function CoupleHomePage() {
   const budget = useBudget(weddingId);
   const docs = useDocuments(weddingId);
   const deliveries = useDeliveries(weddingId);
+  const portal = usePortal(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -68,6 +71,7 @@ export default function CoupleHomePage() {
       budget.reload(),
       docs.reload(),
       deliveries.reload(),
+      portal.reload(),
       seating.reload(),
       threads.reload(),
     ]);
@@ -79,6 +83,7 @@ export default function CoupleHomePage() {
         budget.reload(),
         threads.reload(),
         deliveries.reload(),
+        portal.reload(),
         seating.reload(),
       ]);
   });
@@ -219,6 +224,12 @@ export default function CoupleHomePage() {
           title="Entregas"
           hint={deliveries.error ? 'A la finca' : toDeliver.text}
           hot={toDeliver.hot}
+        />
+        <Tile
+          to="/tabs/home/web-invitados"
+          icon={globeOutline}
+          title="Web de invitados"
+          hint={portalHint(portal.data)}
         />
         <Tile
           to="/tabs/home/documentos"
