@@ -26,6 +26,7 @@ import type {
   SendResult,
 } from '../../../application/use-cases/guests.use-cases';
 import type { RsvpView } from '../../../application/use-cases/rsvp.use-cases';
+import { PortalInfoDto } from './portal.dto';
 
 const AGE_GROUPS = ['ADULT', 'CHILD', 'BABY'] as const;
 const RSVP = ['PENDING', 'ATTENDING', 'DECLINED'] as const;
@@ -134,6 +135,8 @@ export class GuestGroupDto {
   @ApiProperty({ type: InvitationRefDto, nullable: true })
   lastInvitation!: InvitationRefDto | null;
   @ApiProperty() invitationsSent!: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  detailsSentAt!: string | null;
   @ApiProperty({ type: [GuestDto] }) guests!: GuestDto[];
 
   static from(g: GuestGroup & { rsvpUrl: string | null }): GuestGroupDto {
@@ -148,6 +151,7 @@ export class GuestGroupDto {
       respondedAt: iso(g.respondedAt),
       responseNote: g.responseNote,
       rsvpUrl: g.rsvpUrl,
+      detailsSentAt: iso(g.detailsSentAt),
       lastInvitation: g.lastInvitation
         ? {
             ...g.lastInvitation,
@@ -411,6 +415,14 @@ export class SendInvitationsDto {
   @IsOptional()
   @IsBoolean()
   reminder?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Los detalles de la boda: solo a los grupos en los que viene alguien.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  details?: boolean;
 }
 
 // ── RSVP público ─────────────────────────────────────────────────────────
@@ -452,6 +464,17 @@ export class RsvpViewDto {
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
   @ApiProperty({ description: 'false si el plazo para responder terminó.' })
   isOpen!: boolean;
+  @ApiProperty({ description: 'Se devuelve al enviar la respuesta.' })
+  version!: string;
+  @ApiProperty({ description: 'La boda ya ha pasado.' }) isOver!: boolean;
+  @ApiProperty({ description: 'Es el ejemplo para los novios.' })
+  isPreview!: boolean;
+  @ApiProperty({
+    type: PortalInfoDto,
+    nullable: true,
+    description: 'null si nadie del grupo viene o la boda ya ha pasado.',
+  })
+  info!: PortalInfoDto | null;
 
   static from(v: RsvpView): RsvpViewDto {
     return {
@@ -464,6 +487,10 @@ export class RsvpViewDto {
       guests: v.guests,
       allergens: v.allergens.map((x) => AllergenDto.from(x)),
       isOpen: v.isOpen,
+      version: v.version,
+      isOver: v.isOver,
+      isPreview: v.isPreview,
+      info: v.info && PortalInfoDto.from(v.info),
     };
   }
 }
@@ -561,4 +588,13 @@ export class RsvpSubmitDto {
   @IsString()
   @MaxLength(1000)
   note?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'La de la vista cargada. Si el grupo ha cambiado desde entonces, 409.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  version?: string;
 }

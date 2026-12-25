@@ -6,6 +6,7 @@ import {
   type Arrival,
   type SupplierDay as Day,
 } from '../../lib/supplier-day';
+import { keepOffline } from '../../lib/offline';
 
 // El día de la boda para un proveedor, con el enlace que recibe por WhatsApp:
 // sus horas al día, el programa y un botón para avisar de que ha llegado.
@@ -54,26 +55,12 @@ const longDate = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'UTC',
 });
 
-/** Deja la página guardada para abrirla sin red (solo en la versión publicada). */
-function keepOffline() {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker
-    .register('/proveedor-sw.js', { scope: '/proveedor' })
-    .then(() => navigator.serviceWorker.ready)
-    .then((reg) =>
-      reg.active?.postMessage(
-        performance.getEntriesByType('resource').map((r) => r.name),
-      ),
-    )
-    .catch(() => undefined);
-}
-
 export default function SupplierDay() {
   const [token, setToken] = useState(readToken);
   useEffect(() => {
     const change = () => setToken(readToken());
     window.addEventListener('hashchange', change);
-    keepOffline();
+    keepOffline('/proveedor');
     return () => window.removeEventListener('hashchange', change);
   }, []);
   return (

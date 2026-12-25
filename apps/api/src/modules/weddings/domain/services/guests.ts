@@ -4,6 +4,7 @@
 // invitación se manda al grupo y cada grupo tiene un enlace propio (token)
 // para confirmar en la web pública, persona a persona.
 
+import { createHash } from 'node:crypto';
 import { plannerCan, venueRoleOf, type WeddingActor } from './wedding-actor';
 
 export type GuestAgeGroup = 'ADULT' | 'CHILD' | 'BABY';
@@ -108,6 +109,61 @@ export function invitationText(t: InvitationText): string {
     return `¡Hola, ${t.groupName}! Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
   }
   return `¡Hola, ${t.groupName}! ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+}
+
+/**
+ * Huella de lo respondido por un grupo: si no coincide con la que se cargó,
+ * alguien (otro móvil o los novios) lo ha cambiado mientras tanto.
+ */
+export function answersVersion(
+  guests: {
+    id: string;
+    firstName: string;
+    lastName: string | null;
+    rsvpStatus: string;
+    dietaryNotes: string | null;
+    needsBus: boolean;
+    allergens: { id: string }[];
+  }[],
+  note: string | null,
+): string {
+  const facts = guests
+    .map((g) =>
+      JSON.stringify([
+        g.id,
+        g.firstName,
+        g.lastName,
+        g.rsvpStatus,
+        g.dietaryNotes,
+        g.needsBus,
+        g.allergens.map((a) => a.id).sort(),
+      ]),
+    )
+    .sort();
+  return createHash('sha256')
+    .update(JSON.stringify([facts, note]))
+    .digest('base64url')
+    .slice(0, 22);
+}
+
+/** Mensaje para quien ya ha confirmado, con el mismo enlace. */
+export function detailsText(t: {
+  groupName: string;
+  coupleNames: string;
+  url: string;
+}): string {
+  return `¡Hola, ${t.groupName}! Ya podéis ver todos los detalles de la boda de ${t.coupleNames} aquí: ${t.url}`;
+}
+
+/** Enlace público del grupo. */
+export function rsvpPublicUrl(
+  config: { get<T>(key: string): T | undefined },
+  token: string,
+): string {
+  const base =
+    config.get<string>('RSVP_PUBLIC_URL') ??
+    `${config.get<string>('APP_URL') ?? ''}/rsvp`;
+  return `${base}?t=${encodeURIComponent(token)}`;
 }
 
 /** ¿Se puede responder todavía? El plazo incluye el día límite entero. */

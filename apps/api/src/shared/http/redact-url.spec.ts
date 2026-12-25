@@ -5,6 +5,7 @@ describe('redactUrl', () => {
     ['/v1/rsvp/aB3_x-9', '/v1/rsvp/***'],
     ['/v1/rsvp/aB3_x-9.', '/v1/rsvp/***'],
     ['/v1/rsvp/aB3/otra?x=1', '/v1/rsvp/***/otra?x=1'],
+    ['/v1/rsvp/aB3/calendar.ics', '/v1/rsvp/***/calendar.ics'],
     ['Cannot GET /v1/rsvp/aB3/otra', 'Cannot GET /v1/rsvp/***/otra'],
     ['/v1/me/devices/fcm:123', '/v1/me/devices/***'],
     ['/v1/files/view?token=abc&w=2', '/v1/files/view?token=***&w=2'],

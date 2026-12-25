@@ -17,6 +17,7 @@ import {
   type WeddingRef,
 } from '../../domain/services/planning';
 import { canSeeSuppliers } from '../../domain/services/finance';
+import { canEditGuests } from '../../domain/services/guests';
 import {
   canSeeWedding,
   weddingScopeOf,
@@ -354,7 +355,11 @@ export class PlanningUseCases {
     const { wedding, ref } = await this.visible(actor, weddingId);
     if (!canEditTimeline(actor, ref))
       throw new WeddingForbiddenError('timeline.write');
-    const data = this.timelineData(input);
+    const data = this.timelineData({
+      ...input,
+      // Lo que ven los invitados no lo decide la finca.
+      visibleToGuests: input.visibleToGuests && canEditGuests(actor, weddingId),
+    });
     if (data.spaceId) await this.assertSpace(wedding, data.spaceId);
     if (data.supplierId) await this.assertSupplier(actor, data.supplierId);
     return this.planning.createTimelineItem(weddingId, data);
@@ -390,7 +395,9 @@ export class PlanningUseCases {
       responsible:
         input.responsible !== undefined ? input.responsible : item.responsible,
       visibleToCouple: input.visibleToCouple ?? item.visibleToCouple,
-      visibleToGuests: input.visibleToGuests ?? item.visibleToGuests,
+      visibleToGuests: canEditGuests(actor, item.weddingId)
+        ? (input.visibleToGuests ?? item.visibleToGuests)
+        : item.visibleToGuests,
     });
     if (merged.spaceId && merged.spaceId !== item.space?.id) {
       await this.assertSpace(wedding, merged.spaceId);
@@ -446,6 +453,7 @@ export class PlanningUseCases {
   private timelineData(input: TimelineInput): TimelineItemData {
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Ponle nombre a este momento.');
+    const visibleToCouple = input.visibleToCouple ?? true;
     const startsAt = parseInstant(input.startsAt);
     const endsAt = input.endsAt ? parseInstant(input.endsAt) : null;
     if (endsAt && endsAt <= startsAt) {
@@ -462,8 +470,10 @@ export class PlanningUseCases {
       supplierId: input.supplierId ?? null,
       location: clean(input.location),
       responsible: input.responsible ?? null,
-      visibleToCouple: input.visibleToCouple ?? true,
-      visibleToGuests: input.visibleToGuests ?? false,
+      visibleToCouple,
+      // Una sorpresa para los novios tampoco sale en la web, ni ahora ni si
+      // más tarde se les enseña.
+      visibleToGuests: visibleToCouple && (input.visibleToGuests ?? false),
     };
   }
 
