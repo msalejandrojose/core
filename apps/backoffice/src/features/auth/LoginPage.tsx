@@ -3,46 +3,23 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
 import { useLogin } from './hooks/use-login';
 import { useRequestMagicLink } from './hooks/use-magic-link';
-
-type Role = 'planner' | 'venue' | 'couple';
-
-const ROLES: { value: Role; label: string; hint: string }[] = [
-  {
-    value: 'planner',
-    label: 'Organizador',
-    hint: 'Gestiona todas las bodas y las fincas.',
-  },
-  {
-    value: 'venue',
-    label: 'Finca',
-    hint: 'Consulta las bodas de tu finca, espacios y fechas.',
-  },
-  {
-    value: 'couple',
-    label: 'Novios',
-    hint: 'Te enviamos un enlace al correo para entrar, sin contraseña.',
-  },
-];
 
 const fieldClass =
   'h-12 rounded-[10px] bg-card px-3.5 text-[15px] md:text-[15px]';
 
 /**
- * Acceso por perfil, como en el prototipo. Organizador y finca entran con
- * contraseña o con enlace por email; los novios solo con enlace. El perfil
- * elegido no cambia los permisos: la API decide qué ve cada usuario.
+ * Acceso único para todos: con contraseña o con un enlace por email (los
+ * novios no tienen contraseña). No se pregunta el perfil: qué ve cada usuario
+ * lo deciden sus permisos en la API.
  */
 export function LoginPage() {
-  const [role, setRole] = useState<Role>('planner');
-  const [useLink, setUseLink] = useState(false);
+  const [linkMode, setLinkMode] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const login = useLogin();
   const magic = useRequestMagicLink();
-  const linkMode = role === 'couple' || useLink;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -83,40 +60,11 @@ export function LoginPage() {
           Hola de nuevo
         </h1>
         <p className="text-muted-foreground text-[15px]">
-          ¿Cómo quieres entrar?
+          {linkMode
+            ? 'Te enviamos un enlace al correo para entrar, sin contraseña.'
+            : 'Entra con tu email y tu contraseña.'}
         </p>
       </div>
-
-      <div
-        role="radiogroup"
-        aria-label="Perfil"
-        className="bg-secondary grid grid-cols-3 gap-1 rounded-xl p-1"
-      >
-        {ROLES.map((r) => (
-          <button
-            key={r.value}
-            type="button"
-            role="radio"
-            aria-checked={role === r.value}
-            onClick={() => {
-              setRole(r.value);
-              setUseLink(false);
-              login.reset();
-            }}
-            className={cn(
-              'min-h-10 rounded-[9px] text-sm transition-colors',
-              role === r.value
-                ? 'bg-card text-foreground font-semibold shadow-[0_1px_2px_rgba(31,27,26,.08)]'
-                : 'text-body font-medium',
-            )}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-      <p className="text-muted-foreground -mt-4 text-sm">
-        {ROLES.find((r) => r.value === role)?.hint}
-      </p>
 
       {login.isError && !linkMode && (
         <div
@@ -182,17 +130,19 @@ export function LoginPage() {
               ? 'Entrando…'
               : 'Entrar'}
         </Button>
-        {role !== 'couple' && (
-          <button
-            type="button"
-            onClick={() => setUseLink((v) => !v)}
-            className="text-primary text-sm font-semibold hover:underline"
-          >
-            {useLink
-              ? 'Entrar con contraseña'
-              : 'Prefiero entrar con un enlace por email'}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setLinkMode((v) => !v);
+            login.reset();
+            magic.reset();
+          }}
+          className="text-primary min-h-11 text-sm font-semibold hover:underline"
+        >
+          {linkMode
+            ? 'Entrar con contraseña'
+            : '¿Sin contraseña? Entra con un enlace por email'}
+        </button>
       </form>
     </div>
   );
