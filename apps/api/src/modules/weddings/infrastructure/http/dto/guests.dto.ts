@@ -456,6 +456,14 @@ export class SendInvitationsDto {
   @IsOptional()
   @IsBoolean()
   details?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo WhatsApp: devuelve los enlaces sin apuntar ningún envío.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  prepare?: boolean;
 }
 
 // ── RSVP público ─────────────────────────────────────────────────────────
