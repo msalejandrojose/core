@@ -383,6 +383,23 @@ ion-tab-button {
   font-weight: 700;
 }
 
+.bodas-switch {
+  width: 100%;
+  /* Apagado, que se distinga del fondo. */
+  --track-background: color-mix(in srgb, var(--core-muted) 70%, transparent);
+}
+.bodas-problem {
+  color: var(--ion-color-danger);
+  font-weight: 700;
+}
+.bodas-problem:empty {
+  display: none;
+}
+/* Ionic corta el texto del interruptor a una línea. */
+.bodas-switch::part(label) {
+  white-space: normal;
+}
+
 .bodas-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;

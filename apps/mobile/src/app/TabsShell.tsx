@@ -23,6 +23,7 @@ import PaymentsPage from '@/features/wedding/PaymentsPage';
 import BudgetPage from '@/features/wedding/BudgetPage';
 import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
+import GuestPortalPage from '@/features/wedding/GuestPortalPage';
 import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
 import MessagesPage from '@/features/wedding/MessagesPage';
@@ -76,6 +77,11 @@ export default function TabsShell() {
         <Route exact path="/tabs/home/s/:code" component={SectionScreen} />
         <Route exact path="/tabs/home/mesas" component={SeatingPage} />
         <Route exact path="/tabs/home/entregas" component={DeliveriesPage} />
+        <Route
+          exact
+          path="/tabs/home/web-invitados"
+          component={GuestPortalPage}
+        />
         <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
         <Route exact path="/tabs/home/cronograma" component={TimelinePage} />
         <Route exact path="/tabs/home/asistente" component={AssistantPage} />
