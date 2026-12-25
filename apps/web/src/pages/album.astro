@@ -1,0 +1,25 @@
+---
+import Seo from '../components/Seo.astro';
+import GuestAlbum from '../components/islands/GuestAlbum';
+import '../styles/globals.css';
+import '../styles/bodas.css';
+---
+
+<!--
+  El álbum de fotos de los invitados: /album#<token>, el enlace del QR.
+  El token va detrás de # para que no llegue a los registros del servidor.
+-->
+<!doctype html>
+<html lang="es" class="bodas" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#8C3B55" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title="El álbum de la boda" description="Sube tus fotos de la boda y mira las de los demás." />
+  </head>
+  <body style="margin:0;background:#F7F5F2">
+    <GuestAlbum client:only="react" />
+  </body>
+</html>

@@ -154,6 +154,14 @@ export default function WeddingSiteMine({
             </p>
           </>
         )}
+
+        {mine.albumUrl && !mine.isPreview && (
+          <a className="wb-mine__link" href={mine.albumUrl}>
+            {isOver
+              ? `Ver el álbum y subir ${solo ? 'tus' : 'vuestras'} fotos`
+              : 'Álbum de fotos de los invitados'}
+          </a>
+        )}
       </div>
     </section>
   );

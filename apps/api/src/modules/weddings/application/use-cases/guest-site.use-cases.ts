@@ -38,6 +38,10 @@ import {
   type SiteStyle,
 } from '../../domain/services/site';
 import {
+  WEDDING_ALBUM_REPOSITORY,
+  type WeddingAlbumRepositoryPort,
+} from '../ports/wedding-album-repository.port';
+import {
   WEDDING_CATERING_REPOSITORY,
   type WeddingCateringRepositoryPort,
 } from '../ports/wedding-catering-repository.port';
@@ -63,6 +67,7 @@ import {
   type Site,
   type WeddingSiteRepositoryPort,
 } from '../ports/wedding-site-repository.port';
+import { AlbumFiles } from './album-files';
 import {
   GuestPortalUseCases,
   publicMenu,
@@ -145,6 +150,8 @@ export interface MySiteView {
   /** Su enlace para responder; `null` en el ejemplo. */
   rsvpUrl: string | null;
   rsvpOpen: boolean;
+  /** El álbum de fotos de los invitados, si los novios lo tienen. */
+  albumUrl: string | null;
 }
 
 export interface SiteInvitation {
@@ -175,10 +182,13 @@ export class GuestSiteUseCases {
     private readonly catering: WeddingCateringRepositoryPort,
     @Inject(WEDDING_DELIVERY_REPOSITORY)
     private readonly deliveries: WeddingDeliveryRepositoryPort,
+    @Inject(WEDDING_ALBUM_REPOSITORY)
+    private readonly albums: WeddingAlbumRepositoryPort,
     @Inject(PASSWORD_HASHER) private readonly passwords: PasswordHasherPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly portal: GuestPortalUseCases,
     private readonly files: SiteFiles,
+    private readonly albumFiles: AlbumFiles,
     private readonly history: HistoryUseCases,
     private readonly config: ConfigService,
   ) {}
@@ -390,11 +400,12 @@ export class GuestSiteUseCases {
     now: Date,
     owner: { account: GuestAccount; group: GuestGroup } | null,
   ): Promise<MySiteView> {
-    const [info, picking, menus, allergens] = await Promise.all([
+    const [info, picking, menus, allergens, album] = await Promise.all([
       this.portal.info(wedding, people, now),
       this.picking(site, wedding, now),
       this.catering.listMenus({ weddingId: wedding.id }),
       this.guests.listAllergens(),
+      this.albums.find(wedding.id),
     ]);
     const over = weddingOver(wedding.date, now);
     const attending = info?.attending ?? null;
@@ -439,6 +450,10 @@ export class GuestSiteUseCases {
       contact: info?.contact ?? null,
       rsvpUrl: owner && rsvpPublicUrl(this.config, owner.group.rsvpToken),
       rsvpOpen: rsvpOpen(wedding.rsvpDeadline, now) && !over,
+      albumUrl:
+        album && !album.purgedAt
+          ? this.albumFiles.publicUrl('album', album.token)
+          : null,
     };
   }
 

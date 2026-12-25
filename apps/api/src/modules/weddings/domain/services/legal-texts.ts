@@ -65,6 +65,7 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
 ## Qué datos tratamos
 - De las parejas: nombre, email, teléfono, fecha y lugar de la boda, tareas, presupuesto, pagos, documentos y mensajes.
 - De los invitados: nombre, grupo, contacto, si asisten, si usan el autobús, menú, mesa y, si las indican, alergias, dieta, embarazo y otras necesidades de alimentación. Si crean una cuenta en la web de la boda, también su email y la contraseña, cifrada.
+- Del álbum de fotos de la boda: el nombre que escribe quien sube fotos y las propias fotos, sin la ubicación.
 - De fincas, proveedores y equipo: nombre, contacto profesional, turnos y mensajes.
 - De uso: fecha de acceso, y dirección IP y navegador cuando se acepta un texto legal o se firma un documento.
 Los datos de los invitados nos los da la pareja o el propio invitado al confirmar su asistencia.
@@ -72,6 +73,7 @@ Los datos de los invitados nos los da la pareja o el propio invitado al confirma
 ## Para qué y con qué base legal
 - Prestar el servicio y gestionar la boda: el contrato con la pareja, la finca o el organizador.
 - Gestionar invitados y proveedores: el interés legítimo en organizar la celebración a la que están invitados o en la que trabajan.
+- Álbum de fotos: el interés legítimo en compartir los recuerdos de la celebración. Quien salga en una foto puede pedir que se quite, y se oculta al momento.
 - Alergias, embarazo y otras necesidades de salud: el consentimiento explícito de la persona. Es voluntario y se puede retirar en cualquier momento.
 - Facturar y cumplir la ley: la obligación legal.
 - Seguridad y prueba de las aceptaciones y firmas: el interés legítimo.
@@ -80,6 +82,7 @@ No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones autom
 ## Quién los ve
 - La pareja y el equipo organizador de la boda.
 - La finca y el catering: solo lo que necesitan, como asistencia, menús, mesas y alergias. No ven el presupuesto de la pareja.
+- Las fotos del álbum las ven la pareja y quien tenga su enlace. El equipo organizador, solo si la pareja quiere; la finca y el catering, no.
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca.
 - Empresas que nos prestan servicios técnicos de alojamiento, almacenamiento y envío de email, con contrato y solo para eso.
 - Si usas el asistente, la empresa que presta el modelo de inteligencia artificial recibe tu pregunta y los datos de la boda necesarios para contestarla.
@@ -90,7 +93,7 @@ No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones autom
 Si algún proveedor trata datos fuera del Espacio Económico Europeo, lo hace con las garantías que exige el Reglamento General de Protección de Datos, como las cláusulas contractuales tipo.
 
 ## Cuánto tiempo
-Los invitados, mensajes, adjuntos y el resto del contenido de cada boda se borran {{conservacion}} después de celebrarse. Las facturas se guardan el tiempo que pide la ley. Tienes el detalle en el texto de conservación y borrado.
+Los invitados, mensajes, adjuntos y el resto del contenido de cada boda se borran {{conservacion}} después de celebrarse. El álbum de fotos dura seis meses. Las facturas se guardan el tiempo que pide la ley. Tienes el detalle en el texto de conservación y borrado.
 
 ## Tus derechos
 Puedes pedir acceso a tus datos, corregirlos, borrarlos, limitar u oponerte a su uso y llevártelos, y retirar tu consentimiento. Los invitados pueden hacerlo desde el enlace de su invitación, y cualquiera puede escribir a {{email}}. Contestamos en un mes como máximo.
@@ -165,8 +168,11 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
 {{conservacion}} después de la boda borramos los invitados y sus alergias, las invitaciones, las mesas, los menús de la boda, las tareas, el cronograma, el presupuesto y los pagos, los documentos, los mensajes y sus adjuntos, y la web de la boda con sus fotos y las cuentas de los invitados. También se borran las cuentas de la pareja, si no tienen otra boda.
 De la boda queda una ficha con el nombre de la pareja, la fecha y la finca, para nuestro historial.
 
+## Álbum de fotos
+El álbum que llenan los invitados se borra seis meses después de la boda, con las fotos y los nombres de quien las subió. Avisamos a la pareja un mes y una semana antes. Hasta entonces se conservan también las cuentas de la pareja, para que pueda verlo y descargarlo.
+
 ## Bodas retiradas
-Una boda retirada deja de verse para todos. Se puede recuperar durante {{conservacion}}; después se elimina entera.
+Una boda retirada deja de verse para todos. Se puede recuperar durante {{conservacion}}; después se elimina entera, también su álbum.
 
 ## Conversaciones con el asistente
 Se borran cuando pasan {{conservacion}} sin usarse.

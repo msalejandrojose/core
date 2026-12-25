@@ -140,9 +140,12 @@ export interface WeddingLegalRepositoryPort {
   /**
    * Borra lo que hay de la boda (invitados, mensajes, adjuntos…) y las
    * cuentas de los novios que no tengan otra. Con `all`, también la ficha;
-   * las facturas se quedan siempre.
+   * las facturas se quedan siempre. Mientras viva el álbum de fotos, que dura
+   * más, se quedan también los novios: hay que avisarles antes de borrarlo.
    */
   eraseWedding(id: string, opts: { all: boolean; at: Date }): Promise<void>;
+  /** Los novios que quedaron por el álbum, si ya se borró lo demás. */
+  eraseCoupleLeft(weddingId: string): Promise<void>;
   /** Ficheros en cola que ya no usa nadie. */
   purgeableFiles(limit: number): Promise<{ id: string; storageKey: string }[]>;
   /** Saca de la cola los que se han vuelto a usar. */

@@ -77,6 +77,7 @@ export interface MySite {
   contact: PortalInfo['contact'];
   rsvpUrl: string | null;
   rsvpOpen: boolean;
+  albumUrl: string | null;
 }
 
 export interface Invitation {

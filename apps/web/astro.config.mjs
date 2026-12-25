@@ -25,7 +25,9 @@ export default defineConfig({
   integrations: [
     react(),
     // Las páginas de cada boda van por enlace privado: fuera del sitemap.
-    sitemap({ filter: (page) => !/\/(rsvp|proveedor|web-boda)/.test(page) }),
+    sitemap({
+      filter: (page) => !/\/(rsvp|proveedor|album|web-boda)/.test(page),
+    }),
   ],
   vite: {
     plugins: [tailwindcss(), weddingSites],

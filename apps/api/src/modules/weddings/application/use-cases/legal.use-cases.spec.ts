@@ -17,6 +17,7 @@ import type {
 } from '../ports/wedding-legal-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
+import type { AlbumEraser } from './album-eraser';
 import { LegalUseCases } from './legal.use-cases';
 import type { SiteEraser } from './site-eraser';
 
@@ -158,6 +159,9 @@ function setup(
     }),
   };
   const sites = { beforeErasing: jest.fn(async () => undefined) };
+  const albums = {
+    beforeDestroying: jest.fn<Promise<void>, [string]>(() => Promise.resolve()),
+  };
   const uc = new LegalUseCases(
     legal as unknown as WeddingLegalRepositoryPort,
     weddings as unknown as WeddingRepositoryPort,
@@ -167,9 +171,10 @@ function setup(
     storage as unknown as StoragePort,
     {} as FileViewTokenService,
     sites as unknown as SiteEraser,
+    albums as unknown as AlbumEraser,
     { get: () => 'https://bodas.example' } as unknown as ConfigService,
   );
-  return { uc, legal, weddings, mailer, get: () => settings };
+  return { uc, legal, albums, weddings, mailer, get: () => settings };
 }
 
 describe('LegalUseCases', () => {
@@ -221,7 +226,7 @@ describe('LegalUseCases', () => {
   });
 
   it('el repaso borra lo vencido y deja lo demás', async () => {
-    const { uc, legal } = setup({
+    const { uc, legal, albums } = setup({
       weddings: [
         wedding(),
         wedding({ id: 'reciente', date: d('2027-06-10') }),
@@ -233,6 +238,8 @@ describe('LegalUseCases', () => {
       ['w1', { all: false, at: NOW }],
       ['papelera', { all: true, at: NOW }],
     ]);
+    // Las fotos del álbum, solo de lo que se elimina entero.
+    expect(albums.beforeDestroying.mock.calls).toEqual([['papelera']]);
     // El fichero que falla se queda en la cola; el otro se borra.
     expect(legal.deleteFile.mock.calls).toEqual([['f2']]);
   });
@@ -271,6 +278,17 @@ describe('LegalUseCases', () => {
       'w1',
       expect.objectContaining({ deletedAt: NOW }),
     );
+  });
+
+  it('si no se pueden borrar las fotos del álbum, la boda no se elimina', async () => {
+    const { uc, legal, albums } = setup({
+      weddings: [wedding({ deletedAt: NOW })],
+    });
+    albums.beforeDestroying.mockRejectedValueOnce(new Error('sin red'));
+    await expect(uc.destroy(admin, 'w1')).rejects.toThrow('sin red');
+    expect(legal.eraseWedding).not.toHaveBeenCalled();
+    await uc.destroy(admin, 'w1');
+    expect(legal.eraseWedding).toHaveBeenCalledTimes(1);
   });
 
   it('solo se elimina del todo lo que está en la papelera', async () => {

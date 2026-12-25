@@ -238,6 +238,7 @@ export class MySiteDto {
   contact!: PortalContactDto | null;
   @ApiProperty(text) rsvpUrl!: string | null;
   @ApiProperty() rsvpOpen!: boolean;
+  @ApiProperty(text) albumUrl!: string | null;
 
   static from(v: MySiteView): MySiteDto {
     return { ...v, allergens: v.allergens.map((a) => AllergenDto.from(a)) };

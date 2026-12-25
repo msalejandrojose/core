@@ -15,6 +15,7 @@ import {
   alarmOutline,
   globeOutline,
   gridOutline,
+  imagesOutline,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
@@ -29,6 +30,7 @@ import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { readOfflineDay } from '@/lib/offline-day';
 import { useUnreadStore } from '@/features/notifications/notifications.store';
+import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
 import { MyWeddingCard } from './MyWeddingCard';
@@ -59,6 +61,7 @@ export default function CoupleHomePage() {
   const docs = useDocuments(weddingId);
   const deliveries = useDeliveries(weddingId);
   const site = useSite(weddingId);
+  const album = useAlbum(weddingId);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -76,6 +79,7 @@ export default function CoupleHomePage() {
       docs.reload(),
       deliveries.reload(),
       site.reload(),
+      album.reload(),
       seating.reload(),
       threads.reload(),
     ]);
@@ -89,6 +93,7 @@ export default function CoupleHomePage() {
         threads.reload(),
         deliveries.reload(),
         site.reload(),
+        album.reload(),
         seating.reload(),
       ]);
   });
@@ -165,6 +170,7 @@ export default function CoupleHomePage() {
     (g) => g.rsvpStatus !== 'DECLINED' && !g.tableId,
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
+  const albumNow = albumHint(album.data);
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -238,6 +244,13 @@ export default function CoupleHomePage() {
           icon={globeOutline}
           title="Vuestra web"
           hint={siteHint(site.data)}
+        />
+        <Tile
+          to="/tabs/home/album"
+          icon={imagesOutline}
+          title="Álbum de los invitados"
+          hint={albumNow.text}
+          hot={albumNow.hot}
         />
         <Tile
           to="/tabs/home/documentos"
