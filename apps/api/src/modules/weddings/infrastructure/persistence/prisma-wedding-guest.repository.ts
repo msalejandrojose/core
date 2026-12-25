@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { Prisma } from '../../../../generated/prisma/client';
+import { answersVersion } from '../../domain/services/guests';
 import type {
   AllergenRef,
   Guest,
@@ -23,7 +24,13 @@ const guestInclude = {
 const groupInclude = {
   guests: {
     include: guestInclude,
-    orderBy: [{ isPlusOne: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    // Adultos primero: se dan de alta a la vez y la fecha no los ordena.
+    orderBy: [
+      { isPlusOne: 'asc' },
+      { ageGroup: 'asc' },
+      { createdAt: 'asc' },
+      { id: 'asc' },
+    ],
   },
   invitations: {
     where: { status: { not: 'DRAFT' } },
@@ -81,6 +88,7 @@ function toGroup(r: GroupRow): GuestGroup {
     allowedPlusOnes: r.allowedPlusOnes,
     respondedAt: r.respondedAt,
     responseNote: r.responseNote,
+    detailsSentAt: r.detailsSentAt,
     createdAt: r.createdAt,
     guests: r.guests.map(toGuest),
     lastInvitation: last
@@ -340,6 +348,13 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     });
   }
 
+  async recordDetailsSent(groupId: string): Promise<void> {
+    await this.prisma.weddingGuestGroup.update({
+      where: { id: groupId },
+      data: { detailsSentAt: new Date() },
+    });
+  }
+
   async markOpened(groupId: string): Promise<void> {
     await this.prisma.weddingInvitation.updateMany({
       where: { groupId, status: { in: ['SENT', 'DELIVERED'] } },
@@ -353,9 +368,21 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     answers: RsvpAnswer[],
     plusOnes: RsvpPlusOne[],
     note: string | null,
-  ): Promise<void> {
+    version?: string,
+  ): Promise<boolean> {
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const save = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+      // De uno en uno: dos personas de la familia pueden enviar a la vez.
+      await tx.$queryRaw`SELECT id FROM wedding_guest_group WHERE id = ${groupId} FOR UPDATE`;
+      if (version !== undefined) {
+        const current = await tx.weddingGuestGroup.findUnique({
+          where: { id: groupId },
+          include: groupInclude,
+        });
+        const g = current && toGroup(current);
+        if (!g || answersVersion(g.guests, g.responseNote) !== version)
+          return false;
+      }
       for (const a of answers) {
         await tx.weddingGuest.update({
           where: { id: a.guestId },
@@ -426,6 +453,9 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
         where: { groupId, status: { in: ['SENT', 'DELIVERED', 'OPENED'] } },
         data: { status: 'RESPONDED' },
       });
-    });
+      return true;
+    };
+    // Tras esperar el turno hay que leer lo que dejó el anterior.
+    return this.prisma.$transaction(save, { isolationLevel: 'ReadCommitted' });
   }
 }

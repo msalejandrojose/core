@@ -104,6 +104,15 @@ export class WeddingRsvpClosedError extends DomainError {
   }
 }
 
+export class WeddingRsvpChangedError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_RSVP_CHANGED',
+      'La respuesta ha cambiado mientras la rellenabais. Revisadla y volved a enviarla.',
+    );
+  }
+}
+
 export class WeddingDeliveryOutdatedError extends DomainError {
   constructor() {
     super(

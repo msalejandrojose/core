@@ -32,6 +32,10 @@ import { PrismaWeddingCateringRepository } from './infrastructure/persistence/pr
 import { WEDDING_GUEST_REPOSITORY } from './application/ports/wedding-guest-repository.port';
 import { GuestsUseCases } from './application/use-cases/guests.use-cases';
 import { RsvpUseCases } from './application/use-cases/rsvp.use-cases';
+import { WEDDING_PORTAL_REPOSITORY } from './application/ports/wedding-portal-repository.port';
+import { GuestPortalUseCases } from './application/use-cases/guest-portal.use-cases';
+import { PrismaWeddingPortalRepository } from './infrastructure/persistence/prisma-wedding-portal.repository';
+import { WeddingPortalController } from './infrastructure/http/wedding-portal.controller';
 import { RsvpController } from './infrastructure/http/rsvp.controller';
 import { WeddingGuestsController } from './infrastructure/http/wedding-guests.controller';
 import { PrismaWeddingGuestRepository } from './infrastructure/persistence/prisma-wedding-guest.repository';
@@ -79,6 +83,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Asistente de IA (un agente por vista, con herramientas que solo leen o
  * dejan borradores) y recordatorios con avisos automáticos.
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
+ * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
@@ -90,6 +95,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingsController,
     WeddingGuestsController,
     RsvpController,
+    WeddingPortalController,
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
@@ -132,6 +138,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     GuestsUseCases,
     RsvpUseCases,
+    {
+      provide: WEDDING_PORTAL_REPOSITORY,
+      useClass: PrismaWeddingPortalRepository,
+    },
+    GuestPortalUseCases,
     {
       provide: WEDDING_CATERING_REPOSITORY,
       useClass: PrismaWeddingCateringRepository,

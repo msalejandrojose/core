@@ -163,7 +163,7 @@ export function DishDialog({
               </label>
             </div>
           </div>
-          <Field label="Descripción (opcional)">
+          <Field label="Descripción (opcional; la ven los invitados)">
             <Textarea
               value={f.description}
               onChange={(e) => setF({ ...f, description: e.target.value })}
