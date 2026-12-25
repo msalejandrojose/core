@@ -12,6 +12,8 @@ import type {
   WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
 import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 import type { WeddingCatererRepositoryPort } from '../ports/wedding-caterer-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import {
@@ -139,6 +141,11 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
   const team = {
     addToWedding: jest.fn(async () => undefined),
   } as unknown as WeddingTeamRepositoryPort;
+  const record = jest.fn<Promise<void>, Parameters<HistoryUseCases['record']>>(
+    async () => undefined,
+  );
+  const venueChanged = jest.fn(async () => undefined);
+  const catererAssigned = jest.fn(async () => undefined);
   const caterers = {
     find: jest.fn(async (id: string) => ({
       id,
@@ -154,9 +161,23 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     actors,
     magicLink as unknown as MagicLinkUseCase,
     team,
+    { record } as unknown as HistoryUseCases,
+    { venueChanged, catererAssigned } as unknown as NoticesUseCases,
     caterers as unknown as WeddingCatererRepositoryPort,
   );
-  return { caterers, uc, weddings, venues, actors, magicLink, holds, team };
+  return {
+    caterers,
+    record,
+    venueChanged,
+    catererAssigned,
+    uc,
+    weddings,
+    venues,
+    actors,
+    magicLink,
+    holds,
+    team,
+  };
 }
 
 const base: CreateWeddingInput = {
@@ -271,6 +292,26 @@ describe('WeddingsUseCases', () => {
     expect((await uc.get(couple, w.id)).budgetTargetCents).toBe(4_850_000);
   });
 
+  it('apunta en el historial la fecha y el estado, pero ni importes ni contactos', async () => {
+    const { uc, record, venueChanged } = setup();
+    const w = await uc.create(planner, base);
+    record.mockClear();
+    await uc.update(planner, w.id, {
+      status: 'BOOKED',
+      date: new Date('2027-06-12T00:00:00.000Z'),
+      contactEmail: 'nuevo@correo.es',
+      budgetTargetCents: 1_234_500,
+    });
+    const entries = record.mock.calls[0][2];
+    expect(entries.map((e) => [e.before, e.after])).toEqual([
+      ['8 de mayo de 2027', '12 de junio de 2027'],
+      ['Solicitud', 'Confirmada'],
+      [undefined, undefined],
+    ]);
+    expect(JSON.stringify(entries)).not.toMatch(/nuevo@|12345|1234500/);
+    expect(venueChanged).not.toHaveBeenCalled();
+  });
+
   it('una finca no ve las bodas de otras fincas', async () => {
     const { uc } = setup();
     const w = await uc.create(planner, base);
@@ -286,7 +327,7 @@ describe('WeddingsUseCases', () => {
   });
 
   it('asigna un catering y olvida lo que vio el anterior', async () => {
-    const { uc, weddings, caterers } = setup();
+    const { uc, weddings, caterers, catererAssigned, record } = setup();
     const w = await uc.create(planner, base);
     await uc.update(planner, w.id, { catererId: 'sabores' });
     expect(weddings.update).toHaveBeenLastCalledWith(
@@ -294,6 +335,8 @@ describe('WeddingsUseCases', () => {
       expect.objectContaining({ catererId: 'sabores' }),
     );
     expect(caterers.clearReceipts).toHaveBeenCalledWith(w.id);
+    expect(catererAssigned).toHaveBeenCalledWith(w.id);
+    expect(record).toHaveBeenCalled();
   });
 
   it('sin cambiar de catering no borra lo que ya ha visto', async () => {

@@ -4,7 +4,7 @@ import type { WeddingContext } from '../api';
 
 /** Vistas que trabajan con la boda entera: organización y finca. */
 export type WorkView = 'PLANNER' | 'VENUE';
-/** El catering tiene sus propias pantallas y solo comparte los mensajes. */
+/** El catering tiene sus propias pantallas y solo comparte mensajes y avisos. */
 export type BodasView = WorkView | 'CATERER';
 
 interface ViewState {
@@ -43,7 +43,7 @@ export function useActiveView(
 }
 
 /** Direcciones que valen para cualquier vista. */
-const SHARED = new Set(['/', '/mensajes']);
+export const SHARED = new Set(['/', '/mensajes', '/avisos']);
 
 export const HOME: Record<BodasView, string> = {
   PLANNER: '/bodas',

@@ -2,6 +2,7 @@ import {
   Check,
   Eye,
   FileSpreadsheet,
+  History,
   MessageCircle,
   Printer,
 } from 'lucide-react';
@@ -98,6 +99,11 @@ function Detail({ w, updatedAt }: { w: CatererWedding; updatedAt: number }) {
               <Button asChild variant="outline">
                 <Link to={`/mensajes?nueva=${wedding.id}`}>
                   <MessageCircle /> Escribir a la organización
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to={`/catering/bodas/${wedding.id}/historial`}>
+                  <History /> Historial
                 </Link>
               </Button>
               {w.allergiesReady && (

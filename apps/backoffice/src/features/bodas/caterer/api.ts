@@ -4,6 +4,8 @@ import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
 import { downloadKitchenExcel } from '../catering/kitchen-excel';
+import { logKitchenDownload } from '../history/api';
+import { noticesKey } from '../notices/api';
 import type { DeliveryKind } from '../deliveries/api';
 import type { Tone } from '../format';
 
@@ -88,6 +90,7 @@ export function useAcknowledge(weddingId: string) {
     onSuccess(data) {
       qc.setQueryData(detail(weddingId), data);
       void qc.invalidateQueries({ queryKey: OVERVIEW });
+      void qc.invalidateQueries({ queryKey: noticesKey });
       toast.success('Marcado como visto');
     },
     onError(error) {
@@ -108,6 +111,7 @@ export function useCatererExcel(weddingId: string) {
       if (!w.kitchen || !w.seating)
         throw new Error('Todavía no han entregado las alergias.');
       downloadKitchenExcel(w.kitchen, w.seating, false);
+      void logKitchenDownload(weddingId);
     },
     onError: fail('No se pudo preparar el Excel'),
   });

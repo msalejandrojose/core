@@ -13,10 +13,16 @@ import {
   type RsvpStatus,
 } from '../../domain/services/guests';
 import {
+  guestAdded,
+  guestChanges,
+  guestRemoved,
+} from '../../domain/services/history';
+import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
   type GuestData,
   type Guest,
+  type GuestGroup,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
 import {
@@ -28,6 +34,8 @@ import {
 import { weddingOver } from '../../domain/services/guest-portal';
 import { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestPortalUseCases, type PortalInfo } from './guest-portal.use-cases';
+import { HistoryUseCases } from './history.use-cases';
+import { NoticesUseCases } from './notices.use-cases';
 
 /** Lo que ve un invitado al abrir su enlace: sin datos internos de la boda. */
 export interface RsvpView {
@@ -143,6 +151,8 @@ export class RsvpUseCases {
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
     private readonly deliveries: DeliveriesUseCases,
+    private readonly history: HistoryUseCases,
+    private readonly notices: NoticesUseCases,
     private readonly portal: GuestPortalUseCases,
   ) {}
 
@@ -328,7 +338,28 @@ export class RsvpUseCases {
     );
     if (!saved) throw new WeddingRsvpChangedError();
     await this.deliveries.guestsChanged(group.weddingId);
+    const answered = (await this.guests.findGroup(group.id))!;
+    await this.recordAnswer(group, answered);
+    await this.notices.rsvp(
+      group.weddingId,
+      group,
+      answered.guests.filter((g) => g.rsvpStatus === 'ATTENDING').length,
+      answered.guests.length,
+    );
     return this.view(token);
+  }
+
+  /** En el historial, lo que ha cambiado con la respuesta del grupo. */
+  private async recordAnswer(before: GuestGroup, after: GuestGroup) {
+    const was = new Map(before.guests.map((g) => [g.id, g]));
+    const still = new Set(after.guests.map((g) => g.id));
+    await this.history.record({ guest: before.name }, before.weddingId, [
+      ...after.guests.flatMap((g) => {
+        const old = was.get(g.id);
+        return old ? guestChanges(old, g) : guestAdded(g, after.name);
+      }),
+      ...before.guests.filter((g) => !still.has(g.id)).map(guestRemoved),
+    ]);
   }
 
   private async load(token: string) {

@@ -23,6 +23,8 @@ import type { WeddingPlanningRepositoryPort } from '../ports/wedding-planning-re
 import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
 import type { CateringUseCases } from './catering.use-cases';
 import { CatererUseCases } from './caterer.use-cases';
+import type { HistoryUseCases } from './history.use-cases';
+import type { NoticesUseCases } from './notices.use-cases';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 
 const W = 'w1';
@@ -144,6 +146,10 @@ function setup(status: CatererWedding['status'] = 'BOOKED') {
   );
   const link = jest.fn(async () => 'https://x');
   const roles: string[] = [];
+  const record = jest.fn(async () => undefined);
+  const catererAcknowledged = jest.fn(async () => undefined);
+  let wanted: string[] | null = null;
+  const setWanted = (emails: string[]) => void (wanted = emails);
   const uc = new CatererUseCases(
     repo,
     {
@@ -187,6 +193,11 @@ function setup(status: CatererWedding['status'] = 'BOOKED') {
           ? 'https://bodas.test/acceso'
           : undefined,
     } as unknown as ConfigService,
+    { record } as unknown as HistoryUseCases,
+    {
+      catererAcknowledged,
+      catererEmails: async () => wanted ?? members,
+    } as unknown as NoticesUseCases,
   );
   const deliver = (kind: DeliveryKind) =>
     rows.push({
@@ -198,7 +209,20 @@ function setup(status: CatererWedding['status'] = 'BOOKED') {
     } as unknown as DeliveryRow);
   const section = async (kind: DeliveryKind) =>
     (await uc.wedding(ana, W, NOW)).sections.find((s) => s.kind === kind)!;
-  return { uc, repo, data, deliver, section, send, link, roles, members };
+  return {
+    uc,
+    repo,
+    data,
+    deliver,
+    section,
+    send,
+    link,
+    roles,
+    members,
+    record,
+    catererAcknowledged,
+    setWanted,
+  };
 }
 
 describe('CatererUseCases: qué ve', () => {
@@ -294,10 +318,12 @@ describe('CatererUseCases: dar por visto', () => {
   });
 
   it('visto, y vuelve a salir si cambia', async () => {
-    const { uc, data, deliver, section } = setup();
+    const { uc, data, deliver, section, record, catererAcknowledged } = setup();
     deliver('ALLERGIES');
     const { revision } = await section('ALLERGIES');
     await uc.acknowledge(ana, W, 'ALLERGIES', revision, NOW);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(catererAcknowledged).toHaveBeenCalledWith(W, S, 'ALLERGIES', NOW);
     expect(await section('ALLERGIES')).toMatchObject({
       status: 'SEEN',
       seenBy: 'ana',
@@ -378,6 +404,16 @@ describe('CatererUseCases: avisos', () => {
     await uc.notifyPending(NOW);
     await uc.notifyPending(later(10));
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin nadie que lo quiera por email no manda nada, ni luego lo atrasado', async () => {
+    const { uc, deliver, send, setWanted, members } = setup();
+    setWanted([]);
+    deliver('ALLERGIES');
+    await uc.notifyPending(NOW);
+    setWanted(members);
+    await uc.notifyPending(later(10));
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('sin nadie con acceso no manda nada', async () => {

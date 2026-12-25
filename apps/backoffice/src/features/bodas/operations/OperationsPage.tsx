@@ -8,6 +8,7 @@ import { useVenueSpaces, type WeddingDetail } from '../api';
 import { selectClass } from '../catering/dialogs';
 import { EmptyState, Panel } from '../components/kit';
 import { WeddingShell } from '../guests/WeddingShell';
+import { VenueNotePanel } from '../notices/VenueNotePanel';
 import {
   useSetWeddingSpaces,
   useSetWeddingStaff,
@@ -44,13 +45,17 @@ export function OperationsPage() {
             </EmptyState>
           </Panel>
         ) : !w.date ? (
-          <Panel>
-            <EmptyState title="Sin fecha">
-              La boda necesita fecha para reservar espacios y turnos.
-            </EmptyState>
-          </Panel>
+          <>
+            <VenueNotePanel weddingId={w.id} />
+            <Panel>
+              <EmptyState title="Sin fecha">
+                La boda necesita fecha para reservar espacios y turnos.
+              </EmptyState>
+            </Panel>
+          </>
         ) : (
           <>
+            <VenueNotePanel weddingId={w.id} />
             <SpacesPanel w={w} venueId={w.venue.id} day={w.date} />
             <StaffPanel w={w} venueId={w.venue.id} day={w.date} />
           </>

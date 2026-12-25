@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   Bell,
   Building2,
   CalendarDays,
@@ -32,10 +33,12 @@ import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/api/query-client';
 import { useWeddingContext, type WeddingContext } from '../api';
 import { dueCount, useReminders } from '../assistant/api';
+import { useUnreadNotices } from '../notices/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
 import {
   HOME,
+  SHARED,
   useActiveView,
   useBodasView,
   VIEW_LABEL,
@@ -97,9 +100,7 @@ export function BodasLayout() {
   // Lo que no es suyo no se lo daría la API: mejor su panel que un error.
   const catering = pathname.startsWith('/catering');
   if (
-    catering
-      ? view !== 'CATERER'
-      : view === 'CATERER' && pathname !== '/mensajes'
+    catering ? view !== 'CATERER' : view === 'CATERER' && !SHARED.has(pathname)
   )
     return <Navigate to={HOME[view]} replace />;
 
@@ -183,7 +184,7 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
       {
         to: '/recordatorios',
         label: 'Recordatorios',
-        icon: <Bell size={16} />,
+        icon: <AlarmClock size={16} />,
         badge: due,
       },
       {
@@ -362,6 +363,7 @@ function TopNav({
               <Settings size={18} />
             </Link>
           )}
+          <NoticesBell />
           <Link
             to="/profile"
             title={name}
@@ -484,6 +486,35 @@ function TopNav({
         </div>
       )}
     </header>
+  );
+}
+
+function NoticesBell() {
+  const n = useUnreadNotices().data?.count ?? 0;
+  return (
+    <NavLink
+      to="/avisos"
+      aria-label={n ? `Avisos, ${n} sin leer` : 'Avisos'}
+      title="Avisos"
+      className={({ isActive }) =>
+        cn(
+          'relative flex size-11 items-center justify-center rounded-[10px]',
+          isActive
+            ? 'bg-primary-soft text-primary'
+            : 'text-body hover:text-foreground',
+        )
+      }
+    >
+      <Bell size={20} />
+      {n > 0 && (
+        <span
+          aria-hidden="true"
+          className="bg-primary text-primary-foreground absolute top-0.5 right-0 min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-bold"
+        >
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
+    </NavLink>
   );
 }
 

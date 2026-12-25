@@ -159,6 +159,8 @@ export interface WeddingGuestRepositoryPort {
   summary(weddingId: string): Promise<GuestSummary>;
   /** ¿El menú es de esa boda? (para asignarlo a un invitado). */
   menuBelongsTo(menuId: string, weddingId: string): Promise<boolean>;
+  /** Nombre de cada menú de la boda, por id. */
+  menuNames(weddingId: string): Promise<Map<string, string>>;
   listAllergens(): Promise<AllergenRef[]>;
 
   recordInvitation(data: InvitationRecord): Promise<void>;
