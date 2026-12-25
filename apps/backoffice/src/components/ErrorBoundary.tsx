@@ -37,7 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
       <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
         <AlertTriangle className="text-destructive" size={40} />
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">Algo ha ido mal</h1>
+          <h1 className="text-2xl font-extrabold">Algo ha ido mal</h1>
           <p className="text-muted-foreground text-sm">
             Ha ocurrido un error inesperado. Puedes volver al inicio e
             intentarlo de nuevo.

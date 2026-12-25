@@ -41,7 +41,7 @@ export function ResetPasswordPage() {
   if (!token) {
     return (
       <div className="bg-card w-full max-w-sm space-y-4 rounded-xl border p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold">Enlace no válido</h1>
+        <h1 className="text-2xl font-extrabold">Enlace no válido</h1>
         <p className="text-muted-foreground text-sm">
           Falta el token de restablecimiento o el enlace ha caducado. Solicita
           uno nuevo.
@@ -73,7 +73,7 @@ export function ResetPasswordPage() {
   return (
     <div className="bg-card w-full max-w-sm space-y-6 rounded-xl border p-8 shadow-sm">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Nueva contraseña</h1>
+        <h1 className="text-2xl font-extrabold">Nueva contraseña</h1>
         <p className="text-muted-foreground text-sm">
           Elige una contraseña nueva para tu cuenta.
         </p>

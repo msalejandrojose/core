@@ -46,7 +46,7 @@ export function DeliveryDetailPage() {
           <ArrowLeft className="size-4" />
         </Button>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{delivery.to}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">{delivery.to}</h1>
           <div className="mt-1 flex items-center gap-2">
             <DeliveryStatusBadge status={delivery.status} />
             <Badge variant="secondary">{CHANNEL_LABELS[delivery.channel]}</Badge>

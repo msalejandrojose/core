@@ -110,7 +110,7 @@ export function BodasLayout() {
         brand={
           <>
             <Logo />
-            <span className="text-[19px] font-extrabold tracking-[-0.02em]">
+            <span className="text-[18px] font-extrabold tracking-[-0.02em]">
               {BRAND}
             </span>
           </>
@@ -592,7 +592,7 @@ function NoticesBell() {
       {n > 0 && (
         <span
           aria-hidden="true"
-          className="text-role absolute top-0.5 right-0 min-w-[18px] rounded-full bg-white px-1 text-center text-[11px] leading-[18px] font-bold"
+          className="text-role absolute top-0.5 right-0 min-w-[18px] rounded-full bg-white px-1 text-center text-[12px] leading-[18px] font-bold"
         >
           {n > 99 ? '99+' : n}
         </span>
@@ -678,7 +678,7 @@ function TabLink({
         <span
           aria-hidden="true"
           className={cn(
-            'flex size-[22px] flex-none items-center justify-center rounded-[7px] text-[10px] font-extrabold text-white ring-[1.5px] ring-white/75',
+            'flex size-[22px] flex-none items-center justify-center rounded-[7px] text-[12px] font-extrabold text-white ring-[1.5px] ring-white/75',
             tab.mark.className,
           )}
         >
