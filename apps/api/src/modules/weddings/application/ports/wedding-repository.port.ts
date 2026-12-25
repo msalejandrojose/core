@@ -131,6 +131,8 @@ export interface WeddingRepositoryPort {
     } | null,
   ): Promise<void>;
   addCouple(weddingId: string, userId: string): Promise<void>;
+  /** Quita el acceso de una persona invitada como pareja. */
+  removeCouple(weddingId: string, userId: string): Promise<void>;
   coupleWeddingIdsOf(userId: string): Promise<string[]>;
   listPacks(): Promise<WeddingPack[]>;
   packExists(id: string): Promise<boolean>;

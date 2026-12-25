@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   IonButton,
   IonButtons,
@@ -77,6 +77,7 @@ export default function GuestsPage() {
   const menuName = new Map(menus.data?.menus.map((m) => [m.id, m.name]));
   // Desde Entregas se llega ya con lo que falta: ?ver=PENDING o ?ver=NOMENU.
   const { pathname, search } = useLocation();
+  const history = useHistory();
   useEffect(() => {
     const ver = new URLSearchParams(search).get('ver');
     if (
@@ -84,7 +85,16 @@ export default function GuestsPage() {
       (ver === 'PENDING' || ver === 'NOMENU')
     )
       setFilter(ver);
-  }, [pathname, search]);
+    // Desde los primeros pasos, con la familia nueva ya abierta. Se quita de
+    // la dirección para que no se abra otra vez al volver a la pestaña.
+    if (
+      pathname.endsWith('/invitados') &&
+      new URLSearchParams(search).has('nueva')
+    ) {
+      setAdding(true);
+      history.replace(pathname);
+    }
+  }, [pathname, search, history]);
   const [sheet] = useIonActionSheet();
   const [alert] = useIonAlert();
 
