@@ -162,7 +162,7 @@ export class StaffInputDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   @MaxLength(255)
   email?: string | null;
 

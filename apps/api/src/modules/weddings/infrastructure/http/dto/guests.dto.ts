@@ -264,7 +264,7 @@ export class GuestInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -356,7 +356,7 @@ export class GuestGroupInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -402,7 +402,7 @@ export class UpdateGuestGroupDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })

@@ -64,7 +64,7 @@ export function SuppliersPage() {
           />
         </div>
         <select
-          className={`${selectClass} w-56`}
+          className={`${selectClass} w-full sm:w-56`}
           value={categoryId}
           aria-label="Categoría"
           onChange={(e) => setCategoryId(e.target.value)}
@@ -86,45 +86,47 @@ export function SuppliersPage() {
             presupuestos de cada boda.
           </EmptyState>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-muted-foreground text-left text-xs">
-              <tr>
-                <th className="px-6 py-3 font-semibold">Proveedor</th>
-                <th className="px-3 py-3 font-semibold">Categoría</th>
-                <th className="px-3 py-3 font-semibold">Contacto</th>
-                <th className="px-3 py-3 font-semibold">Valoración</th>
-                <th className="px-6 py-3 text-right font-semibold">
-                  Contratado
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((s) => (
-                <tr
-                  key={s.id}
-                  className="hover:bg-secondary/50 dark:border-border cursor-pointer border-t border-[#F1EEEA]"
-                  onClick={() => setOpen(s)}
-                >
-                  <td className="px-6 py-3">
-                    <span className="font-semibold">{s.name}</span>
-                    {!s.isActive && <Pill className="ml-2">De baja</Pill>}
-                  </td>
-                  <td className="px-3 py-3">{s.category.name}</td>
-                  <td className="text-body px-3 py-3">
-                    {[s.contactName, s.phone ?? s.email]
-                      .filter(Boolean)
-                      .join(' · ') || '—'}
-                  </td>
-                  <td className="px-3 py-3">
-                    <Rating value={s.rating} />
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    {s.acceptedCount} de {s.quotesCount}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-muted-foreground text-left text-xs">
+                <tr>
+                  <th className="px-6 py-3 font-semibold">Proveedor</th>
+                  <th className="px-3 py-3 font-semibold">Categoría</th>
+                  <th className="px-3 py-3 font-semibold">Contacto</th>
+                  <th className="px-3 py-3 font-semibold">Valoración</th>
+                  <th className="px-6 py-3 text-right font-semibold">
+                    Contratado
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.map((s) => (
+                  <tr
+                    key={s.id}
+                    className="hover:bg-secondary/50 dark:border-border cursor-pointer border-t border-[#F1EEEA]"
+                    onClick={() => setOpen(s)}
+                  >
+                    <td className="px-6 py-3">
+                      <span className="font-semibold">{s.name}</span>
+                      {!s.isActive && <Pill className="ml-2">De baja</Pill>}
+                    </td>
+                    <td className="px-3 py-3">{s.category.name}</td>
+                    <td className="text-body px-3 py-3">
+                      {[s.contactName, s.phone ?? s.email]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Rating value={s.rating} />
+                    </td>
+                    <td className="px-6 py-3 text-right">
+                      {s.acceptedCount} de {s.quotesCount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
       {open !== undefined && (

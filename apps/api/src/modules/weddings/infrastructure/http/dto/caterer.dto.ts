@@ -38,7 +38,9 @@ export class CatererMemberDto {
 }
 
 export class InviteCatererMemberDto {
-  @ApiProperty() @IsEmail() email!: string;
+  @ApiProperty()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  email!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()

@@ -369,7 +369,7 @@ export class CreateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -494,7 +494,7 @@ export class UpdateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -568,7 +568,7 @@ export class UpdateWeddingDto {
 
 export class InvitePartnerDto {
   @ApiProperty({ description: 'Email de la otra persona de la pareja.' })
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email!: string;
 }
 
@@ -581,6 +581,6 @@ export class InviteCoupleDto {
   })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 }

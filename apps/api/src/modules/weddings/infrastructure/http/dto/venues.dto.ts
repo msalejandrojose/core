@@ -81,7 +81,7 @@ export class VenueInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -254,8 +254,7 @@ export class VenueSpaceDto {
   @ApiProperty() isIndoor!: boolean;
   @ApiProperty({ type: Number, nullable: true }) seatedCapacity!: number | null;
   @ApiProperty({ type: Number, nullable: true }) standingCapacity!:
-    | number
-    | null;
+    number | null;
   @ApiProperty() sortOrder!: number;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
@@ -276,7 +275,7 @@ export class DeleteSpaceResultDto {
 
 export class InviteVenueMemberDto {
   @ApiProperty()
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })

@@ -141,7 +141,10 @@ function WeddingMenuList({
                     <span className="font-bold">{m.name}</span>
                     <span className="flex flex-wrap gap-1.5">
                       <Pill tone="plum">{KIND_LABEL[m.kind]}</Pill>
-                      <Pill tone="blue">{m.guestsCount} invitados</Pill>
+                      <Pill tone="blue">
+                        {m.guestsCount}{' '}
+                        {m.guestsCount === 1 ? 'invitado' : 'invitados'}
+                      </Pill>
                     </span>
                   </div>
                   {data.canEdit && (

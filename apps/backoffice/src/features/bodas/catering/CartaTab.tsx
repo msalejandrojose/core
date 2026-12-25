@@ -152,7 +152,7 @@ export function CartaTab({
                     </div>
                   ) : (
                     <div className="text-muted-foreground text-xs">
-                      Sin alérgenos
+                      Sin alérgenos marcados
                     </div>
                   )}
                 </div>
