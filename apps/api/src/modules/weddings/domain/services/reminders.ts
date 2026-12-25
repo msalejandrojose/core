@@ -5,6 +5,7 @@ import {
   plannerCan,
   type WeddingActor,
   type AssistantView,
+  type WeddingProfile,
 } from './wedding-actor';
 
 export type ReminderAudience = 'ME' | 'COUPLE' | 'VENUE';
@@ -82,7 +83,7 @@ export function canCreateReminder(
  */
 export function actorForView(
   actor: WeddingActor,
-  view: AssistantView,
+  view: WeddingProfile,
 ): WeddingActor | null {
   if (view === 'PLANNER') {
     if (!actor.planner.read) return null;
@@ -95,6 +96,15 @@ export function actorForView(
       planner: { read: false, write: false },
       coupleWeddingIds: [],
       catererIds: [],
+    };
+  }
+  if (view === 'CATERER') {
+    if (!actor.catererIds?.length) return null;
+    return {
+      ...actor,
+      planner: { read: false, write: false },
+      venues: [],
+      coupleWeddingIds: [],
     };
   }
   if (!actor.coupleWeddingIds.length) return null;

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
-import type { WorkView } from '../layout/views';
+import type { BodasView, WorkView } from '../layout/views';
 
 type S = components['schemas'];
 export type Reminder = S['ReminderDto'];
@@ -15,12 +15,7 @@ export type ReminderGroup = Reminder['group'];
 export type AiMessage = S['AiMessageDto'];
 export type AiConversation = S['AiConversationDto'];
 export type AssistantDraft = S['AssistantDraftDto'];
-
-/** Agente de IA de cada vista (los crea el seed de bodas). */
-export const AGENT: Record<WorkView, string> = {
-  PLANNER: 'unaly-organizador',
-  VENUE: 'unaly-finca',
-};
+export type AvailableAgent = S['AvailableAgentDto'];
 
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
 
@@ -122,8 +117,23 @@ export function useDeleteReminder(view: WorkView) {
 
 // ── Asistente ────────────────────────────────────────────────────────────
 
+/** Agentes encendidos para esta persona en un sitio de la app. */
+export function useAgentsAt(audience: BodasView, placement: string) {
+  return useQuery({
+    queryKey: ['ai-agents-at', audience, placement],
+    staleTime: 60_000,
+    queryFn: async () =>
+      unwrap(
+        await apiClient.GET('/ai/agents', {
+          params: { query: { audience, placement } },
+        }),
+      ),
+  });
+}
+
 export function useConversations(code: string) {
   return useQuery({
+    enabled: !!code,
     queryKey: ['ai-conversations', code],
     queryFn: async () =>
       unwrap(
@@ -198,6 +208,14 @@ export function useDeleteConversation(code: string) {
   });
 }
 
+const DONE: Record<AssistantDraft['kind'], { key?: string; text: string }> = {
+  MESSAGE: { key: 'wedding-threads', text: 'Mensaje enviado' },
+  REMINDER: { key: 'wedding-reminders', text: 'Recordatorio guardado' },
+  APPOINTMENT: { key: 'wedding-appointments', text: 'Cita guardada' },
+  QUOTE: { text: 'Petición enviada' },
+  CONTACT: { text: 'Datos guardados' },
+};
+
 export function useResolveDraft() {
   const qc = useQueryClient();
   return useMutation({
@@ -206,17 +224,19 @@ export function useResolveDraft() {
       action,
       body,
       title,
+      startsAt,
     }: {
       id: string;
       action: 'confirm' | 'discard';
       body?: string;
       title?: string;
+      startsAt?: string;
     }) =>
       action === 'confirm'
         ? unwrap(
             await apiClient.POST('/wedding-assistant/drafts/{id}/confirm', {
               params: { path: { id } },
-              body: { body, title },
+              body: { body, title, startsAt },
             }),
           )
         : unwrap(
@@ -228,15 +248,10 @@ export function useResolveDraft() {
       void qc.invalidateQueries({
         queryKey: ['ai-conversation', d.conversationId],
       });
-      if (d.status === 'DONE') {
-        void qc.invalidateQueries({
-          queryKey:
-            d.kind === 'MESSAGE' ? ['wedding-threads'] : ['wedding-reminders'],
-        });
-        toast.success(
-          d.kind === 'MESSAGE' ? 'Mensaje enviado' : 'Recordatorio guardado',
-        );
-      }
+      if (d.status !== 'DONE') return;
+      const { key, text } = DONE[d.kind];
+      if (key) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(text);
     },
     onError: fail('No se ha podido completar.'),
   });

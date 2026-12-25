@@ -1,0 +1,208 @@
+---
+/** Portada: el titular se escribe con los nombres de quien visita la página. */
+---
+
+<section class="hero on-dark" id="inicio">
+  <picture>
+    <source media="(max-width: 760px)" srcset="/media/unaly/portada-movil.webp" />
+    <img
+      class="hero__photo"
+      src="/media/unaly/portada.webp"
+      alt="Una pareja recién casada sale de la mano entre una lluvia de pétalos"
+      width="1600"
+      height="914"
+      fetchpriority="high"
+    />
+  </picture>
+  <div class="hero__in wrap">
+    <div class="hero__say" id="hero-text">
+    <h1 id="hero-title">Os casáis.</h1>
+    <p class="lead">
+      Que los meses de antes también sean bonitos. Invitados, mesas, menús, pagos y finca, en un solo
+      sitio.
+    </p>
+    <form class="hero__names" id="names-form" autocomplete="off">
+      <label>
+        <span>Tu nombre</span>
+        <input name="a" maxlength="16" placeholder="Lucía" />
+      </label>
+      <label>
+        <span>El de tu pareja</span>
+        <input name="b" maxlength="16" placeholder="Marcos" />
+      </label>
+      <button class="btn">Ver nuestra boda</button>
+    </form>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { headline, setNames } from '../../lib/unaly/names';
+  import { burstFrom } from '../../lib/unaly/petals';
+
+  const title = document.getElementById('hero-title')!;
+  const form = document.getElementById('names-form') as HTMLFormElement;
+  const a = form.elements.namedItem('a') as HTMLInputElement;
+  const b = form.elements.namedItem('b') as HTMLInputElement;
+
+  const write = () => {
+    const before = title.textContent;
+    setNames(a.value, b.value);
+    title.textContent = headline();
+    title.classList.toggle('is-long', title.textContent.length > 12);
+    title.style.setProperty('--letters', String(title.textContent.length));
+    return before !== title.textContent;
+  };
+  let party = false;
+  form.addEventListener('input', () => {
+    write();
+    // El primer puñado, cuando ya están los dos.
+    const both = a.value.trim().length > 1 && b.value.trim().length > 1;
+    if (both && !party) burstFrom(title, 50);
+    party = both;
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur();
+    burstFrom(form, 90);
+    document.getElementById('el-dia')?.scrollIntoView();
+  });
+  // Al volver atrás, el navegador puede dejar los nombres escritos.
+  if (a.value || b.value) write();
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 100svh;
+    display: flex;
+    overflow: hidden;
+    background: #2c3026;
+    color: #fff;
+  }
+  .hero__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 78% 40%;
+    animation: settle 2.4s var(--ease) both;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(80deg, rgb(24 26 18 / 0.78) 8%, rgb(24 26 18 / 0.42) 42%, transparent 64%),
+      linear-gradient(rgb(24 26 18 / 0.4), transparent 20%);
+  }
+  @keyframes settle {
+    from {
+      transform: scale(1.08);
+    }
+  }
+  .hero__in {
+    position: relative;
+    z-index: 16;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    padding-block: 6rem clamp(2rem, 6vh, 4.5rem);
+  }
+  .hero__say {
+    display: grid;
+    justify-items: start;
+    gap: 1.6rem;
+    max-width: 100%;
+  }
+  h1 {
+    max-width: 8em;
+    font-size: clamp(3.6rem, min(10.6vw, 23vh), 10rem);
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+  }
+  h1:global(.is-long) {
+    font-size: clamp(2.6rem, min(6.6vw, 17vh, calc(125vw / var(--letters))), 6.6rem);
+  }
+  .hero__names {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: center;
+    width: min(100%, 620px);
+    padding: 0.5rem;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+  }
+  label {
+    display: block;
+    padding: 0.1rem 1.25rem;
+  }
+  label + label {
+    border-left: 1px solid var(--line);
+  }
+  label span {
+    display: block;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+  input {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  input::placeholder {
+    color: #876d77;
+    font-weight: 500;
+  }
+  input:focus {
+    outline: none;
+  }
+  label:focus-within {
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--plum);
+  }
+  @media (max-width: 760px) {
+    .hero__photo {
+      object-position: 50% 30%;
+    }
+    .hero::after {
+      background:
+        linear-gradient(rgb(24 26 18 / 0.45), transparent 18%),
+        linear-gradient(transparent 38%, rgb(24 18 16 / 0.86) 72%);
+    }
+    .hero__in {
+      padding-block: 5rem 1.5rem;
+    }
+    .hero__say {
+      gap: 1.1rem;
+    }
+    h1 {
+      font-size: clamp(3rem, 16.5vw, 5.2rem);
+    }
+    h1:global(.is-long) {
+      font-size: clamp(2.2rem, 10.8vw, 3.8rem);
+    }
+    .hero__names {
+      grid-template-columns: 1fr 1fr;
+      border-radius: 28px;
+    }
+    label {
+      padding: 0.5rem 1rem;
+    }
+    label:focus-within {
+      border-radius: 20px;
+    }
+    .hero__names .btn {
+      grid-column: 1 / -1;
+      margin-top: 0.25rem;
+    }
+  }
+</style>

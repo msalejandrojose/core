@@ -60,5 +60,6 @@ import { LeadsCreateFromResponseHandler } from './infrastructure/workflow/leads-
     // Workflow action handler (descubierto por el registry de workflows).
     LeadsCreateFromResponseHandler,
   ],
+  exports: [CaptureLeadUseCase],
 })
 export class LeadsModule {}

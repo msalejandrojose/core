@@ -12,6 +12,11 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import { euros } from '../../domain/services/assistant';
+import {
+  APPOINTMENT_NAME,
+  slotText,
+  type AppointmentStatus,
+} from '../../domain/services/appointments';
 import { inCatererWindow } from '../../domain/services/caterer';
 import {
   changesOf,
@@ -70,6 +75,7 @@ import {
   type WeddingNoticeRepositoryPort,
   type WeddingParties,
 } from '../ports/wedding-notice-repository.port';
+import type { AppointmentRow } from '../ports/wedding-appointment-repository.port';
 import type { ThreadRow } from '../ports/wedding-ops-repository.port';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
@@ -483,6 +489,45 @@ export class NoticesUseCases {
     });
   }
 
+  /**
+   * Una cita pedida, cambiada o contestada: a quien la recibe, a los novios y
+   * a la organización, menos a quien lo ha hecho.
+   */
+  async appointment(
+    a: AppointmentRow,
+    authorId: string | null,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('cita', async () => {
+      const w = a.wedding ? await this.notices.parties(a.wedding.id) : null;
+      if (a.wedding && !w) return;
+      const except = authorId ?? undefined;
+      const to = w
+        ? await this.recipients(w, 'APPOINTMENT', {
+            audiences: ['PLANNER', a.supplier ? 'CATERER' : 'VENUE', 'COUPLE'],
+            except,
+            now,
+          })
+        : await this.venueTeam(a.venue!.id, except);
+      const what = APPOINTMENT_NAME[a.kind];
+      const where = a.supplier?.name ?? a.venue?.name;
+      await this.send(
+        to,
+        {
+          topic: 'APPOINTMENT',
+          weddingId: a.wedding?.id ?? null,
+          key: `appointment:${a.id}`,
+          title: `${capital(what)} ${APPOINTMENT_STATE[a.status]}`,
+          body: `${a.wedding ? `${a.wedding.title} · ` : ''}${where}, ${slotText(a.startsAt)}`,
+          important: a.status === 'REQUESTED',
+          revision: null,
+        },
+        (audience) => (audience === 'COUPLE' ? '/tabs/home' : '/citas'),
+        now,
+      );
+    });
+  }
+
   // ── Aviso fijado de la finca ──────────────────────────────────────────
 
   async venueNote(
@@ -811,14 +856,22 @@ export class NoticesUseCases {
     thread: ThreadRow,
     authorId: string,
   ): Promise<Recipient[]> {
-    const members =
-      thread.includesVenue && thread.venueId
-        ? await this.notices.venueMembers(thread.venueId)
-        : [];
+    return this.venueTeam(
+      thread.includesVenue ? thread.venueId : null,
+      authorId,
+    );
+  }
+
+  /** Sin boda de por medio: los administradores y el equipo de la finca. */
+  private async venueTeam(
+    venueId: string | null,
+    except?: string,
+  ): Promise<Recipient[]> {
+    const members = venueId ? await this.notices.venueMembers(venueId) : [];
     const out = new Map<string, PartyRole>();
     for (const id of await this.notices.admins()) out.set(id, 'PLANNER');
     for (const id of members) if (!out.has(id)) out.set(id, 'VENUE');
-    out.delete(authorId);
+    if (except) out.delete(except);
     return [...out].map(([userId, audience]) => ({ userId, audience }));
   }
 
@@ -938,6 +991,13 @@ function pendingChanges(
     return [{ kind, changes: changes.length, revision }];
   });
 }
+
+const APPOINTMENT_STATE: Record<AppointmentStatus, string> = {
+  REQUESTED: 'por confirmar',
+  CONFIRMED: 'confirmada',
+  DECLINED: 'rechazada',
+  CANCELLED: 'cancelada',
+};
 
 const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);

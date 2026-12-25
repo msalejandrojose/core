@@ -19,6 +19,8 @@ import {
   initials,
   personName,
 } from '../format';
+import { AppointmentsSummary } from '../appointments/AppointmentsPage';
+import { AgentButtons } from '../assistant/AgentButton';
 import { DeliveriesOverviewPanel } from '../deliveries/OverviewPanel';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
@@ -57,6 +59,7 @@ export function VenuePanelPage() {
       <PageTitle
         title={`Hola, ${ctx.user.firstName ?? personName(ctx.user)}`}
         subtitle={ctx.venues.map((v) => v.name).join(' · ')}
+        actions={<AgentButtons audience="VENUE" placement="panel" />}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -113,6 +116,7 @@ export function VenuePanelPage() {
         </Panel>
 
         <div className="flex flex-col gap-5">
+          <AppointmentsSummary />
           <Panel title="Pre-reservas" padded={false}>
             {holds.length === 0 ? (
               <p className="text-muted-foreground px-6 pb-6 text-sm">

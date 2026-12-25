@@ -49,6 +49,7 @@ import {
   parseEuros,
   useSuppliers,
 } from '../finance/api';
+import { AgentButtons } from '../assistant/AgentButton';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import { canManageLegal } from '../legal/model';
 import { TrashButton } from '../legal/TrashButton';
@@ -122,6 +123,11 @@ function Detail({
       <PageTitle
         title={w.title}
         crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: w.title }]}
+        actions={
+          isPlanner && (
+            <AgentButtons audience="PLANNER" placement="wedding" wedding={w} />
+          )
+        }
       />
       <WeddingTabs id={w.id} />
       {w.dataErasedAt && (

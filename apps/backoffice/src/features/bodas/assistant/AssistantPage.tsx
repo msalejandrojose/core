@@ -1,39 +1,29 @@
 import {
   ArrowUp,
   Bell,
-  Check,
   History,
   Loader2,
-  Pencil,
   Plus,
-  Send,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Textarea } from '@/components/ui/textarea';
-import { getApiErrorMessage } from '@/lib/api-error';
-import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { useWeddings } from '../api';
 import { personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 import type { WorkView } from '../layout/views';
 import {
-  AGENT,
-  useAsk,
-  useConversation,
+  useAgentsAt,
   useConversations,
   useDeleteConversation,
   useReminders,
-  useResolveDraft,
   useToggleReminder,
-  type AiMessage,
-  type AssistantDraft,
 } from './api';
-import { RichText } from './RichText';
+import { Thread } from './chat';
+import { SCOPE_RE, useChat, type ChatScope } from './use-chat';
 import { when } from './when';
 
 const CHIPS: Record<WorkView, string[]> = {
@@ -61,9 +51,6 @@ const CAN: Record<WorkView, { sees: string; not?: string }> = {
   },
 };
 
-/** Línea que añade el selector de boda al principio de la pregunta. */
-const SCOPE_RE = /^\[Boda: (.+?) · id ([0-9a-f-]{36})\]\n/;
-
 function greeting(): string {
   const h = new Date().getHours();
   return h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
@@ -77,71 +64,33 @@ function greeting(): string {
  */
 export function AssistantPage() {
   const { ctx, view } = useOutletContext<BodasOutletContext>();
-  const code = AGENT[view];
-  const [convId, setConvId] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
-  const [pending, setPending] = useState<string | null>(null);
-  const [scope, setScope] = useState<{ id: string; title: string } | null>(
-    null,
-  );
+  const agents = useAgentsAt(view, 'assistant');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const agent =
+    agents.data?.find((a) => a.code === chosen) ?? agents.data?.[0] ?? null;
+  const code = agent?.code ?? '';
+  const [scope, setScope] = useState<ChatScope | null>(null);
   const [showConvs, setShowConvs] = useState(false);
   const conversations = useConversations(code);
-  const conv = useConversation(code, convId);
-  const ask = useAsk(code);
+  const chat = useChat(code, scope);
+  const { send } = chat;
   const remove = useDeleteConversation(code);
   const endRef = useRef<HTMLDivElement>(null);
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = useWeddings({ page: 1, limit: 50, from: today });
-
-  const notConfigured =
-    conversations.isError &&
-    getApiErrorMessage(conversations.error, '').includes('AGENT_NOT_FOUND');
-
-  const items = useMemo(
-    () => interleave(conv.data?.messages ?? [], conv.data?.drafts ?? []),
-    [conv.data],
-  );
-  const empty = !convId && !pending;
+  const off = !agent;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [items.length, pending]);
-
-  function send(text: string) {
-    const t = text.trim();
-    if (!t || ask.isPending) return;
-    const message = scope ? `[Boda: ${scope.title} · id ${scope.id}]\n${t}` : t;
-    setPending(message);
-    setDraft('');
-    ask.mutate(
-      { message, conversationId: convId },
-      {
-        onSuccess: (out) => {
-          setConvId(out.conversationId);
-          setPending(null);
-        },
-        onError: (e) => {
-          setPending(null);
-          setDraft(t);
-          const msg = getApiErrorMessage(e, '');
-          toast.error(
-            !msg || msg === 'AI_PROVIDER_ERROR'
-              ? 'El asistente no ha podido contestar. Prueba otra vez en un momento.'
-              : msg,
-          );
-        },
-      },
-    );
-  }
+  }, [chat.items.length, chat.pending]);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    send(draft);
+    send(chat.text);
   }
 
   function newChat() {
-    setConvId(null);
-    setPending(null);
+    chat.open(null);
     setShowConvs(false);
   }
 
@@ -169,14 +118,14 @@ export function AssistantPage() {
         <div key={c.id} className="group flex items-stretch">
           <button
             type="button"
-            aria-current={c.id === convId}
+            aria-current={c.id === chat.convId}
             onClick={() => {
-              setConvId(c.id);
+              chat.open(c.id);
               setShowConvs(false);
             }}
             className={cn(
               'flex min-w-0 flex-1 flex-col rounded-xl border px-3 py-2.5 text-left',
-              c.id === convId
+              c.id === chat.convId
                 ? 'bg-card shadow-[inset_3px_0_0_var(--primary)]'
                 : 'hover:bg-card border-transparent',
             )}
@@ -193,7 +142,7 @@ export function AssistantPage() {
             aria-label="Borrar conversación"
             onClick={() =>
               remove.mutate(c.id, {
-                onSuccess: () => c.id === convId && newChat(),
+                onSuccess: () => c.id === chat.convId && newChat(),
               })
             }
             className="text-muted-foreground hover:text-foreground flex w-9 items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100"
@@ -223,7 +172,24 @@ export function AssistantPage() {
               : 'Pregunta por vuestros eventos, montajes, menús y disponibilidad. Responde con los datos de la finca.'}
           </div>
         </div>
-        <div className="flex max-w-full items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          {(agents.data?.length ?? 0) > 1 && (
+            <select
+              aria-label="A quién pregunto"
+              value={code}
+              onChange={(e) => {
+                setChosen(e.target.value);
+                newChat();
+              }}
+              className="bg-card h-10 max-w-[220px] rounded-[10px] border px-3 text-[13px] font-medium"
+            >
+              {agents.data!.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Sobre qué pregunto"
             value={scope?.id ?? ''}
@@ -273,18 +239,29 @@ export function AssistantPage() {
           className="bg-card flex min-h-[calc(100svh-128px)] min-w-0 flex-1 flex-col border-t lg:min-h-[640px] lg:rounded-[18px] lg:border"
         >
           <div className="flex flex-1 flex-col gap-5 p-4 lg:p-6">
-            {notConfigured ? (
+            {agents.isLoading ? (
+              <Loader2 className="text-muted-foreground m-auto animate-spin" />
+            ) : off ? (
               <div className="m-auto flex max-w-md flex-col items-center gap-2 text-center">
                 <Sparkles className="text-primary" size={28} />
                 <h2 className="text-lg font-extrabold">
-                  El asistente aún no está activado
+                  El asistente está apagado
                 </h2>
                 <p className="text-muted-foreground text-sm">
-                  Falta el agente «{code}». Se crea con el seed de bodas una vez
-                  haya modelos de IA (Ajustes avanzados › Agentes de IA).
+                  {ctx.canManageAgents ? (
+                    <>
+                      Enciéndelo en{' '}
+                      <Link to="/agentes" className="text-primary underline">
+                        Agentes
+                      </Link>{' '}
+                      y marca que aparezca en Asistente.
+                    </>
+                  ) : (
+                    'Vuelve a mirar más tarde o escribe a la organización.'
+                  )}
                 </p>
               </div>
-            ) : empty ? (
+            ) : chat.empty ? (
               <div className="m-auto flex w-full max-w-xl flex-col items-center gap-4 py-6 text-center">
                 <span className="bg-primary-soft text-primary flex size-12 items-center justify-center rounded-2xl">
                   <Sparkles size={22} />
@@ -309,36 +286,7 @@ export function AssistantPage() {
                 </div>
               </div>
             ) : (
-              <>
-                {conv.isLoading && (
-                  <Loader2 className="text-muted-foreground m-auto animate-spin" />
-                )}
-                {items.map((it) =>
-                  it.kind === 'message' ? (
-                    <Bubble key={it.message.id} message={it.message} />
-                  ) : (
-                    <DraftCard key={it.draft.id} draft={it.draft} />
-                  ),
-                )}
-                {pending && (
-                  <>
-                    <Bubble
-                      message={{
-                        id: 'pending',
-                        role: 'USER',
-                        content: pending,
-                        toolsUsed: [],
-                        imageCount: 0,
-                        createdAt: new Date().toISOString(),
-                      }}
-                    />
-                    <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                      <Loader2 size={16} className="animate-spin" />
-                      Mirando tus datos…
-                    </div>
-                  </>
-                )}
-              </>
+              <Thread chat={chat} />
             )}
             <div ref={endRef} />
           </div>
@@ -347,7 +295,7 @@ export function AssistantPage() {
             onSubmit={onSubmit}
             className="bg-card sticky bottom-0 flex flex-col gap-2 border-t px-3 pt-2.5 pb-3.5 lg:rounded-b-[18px] lg:px-5"
           >
-            {!empty && (
+            {!chat.empty && !off && (
               <div className="flex gap-2 overflow-x-auto pb-0.5">
                 {CHIPS[view].map((c) => (
                   <button
@@ -363,12 +311,12 @@ export function AssistantPage() {
             )}
             <div className="bg-background flex items-end gap-2 rounded-2xl border p-1.5 pl-3">
               <Textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                value={chat.text}
+                onChange={(e) => chat.setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    send(draft);
+                    send(chat.text);
                   }
                 }}
                 rows={1}
@@ -381,12 +329,12 @@ export function AssistantPage() {
                       : 'Pregunta por un evento, un montaje o una fecha…'
                 }
                 className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent px-0 py-2 text-[15px] shadow-none focus-visible:ring-0"
-                disabled={notConfigured}
+                disabled={off}
               />
               <button
                 type="submit"
                 aria-label="Preguntar"
-                disabled={!draft.trim() || ask.isPending || notConfigured}
+                disabled={!chat.text.trim() || chat.asking || off}
                 className="bg-primary flex size-10 flex-none items-center justify-center rounded-xl text-white disabled:opacity-40"
               >
                 <ArrowUp size={18} />
@@ -421,185 +369,6 @@ export function AssistantPage() {
         </aside>
       </div>
     </>
-  );
-}
-
-type Item =
-  | { kind: 'message'; message: AiMessage }
-  | { kind: 'draft'; draft: AssistantDraft };
-
-/** Cada borrador va justo después de la respuesta en la que se propuso. */
-function interleave(messages: AiMessage[], drafts: AssistantDraft[]): Item[] {
-  const out: Item[] = [];
-  const rest = [...drafts];
-  for (const m of messages) {
-    out.push({ kind: 'message', message: m });
-    if (m.role === 'ASSISTANT') {
-      while (rest.length && rest[0].createdAt <= m.createdAt) {
-        out.push({ kind: 'draft', draft: rest.shift()! });
-      }
-    }
-  }
-  for (const d of rest) out.push({ kind: 'draft', draft: d });
-  return out;
-}
-
-function Bubble({ message }: { message: AiMessage }) {
-  if (message.role === 'USER') {
-    const m = message.content.match(SCOPE_RE);
-    const text = message.content.replace(SCOPE_RE, '');
-    return (
-      <div className="flex flex-col items-end gap-1">
-        {m && (
-          <span className="text-muted-foreground text-xs font-semibold">
-            Sobre {m[1]}
-          </span>
-        )}
-        <div className="bg-foreground text-background max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] whitespace-pre-wrap lg:max-w-[75%]">
-          {text}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="flex max-w-full gap-3 lg:max-w-[88%]">
-      <span
-        aria-hidden="true"
-        className="bg-primary-soft text-primary mt-0.5 flex size-8 flex-none items-center justify-center rounded-xl"
-      >
-        <Sparkles size={15} />
-      </span>
-      <div className="text-foreground min-w-0 flex-1 text-[15px] leading-relaxed">
-        <RichText text={message.content} />
-        {message.toolsUsed.length > 0 && (
-          <div className="text-muted-foreground mt-2 text-xs">
-            Según {sources(message.toolsUsed)}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const TOOL_SOURCE: Record<string, string> = {
-  bodas_buscar: 'Bodas',
-  bodas_resumen: 'la ficha de la boda',
-  bodas_pagos_pendientes: 'Pagos',
-  bodas_disponibilidad: 'Disponibilidad',
-  bodas_mensajes: 'Mensajes',
-  bodas_recordatorios: 'Recordatorios',
-};
-
-function sources(tools: string[]): string {
-  const names = [...new Set(tools.map((t) => TOOL_SOURCE[t]).filter(Boolean))];
-  return names.length ? names.join(', ') : 'tus datos';
-}
-
-/** Tarjeta de lo que el asistente propone: nada se hace sin confirmar. */
-function DraftCard({ draft }: { draft: AssistantDraft }) {
-  const resolve = useResolveDraft();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(
-    draft.kind === 'MESSAGE' ? (draft.body ?? '') : (draft.title ?? ''),
-  );
-  const isMsg = draft.kind === 'MESSAGE';
-  const busy = resolve.isPending;
-
-  return (
-    <div className="ml-0 flex max-w-full flex-col gap-3 rounded-2xl border border-[#E7D3D9] bg-[#FBF7F8] p-4 lg:ml-11 lg:max-w-[80%] dark:border-border dark:bg-card">
-      <div className="text-primary flex items-center gap-2 text-xs font-bold tracking-[0.06em] uppercase">
-        {isMsg ? <Send size={13} /> : <Bell size={13} />}
-        {isMsg ? 'Mensaje para revisar' : 'Recordatorio para revisar'}
-      </div>
-      {isMsg ? (
-        <div className="text-sm">
-          <strong>Para:</strong> {draft.to} · Mensajes de Unaly
-        </div>
-      ) : (
-        <div className="text-muted-foreground text-sm">
-          {draft.dueAt && when(draft.dueAt, true)}
-          {draft.weddingTitle && ` · ${draft.weddingTitle}`}
-          {' · Para: '}
-          {draft.audience === 'COUPLE'
-            ? 'los novios'
-            : draft.audience === 'VENUE'
-              ? 'la finca'
-              : 'ti'}
-        </div>
-      )}
-      {editing ? (
-        <Textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={isMsg ? 5 : 2}
-          className="bg-card text-[15px]"
-          aria-label={isMsg ? 'Texto del mensaje' : 'Recordatorio'}
-        />
-      ) : (
-        <div className="bg-card rounded-xl border px-3.5 py-3 text-[15px] whitespace-pre-wrap">
-          {isMsg ? draft.body : draft.title}
-        </div>
-      )}
-      {draft.status === 'PENDING' ? (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy || !text.trim()}
-            onClick={() =>
-              resolve.mutate({
-                id: draft.id,
-                action: 'confirm',
-                ...(editing ? (isMsg ? { body: text } : { title: text }) : {}),
-              })
-            }
-            className="bg-primary flex min-h-10 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            {busy ? (
-              <Loader2 size={15} className="animate-spin" />
-            ) : (
-              <Check size={15} />
-            )}
-            {isMsg ? 'Enviar' : 'Guardar'}
-          </button>
-          {!editing && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="bg-card flex min-h-10 items-center gap-1.5 rounded-[10px] border px-4 text-sm font-semibold"
-            >
-              <Pencil size={14} /> Editar
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => resolve.mutate({ id: draft.id, action: 'discard' })}
-            className="text-body flex min-h-10 items-center gap-1.5 rounded-[10px] px-3 text-sm font-semibold"
-          >
-            <X size={14} /> Descartar
-          </button>
-        </div>
-      ) : (
-        <div
-          className={cn(
-            'text-sm font-semibold',
-            draft.status === 'DONE' ? 'text-success' : 'text-muted-foreground',
-          )}
-        >
-          {draft.status === 'DONE'
-            ? `${isMsg ? 'Enviado' : 'Guardado'} · ${when(draft.resolvedAt!)}`
-            : 'Descartado'}
-          {draft.status === 'DONE' && isMsg && draft.resultId && (
-            <>
-              {' · '}
-              <Link to="/mensajes" className="text-primary underline">
-                Ver en Mensajes
-              </Link>
-            </>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

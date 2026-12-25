@@ -670,6 +670,119 @@ ion-tab-button {
   color: #f2b8c8;
 }
 
+/* Vuestra web */
+.bodas-site__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.bodas-site__photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+}
+.bodas-site__photos button {
+  overflow: hidden;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--core-muted) 20%, transparent);
+}
+.bodas-site__photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bodas-site__url {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+/* Ionic gana a `.bodas-row` dentro de una fila. */
+.bodas-site__guests ion-label.bodas-row {
+  display: flex;
+}
+.bodas-radio {
+  width: 100%;
+}
+.bodas-radio::part(label) {
+  white-space: normal;
+}
+/* Los colores y la letra de cada estilo: los mismos que en la web. */
+.bodas-look {
+  display: grid;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f4cdbd;
+  color: #3a1522;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: 600;
+}
+.bodas-look[data-style='OLIVE'] {
+  background: #d5e4e6;
+  color: #232b1b;
+  font-family: Marcellus, sans-serif;
+  font-weight: 400;
+}
+.bodas-look[data-style='NIGHT'] {
+  background: #1e2748;
+  color: #f3efe4;
+  font-family: 'Poiret One', sans-serif;
+  font-weight: 400;
+}
+div.bodas-look {
+  padding: 28px 20px;
+}
+.bodas-look > strong {
+  font-size: 2.75rem;
+  font-weight: inherit;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.bodas-look > span {
+  margin-top: 12px;
+  font-family: var(--core-font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.bodas-look > img {
+  display: block;
+  width: calc(100% + 40px);
+  max-width: none;
+  height: 200px;
+  margin: 20px -20px -28px;
+  object-fit: cover;
+}
+.bodas-looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.bodas-looks button {
+  overflow: hidden;
+  padding: 0 0 10px;
+  border: 2px solid var(--core-border);
+  border-radius: 14px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 800;
+}
+.bodas-looks button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+}
+.bodas-looks .bodas-look {
+  height: 74px;
+  margin-bottom: 10px;
+  border-radius: 0;
+  font-size: 28px;
+  place-items: center;
+}
+
 /* Textos legales y "Antes de continuar" */
 .bodas-legal-gate {
   --width: 100%;

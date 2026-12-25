@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Bell,
+  Bot,
   Building2,
   CalendarDays,
   CalendarHeart,
@@ -309,6 +310,11 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         to: '/legal',
         label: 'Legal',
         icon: <Scale size={16} />,
+      },
+      ctx.canManageAgents && {
+        to: '/agentes',
+        label: 'Agentes',
+        icon: <Bot size={16} />,
       },
     ];
     return tabs.filter((t): t is Tab => Boolean(t));
@@ -642,7 +648,7 @@ function TabLink({
                 : 'text-body font-medium',
             )
           : cn(
-              'box-border flex min-h-[46px] flex-none items-center gap-[7px] rounded-t-xl px-3 text-sm whitespace-nowrap',
+              'box-border flex min-h-[46px] flex-none items-center gap-1.5 rounded-t-xl px-2 text-sm min-[1400px]:gap-[7px] min-[1400px]:px-3 whitespace-nowrap',
               on
                 ? 'bg-background text-primary font-extrabold'
                 : 'font-semibold text-white hover:bg-white/15',

@@ -252,6 +252,8 @@ import { PrismaAuthSessionRepository } from './infrastructure/persistence/prisma
     USER_REPOSITORY,
     // Lo usan los módulos que invitan usuarios por email (p. ej. bodas).
     MagicLinkUseCase,
+    // Cuentas propias de un módulo, aparte de `User` (p. ej. invitados de una boda).
+    PASSWORD_HASHER,
   ],
 })
 export class IamModule {}

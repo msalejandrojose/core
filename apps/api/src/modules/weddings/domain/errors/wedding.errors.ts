@@ -198,6 +198,51 @@ export class WeddingStaffNotFoundError extends DomainError {
   }
 }
 
+export class WeddingSiteNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_SITE_NOT_FOUND',
+      'Esta web no existe o los novios aún no la han publicado.',
+    );
+  }
+}
+
+export class WeddingSiteSlugTakenError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_SITE_SLUG_TAKEN',
+      'Esa dirección ya la usa otra boda. Probad con otra.',
+    );
+  }
+}
+
+export class WeddingGuestLoginError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_LOGIN', 'Ese email y esa contraseña no coinciden.');
+  }
+}
+
+export class WeddingGuestSessionError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_SESSION', 'Tu sesión ha terminado. Vuelve a entrar.');
+  }
+}
+
+export class WeddingGuestAccountTakenError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_GUEST_ACCOUNT_TAKEN',
+      'Esa persona o ese email ya tienen cuenta. Entra con tu contraseña.',
+    );
+  }
+}
+
+export class WeddingGuestResetError extends DomainError {
+  constructor() {
+    super('WEDDING_GUEST_RESET', 'Este enlace ya no vale. Pide otro.');
+  }
+}
+
 /** Hay una versión nueva de las condiciones o la privacidad por aceptar. */
 export class WeddingLegalPendingError extends DomainError {
   constructor(kinds: string[]) {

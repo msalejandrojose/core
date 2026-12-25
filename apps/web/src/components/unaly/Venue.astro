@@ -1,0 +1,123 @@
+---
+/** Quienes trabajan en la boda. Las luces de la finca se encienden al llegar. */
+const teams = [
+  {
+    who: 'Fincas',
+    text: 'Disponibilidad con pre-reservas que caducan solas, espacios por horas y el personal de cada boda. Sin importes de la pareja ni datos personales de los invitados.',
+  },
+  {
+    who: 'Organizadores',
+    text: 'Todas vuestras bodas a la vista, con proveedores, presupuestos comparados y el cronograma del día en directo.',
+  },
+  {
+    who: 'Catering',
+    text: 'Una cuenta propia, con los platos, los alérgenos y la hoja de cocina mesa a mesa.',
+  },
+];
+---
+
+<section class="venue on-dark" id="fincas">
+  <img
+    class="venue__photo"
+    src="/media/unaly/finca-noche.webp"
+    alt="Una finca de piedra de noche, con las mesas puestas bajo olivos con luces"
+    width="1600"
+    height="914"
+    loading="lazy"
+  />
+  <div class="venue__in wrap">
+    <h2>¿Tenéis una finca? La boda os llega hecha.</h2>
+    <a href="#empezar" class="btn btn--light" data-pick="finca">Hablar con nosotros</a>
+    <dl>
+      {
+        teams.map((t) => (
+          <div>
+            <dt class="display">{t.who}</dt>
+            <dd>{t.text}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>
+
+<script>
+  import { calm, clamp, onProgress } from '../../lib/unaly/motion';
+
+  const venue = document.querySelector<HTMLElement>('.venue')!;
+  if (!calm.matches) {
+    onProgress(venue, false, (p) =>
+      venue.style.setProperty('--lit', clamp((p - 0.22) / 0.26).toFixed(3)),
+    );
+  }
+</script>
+
+<style>
+  .venue {
+    position: relative;
+    background: #0d1420;
+    color: #fff;
+    overflow: hidden;
+  }
+  .venue__photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(calc(0.3 + var(--lit, 1) * 0.75)) saturate(calc(0.4 + var(--lit, 1) * 0.65));
+  }
+  .venue::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background:
+      linear-gradient(rgb(9 14 24 / 0.72), transparent 48%),
+      linear-gradient(transparent 45%, rgb(9 14 24 / 0.92) 76%);
+  }
+  .venue__in {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    min-height: max(100svh, 780px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2rem;
+    padding-block: clamp(5rem, 9vw, 7.5rem) clamp(2.5rem, 5vw, 4.5rem);
+  }
+  h2 {
+    max-width: 11em;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1fr;
+    gap: 2rem clamp(1.5rem, 4vw, 4rem);
+    width: 100%;
+    margin: auto 0 0;
+    padding-top: 10rem;
+  }
+  dt {
+    margin-bottom: 0.6rem;
+    font-size: clamp(1.5rem, 2.1vw, 1.95rem);
+  }
+  dd {
+    margin: 0;
+    max-width: 44ch;
+  }
+  @media (max-width: 860px) {
+    dl {
+      grid-template-columns: 1fr;
+      padding-top: 13rem;
+    }
+    .venue__photo {
+      height: 74%;
+      object-position: 50% 50%;
+    }
+    .venue::before {
+      background:
+        linear-gradient(rgb(9 14 24 / 0.72), transparent 40%),
+        linear-gradient(transparent 36%, #0d1420 66%);
+    }
+  }
+</style>

@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
+import { AgendaPanel } from '../appointments/AgendaPanel';
 import { CatererTeam } from '../caterer/CatererTeam';
 import { selectClass } from '../catering/dialogs';
 import {
@@ -331,11 +332,14 @@ function SupplierDialog({
           {supplier?.category.code === 'catering' &&
             supplier.isActive &&
             ctx.permissions.areas.venues === 'WRITE' && (
-              <CatererTeam
-                supplierId={supplier.id}
-                name={supplier.name}
-                email={supplier.email}
-              />
+              <>
+                <CatererTeam
+                  supplierId={supplier.id}
+                  name={supplier.name}
+                  email={supplier.email}
+                />
+                <AgendaPanel type="caterer" hostId={supplier.id} />
+              </>
             )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
