@@ -476,7 +476,7 @@ function NewThreadDialog({
           <Field label="Asunto (opcional)">
             <Input
               className={fieldClass}
-              placeholder="Horario del autobús"
+              placeholder={caterer ? 'Hora de montaje' : 'Horario del autobús'}
               value={f.subject}
               onChange={(e) => setF({ ...f, subject: e.target.value })}
             />

@@ -325,7 +325,6 @@ function Detail({
         </Panel>
 
         <Panel title="Finca y catering">
-          <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
           {w.venue ? (
             <div className="flex flex-col">
               <Row label="Finca">{w.venue.name}</Row>
@@ -345,11 +344,13 @@ function Detail({
                   </Row>
                 ))
               )}
+              <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              Todavía no tiene finca.
-            </p>
+            <div className="flex flex-col">
+              <Row label="Finca">Todavía no tiene</Row>
+              <Row label="Catering">{w.caterer?.name ?? 'Sin asignar'}</Row>
+            </div>
           )}
         </Panel>
       </div>

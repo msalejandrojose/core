@@ -126,10 +126,11 @@ export function CatererPanelPage() {
           <ToReview list={list} ready={!!data} />
           <Panel title="Qué ves tú">
             <p className="text-body text-sm leading-relaxed">
-              Comensales, menús, alergias, mesas y horarios de las bodas que
-              llevas, desde que los novios los entregan. No ves presupuestos,
-              pagos ni los teléfonos o emails de los invitados. Cada boda deja
-              de salir una semana después de celebrarse.
+              De las bodas que llevas, cuántos comensales hay y los horarios del
+              día. Los menús, las alergias y las mesas salen cuando los novios
+              los entregan. No ves presupuestos, pagos ni los teléfonos o emails
+              de los invitados. Cada boda deja de salir una semana después de
+              celebrarse.
             </p>
           </Panel>
         </div>

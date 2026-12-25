@@ -34,8 +34,9 @@ export function AuthLayout() {
             Cada boda, organizada en un solo sitio.
           </p>
           <p className="text-[17px] leading-relaxed text-pretty opacity-85">
-            El equipo organizador, las fincas y los novios trabajan sobre la
-            misma información: fechas, invitados, menús y tareas.
+            El equipo organizador, las fincas, los caterings y los novios
+            trabajan sobre la misma información: fechas, invitados, menús y
+            tareas.
           </p>
         </div>
         <p className="relative text-xs opacity-60">
