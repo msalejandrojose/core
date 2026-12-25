@@ -10,7 +10,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,10 +50,6 @@ export function GuestPortalPanel({
   /** Mandar los detalles a los grupos en los que viene alguien. */
   send?: {
     count: number;
-    /** De esos, a cuántos ya se les mandaron. */
-    again: number;
-    byEmail: boolean;
-    pending: boolean;
     onClick: () => void;
   };
 }) {
@@ -140,56 +135,18 @@ export function GuestPortalPanel({
             <ExternalLink /> Ver un ejemplo
           </a>
         </Button>
-        {send && !data.isOver && <SendDetails {...send} />}
+        {send && !data.isOver && (
+          <Button
+            variant="outline"
+            className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+            onClick={send.onClick}
+          >
+            <Send /> Enviar los detalles a{' '}
+            {send.count === 1 ? '1 grupo' : `${send.count} grupos`}
+          </Button>
+        )}
       </div>
     </Panel>
-  );
-}
-
-function SendDetails({
-  count,
-  again,
-  byEmail,
-  pending,
-  onClick,
-}: {
-  count: number;
-  again: number;
-  byEmail: boolean;
-  pending: boolean;
-  onClick: () => void;
-}) {
-  const groups = count === 1 ? '1 grupo' : `${count} grupos`;
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          variant="outline"
-          disabled={pending}
-          className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
-        >
-          <Send /> Enviar los detalles a {groups}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>¿Enviar los detalles a {groups}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {byEmail
-              ? 'Sale ahora un email a cada grupo en el que viene alguien.'
-              : 'Preparamos un WhatsApp para cada grupo en el que viene alguien: los envías tú.'}
-            {again > 0 &&
-              ` Ojo: ${again === 1 ? '1 ya lo recibió' : `${again} ya los recibieron`}.`}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={onClick}>
-            {byEmail ? 'Enviar los emails' : 'Preparar los mensajes'}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

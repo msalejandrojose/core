@@ -1,23 +1,8 @@
-import {
-  Copy,
-  ExternalLink,
-  Link2,
-  Mail,
-  MessageCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { Copy, Link2, Mail, MessageCircle, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/lib/toast';
@@ -32,21 +17,23 @@ import {
   useSendInvitations,
   type GuestGroup,
   type GuestList,
-  type SendResult,
 } from './api';
 import {
   answerText,
+  channelFor,
   groupState,
   GROUP_STATE,
   guestName,
   sideLabel,
+  type Channel,
   type GroupState,
+  type SendKind,
 } from './model';
 import { GuestPortalPanel } from './GuestPortalPanel';
+import { SendDialog } from './SendDialog';
 import { WeddingShell } from './WeddingShell';
 
 type Filter = 'all' | 'draft' | 'pending' | 'yes' | 'no';
-type Channel = 'WHATSAPP' | 'EMAIL';
 
 const PENDING: GroupState[] = ['sent', 'reminded', 'opened', 'failed'];
 const matches = (f: Filter, s: GroupState) =>
@@ -100,7 +87,11 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [channel, setChannel] = useState<Channel>('WHATSAPP');
   const [selected, setSelected] = useState<string>(data.groups[0].id);
-  const [waLinks, setWaLinks] = useState<SendResult[] | null>(null);
+  /** Envío a varios, abierto con los grupos de ese momento. */
+  const [bulk, setBulk] = useState<{
+    kind: SendKind;
+    groups: GuestGroup[];
+  } | null>(null);
   const send = useSendInvitations(w.id);
   const s = data.summary;
 
@@ -117,59 +108,26 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
     g.guests.some((x) => x.rsvpStatus === 'ATTENDING'),
   );
 
-  function run(
-    groupIds: string[],
-    kind: 'invite' | 'remind' | 'details',
-    ch: Channel = channel,
-  ) {
+  function run(group: GuestGroup, kind: SendKind, ch: Channel) {
     send.mutate(
       {
         channel: ch,
-        groupIds,
+        groupIds: [group.id],
         reminder: kind === 'remind',
         details: kind === 'details',
       },
       {
         onSuccess(res) {
-          const results = res ?? [];
-          const sent = results.filter((r) => r.result === 'SENT');
-          const skipped = results.filter((r) => r.result === 'SKIPPED');
-          const failed = results.filter((r) => r.result === 'FAILED');
-          if (ch === 'WHATSAPP' && sent.length === 1 && sent[0].whatsappUrl) {
-            window.open(sent[0].whatsappUrl, '_blank', 'noopener');
-          } else if (ch === 'WHATSAPP' && sent.length > 1) {
-            setWaLinks(sent);
-          }
-          if (ch === 'EMAIL' && sent.length) {
-            toast.success(
-              sent.length === 1
-                ? 'Email enviado'
-                : `${sent.length} emails enviados`,
-            );
-          }
-          if (skipped.length) {
-            toast.warning(
-              skipped.length === 1
-                ? `No se ha enviado a ${skipped[0].groupName}`
-                : `${skipped.length} grupos se han quedado sin enviar`,
-              {
-                description: skipped
-                  .slice(0, 3)
-                  .map((r) =>
-                    skipped.length === 1
-                      ? r.reason
-                      : `${r.groupName}: ${r.reason?.toLowerCase()}`,
-                  )
-                  .join('. '),
-              },
-            );
-          }
-          if (failed.length)
-            toast.error(
-              failed.length === 1
-                ? `No se pudo enviar el email a ${failed[0].groupName}`
-                : `${failed.length} emails no se pudieron enviar`,
-            );
+          const r = res?.[0];
+          if (r?.result === 'SKIPPED')
+            toast.warning(`No se ha enviado a ${r.groupName}`, {
+              description: r.reason ?? undefined,
+            });
+          else if (r?.result === 'FAILED')
+            toast.error(`No se pudo enviar el email a ${r.groupName}`);
+          else if (r?.whatsappUrl)
+            window.open(r.whatsappUrl, '_blank', 'noopener');
+          else if (r) toast.success('Email enviado');
         },
       },
     );
@@ -210,7 +168,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
       <Panel title="La invitación">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="flex min-w-0 flex-col gap-1.5 text-[13px] font-semibold">
-            Canal para los envíos en grupo
+            Si tienen móvil y email, enviar por
             <select
               value={channel}
               onChange={(e) => setChannel(e.target.value as Channel)}
@@ -234,14 +192,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           data.canEdit && coming.length > 0
             ? {
                 count: coming.length,
-                again: coming.filter((g) => g.detailsSentAt).length,
-                byEmail: channel === 'EMAIL',
-                pending: send.isPending,
-                onClick: () =>
-                  run(
-                    coming.map((g) => g.id),
-                    'details',
-                  ),
+                onClick: () => setBulk({ kind: 'details', groups: coming }),
               }
             : undefined
         }
@@ -282,12 +233,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                   <Button
                     size="sm"
                     disabled={send.isPending}
-                    onClick={() =>
-                      run(
-                        drafts.map((g) => g.id),
-                        'invite',
-                      )
-                    }
+                    onClick={() => setBulk({ kind: 'invite', groups: drafts })}
                   >
                     {drafts.length === 1
                       ? 'Enviar al que falta'
@@ -300,10 +246,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                     variant="outline"
                     disabled={send.isPending}
                     onClick={() =>
-                      run(
-                        pendings.map((g) => g.id),
-                        'remind',
-                      )
+                      setBulk({ kind: 'remind', groups: pendings })
                     }
                   >
                     Recordar a {pendings.length} sin responder
@@ -328,7 +271,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
               <tbody className="max-md:block">
                 {rows.map((g) => {
                   const st = states.get(g.id)!;
-                  const via = channelFor(g);
+                  const via = channelFor(g, channel);
                   const reminder = PENDING.includes(st);
                   const waiting = st === 'draft' || reminder;
                   return (
@@ -376,7 +319,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                             disabled={send.isPending}
                             onClick={() => {
                               setSelected(g.id);
-                              run([g.id], reminder ? 'remind' : 'invite', via);
+                              run(g, reminder ? 'remind' : 'invite', via);
                             }}
                           >
                             {reminder ? 'Recordar' : 'Enviar'} por{' '}
@@ -414,12 +357,18 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           canEdit={data.canEdit}
           weddingId={w.id}
           sending={send.isPending}
-          onSend={(ch, kind) => run([detail.id], kind, ch)}
+          onSend={(ch, kind) => run(detail, kind, ch)}
         />
       </div>
 
-      {waLinks && (
-        <WhatsappLinks links={waLinks} onClose={() => setWaLinks(null)} />
+      {bulk && (
+        <SendDialog
+          weddingId={w.id}
+          kind={bulk.kind}
+          groups={bulk.groups}
+          prefer={channel}
+          onClose={() => setBulk(null)}
+        />
       )}
     </>
   );
@@ -429,13 +378,6 @@ const CHANNEL_LABEL: Record<Channel, string> = {
   WHATSAPP: 'WhatsApp',
   EMAIL: 'email',
 };
-
-/** Por dónde escribir a este grupo: como la última vez, o por lo que tenga. */
-function channelFor(g: GuestGroup): Channel | null {
-  if (g.lastInvitation?.channel === 'EMAIL' && g.contactEmail) return 'EMAIL';
-  if (g.contactPhone) return 'WHATSAPP';
-  return g.contactEmail ? 'EMAIL' : null;
-}
 
 function lastActivity(g: GuestGroup): string {
   if (g.respondedAt) return `Respondió ${formatDateTime(g.respondedAt)}`;
@@ -499,7 +441,7 @@ function Detail({
   canEdit: boolean;
   weddingId: string;
   sending: boolean;
-  onSend: (channel: Channel, kind: 'invite' | 'remind' | 'details') => void;
+  onSend: (channel: Channel, kind: SendKind) => void;
 }) {
   const regenerate = useRegenerateLink(weddingId);
   const reminder = state !== 'draft';
@@ -615,58 +557,3 @@ function Detail({
 }
 
 /** Varios WhatsApp a la vez: el navegador solo deja abrir uno por clic. */
-function WhatsappLinks({
-  links,
-  onClose,
-}: {
-  links: SendResult[];
-  onClose: () => void;
-}) {
-  const [opened, setOpened] = useState<string[]>([]);
-  return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Enviar por WhatsApp</DialogTitle>
-          <DialogDescription>
-            Abre cada conversación y pulsa enviar: el mensaje ya va escrito con
-            su enlace.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {links.map((l) => {
-            const done = opened.includes(l.groupId);
-            return (
-              <li
-                key={l.groupId}
-                className="flex items-center justify-between gap-3 border-b py-2 last:border-b-0"
-              >
-                <span
-                  className={cn(
-                    'text-sm font-semibold',
-                    done && 'text-muted-foreground line-through',
-                  )}
-                >
-                  {l.groupName}
-                </span>
-                <Button size="sm" variant={done ? 'ghost' : 'outline'} asChild>
-                  <a
-                    href={l.whatsappUrl ?? '#'}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => setOpened((o) => [...o, l.groupId])}
-                  >
-                    <ExternalLink /> {done ? 'Abierto' : 'Abrir'}
-                  </a>
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-        <DialogFooter>
-          <Button onClick={onClose}>Hecho</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
