@@ -184,6 +184,15 @@ export class SaveOfferPricingDto {
 class FreeLineDto {
   @ApiProperty() @IsString() @MaxLength(120) name!: string;
   @ApiProperty() @IsInt() @Min(0) @Max(MAX_CENTS) amountCents!: number;
+  @ApiPropertyOptional({ description: 'El importe es por invitado.' })
+  @IsOptional()
+  @IsBoolean()
+  perGuest?: boolean;
+  @ApiPropertyOptional({ ...text, description: 'Qué incluye.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  detail?: string | null;
 }
 
 export class OfferInputDto {
@@ -302,7 +311,7 @@ export class OfferLineDto {
   @ApiProperty() perGuest!: boolean;
   @ApiProperty() quantity!: number;
   @ApiProperty() totalCents!: number;
-  @ApiProperty({ ...text, description: 'Los platos del menú.' })
+  @ApiProperty({ ...text, description: 'Los platos del menú, o qué incluye.' })
   detail!: string | null;
 }
 

@@ -48,6 +48,23 @@ describe('conceptos y total', () => {
     expect(offerTotal(lines, 10000)).toBe(1700000);
   });
 
+  it('admite solo un precio puesto a mano, en total o por invitado', () => {
+    const hand = (perGuest?: boolean) =>
+      buildLines(
+        pick({
+          spaceIds: [],
+          menuId: null,
+          extraIds: [],
+          freeLines: [
+            { name: 'Boda', amountCents: 14500, perGuest, detail: ' Cena ' },
+          ],
+        }),
+        catalog,
+      );
+    expect(hand()).toMatchObject([{ totalCents: 14500, detail: 'Cena' }]);
+    expect(hand(true)).toMatchObject([{ quantity: 100, totalCents: 1450000 }]);
+  });
+
   it('conserva el precio de lo que ya estaba al cambiar la tarifa', () => {
     const before = buildLines(pick(), catalog);
     if (typeof before === 'string') throw new Error(before);

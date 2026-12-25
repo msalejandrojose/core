@@ -145,7 +145,9 @@ export function renderOfferPdf(
 
   for (const l of offer.lines)
     if (l.detail) {
-      heading(`Qué lleva: ${l.name}`);
+      heading(
+        l.kind === 'FREE' ? `Qué incluye: ${l.name}` : `Qué lleva: ${l.name}`,
+      );
       text(l.detail);
     }
   if (offer.cancellationText) {

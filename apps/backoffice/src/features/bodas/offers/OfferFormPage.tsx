@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
@@ -145,14 +146,26 @@ function OfferForm({
     () => picked('MENU')[0] ?? null,
   );
   const [extraIds, setExtraIds] = useState(() => picked('EXTRA'));
+  // A mano: un precio y qué incluye, sin pasar por la tarifa. Es lo que sale
+  // de entrada si la finca aún no ha puesto precios.
+  const [byHand, setByHand] = useState(() =>
+    lines.length
+      ? lines.every((l) => l.kind === 'FREE')
+      : !pricing.extras.length &&
+        !pricing.menus.some((m) => m.priceCents) &&
+        !pricing.spaces.some((s) => s.priceCents),
+  );
+  const freeSaved = lines.filter((l) => l.kind === 'FREE');
+  const main = byHand ? freeSaved[0] : undefined;
+  const [price, setPrice] = useState(main ? centsToInput(main.unitCents) : '');
+  const [perGuest, setPerGuest] = useState(main?.perGuest ?? false);
+  const [includes, setIncludes] = useState(main?.detail ?? '');
   const [free, setFree] = useState<FreeLine[]>(() =>
-    lines
-      .filter((l) => l.kind === 'FREE')
-      .map((l, key) => ({
-        key,
-        name: l.name,
-        amount: centsToInput(l.unitCents),
-      })),
+    freeSaved.slice(main ? 1 : 0).map((l, key) => ({
+      key,
+      name: l.name,
+      amount: centsToInput(l.unitCents),
+    })),
   );
   const [discount, setDiscount] = useState(
     offer?.discountCents ? centsToInput(offer.discountCents) : '',
@@ -208,11 +221,17 @@ function OfferForm({
     lines,
   );
   const menu = menus.find((m) => m.id === menuId) ?? null;
-  const chosen = [
-    ...spaces.filter((s) => spaceIds.includes(s.id)),
-    ...(menu ? [menu] : []),
-    ...extras.filter((e) => extraIds.includes(e.id)),
-  ];
+  const priceCents = parseEuros(price) ?? 0;
+  const handName = main?.name ?? 'Celebración de la boda';
+  const chosen: Choice[] = byHand
+    ? price.trim()
+      ? [{ id: 'a-mano', name: handName, unitCents: priceCents, perGuest }]
+      : []
+    : [
+        ...spaces.filter((s) => spaceIds.includes(s.id)),
+        ...(menu ? [menu] : []),
+        ...extras.filter((e) => extraIds.includes(e.id)),
+      ];
   const freeRows = free.filter((f) => f.name.trim() || f.amount.trim());
   const summary = [
     ...chosen.map((c) => ({
@@ -238,6 +257,8 @@ function OfferForm({
   function read(): OfferInput | string {
     if (!who.trim()) return 'Escribe los nombres de la pareja.';
     if (!n) return 'Escribe cuántos invitados serán.';
+    const hand = byHand ? parseEuros(price) : null;
+    if (byHand && !hand) return 'Escribe el precio solo con números.';
     if (!validUntil) return 'Elige hasta cuándo es válido.';
     if (discountCents === null || discountCents < 0)
       return 'Escribe el descuento solo con números.';
@@ -254,10 +275,20 @@ function OfferForm({
       coupleNames: who.trim(),
       date: date || null,
       guests: n,
-      spaceIds,
-      menuId,
-      extraIds,
-      freeLines,
+      spaceIds: byHand ? [] : spaceIds,
+      menuId: byHand ? null : menuId,
+      extraIds: byHand ? [] : extraIds,
+      freeLines: hand
+        ? [
+            {
+              name: handName,
+              amountCents: hand,
+              perGuest,
+              detail: includes.trim() || null,
+            },
+            ...freeLines,
+          ]
+        : freeLines,
       discountCents,
       validUntil,
       asksSignature: sign,
@@ -308,7 +339,8 @@ function OfferForm({
   }
 
   const draft = !saved || saved.state === 'DRAFT';
-  const low = menu?.minGuests && n < menu.minGuests ? menu.minGuests : null;
+  const low =
+    !byHand && menu?.minGuests && n < menu.minGuests ? menu.minGuests : null;
 
   return (
     <>
@@ -368,58 +400,118 @@ function OfferForm({
             </div>
           </Panel>
 
-          <Panel title="Espacios">
-            {spaces.length ? (
-              <Chips label="Espacios">
-                {spaces.map((s) => (
-                  <Chip
-                    key={s.id}
-                    on={spaceIds.includes(s.id)}
-                    name={s.name}
-                    price={s.unitCents ? formatEuros(s.unitCents) : 'Incluido'}
-                    onClick={() => setSpaceIds((l) => toggle(l, s.id))}
+          <Options
+            label="Cómo ponéis el precio"
+            value={byHand}
+            options={[
+              { value: false, text: 'Con vuestra tarifa' },
+              { value: true, text: 'Precio a mano' },
+            ]}
+            onChange={setByHand}
+          />
+
+          {byHand ? (
+            <Panel title="Precio">
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="min-w-0 flex-[1_1_150px]">
+                  <Field label="Cuánto cuesta (€)">
+                    <Input
+                      inputMode="decimal"
+                      value={price}
+                      placeholder={perGuest ? '145' : '18.500'}
+                      onChange={(e) => setPrice(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </Field>
+                </div>
+                <div>
+                  {' '}
+                  <Options
+                    label="El precio es"
+                    value={perGuest}
+                    options={[
+                      { value: false, text: 'En total' },
+                      { value: true, text: 'Por invitado' },
+                    ]}
+                    onChange={setPerGuest}
                   />
-                ))}
-              </Chips>
-            ) : (
-              <Missing to={`/fincas/${venueId}?tab=espacios`}>
-                Añade los espacios de la finca
-              </Missing>
-            )}
-          </Panel>
-
-          <Panel title="Menú">
-            <Chips label="Menú">
-              {menus.map((m) => (
-                <Chip
-                  key={m.id}
-                  on={menuId === m.id}
-                  disabled={m.unitCents === null}
-                  name={m.name}
-                  price={
-                    m.unitCents === null
-                      ? 'Sin precio en la carta'
-                      : `${formatEuros(m.unitCents)} por persona`
-                  }
-                  onClick={() => setMenuId(m.id)}
+                </div>
+              </div>
+              <Field
+                label="Qué incluye"
+                hint="Opcional. Sale en el presupuesto."
+              >
+                <Textarea
+                  value={includes}
+                  maxLength={4000}
+                  rows={4}
+                  placeholder="La finca, el cóctel, la cena y tres horas de barra"
+                  onChange={(e) => setIncludes(e.target.value)}
+                  className="bg-card rounded-[10px] text-base md:text-[15px]"
                 />
-              ))}
-              <Chip
-                on={menuId === null}
-                name="Sin menú"
-                price="Traen su catering"
-                onClick={() => setMenuId(null)}
-              />
-            </Chips>
-            {low && (
-              <p role="status" className="text-warning text-[15px] font-bold">
-                {menu?.name} es para {low} invitados o más.
-              </p>
-            )}
-          </Panel>
+              </Field>
+            </Panel>
+          ) : (
+            <>
+              <Panel title="Espacios">
+                {spaces.length ? (
+                  <Chips label="Espacios">
+                    {spaces.map((s) => (
+                      <Chip
+                        key={s.id}
+                        on={spaceIds.includes(s.id)}
+                        name={s.name}
+                        price={
+                          s.unitCents ? formatEuros(s.unitCents) : 'Incluido'
+                        }
+                        onClick={() => setSpaceIds((l) => toggle(l, s.id))}
+                      />
+                    ))}
+                  </Chips>
+                ) : (
+                  <Missing to={`/fincas/${venueId}?tab=espacios`}>
+                    Añade los espacios de la finca
+                  </Missing>
+                )}
+              </Panel>
 
-          <Panel title="Extras">
-            {extras.length > 0 && (
+              <Panel title="Menú">
+                <Chips label="Menú">
+                  {menus.map((m) => (
+                    <Chip
+                      key={m.id}
+                      on={menuId === m.id}
+                      disabled={m.unitCents === null}
+                      name={m.name}
+                      price={
+                        m.unitCents === null
+                          ? 'Sin precio en la carta'
+                          : `${formatEuros(m.unitCents)} por persona`
+                      }
+                      onClick={() => setMenuId(m.id)}
+                    />
+                  ))}
+                  <Chip
+                    on={menuId === null}
+                    name="Sin menú"
+                    price="Traen su catering"
+                    onClick={() => setMenuId(null)}
+                  />
+                </Chips>
+                {low && (
+                  <p
+                    role="status"
+                    className="text-warning text-[15px] font-bold"
+                  >
+                    {menu?.name} es para {low} invitados o más.
+                  </p>
+                )}
+              </Panel>
+            </>
+          )}
+
+          <Panel title={byHand ? 'Algo más aparte' : 'Extras'}>
+            {!byHand && extras.length > 0 && (
               <Chips label="Extras">
                 {extras.map((e) => (
                   <Chip
@@ -473,7 +565,7 @@ function OfferForm({
                 </div>
               );
             })}
-            {free.length < 20 && (
+            {free.length < (byHand ? 19 : 20) && (
               <button
                 type="button"
                 className="text-primary min-h-11 self-start text-[15px] font-bold"
@@ -705,6 +797,42 @@ function Missing({ to, children }: { to: string; children: ReactNode }) {
     <Link to={to} className="text-primary text-[15px] font-bold underline">
       {children}
     </Link>
+  );
+}
+
+/** Dos maneras de hacer lo mismo, una al lado de la otra. */
+function Options({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  options: { value: boolean; text: string }[];
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="bg-card flex self-start rounded-xl border p-1"
+    >
+      {options.map((o) => (
+        <button
+          key={o.text}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            'min-h-11 rounded-lg px-4 text-[15px] font-bold',
+            value === o.value ? 'bg-primary-soft text-primary' : 'text-body',
+          )}
+        >
+          {o.text}
+        </button>
+      ))}
+    </div>
   );
 }
 

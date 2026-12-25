@@ -269,9 +269,17 @@ function Line({
   );
 }
 
-function More({ title, children }: { title: string; children: ReactNode }) {
+function More({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <details className="group border-t border-[#E7E2DC]">
+    <details open={open} className="group border-t border-[#E7E2DC]">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-bold text-[#2F5A8C] [&::-webkit-details-marker]:hidden">
         {title}
         <svg
@@ -377,7 +385,13 @@ function Sheet({
         {o.lines
           .filter((l) => l.detail)
           .map((l) => (
-            <More key={l.name} title={`Qué lleva el ${l.name}`}>
+            <More
+              key={l.name}
+              title={
+                l.kind === 'FREE' ? 'Qué incluye' : `Qué lleva el ${l.name}`
+              }
+              open={l.kind === 'FREE'}
+            >
               {l.detail}
             </More>
           ))}

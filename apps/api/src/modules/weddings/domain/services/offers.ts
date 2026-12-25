@@ -47,7 +47,7 @@ export interface OfferLine {
   perGuest: boolean;
   quantity: number;
   totalCents: number;
-  /** Los platos del menú. */
+  /** Los platos del menú o, en lo escrito a mano, qué incluye. */
   detail: string | null;
 }
 
@@ -62,12 +62,22 @@ export const FORGET_UNSIGNED_DAYS = 90;
 
 // ── Conceptos y total ────────────────────────────────────────────────────
 
+export interface FreeLine {
+  name: string;
+  amountCents: number;
+  /** El importe es por invitado y no el total. */
+  perGuest?: boolean;
+  /** Qué incluye. */
+  detail?: string | null;
+}
+
 export interface OfferSelection {
   guests: number;
   spaceIds: string[];
   menuId: string | null;
   extraIds: string[];
-  freeLines: { name: string; amountCents: number }[];
+  /** Lo que se escribe a mano, con o sin conceptos de la tarifa. */
+  freeLines: FreeLine[];
 }
 
 export interface OfferCatalog {
@@ -139,7 +149,14 @@ export function buildLines(
   for (const f of s.freeLines) {
     const name = f.name.trim();
     if (!name) return 'Escribe el concepto que has añadido.';
-    add('FREE', null, name, f.amountCents, false);
+    add(
+      'FREE',
+      null,
+      name,
+      f.amountCents,
+      f.perGuest ?? false,
+      f.detail?.trim() || null,
+    );
   }
   return lines;
 }

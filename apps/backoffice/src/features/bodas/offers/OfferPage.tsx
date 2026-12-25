@@ -104,6 +104,11 @@ export function OfferPage() {
                       <span className="text-muted-foreground block text-[13px] font-normal sm:hidden">
                         {lineMath(l)}
                       </span>
+                      {l.kind === 'FREE' && l.detail && (
+                        <span className="text-body mt-1 block text-sm font-normal break-words whitespace-pre-line">
+                          {l.detail}
+                        </span>
+                      )}
                     </td>
                     <td className="text-body px-3 max-sm:hidden">
                       {lineMath(l)}
