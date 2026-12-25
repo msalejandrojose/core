@@ -12,6 +12,7 @@ import {
 } from '../../domain/errors/wedding.errors';
 import {
   agendaProblem,
+  APPOINTMENT_KINDS,
   APPOINTMENT_NAME,
   canDecide,
   canEditAgenda,
@@ -67,6 +68,15 @@ export interface AppointmentView extends AppointmentRow {
   canCancel: boolean;
 }
 
+/** Qué se puede pedir para una boda y en qué huecos. */
+export interface AppointmentOption {
+  kind: AppointmentKind;
+  placeName: string | null;
+  slots: Slot[];
+  /** Por qué no hay huecos, si no los hay. */
+  problem: string | null;
+}
+
 export interface AgendaView {
   hours: AgendaHour[];
   canEdit: boolean;
@@ -110,29 +120,73 @@ export class AppointmentsUseCases {
   ): Promise<Place & { wedding: WeddingDetail }> {
     const w = await this.weddings.findById(weddingId);
     if (!w) throw new WeddingNotFoundError(weddingId);
-    let place: Place;
-    if (kind === 'TASTING' && w.caterer) {
-      if (!inCatererWindow(w, now))
-        throw new WeddingInvalidError(
-          'La prueba de menú se pide cuando la boda está confirmada.',
-        );
-      place = { host: { supplierId: w.caterer.id }, name: w.caterer.name };
-    } else if (w.venue) {
-      place = { host: { venueId: w.venue.id }, name: w.venue.name };
-    } else {
+    const place: Place | null =
+      kind === 'TASTING' && w.caterer
+        ? { host: { supplierId: w.caterer.id }, name: w.caterer.name }
+        : w.venue && { host: { venueId: w.venue.id }, name: w.venue.name };
+    if (
+      !actor.coupleWeddingIds.includes(w.id) &&
+      !plannerCan(actor, 'weddings', 'WRITE', w.id) &&
+      !(place && isHost(actor, place.host))
+    )
+      throw new WeddingNotFoundError(weddingId);
+    if (!place)
       throw new WeddingInvalidError(
         kind === 'TASTING'
           ? 'La boda todavía no tiene catering ni finca.'
           : 'La boda todavía no tiene finca.',
       );
-    }
+    if (w.status === 'CANCELLED')
+      throw new WeddingInvalidError('La boda está cancelada.');
     if (
-      !actor.coupleWeddingIds.includes(w.id) &&
-      !plannerCan(actor, 'weddings', 'WRITE', w.id) &&
-      !isHost(actor, place.host)
+      (w.status !== 'INQUIRY' && w.status !== 'BOOKED') ||
+      (w.date && dayOf(w.date) < localDate(now))
     )
-      throw new WeddingNotFoundError(weddingId);
+      throw new WeddingInvalidError('La boda ya se ha celebrado.');
+    if ('supplierId' in place.host && !inCatererWindow(w, now))
+      throw new WeddingInvalidError(
+        'La prueba de menú se pide cuando la boda está confirmada.',
+      );
     return { ...place, wedding: w };
+  }
+
+  /**
+   * Las citas que esta persona puede pedir para una boda, con sus huecos
+   * libres antes del día de la boda. El catering solo ve las pruebas de menú;
+   * la finca, lo que se hace con ella.
+   */
+  async options(
+    actor: WeddingActor,
+    weddingId: string,
+    now = new Date(),
+  ): Promise<AppointmentOption[]> {
+    const out: AppointmentOption[] = [];
+    let denied: WeddingNotFoundError | null = null;
+    for (const kind of APPOINTMENT_KINDS) {
+      try {
+        const place = await this.placeOf(actor, kind, weddingId, now);
+        const slots = await this.slots(
+          place.host,
+          untilWedding(place.wedding),
+          now,
+        );
+        out.push({
+          kind,
+          placeName: place.name,
+          slots,
+          problem: slots.length
+            ? null
+            : `${place.name} no tiene horas libres para citas.`,
+        });
+      } catch (e) {
+        if (e instanceof WeddingNotFoundError) denied = e;
+        else if (e instanceof WeddingInvalidError)
+          out.push({ kind, placeName: null, slots: [], problem: e.message });
+        else throw e;
+      }
+    }
+    if (denied && !out.length) throw denied;
+    return out;
   }
 
   /** Una finca abierta a visitas de quien aún no es cliente. */
@@ -183,12 +237,16 @@ export class AppointmentsUseCases {
     },
     now = new Date(),
   ): Promise<AppointmentRow> {
-    const { host, name } = await this.placeOf(
+    const { host, name, wedding } = await this.placeOf(
       actor,
       input.kind,
       input.weddingId,
       now,
     );
+    if (wedding.date && localDate(input.startsAt) >= dayOf(wedding.date))
+      throw new WeddingInvalidError(
+        'La cita tiene que ser antes del día de la boda.',
+      );
     const slot = await this.freeSlot(host, input.startsAt, now);
     const own = isHost(actor, host);
     const id = await this.repo.create({
@@ -210,6 +268,14 @@ export class AppointmentsUseCases {
     );
     await this.notices.appointment(row, actor.userId, now);
     return row;
+  }
+
+  /** Pedirla a mano, desde la app o el backoffice. */
+  async ask(
+    actor: WeddingActor,
+    input: Parameters<AppointmentsUseCases['request']>[1],
+  ): Promise<AppointmentView> {
+    return view(actor, await this.request(actor, input));
   }
 
   /** Desde la web, con el permiso de la persona para escribirle. */
@@ -463,6 +529,13 @@ export class AppointmentsUseCases {
     ]);
   }
 }
+
+/** Hasta la víspera de la boda, si tiene fecha. */
+export function untilWedding(w: Pick<WeddingDetail, 'date'>): { to?: string } {
+  return w.date ? { to: addDays(dayOf(w.date), -1) } : {};
+}
+
+const dayOf = (d: Date): string => d.toISOString().slice(0, 10);
 
 export function hostOf(row: AppointmentRow): AppointmentHost {
   return row.supplier

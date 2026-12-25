@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDateString,
+  IsIn,
   IsInt,
   IsOptional,
   IsUUID,
@@ -12,6 +14,7 @@ import {
 } from 'class-validator';
 import type {
   AgendaView,
+  AppointmentOption,
   AppointmentView,
 } from '../../../application/use-cases/appointments.use-cases';
 import {
@@ -24,6 +27,51 @@ import {
 
 export class AppointmentsQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() weddingId?: string;
+}
+
+export class AppointmentOptionsQueryDto {
+  @ApiProperty() @IsUUID() weddingId!: string;
+}
+
+export class AppointmentOptionDto {
+  @ApiProperty({ enum: APPOINTMENT_KINDS }) kind!: AppointmentKind;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Finca o catering con quien sería.',
+  })
+  placeName!: string | null;
+  @ApiProperty({
+    type: [String],
+    description: 'Cuándo empieza cada hueco libre, del más próximo al último.',
+  })
+  slots!: string[];
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Por qué no hay huecos, para enseñárselo a la persona.',
+  })
+  problem!: string | null;
+
+  static from(o: AppointmentOption): AppointmentOptionDto {
+    return { ...o, slots: o.slots.map((s) => s.startsAt.toISOString()) };
+  }
+}
+
+export class CreateAppointmentDto {
+  @ApiProperty() @IsUUID() weddingId!: string;
+  @ApiProperty({ enum: APPOINTMENT_KINDS })
+  @IsIn(APPOINTMENT_KINDS)
+  kind!: AppointmentKind;
+  @ApiProperty({ format: 'date-time', description: 'Uno de los huecos.' })
+  @IsDateString()
+  startsAt!: string;
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt({ message: 'Escribe cuántas personas iréis.' })
+  @Min(1, { message: 'Escribe cuántas personas iréis.' })
+  @Max(50, { message: 'Son demasiadas personas para una cita.' })
+  people?: number | null;
 }
 
 class AppointmentWeddingDto {

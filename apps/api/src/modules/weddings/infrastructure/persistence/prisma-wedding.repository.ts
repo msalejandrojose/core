@@ -1,3 +1,4 @@
+import { localDate } from '../../domain/services/reminders';
 import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -305,15 +306,16 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   // ── Ayudas ─────────────────────────────────────────────────────────────
 
-  /** Respuestas de invitados y tareas hechas, en dos consultas para toda la página. */
+  /** Respuestas de invitados y tareas hechas y vencidas, en tres consultas para toda la página. */
   private async stats(ids: string[]) {
     const rsvp = new Map<
       string,
       Record<'ATTENDING' | 'DECLINED' | 'PENDING', number>
     >();
     const tasksDone = new Map<string, number>();
-    if (!ids.length) return { rsvp, tasksDone };
-    const [guests, tasks] = await Promise.all([
+    const tasksLate = new Map<string, number>();
+    if (!ids.length) return { rsvp, tasksDone, tasksLate };
+    const [guests, tasks, late] = await Promise.all([
       this.prisma.weddingGuest.groupBy({
         by: ['weddingId', 'rsvpStatus'],
         where: { weddingId: { in: ids } },
@@ -322,6 +324,15 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       this.prisma.weddingTask.groupBy({
         by: ['weddingId'],
         where: { weddingId: { in: ids }, status: 'DONE' },
+        _count: { _all: true },
+      }),
+      this.prisma.weddingTask.groupBy({
+        by: ['weddingId'],
+        where: {
+          weddingId: { in: ids },
+          status: { not: 'DONE' },
+          dueDate: { lt: new Date(localDate(new Date())) },
+        },
         _count: { _all: true },
       }),
     ]);
@@ -335,7 +346,8 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       rsvp.set(g.weddingId, row);
     }
     for (const t of tasks) tasksDone.set(t.weddingId, t._count._all);
-    return { rsvp, tasksDone };
+    for (const t of late) tasksLate.set(t.weddingId, t._count._all);
+    return { rsvp, tasksDone, tasksLate };
   }
 
   private toListItem(
@@ -357,6 +369,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       budgetTargetCents: r.budgetTargetCents,
       tasksTotal: r._count.tasks,
       tasksDone: stats.tasksDone.get(r.id) ?? 0,
+      tasksLate: stats.tasksLate.get(r.id) ?? 0,
       createdAt: r.createdAt,
     };
   }

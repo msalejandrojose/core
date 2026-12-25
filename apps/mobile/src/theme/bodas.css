@@ -421,6 +421,153 @@ ion-tab-button {
   --padding-end: 8px;
 }
 
+/* Historia de Instagram */
+.bodas-story {
+  display: flex;
+  gap: 12px;
+}
+.bodas-story__preview {
+  flex: 0 1 214px;
+  min-width: 0;
+  align-self: start;
+}
+.bodas-story__preview[aria-busy='true'] {
+  opacity: 0.6;
+}
+.bodas-story__canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border-radius: 8% / 4.5%;
+}
+.bodas-story__kinds {
+  display: flex;
+  flex: 1 1 124px;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 220px;
+}
+.bodas-story__kinds button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 2px solid var(--core-border);
+  border-radius: 12px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+}
+.bodas-story__kinds button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+  font-weight: 800;
+}
+.bodas-story__kinds button:disabled canvas {
+  opacity: 0.45;
+}
+.bodas-story__kinds canvas {
+  flex: none;
+  width: 42px;
+}
+.bodas-story__kinds span {
+  min-width: 0;
+}
+.bodas-story__kinds small {
+  display: block;
+  margin-top: 2px;
+  color: var(--core-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.bodas-story__send {
+  display: flex;
+  gap: 10px;
+}
+.bodas-story__send ion-button {
+  margin: 0;
+}
+.bodas-story__send ion-button:last-child {
+  flex: 1;
+}
+.bodas-story__hint {
+  margin: 8px 0 0;
+  color: var(--core-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.bodas-story__pick button {
+  position: relative;
+}
+.bodas-story__pick button[aria-pressed='true'] {
+  outline: 3px solid var(--ion-color-primary);
+  outline-offset: -3px;
+}
+.bodas-story__pick ion-icon {
+  display: none;
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: #8c3b55;
+  font-size: 24px;
+}
+.bodas-story__pick button[aria-pressed='true'] ion-icon {
+  display: block;
+}
+.bodas-story-link {
+  --height: auto;
+}
+.bodas-story-link__body {
+  display: grid;
+  gap: 14px;
+  padding: 28px 20px calc(16px + env(safe-area-inset-bottom));
+}
+.bodas-story-link__body > * {
+  margin: 0;
+}
+.bodas-story-link__body h2 {
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bodas-story-link__body ol {
+  display: grid;
+  gap: 8px;
+  padding-left: 22px;
+}
+.bodas-story-card {
+  display: flex;
+  gap: 16px;
+}
+.bodas-story-card > div:first-child {
+  flex: none;
+  width: 118px;
+}
+.bodas-story-card > div:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.bodas-story-card h3 {
+  margin: 4px 0 0;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bodas-story-card p {
+  margin: 8px 0 12px;
+  line-height: 1.4;
+}
+.bodas-story-card ion-button:first-of-type {
+  margin-top: auto;
+}
+
 /* ---- Ordenador: menú a la izquierda y contenido en una columna centrada ---- */
 @media (min-width: 900px) {
   .bodas-shell {

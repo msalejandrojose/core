@@ -112,7 +112,7 @@ export class LegalSettingsDto {
 
   @ApiProperty({ type: String, nullable: true, maxLength: 255 })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   @MaxLength(255)
   privacyEmail!: string | null;
 
@@ -143,8 +143,7 @@ export class LegalDocumentStatusDto {
   @ApiProperty({ enum: LEGAL_KINDS }) kind!: LegalKind;
   @ApiProperty() title!: string;
   @ApiProperty({ type: Number, nullable: true }) publishedVersion!:
-    | number
-    | null;
+    number | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   publishedAt!: Date | null;
   @ApiProperty({
@@ -371,7 +370,7 @@ export class CreateDataRequestDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @ValidateIf((_, v) => v !== '')
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   @MaxLength(255)
   email?: string | null;
 
@@ -397,7 +396,7 @@ export class InvitationDataRequestDto {
   guestId!: string;
 
   @ApiProperty({ description: 'Donde se le contesta.' })
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   @MaxLength(255)
   email!: string;
 

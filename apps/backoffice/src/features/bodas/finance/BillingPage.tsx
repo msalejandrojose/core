@@ -107,7 +107,7 @@ function Invoices({ planner }: { planner: boolean }) {
         <Stat
           label="Facturado"
           value={formatEuros(sum(live))}
-          hint={`${live.length} facturas emitidas`}
+          hint={`${live.length} ${live.length === 1 ? 'factura emitida' : 'facturas emitidas'}`}
         />
         <Stat
           label="Cobrado"
@@ -472,7 +472,11 @@ function InvoiceDialog({
                         </Button>
                       }
                       title="¿Emitir la factura?"
-                      description="Se le asigna el siguiente número y ya no se puede editar."
+                      description={
+                        !i.billToTaxId || !i.billToAddress
+                          ? `Falta ${[!i.billToTaxId && 'el NIF', !i.billToAddress && 'la dirección'].filter(Boolean).join(' y ')} del cliente. Si la emites así, se le asigna número y ya no se puede editar: para añadirlo habría que anularla.`
+                          : 'Se le asigna el siguiente número y ya no se puede editar. No se envía a nadie: descárgala o imprímela después.'
+                      }
                       destructiveLabel="Emitir"
                       isPending={issue.isPending}
                       onConfirm={() => issue.mutate(i.id)}

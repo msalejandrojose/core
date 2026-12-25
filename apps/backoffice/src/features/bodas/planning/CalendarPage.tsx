@@ -58,7 +58,7 @@ export function CalendarPage() {
         title="Calendario"
         subtitle="Bodas, tareas que vencen y pre-reservas de las fincas"
         actions={
-          <span className="flex items-center gap-1">
+          <span className="flex flex-wrap items-center gap-1">
             <Button asChild variant="outline" className="mr-2">
               <Link to="/citas">Citas</Link>
             </Button>
@@ -70,7 +70,7 @@ export function CalendarPage() {
             >
               <ChevronLeft />
             </Button>
-            <span className="w-44 text-center font-bold">
+            <span className="w-40 text-center font-bold">
               {title.charAt(0).toUpperCase() + title.slice(1)}
             </span>
             <Button

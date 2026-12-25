@@ -89,6 +89,12 @@ export class SeatingUseCases {
   async createTable(actor: WeddingActor, weddingId: string, input: TableInput) {
     const wedding = await this.editableWedding(actor, weddingId);
     const data = this.tableData(input);
+    // Sin sitio elegido, en el primer hueco: en 0,0 sale cortada en la esquina.
+    if (input.posX === undefined && input.posY === undefined) {
+      const n = (await this.catering.listTables(weddingId)).length;
+      data.posX = 3 + (n % 6) * 4.5;
+      data.posY = Math.min(18, 3 + Math.floor(n / 6) * 4.5);
+    }
     if (data.spaceId)
       await this.assertSpace(wedding.venue?.id ?? null, data.spaceId);
     const table = await this.catering.createTable(weddingId, data);

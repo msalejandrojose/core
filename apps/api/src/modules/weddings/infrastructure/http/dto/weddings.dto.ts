@@ -62,7 +62,8 @@ export class WeddingListItemDto {
   @ApiProperty() partnerAName!: string;
   @ApiProperty() partnerBName!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    string | null;
+    | string
+    | null;
   @ApiProperty({ enum: WEDDING_STATUSES })
   status!: (typeof WEDDING_STATUSES)[number];
   @ApiProperty({ type: WeddingVenueRefDto, nullable: true })
@@ -70,7 +71,8 @@ export class WeddingListItemDto {
   @ApiProperty({ type: WeddingPersonDto, nullable: true })
   coordinator!: WeddingPersonDto | null;
   @ApiProperty({ type: Number, nullable: true }) estimatedGuests!:
-    number | null;
+    | number
+    | null;
   @ApiProperty() guestsTotal!: number;
   @ApiProperty() guestsAttending!: number;
   @ApiProperty({
@@ -81,6 +83,8 @@ export class WeddingListItemDto {
   budgetTargetCents!: number | null;
   @ApiProperty() tasksTotal!: number;
   @ApiProperty() tasksDone!: number;
+  @ApiProperty({ description: 'Sin hacer y con la fecha límite pasada.' })
+  tasksLate!: number;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 
   static from(w: WeddingListItem): WeddingListItemDto {
@@ -99,6 +103,7 @@ export class WeddingListItemDto {
       budgetTargetCents: w.budgetTargetCents,
       tasksTotal: w.tasksTotal,
       tasksDone: w.tasksDone,
+      tasksLate: w.tasksLate,
       createdAt: w.createdAt,
     };
   }
@@ -141,7 +146,8 @@ export class WeddingDetailDto extends WeddingListItemDto {
   @ApiProperty({ type: String, nullable: true }) leadSource!: string | null;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) rsvpDeadline!:
-    string | null;
+    | string
+    | null;
   @ApiProperty({ type: String, nullable: true }) publicSlug!: string | null;
   @ApiProperty({ type: WeddingPackRefDto, nullable: true })
   pack!: WeddingPackRefDto | null;
@@ -220,7 +226,8 @@ export class WeddingContextWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    string | null;
+    | string
+    | null;
 }
 
 const ACCESS = ['NONE', 'READ', 'WRITE'] as const;
@@ -365,7 +372,7 @@ export class CreateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -480,7 +487,7 @@ export class UpdateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -554,7 +561,7 @@ export class UpdateWeddingDto {
 
 export class InvitePartnerDto {
   @ApiProperty({ description: 'Email de la otra persona de la pareja.' })
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email!: string;
 }
 
@@ -567,6 +574,6 @@ export class InviteCoupleDto {
   })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 }

@@ -29,6 +29,8 @@ export interface WeddingListItem {
   budgetTargetCents: number | null;
   tasksTotal: number;
   tasksDone: number;
+  /** Sin hacer y con la fecha límite pasada. */
+  tasksLate: number;
   createdAt: Date;
 }
 
