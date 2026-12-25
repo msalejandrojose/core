@@ -23,6 +23,7 @@ import {
   type WeddingStatus,
 } from '../../domain/services/wedding-actor';
 import type { ChangeEntry } from '../../domain/services/history';
+import { partnerNames } from '../../domain/services/onboarding';
 import { personName } from '../../domain/services/team';
 import {
   WEDDING_REPOSITORY,
@@ -431,6 +432,57 @@ export class WeddingsUseCases {
       wedding.partnerBName,
     );
     await this.history.record({ actor }, id, [COUPLE_INVITED]);
+    return (await this.weddings.findById(id))!;
+  }
+
+  /**
+   * Quien ya ha entrado invita a su pareja. Mientras la otra persona no entre
+   * se le puede reenviar el enlace o corregir el email; después, ya no.
+   */
+  async invitePartner(
+    actor: WeddingActor,
+    id: string,
+    email: string,
+  ): Promise<WeddingDetail> {
+    if (!actor.coupleWeddingIds.includes(id))
+      throw new WeddingForbiddenError('wedding.invitePartner');
+    const wedding = await this.weddings.findById(id);
+    if (!wedding) throw new WeddingNotFoundError(id);
+    const inviter = await this.actors.findUser(actor.userId);
+    const target = email.trim().toLowerCase();
+    if (target === inviter?.email.toLowerCase())
+      throw new WeddingInvalidError(
+        'Ese es tu email. Escribe el de tu pareja, para que tenga su propio acceso.',
+      );
+    const others = wedding.couple.filter((c) => c.id !== actor.userId);
+    if (others.some((c) => c.lastLoginAt) || others.length > 1)
+      throw new WeddingInvalidError('Ya estáis los dos en la app.');
+
+    const { me, partner } = partnerNames(wedding, inviter?.firstName ?? null);
+    const user = await this.actors.findOrCreateUser({
+      email: target,
+      userType: 'APP',
+      firstName: partner,
+      lastName: null,
+    });
+    // Nadie mete en su boda a quien ya lleva la suya.
+    const theirs = await this.weddings.coupleWeddingIdsOf(user.id);
+    if (theirs.some((w) => w !== id))
+      throw new WeddingInvalidError(
+        'Ese email ya se usa en otra boda. Probad con otro o escribid a la organización.',
+      );
+    for (const c of others)
+      if (c.id !== user.id) await this.weddings.removeCouple(id, c.id);
+    await this.weddings.addCouple(id, user.id);
+    await this.magicLink.send(user, {
+      subject: `${me} te invita a preparar vuestra boda`,
+      title: 'Vuestra boda, también en tu móvil',
+      intro: `Hola, ${partner}. ${me} ya está en la app de vuestra boda y te ha dado acceso: los dos veis y cambiáis lo mismo. No hace falta contraseña: entra con este enlace y la app te recordará.`,
+      cta: 'Entrar en nuestra boda',
+    });
+    await this.history.record({ actor }, id, [
+      { section: 'ACCESS', action: 'invitó a su pareja a la app' },
+    ]);
     return (await this.weddings.findById(id))!;
   }
 

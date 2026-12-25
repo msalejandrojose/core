@@ -242,6 +242,12 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
     });
   }
 
+  async removeCouple(weddingId: string, userId: string): Promise<void> {
+    await this.prisma.weddingCouple.deleteMany({
+      where: { weddingId, userId },
+    });
+  }
+
   async coupleWeddingIdsOf(userId: string): Promise<string[]> {
     const rows = await this.prisma.weddingCouple.findMany({
       where: { userId, wedding: { deletedAt: null } },

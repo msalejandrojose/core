@@ -552,6 +552,12 @@ export class UpdateWeddingDto {
   notes?: string | null;
 }
 
+export class InvitePartnerDto {
+  @ApiProperty({ description: 'Email de la otra persona de la pareja.' })
+  @IsEmail()
+  email!: string;
+}
+
 export class InviteCoupleDto {
   @ApiPropertyOptional({
     type: String,
