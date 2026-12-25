@@ -368,6 +368,9 @@ model ApiSection {
   name            String   @db.VarChar(255)
   description     String?  @db.Text
   parentSectionId String?  @map("parent_section_id") @db.Char(36)
+  /// Solo en los permisos especiales (un elemento dentro de una sección):
+  /// nivel de la sección madre que hace falta para tenerlo. `null` = sección.
+  requiredLevel   PermissionLevel? @map("required_level")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -406,7 +409,11 @@ model RoleApiSectionPermission {
 model UserApiSectionPermission {
   userId          String          @map("user_id") @db.Char(36)
   apiSectionId    String          @map("api_section_id") @db.Char(36)
+  /// Hasta aquí está aceptado, diga lo que diga su rol.
   permissionLevel PermissionLevel @map("permission_level")
+  /// Por encima de aquí está denegado. Lo de en medio se hereda; sin valor, no
+  /// hay nada denegado. Igual a `permissionLevel`, el nivel queda fijado.
+  maxLevel        PermissionLevel? @map("max_level")
   createdAt       DateTime        @default(now()) @map("created_at")
   updatedAt       DateTime        @updatedAt @map("updated_at")
 

@@ -9,7 +9,11 @@ import {
   people,
   type ChangeEntry,
 } from '../../domain/services/history';
-import { canSeeGuests } from '../../domain/services/guests';
+import {
+  canSeeDiets,
+  canSeeGuests,
+  withoutDiet,
+} from '../../domain/services/guests';
 import { canArrangeGuests, type TableShape } from '../../domain/services/menus';
 import {
   canSeeWedding,
@@ -47,6 +51,8 @@ export interface TableInput {
 
 export interface SeatingView {
   canEdit: boolean;
+  /** Si no, vienen vacías y hay que decirlo: no es que no tengan. */
+  canSeeDiets: boolean;
   tables: Table[];
   /** Invitados que no han dicho que no, con su mesa y sitio. */
   guests: SeatGuest[];
@@ -69,6 +75,10 @@ export class SeatingUseCases {
 
   async view(actor: WeddingActor, weddingId: string): Promise<SeatingView> {
     const wedding = await this.visibleWedding(actor, weddingId);
+    const diets = canSeeDiets(actor, {
+      id: weddingId,
+      venueId: wedding.venue?.id ?? null,
+    });
     const [tables, guests, spaces] = await Promise.all([
       this.catering.listTables(weddingId),
       this.catering.listSeatGuests(weddingId),
@@ -78,8 +88,11 @@ export class SeatingUseCases {
     ]);
     return {
       canEdit: canArrangeGuests(actor, weddingId),
+      canSeeDiets: diets,
       tables,
-      guests: guests.filter((g) => g.rsvpStatus !== 'DECLINED'),
+      guests: guests
+        .filter((g) => g.rsvpStatus !== 'DECLINED')
+        .map((g) => (diets ? g : withoutDiet(g))),
       spaces: spaces
         .filter((s) => s.isActive)
         .map((s) => ({ id: s.id, name: s.name })),

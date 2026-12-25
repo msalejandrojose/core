@@ -215,7 +215,7 @@ function VenueInfo({
           <Row label="Aforo máximo">{venue.maxCapacity ?? '—'}</Row>
           <Row label="Razón social">{venue.legalName ?? '—'}</Row>
           <Row label="CIF">{venue.taxId ?? '—'}</Row>
-          {isPlanner && (
+          {isPlanner && venue.commissionBps !== null && (
             <Row label="Comisión por boda">{venue.commissionBps / 100} %</Row>
           )}
         </div>
@@ -265,7 +265,7 @@ function VenueInfo({
         open={editing}
         onOpenChange={setEditing}
         isPending={update.isPending}
-        canEditCommission={isPlanner}
+        canEditCommission={isPlanner && venue.commissionBps !== null}
         onSave={(body) =>
           update.mutate(body, { onSuccess: () => setEditing(false) })
         }

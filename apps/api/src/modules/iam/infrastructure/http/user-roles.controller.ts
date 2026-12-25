@@ -19,6 +19,7 @@ import { type AccessTokenPayload } from '../../application/ports/token-issuer.po
 import { AssignRoleToUserUseCase } from '../../application/use-cases/assign-role-to-user.use-case';
 import { ListUserRolesUseCase } from '../../application/use-cases/list-user-roles.use-case';
 import { UnassignRoleFromUserUseCase } from '../../application/use-cases/unassign-role-from-user.use-case';
+import { ASSIGN_ROLES } from '../../domain/services/special-permissions';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { RequiresPermission } from './decorators/requires-permission.decorator';
 import { AssignRoleDto } from './dto/assign-role.dto';
@@ -45,7 +46,7 @@ export class UserRolesController {
   }
 
   @Post()
-  @RequiresPermission('iam.users', 'WRITE')
+  @RequiresPermission('iam.users', 'WRITE', ASSIGN_ROLES)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Asignar un rol a un usuario.' })
   @ApiNoContentResponse()
@@ -58,7 +59,7 @@ export class UserRolesController {
   }
 
   @Delete(':roleId')
-  @RequiresPermission('iam.users', 'WRITE')
+  @RequiresPermission('iam.users', 'WRITE', ASSIGN_ROLES)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Quitar un rol a un usuario.' })
   @ApiNoContentResponse()

@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { type PermissionLevel } from '../../domain/entities/permission-level';
 import {
+  type PermissionChange,
   PermissionRepositoryPort,
   RolePermissionEntry,
+  type UserPermissionChange,
   UserPermissionEntry,
 } from '../../application/ports/permission-repository.port';
 
@@ -20,7 +22,10 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
   ): Promise<void> {
     await this.prisma.roleApiSectionPermission.upsert({
       where: {
-        userRoleId_apiSectionId: { userRoleId: roleId, apiSectionId: sectionId },
+        userRoleId_apiSectionId: {
+          userRoleId: roleId,
+          apiSectionId: sectionId,
+        },
       },
       create: {
         userRoleId: roleId,
@@ -31,10 +36,34 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
     });
   }
 
-  async deleteRolePermission(
+  async saveRolePermissions(
     roleId: string,
-    sectionId: string,
+    changes: PermissionChange[],
   ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.roleApiSectionPermission.deleteMany({
+        where: {
+          userRoleId: roleId,
+          apiSectionId: { in: changes.map((c) => c.sectionId) },
+        },
+      });
+      await tx.roleApiSectionPermission.createMany({
+        data: changes.flatMap((c) =>
+          c.level === null
+            ? []
+            : [
+                {
+                  userRoleId: roleId,
+                  apiSectionId: c.sectionId,
+                  permissionLevel: c.level,
+                },
+              ],
+        ),
+      });
+    });
+  }
+
+  async deleteRolePermission(roleId: string, sectionId: string): Promise<void> {
     await this.prisma.roleApiSectionPermission.deleteMany({
       where: { userRoleId: roleId, apiSectionId: sectionId },
     });
@@ -84,15 +113,41 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
         userId,
         apiSectionId: sectionId,
         permissionLevel: level,
+        maxLevel: level,
       },
-      update: { permissionLevel: level },
+      update: { permissionLevel: level, maxLevel: level },
     });
   }
 
-  async deleteUserPermission(
+  async saveUserPermissions(
     userId: string,
-    sectionId: string,
+    changes: UserPermissionChange[],
   ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userApiSectionPermission.deleteMany({
+        where: {
+          userId: userId,
+          apiSectionId: { in: changes.map((c) => c.sectionId) },
+        },
+      });
+      await tx.userApiSectionPermission.createMany({
+        data: changes.flatMap((c) =>
+          c.level === null
+            ? []
+            : [
+                {
+                  userId: userId,
+                  apiSectionId: c.sectionId,
+                  permissionLevel: c.level,
+                  maxLevel: c.maxLevel,
+                },
+              ],
+        ),
+      });
+    });
+  }
+
+  async deleteUserPermission(userId: string, sectionId: string): Promise<void> {
     await this.prisma.userApiSectionPermission.deleteMany({
       where: { userId, apiSectionId: sectionId },
     });
@@ -106,6 +161,7 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
       userId: r.userId,
       apiSectionId: r.apiSectionId,
       permissionLevel: r.permissionLevel as PermissionLevel,
+      maxLevel: r.maxLevel as PermissionLevel | null,
     }));
   }
 
@@ -121,6 +177,7 @@ export class PrismaPermissionRepository implements PermissionRepositoryPort {
       userId: r.userId,
       apiSectionId: r.apiSectionId,
       permissionLevel: r.permissionLevel as PermissionLevel,
+      maxLevel: r.maxLevel as PermissionLevel | null,
     }));
   }
 }

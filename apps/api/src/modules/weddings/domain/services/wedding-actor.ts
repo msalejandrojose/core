@@ -15,6 +15,12 @@
 // Un mismo usuario puede tener varios perfiles (p. ej. el admin probando como
 // finca); la vista por defecto la elige el front con `primaryProfile`.
 
+import {
+  SPECIAL_RULES,
+  WEDDING_SPECIAL_KEYS,
+  type WeddingSpecial,
+} from './specials';
+
 export type WeddingProfile = 'PLANNER' | 'VENUE' | 'COUPLE' | 'CATERER';
 /** Vistas con asistente y recordatorios: el catering solo consulta. */
 export type AssistantView = Exclude<WeddingProfile, 'CATERER'>;
@@ -48,6 +54,8 @@ export interface PlannerAccess {
    * Sin él, todas.
    */
   onlyWeddingIds?: string[];
+  /** Permisos especiales que le han quitado (ver `specials.ts`). */
+  blocked?: WeddingSpecial[];
 }
 
 export interface WeddingActor {
@@ -116,11 +124,28 @@ export function plannerCan(
   return weddingId == null || plannerCovers(actor, weddingId);
 }
 
+/**
+ * Permiso especial del organizador: el nivel que pide en su área, y que no se
+ * lo hayan quitado.
+ */
+export function plannerMay(
+  actor: WeddingActor,
+  special: WeddingSpecial,
+  weddingId?: string | null,
+): boolean {
+  const { area, level } = SPECIAL_RULES[special];
+  return (
+    !actor.planner.blocked?.includes(special) &&
+    plannerCan(actor, area, level, weddingId)
+  );
+}
+
 export interface PlannerPermissions {
   allWeddings: boolean;
   /** Las bodas que lleva; `null` si las ve todas. */
   weddingIds: string[] | null;
   areas: Record<PlannerArea, AccessLevel>;
+  specials: Record<WeddingSpecial, boolean>;
 }
 
 /** Lo que el front necesita para enseñar u ocultar menús y botones. */
@@ -137,7 +162,15 @@ export function plannerPermissions(actor: WeddingActor): PlannerPermissions {
     areas[a] = plannerLevel(actor, a);
   const allWeddings = plannerSeesAll(actor);
   const own = actor.planner.read ? (actor.planner.onlyWeddingIds ?? []) : [];
-  return { allWeddings, weddingIds: allWeddings ? null : own, areas };
+  const specials = Object.fromEntries(
+    WEDDING_SPECIAL_KEYS.map((k) => [k, plannerMay(actor, k)]),
+  ) as Record<WeddingSpecial, boolean>;
+  return {
+    allWeddings,
+    weddingIds: allWeddings ? null : own,
+    areas,
+    specials,
+  };
 }
 
 export function weddingScopeOf(actor: WeddingActor): WeddingScope {

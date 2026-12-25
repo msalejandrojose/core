@@ -1,6 +1,7 @@
 // Fase 5: proveedores, presupuesto de la boda, pagos y facturación.
 import {
   plannerCan,
+  plannerMay,
   plannerSeesAll,
   venueRoleOf,
   type WeddingActor,
@@ -73,6 +74,25 @@ export function canSeeBudget(actor: WeddingActor, weddingId: string): boolean {
     actor.coupleWeddingIds.includes(weddingId)
   );
 }
+/** Los pagos de la pareja, dentro del presupuesto. */
+export function canSeePayments(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return (
+    plannerMay(actor, 'payments', weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
+}
+export function canDeletePayments(
+  actor: WeddingActor,
+  weddingId: string,
+): boolean {
+  return (
+    plannerMay(actor, 'deletePayments', weddingId) &&
+    canSeePayments(actor, weddingId)
+  );
+}
 export function canEditBudget(actor: WeddingActor, weddingId: string): boolean {
   return plannerCan(actor, 'finance', 'WRITE', weddingId);
 }
@@ -90,7 +110,8 @@ export function canMarkPayment(
   weddingId: string,
 ): boolean {
   return (
-    plannerCan(actor, 'finance', 'WRITE', weddingId) ||
+    (plannerCan(actor, 'finance', 'WRITE', weddingId) &&
+      plannerMay(actor, 'payments', weddingId)) ||
     actor.coupleWeddingIds.includes(weddingId)
   );
 }
@@ -108,7 +129,11 @@ export function canSeeInvoice(
     venueId: string | null;
   },
 ): boolean {
-  if (plannerSeesInvoices(actor, inv.weddingId)) return true;
+  if (
+    plannerSeesInvoices(actor, inv.weddingId) &&
+    (inv.kind !== 'VENUE_COMMISSION' || plannerSeesCommission(actor))
+  )
+    return true;
   if (inv.status === 'DRAFT') return false;
   if (inv.kind === 'VENUE_COMMISSION') {
     return (
@@ -133,6 +158,15 @@ export function plannerSeesInvoices(
 /** Emitir y gestionar facturas: finanzas con escritura sobre todas las bodas. */
 export function canManageInvoices(actor: WeddingActor): boolean {
   return plannerCan(actor, 'finance', 'WRITE') && plannerSeesAll(actor);
+}
+
+/** Emitir y anular, que tienen efecto fiscal; los borradores van aparte. */
+export function canIssueInvoices(actor: WeddingActor): boolean {
+  return canManageInvoices(actor) && plannerMay(actor, 'issueInvoices');
+}
+/** Lo que cobra Unaly a cada finca, en su ficha y en sus facturas. */
+export function plannerSeesCommission(actor: WeddingActor): boolean {
+  return plannerMay(actor, 'commission');
 }
 
 // ── Cálculos ─────────────────────────────────────────────────────────────

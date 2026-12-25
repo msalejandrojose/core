@@ -10,6 +10,8 @@ import {
   canEditVenue,
   canSeeVenue,
   plannerCan,
+  plannerMay,
+  venueRoleOf,
   slugify,
   type VenueMemberRole,
   type WeddingActor,
@@ -45,6 +47,11 @@ export interface VenueAvailabilityItem {
 }
 
 /** Alta y gestión de fincas, sus espacios y su equipo con acceso. */
+/** Lo que se enseña: sin la comisión a quien no la puede ver. */
+export type Shown<T extends VenueListItem> = Omit<T, 'commissionBps'> & {
+  commissionBps: number | null;
+};
+
 @Injectable()
 export class VenuesUseCases {
   constructor(
@@ -59,8 +66,9 @@ export class VenuesUseCases {
   async list(
     actor: WeddingActor,
     filter: { q?: string; isActive?: boolean },
-  ): Promise<VenueListItem[]> {
-    if (plannerCan(actor, 'venues', 'READ')) return this.venues.list(filter);
+  ): Promise<Shown<VenueListItem>[]> {
+    if (plannerCan(actor, 'venues', 'READ'))
+      return (await this.venues.list(filter)).map((v) => this.shown(actor, v));
     if (!actor.venues.length) return [];
     return this.venues.list({
       ...filter,
@@ -68,14 +76,27 @@ export class VenuesUseCases {
     });
   }
 
-  async get(actor: WeddingActor, id: string): Promise<VenueDetail> {
+  async get(actor: WeddingActor, id: string): Promise<Shown<VenueDetail>> {
+    return this.shown(actor, await this.visible(actor, id));
+  }
+
+  private shown<T extends VenueListItem>(actor: WeddingActor, v: T): Shown<T> {
+    const sees =
+      plannerMay(actor, 'commission') || venueRoleOf(actor, v.id) !== null;
+    return sees ? v : { ...v, commissionBps: null };
+  }
+
+  private async visible(actor: WeddingActor, id: string): Promise<VenueDetail> {
     if (!canSeeVenue(actor, id)) throw new WeddingVenueNotFoundError(id);
     const venue = await this.venues.findById(id);
     if (!venue) throw new WeddingVenueNotFoundError(id);
     return venue;
   }
 
-  async create(actor: WeddingActor, input: VenueInput): Promise<VenueDetail> {
+  async create(
+    actor: WeddingActor,
+    input: VenueInput,
+  ): Promise<Shown<VenueDetail>> {
     if (!plannerCan(actor, 'venues', 'WRITE'))
       throw new WeddingForbiddenError('venue.create');
     const data = this.clean(input);
@@ -83,15 +104,15 @@ export class VenuesUseCases {
       ...data,
       slug: await this.uniqueSlug(data.name),
     });
-    return (await this.venues.findById(id))!;
+    return this.get(actor, id);
   }
 
   async update(
     actor: WeddingActor,
     id: string,
     input: Partial<VenueInput>,
-  ): Promise<VenueDetail> {
-    const current = await this.get(actor, id);
+  ): Promise<Shown<VenueDetail>> {
+    const current = await this.visible(actor, id);
     if (!canEditVenue(actor, id))
       throw new WeddingForbiddenError('venue.update');
     const data = this.clean({
@@ -118,13 +139,15 @@ export class VenuesUseCases {
     if (!plannerCan(actor, 'venues', 'WRITE')) {
       data.commissionBps = current.commissionBps;
       data.isActive = current.isActive;
+    } else if (!plannerMay(actor, 'commission')) {
+      data.commissionBps = current.commissionBps;
     }
     const slug =
       data.name === current.name
         ? current.slug
         : await this.uniqueSlug(data.name, id);
     await this.venues.update(id, { ...data, slug });
-    return (await this.venues.findById(id))!;
+    return this.get(actor, id);
   }
 
   /** Estado de todas las fincas activas para una fecha (alta de boda). */

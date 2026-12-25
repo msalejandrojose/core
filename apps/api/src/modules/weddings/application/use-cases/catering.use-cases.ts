@@ -28,6 +28,7 @@ import {
   type DietInfo,
   type GuestDiet,
 } from '../../domain/services/diet';
+import { canSeeDiets } from '../../domain/services/guests';
 import { people, type ChangeEntry } from '../../domain/services/history';
 import {
   canSeeWedding,
@@ -81,6 +82,8 @@ export interface WeddingMenusView {
 }
 
 export interface KitchenSheet {
+  /** Hay alergias que quien pregunta no puede ver: no es que no las haya. */
+  dietsHidden: boolean;
   weddingTitle: string;
   date: Date | null;
   venueName: string | null;
@@ -356,7 +359,7 @@ export class CateringUseCases {
 
   async kitchen(actor: WeddingActor, weddingId: string): Promise<KitchenSheet> {
     const wedding = await this.visibleWedding(actor, weddingId);
-    return this.buildKitchen(wedding);
+    return this.forActor(actor, wedding, await this.buildKitchen(wedding));
   }
 
   /** Marca los menús como enviados y manda la hoja al email de la finca. */
@@ -398,7 +401,28 @@ export class CateringUseCases {
         );
       }
     }
-    return { sheet, emailedTo };
+    return { sheet: this.forActor(actor, wedding, sheet), emailedTo };
+  }
+
+  private forActor(
+    actor: WeddingActor,
+    wedding: WeddingDetail,
+    sheet: KitchenSheet,
+  ): KitchenSheet {
+    if (
+      canSeeDiets(actor, {
+        id: wedding.id,
+        venueId: wedding.venue?.id ?? null,
+      })
+    )
+      return sheet;
+    return {
+      ...sheet,
+      dietsHidden: true,
+      totals: { ...sheet.totals, conflicts: 0 },
+      adaptations: [],
+      notes: [],
+    };
   }
 
   private menuAdded(actor: WeddingActor, weddingId: string, menu: Menu) {
@@ -467,6 +491,7 @@ export class CateringUseCases {
       );
 
     return {
+      dietsHidden: false,
       notes,
       weddingTitle: wedding.title,
       date: wedding.date,

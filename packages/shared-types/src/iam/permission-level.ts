@@ -22,4 +22,7 @@ export const PermissionLevels = {
     if (a === null) return b;
     return ORDER[a] >= ORDER[b] ? a : b;
   },
+  min(a: PermissionLevel, b: PermissionLevel): PermissionLevel {
+    return ORDER[a] <= ORDER[b] ? a : b;
+  },
 };

@@ -1,9 +1,15 @@
 import type { Tone } from '../format';
-import type { Guest, GuestGroup, GuestGroupInput } from './api';
+import type { Guest, GuestGroup, GuestGroupInput, GuestList } from './api';
 
 // Estado de un grupo en el embudo de invitaciones, como en el prototipo.
 export type GroupState =
-  'draft' | 'sent' | 'reminded' | 'opened' | 'failed' | 'yes' | 'no';
+  | 'draft'
+  | 'sent'
+  | 'reminded'
+  | 'opened'
+  | 'failed'
+  | 'yes'
+  | 'no';
 
 export const GROUP_STATE: Record<GroupState, { label: string; tone: Tone }> = {
   draft: { label: 'Sin enviar', tone: 'neutral' },
@@ -165,7 +171,12 @@ export type SendKind = 'invite' | 'remind' | 'details';
 export function channelFor(
   g: Pick<GuestGroup, 'contactPhone' | 'contactEmail'>,
   prefer: Channel,
+  sees: Pick<GuestList, 'canSeeContacts' | 'canSeeDiets'>,
 ): Channel | null {
+  // Sin ver los contactos no se sabe quién tiene email: lo dice el envío.
+  if (!sees.canSeeContacts) return 'EMAIL';
+  // El enlace de WhatsApp abre la página del grupo, con sus alergias.
+  if (!sees.canSeeDiets) return g.contactEmail ? 'EMAIL' : null;
   if (prefer === 'EMAIL' && g.contactEmail) return 'EMAIL';
   if (g.contactPhone) return 'WHATSAPP';
   return g.contactEmail ? 'EMAIL' : null;

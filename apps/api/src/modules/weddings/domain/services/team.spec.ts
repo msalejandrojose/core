@@ -150,6 +150,18 @@ describe('roles del equipo', () => {
         messages: 'WRITE',
         team: 'NONE',
       },
+      specials: {
+        signatures: false,
+        history: true,
+        contacts: true,
+        diets: true,
+        invitations: false,
+        deleteGuests: false,
+        payments: false,
+        issueInvoices: false,
+        deletePayments: false,
+        commission: false,
+      },
     });
   });
 

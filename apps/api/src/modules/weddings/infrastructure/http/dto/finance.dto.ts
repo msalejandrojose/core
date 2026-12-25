@@ -295,6 +295,11 @@ export class BudgetTotalsDto {
 export class BudgetDto {
   @ApiProperty() canEdit!: boolean;
   @ApiProperty() canMarkPayments!: boolean;
+  @ApiProperty() canDeletePayments!: boolean;
+  @ApiProperty({
+    description: 'Si no, los pagos y lo pagado vienen vacíos aunque los haya.',
+  })
+  canSeePayments!: boolean;
   @ApiProperty({ type: Number, nullable: true }) targetCents!: number | null;
   @ApiProperty({ type: BudgetTotalsDto }) totals!: BudgetTotalsDto;
   @ApiProperty({ type: [BudgetItemDto] }) items!: BudgetItemDto[];
@@ -304,6 +309,8 @@ export class BudgetDto {
     return {
       canEdit: v.canEdit,
       canMarkPayments: v.canMarkPayments,
+      canDeletePayments: v.canDeletePayments,
+      canSeePayments: v.canSeePayments,
       targetCents: v.targetCents,
       totals: v.totals,
       items: v.items.map((i) => BudgetItemDto.from(i)),

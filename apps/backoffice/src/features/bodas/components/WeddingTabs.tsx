@@ -56,7 +56,9 @@ export function WeddingTabs({ id }: { id: string }) {
     ...(planner && areas.finance !== 'NONE'
       ? [{ to: `/bodas/${id}/presupuesto`, label: 'Presupuesto' }]
       : []),
-    { to: `/bodas/${id}/historial`, label: 'Historial' },
+    ...(!planner || ctx.permissions.specials.history
+      ? [{ to: `/bodas/${id}/historial`, label: 'Historial' }]
+      : []),
   ];
   return (
     <nav

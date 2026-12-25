@@ -10,7 +10,7 @@ import {
 } from '../../domain/errors/wedding.errors';
 import {
   canEditGuests,
-  canSeeGuestContacts,
+  canSeeGuestPages,
   type RsvpStatus,
 } from '../../domain/services/guests';
 import { guestName, type ChangeEntry } from '../../domain/services/history';
@@ -324,7 +324,7 @@ export class SiteUseCases {
       })
     )
       throw new WeddingNotFoundError(weddingId);
-    if (!canSeeGuestContacts(actor, weddingId))
+    if (!canSeeGuestPages(actor, weddingId))
       throw new WeddingForbiddenError('guests.read');
     const site = await this.sites.ensure(
       weddingId,

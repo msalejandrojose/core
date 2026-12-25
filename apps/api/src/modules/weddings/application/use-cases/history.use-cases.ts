@@ -17,7 +17,11 @@ import {
 import { catererCanOpen } from '../../domain/services/caterer';
 import { DEFAULT_TIME_ZONE } from '../../domain/services/reminders';
 import { personName } from '../../domain/services/team';
-import type { WeddingActor } from '../../domain/services/wedding-actor';
+import {
+  plannerCovers,
+  plannerMay,
+  type WeddingActor,
+} from '../../domain/services/wedding-actor';
 import {
   WEDDING_HISTORY_REPOSITORY,
   type ChangeAuthor,
@@ -112,7 +116,7 @@ export class HistoryUseCases {
     weddingId: string,
     now = new Date(),
   ): Promise<HistoryView> {
-    const { filter } = await this.visible(actor, weddingId, {}, now);
+    const { filter } = await this.readable(actor, weddingId, {}, now);
     return {
       sections: filter.sections,
       roles: filter.roles,
@@ -133,7 +137,7 @@ export class HistoryUseCases {
       limit?: number;
     },
   ): Promise<{ items: ChangeRow[]; nextCursor: string | null }> {
-    const { filter } = await this.visible(actor, weddingId, query);
+    const { filter } = await this.readable(actor, weddingId, query);
     const limit = query.limit ?? PAGE;
     const rows = await this.history.list(filter, {
       cursor: query.cursor ?? null,
@@ -148,7 +152,7 @@ export class HistoryUseCases {
 
   /** Todo el historial que ve quien lo pide, para abrirlo en Excel. */
   async exportCsv(actor: WeddingActor, weddingId: string): Promise<string> {
-    const { filter, caterer } = await this.visible(actor, weddingId, {});
+    const { filter, caterer } = await this.readable(actor, weddingId, {});
     const rows: ChangeRow[] = [];
     let cursor: string | null = null;
     do {
@@ -217,6 +221,21 @@ export class HistoryUseCases {
       name: user ? personName(user) : 'Alguien',
       role: source.caterer ? 'CATERING' : changeRoleOf(source.actor, weddingId),
     };
+  }
+
+  /** Como `visible`, para leer el historial: a la organización se le puede quitar. */
+  private async readable(
+    ...args: Parameters<HistoryUseCases['visible']>
+  ): ReturnType<HistoryUseCases['visible']> {
+    const [actor, weddingId] = args;
+    const out = await this.visible(...args);
+    if (
+      plannerCovers(actor, weddingId) &&
+      !plannerMay(actor, 'history', weddingId) &&
+      !actor.coupleWeddingIds.includes(weddingId)
+    )
+      throw new WeddingForbiddenError('history.read');
+    return out;
   }
 
   /** Lo que ve de esta boda, con el filtro pedido encima. */

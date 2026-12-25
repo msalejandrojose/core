@@ -10,7 +10,9 @@ import {
   roleSectionLevels,
   TEAM_ROLES,
 } from '../modules/weddings/domain/services/team';
+import { WEDDING_SPECIALS } from '../modules/weddings/domain/services/specials';
 import { WEDDING_ASSISTANT_TOOLS } from '../modules/weddings/infrastructure/assistant/wedding-assistant.tools';
+import { seedSpecials } from './special-sections';
 import { WEDDING_AGENTS, WEDDING_SKILLS } from './wedding-agents';
 
 // Seed idempotente de la herramienta de bodas (rama bodas-dev):
@@ -136,6 +138,8 @@ async function bootstrap() {
       console.log(`  + ${s.code}`);
     }
   }
+
+  await seedSpecials(prisma, WEDDING_SPECIALS);
 
   console.log('→ Roles del equipo...');
   for (const def of TEAM_ROLES) {

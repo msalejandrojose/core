@@ -35,7 +35,7 @@ function TableSummary({ k, seating }: { k: KitchenSheet; seating: Seating }) {
           r.severe && r !== total && 'text-destructive font-semibold',
         )}
       >
-        {r.needs || '—'}
+        {k.dietsHidden ? 'Oculto' : r.needs || '—'}
       </td>
     </>
   );
@@ -175,7 +175,12 @@ export function KitchenSheetPanel({
       )}
 
       <h3 className="mt-2 font-extrabold">Alergias y adaptaciones</h3>
-      {!allergiesReady ? (
+      {k.dietsHidden ? (
+        <p className="bg-warning-soft rounded-xl px-4 py-3 text-sm">
+          <strong>Alergias ocultas.</strong> Tu rol no permite verlas, así que
+          esta hoja no sirve para cocinar: puede haber invitados con alergias.
+        </p>
+      ) : !allergiesReady ? (
         <p className="bg-warning-soft rounded-xl px-4 py-3 text-sm">
           <strong>Alergias sin entregar.</strong> Todavía no se sabe si hay
           alguna: los novios aún no han dado la lista por cerrada.

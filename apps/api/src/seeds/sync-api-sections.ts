@@ -64,10 +64,9 @@ async function bootstrap() {
       if (typeof handler !== 'function') continue;
       // `getAllAndOverride` mira primero el método y, si no hay, la clase
       // (por si alguien aplica @RequiresPermission a nivel de controller).
-      const meta = reflector.getAllAndOverride<RequiresPermissionMeta | undefined>(
-        REQUIRES_PERMISSION_KEY,
-        [handler, instance.constructor],
-      );
+      const meta = reflector.getAllAndOverride<
+        RequiresPermissionMeta | undefined
+      >(REQUIRES_PERMISSION_KEY, [handler, instance.constructor]);
       if (meta) discovered.add(meta.section);
     }
   }
@@ -109,7 +108,7 @@ async function bootstrap() {
       // los enganchamos a `root` para que el ADMIN sobre root cubra todo.
       parentCode = ROOT_CODE;
     }
-    const parentId = parentCode ? idByCode.get(parentCode) ?? null : null;
+    const parentId = parentCode ? (idByCode.get(parentCode) ?? null) : null;
 
     const row = await prisma.apiSection.findUnique({ where: { code } });
     if (!row) {
@@ -140,13 +139,17 @@ async function bootstrap() {
 
   // ── 5. Detectar huérfanas (existen en BBDD pero ya no en el código) ───
   const orphans = existing
-    .filter((r) => !wanted.has(r.code))
+    .filter((r) => !wanted.has(r.code) && r.requiredLevel === null)
     .map((r) => r.code);
   if (orphans.length > 0) {
     console.log('');
-    console.log(`⚠️  ${orphans.length} sección(es) en BBDD sin @RequiresPermission asociado:`);
+    console.log(
+      `⚠️  ${orphans.length} sección(es) en BBDD sin @RequiresPermission asociado:`,
+    );
     for (const c of orphans) console.log(`     ${c}`);
-    console.log('   (no se borran automáticamente; revísalas y borra con DELETE /api-sections/:id si están obsoletas.)');
+    console.log(
+      '   (no se borran automáticamente; revísalas y borra con DELETE /api-sections/:id si están obsoletas.)',
+    );
   }
 
   console.log('');

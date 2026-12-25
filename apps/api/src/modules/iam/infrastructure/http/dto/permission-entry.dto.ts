@@ -11,10 +11,23 @@ export class PermissionEntryDto {
   @ApiProperty({ enum: PERMISSION_LEVELS })
   level!: PermissionLevel;
 
-  static of(apiSectionId: string, level: PermissionLevel): PermissionEntryDto {
+  @ApiProperty({
+    enum: PERMISSION_LEVELS,
+    nullable: true,
+    description:
+      'Solo en usuarios: `level` está aceptado, lo que pase de `maxLevel` está denegado y lo de en medio se hereda. `null`, nada denegado.',
+  })
+  maxLevel!: PermissionLevel | null;
+
+  static of(
+    apiSectionId: string,
+    level: PermissionLevel,
+    maxLevel: PermissionLevel | null = null,
+  ): PermissionEntryDto {
     const dto = new PermissionEntryDto();
     dto.apiSectionId = apiSectionId;
     dto.level = level;
+    dto.maxLevel = maxLevel;
     return dto;
   }
 }

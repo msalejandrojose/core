@@ -284,6 +284,7 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
     (r) => !r.guest.menuId && r.guest.ageGroup !== 'BABY',
   );
   const conflicts = rows.filter((r) => r.conflicts.length);
+  const seesDiets = guestsQ.data?.canSeeDiets ?? true;
   const shown = onlyIssues
     ? rows.filter(
         (r) =>
@@ -308,10 +309,14 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
           label="Alérgeno en su menú"
           value={
             <span className={cn(conflicts.length && 'text-destructive')}>
-              {conflicts.length}
+              {seesDiets ? conflicts.length : '—'}
             </span>
           }
-          hint="Hay que adaptarles algún plato"
+          hint={
+            seesDiets
+              ? 'Hay que adaptarles algún plato'
+              : 'Tu rol no permite ver las alergias'
+          }
         />
       </div>
       <Panel
@@ -344,7 +349,9 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
           <EmptyState title="Primero elige los menús de la boda" />
         ) : shown.length === 0 ? (
           <EmptyState title="Nada pendiente">
-            Todos tienen menú y ninguno choca con sus alergias.
+            {seesDiets
+              ? 'Todos tienen menú y ninguno choca con sus alergias.'
+              : 'Todos tienen menú. Si alguno choca con sus alergias, tu rol no permite verlo.'}
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -363,6 +370,7 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
                     guest={x}
                     groupName={groupName}
                     conflicts={c}
+                    seesDiets={seesDiets}
                     menus={data.menus}
                     canAssign={data.canAssign}
                     onChange={(menuId) =>
@@ -383,6 +391,7 @@ function GuestMenuRow({
   guest: x,
   groupName,
   conflicts,
+  seesDiets,
   menus,
   canAssign,
   onChange,
@@ -390,6 +399,7 @@ function GuestMenuRow({
   guest: Guest;
   groupName: string;
   conflicts: string[];
+  seesDiets: boolean;
   menus: Menu[];
   canAssign: boolean;
   onChange: (menuId: string | null) => void;
@@ -406,6 +416,9 @@ function GuestMenuRow({
         </div>
       </td>
       <td className="px-3 py-2.5">
+        {!seesDiets && (
+          <span className="text-muted-foreground text-xs">Oculto</span>
+        )}
         {x.dietSummary && (
           <div
             className={cn(
@@ -519,7 +532,8 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
             ? `Enviada a cocina el ${formatDateTime(k.sentToKitchenAt)}. Si cambia algo, vuelve a enviarla.`
             : 'Aún no se ha enviado a cocina.'}
         </div>
-        {seesGuests && (
+        {/* Un Excel sin las alergias acabaría en cocina como si no hubiera. */}
+        {seesGuests && !k.dietsHidden && (
           <Button
             variant="outline"
             disabled={exporting}

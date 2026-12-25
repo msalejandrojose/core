@@ -138,7 +138,7 @@ export function VenuesPage() {
         open={creating}
         onOpenChange={setCreating}
         isPending={create.isPending}
-        canEditCommission
+        canEditCommission={ctx.permissions.specials.commission}
         onSave={(body) =>
           create.mutate(body, {
             onSuccess: (v) => {

@@ -85,7 +85,7 @@ export function EditRoleForm({ role }: EditRoleFormProps) {
         <Fieldset legend="Identificación">
           <div className="grid gap-2">
             <Label>Código</Label>
-            <Input value={role.code} readOnly disabled className="font-mono" />
+            <Input value={role.code} readOnly disabled />
           </div>
           <FieldWrapper control={form.control} name="name" label="Nombre">
             {(field) => <Input {...field} />}

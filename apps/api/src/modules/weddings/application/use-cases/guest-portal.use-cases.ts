@@ -16,7 +16,7 @@ import {
 } from '../../domain/services/guest-portal';
 import {
   canEditGuests,
-  canSeeGuestContacts,
+  canSeeGuestPages,
   rsvpPublicUrl,
   whatsappNumber,
 } from '../../domain/services/guests';
@@ -396,7 +396,7 @@ export class GuestPortalUseCases {
     };
   }
 
-  /** Quien lleva los contactos de los invitados; la finca no. */
+  /** Quien lleva los invitados; la finca no. */
   private async visible(actor: WeddingActor, weddingId: string) {
     const wedding = await this.weddings.findById(weddingId);
     if (
@@ -407,7 +407,7 @@ export class GuestPortalUseCases {
       })
     )
       throw new WeddingNotFoundError(weddingId);
-    if (!canSeeGuestContacts(actor, weddingId))
+    if (!canSeeGuestPages(actor, weddingId))
       throw new WeddingForbiddenError('guests.read');
     return wedding;
   }
