@@ -43,6 +43,7 @@ export class LoginUseCase {
       throw new InvalidCredentialsError();
     }
 
+    await this.users.touchLastLogin(user.id);
     const accessToken = await this.tokens.issue({
       sub: user.id,
       email: user.email,

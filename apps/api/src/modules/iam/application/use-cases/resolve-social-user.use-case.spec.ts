@@ -28,6 +28,7 @@ class FakeUserRepository implements Partial<UserRepositoryPort> {
   byProvider = new Map<string, User>();
   linked: { id: string; patch: LinkSocialAccountPatch }[] = [];
   created: User[] = [];
+  touched: string[] = [];
 
   findByEmail(email: string): Promise<User | null> {
     return Promise.resolve(this.byEmail.get(email) ?? null);
@@ -51,6 +52,11 @@ class FakeUserRepository implements Partial<UserRepositoryPort> {
 
   findByAppleId(id: string): Promise<User | null> {
     return Promise.resolve(this.byProvider.get(`apple:${id}`) ?? null);
+  }
+
+  touchLastLogin(id: string): Promise<void> {
+    this.touched.push(id);
+    return Promise.resolve();
   }
 
   create(user: User): Promise<User> {
@@ -97,6 +103,7 @@ describe('ResolveSocialUserUseCase', () => {
     expect(repo.created[0].playGamesId).toBe('pg-123');
     expect(repo.created[0].email).toBe('play-games-pg-123@accounts.invalid');
     expect(result.accessToken).toBe('fake-token');
+    expect(repo.touched).toHaveLength(1);
   });
 
   it('crea una cuenta nueva por game_center', async () => {
