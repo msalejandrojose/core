@@ -8,15 +8,22 @@ import {
 } from 'react';
 import {
   fetchRsvp,
+  forgetView,
   RsvpError,
+  savedView,
+  saveView,
   submitRsvp,
   type AgeGroup,
   type RsvpView,
 } from '../../lib/rsvp';
+import { keepOffline } from '../../lib/offline';
+import { Details, Section } from './GuestPortal';
 
 // Confirmación de asistencia de un grupo (familia) con el enlace que reciben
 // por WhatsApp o email: `/rsvp?t=<token>`. Pantallas como en el prototipo:
-// portada con la boda, formulario persona a persona y agradecimiento.
+// portada con la boda, formulario persona a persona y, al confirmar, los
+// detalles de la boda (`GuestPortal`). Lo último visto se guarda en el móvil:
+// el día de la boda puede no haber cobertura.
 
 type Phase = 'loading' | 'error' | 'intro' | 'form' | 'done';
 
@@ -27,6 +34,9 @@ interface Answer {
   allergenIds: string[];
 }
 
+/** Lo que se rellena en el formulario. */
+type Draft = [Record<string, Answer>, PlusOne[], string];
+
 interface PlusOne {
   key: number;
   id?: string;
@@ -34,6 +44,7 @@ interface PlusOne {
   lastName: string;
   ageGroup: AgeGroup;
   dietaryNotes: string;
+  needsBus: boolean;
   allergenIds: string[];
 }
 
@@ -74,8 +85,82 @@ function readToken(): string {
   return new URLSearchParams(window.location.search).get('t') ?? '';
 }
 
+/** Ya hay respuesta: la dio el grupo o la apuntaron los novios. */
+const answered = (v: RsvpView) =>
+  !!v.group.respondedAt ||
+  (v.guests.length > 0 && v.guests.every((g) => g.rsvpStatus !== 'PENDING'));
+
+/** Al volver a la página, lo de hace más de esto se pide otra vez. */
+const STALE_MS = 60_000;
+/** Sin conexión se reintenta solo: el móvil puede creer que la tiene. */
+const RETRY_MS = 15_000;
+
 const field =
-  'min-h-12 w-full rounded-xl border border-[#E7E2DC] bg-white px-3.5 text-base font-medium text-[#1F1B1A] placeholder:text-[#9A918B] focus:outline-none focus:ring-2 focus:ring-[#8C3B55]/40';
+  'min-h-12 w-full rounded-xl border border-[#E7E2DC] bg-white px-3.5 text-base font-medium text-[#1F1B1A] placeholder:text-[#6B635E] focus:outline-none focus:ring-2 focus:ring-[#8C3B55]';
+
+function draftOf(v: RsvpView): Draft {
+  const a: Record<string, Answer> = {};
+  for (const g of v.guests.filter((g) => !g.isPlusOne)) {
+    a[g.id] = {
+      attending:
+        g.rsvpStatus === 'PENDING' ? null : g.rsvpStatus === 'ATTENDING',
+      dietaryNotes: g.dietaryNotes ?? '',
+      needsBus: g.needsBus,
+      allergenIds: g.allergenIds,
+    };
+  }
+  const p = v.guests
+    .filter((g) => g.isPlusOne)
+    .map((g, i) => ({
+      key: i,
+      id: g.id,
+      firstName: g.firstName,
+      lastName: g.lastName ?? '',
+      ageGroup: g.ageGroup,
+      dietaryNotes: g.dietaryNotes ?? '',
+      needsBus: g.needsBus,
+      allergenIds: g.allergenIds,
+    }));
+  return [a, p, v.group.responseNote ?? ''];
+}
+
+/**
+ * Alguien ha cambiado la respuesta mientras se rellenaba: gana lo que se ha
+ * tocado aquí y el resto se queda con lo último guardado.
+ */
+function merge(before: Draft, mine: Draft, latest: Draft): Draft {
+  const pick = <T,>(was: T | undefined, now: T, last: T): T =>
+    JSON.stringify(was) === JSON.stringify(now) ? last : now;
+  const people = Object.fromEntries(
+    Object.entries(latest[0]).map(([id, last]) => {
+      const now = mine[0][id];
+      const was = before[0][id];
+      if (!now) return [id, last];
+      return [
+        id,
+        {
+          attending: pick(was?.attending, now.attending, last.attending),
+          dietaryNotes: pick(
+            was?.dietaryNotes,
+            now.dietaryNotes,
+            last.dietaryNotes,
+          ),
+          needsBus: pick(was?.needsBus, now.needsBus, last.needsBus),
+          allergenIds: pick(
+            was?.allergenIds,
+            now.allergenIds,
+            last.allergenIds,
+          ),
+        },
+      ];
+    }),
+  );
+  return [
+    people,
+    pick(before[1], mine[1], latest[1]),
+    pick(before[2], mine[2], latest[2]),
+  ];
+}
 
 export default function RsvpForm() {
   const [token] = useState(readToken);
@@ -93,35 +178,26 @@ export default function RsvpForm() {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const loadedAt = useRef(0);
+  /** Qué hacer con el «atrás» del móvil mientras se rellena el formulario. */
+  const onBack = useRef(() => {});
+  /** Tras tocar un botón que cambia de pantalla, el foco va a su título. */
+  const moveFocus = useRef(false);
 
-  function load(v: RsvpView) {
+  function load(v: RsvpView, fromNetwork = true) {
     setView(v);
-    const a: Record<string, Answer> = {};
-    for (const g of v.guests.filter((g) => !g.isPlusOne)) {
-      a[g.id] = {
-        attending:
-          g.rsvpStatus === 'PENDING' ? null : g.rsvpStatus === 'ATTENDING',
-        dietaryNotes: g.dietaryNotes ?? '',
-        needsBus: g.needsBus,
-        allergenIds: g.allergenIds,
-      };
+    setOffline(!fromNetwork);
+    if (fromNetwork) {
+      loadedAt.current = Date.now();
+      saveView(token, v);
     }
-    const p = v.guests
-      .filter((g) => g.isPlusOne)
-      .map((g, i) => ({
-        key: i,
-        id: g.id,
-        firstName: g.firstName,
-        lastName: g.lastName ?? '',
-        ageGroup: g.ageGroup,
-        dietaryNotes: g.dietaryNotes ?? '',
-        allergenIds: g.allergenIds,
-      }));
-    const n = v.group.responseNote ?? '';
+    const draft = draftOf(v);
+    const [a, p, n] = draft;
     setAnswers(a);
     setPlusOnes(p);
     setNote(n);
-    setInitial(JSON.stringify([a, p, n]));
+    setInitial(JSON.stringify(draft));
     setTried(false);
     setError('');
   }
@@ -136,10 +212,18 @@ export default function RsvpForm() {
     fetchRsvp(token)
       .then((v) => {
         load(v);
-        setPhase(v.group.respondedAt ? 'done' : 'intro');
+        setPhase(answered(v) ? 'done' : 'intro');
+        if (v.info) keepOffline('/rsvp');
       })
       .catch((err: unknown) => {
         const wrongLink = err instanceof RsvpError && err.status === 404;
+        if (wrongLink) forgetView(token);
+        const saved = wrongLink ? null : savedView(token);
+        if (saved) {
+          load(saved, false);
+          setPhase('done');
+          return;
+        }
         setCanRetry(!wrongLink);
         setLoadError(
           wrongLink
@@ -148,9 +232,55 @@ export default function RsvpForm() {
         );
         setPhase('error');
       });
+    // `load` solo usa el token.
   }, [token]);
 
   useEffect(start, [start]);
+
+  // El día de la boda se mueven las horas: al volver a la página, lo último.
+  // Nunca con el formulario abierto.
+  useEffect(() => {
+    if (phase !== 'done' && phase !== 'intro') return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!offline && Date.now() - loadedAt.current < STALE_MS) return;
+      let current = true;
+      stop = () => (current = false);
+      fetchRsvp(token)
+        .then((v) => {
+          if (!current) return;
+          load(v);
+          setPhase(answered(v) ? 'done' : 'intro');
+        })
+        .catch(() => undefined);
+    };
+    let stop = () => {};
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    const retry = offline ? window.setInterval(refresh, RETRY_MS) : undefined;
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+      window.clearInterval(retry);
+    };
+  }, [phase, offline, token]);
+
+  useEffect(() => {
+    if (phase !== 'form') return;
+    const back = () => onBack.current();
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [phase]);
+
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    document
+      .querySelector<HTMLElement>('[data-title]')
+      ?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [phase]);
 
   if (phase === 'loading') {
     return (
@@ -208,12 +338,35 @@ export default function RsvpForm() {
         : '';
   const dirty = JSON.stringify([answers, plusOnes, note]) !== initial;
 
+  function openForm() {
+    // Una entrada en el historial: el «atrás» del móvil cierra el formulario,
+    // no la página.
+    history.pushState(null, '');
+    moveFocus.current = true;
+    setPhase('form');
+  }
+
+  function closeForm(v: RsvpView, fromBack = false) {
+    load(v);
+    moveFocus.current = true;
+    onBack.current = () => {};
+    setPhase(answered(v) ? 'done' : 'intro');
+    if (!fromBack) history.back();
+  }
+
   function leave() {
     leaving.current?.close();
-    load(view!);
-    setPhase(view!.group.respondedAt ? 'done' : 'intro');
-    window.scrollTo({ top: 0 });
+    closeForm(view!);
   }
+
+  onBack.current = () => {
+    if (!dirty) {
+      closeForm(view, true);
+      return;
+    }
+    history.pushState(null, '');
+    if (!leaving.current?.open) leaving.current?.showModal();
+  };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -250,15 +403,19 @@ export default function RsvpForm() {
               lastName: p.lastName.trim() || null,
               ageGroup: p.ageGroup,
               dietaryNotes: p.dietaryNotes.trim() || null,
+              needsBus: p.needsBus,
               allergenIds: p.allergenIds,
             }))
           : [],
         note: note.trim() || null,
+        version: view!.version,
       });
-      load(v);
-      setPhase('done');
-      window.scrollTo({ top: 0 });
+      closeForm(v);
     } catch (err) {
+      if (err instanceof RsvpError && err.code === 'WEDDING_RSVP_CHANGED') {
+        await catchUp();
+        return;
+      }
       setError(
         err instanceof RsvpError
           ? err.message
@@ -269,57 +426,78 @@ export default function RsvpForm() {
     }
   }
 
+  /** Otra persona ha respondido a la vez: se junta y se vuelve a revisar. */
+  async function catchUp() {
+    const before = JSON.parse(initial) as Draft;
+    try {
+      const v = await fetchRsvp(token);
+      load(v);
+      const [a, p, n] = merge(before, [answers, plusOnes, note], draftOf(v));
+      setAnswers(a);
+      setPlusOnes(p);
+      setNote(n);
+      setError(
+        'Alguien ha cambiado esta respuesta mientras la rellenabais. La hemos juntado con lo vuestro: revisadla y volved a enviarla.',
+      );
+    } catch {
+      setError('No se ha podido enviar. Inténtalo de nuevo.');
+    }
+  }
+
   // La portada: arriba en el móvil; en ordenador, media pantalla fija al lado.
-  const cover = (intro: boolean) => {
-    const Names = intro ? 'h1' : 'p';
+  const cover = (on: 'intro' | 'portal' | 'form') => {
+    const Names = on === 'form' ? 'p' : 'h1';
     return (
-    <header
-      className={`relative flex-col gap-3.5 overflow-hidden bg-[#8C3B55] px-7 pt-14 pb-10 text-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:justify-center lg:gap-5 lg:px-16 ${intro ? 'flex' : 'hidden'}`}
-    >
-      <svg
-        width="220"
-        height="220"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="rgba(255,255,255,0.12)"
-        strokeWidth="0.6"
-        aria-hidden="true"
-        className="absolute -top-8 -right-12 lg:-top-10 lg:-right-16 lg:size-[420px]"
+      <header
+        className={`relative flex-col gap-3.5 overflow-hidden bg-[#8C3B55] px-7 text-white lg:sticky lg:top-0 lg:flex lg:h-svh lg:justify-center lg:gap-5 lg:px-16 ${{ intro: 'flex pt-14 pb-10', portal: 'flex pt-8 pb-7', form: 'hidden' }[on]}`}
       >
-        <circle cx="9" cy="13" r="5.5" />
-        <circle cx="15" cy="13" r="5.5" />
-      </svg>
-      <div className="text-sm font-semibold tracking-[0.04em] opacity-85 lg:text-lg">
-        Hola, {view.group.name}
-      </div>
-      <Names className="m-0 text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance lg:text-[4rem]">
-        {w.coupleNames.replace(' y ', ' & ')}
-      </Names>
-      <p className="m-0 text-base leading-normal opacity-90 lg:text-xl">
-        {w.date
-          ? capitalize(longDate.format(parseDay(w.date)))
-          : 'Fecha por confirmar'}
-        {w.venueName && (
-          <>
-            <br />
-            {w.venueName}
-            {w.venueCity ? `, ${w.venueCity}` : ''}
-          </>
-        )}
-      </p>
-      {days !== null && days >= 0 && (
-        <div className="mt-2 w-fit rounded-xl bg-white/15 px-3.5 py-2.5 text-center">
-          <div className="text-[1.75rem] font-extrabold">
-            {days === 0 ? '¡Hoy!' : days}
-          </div>
-          {days > 0 && (
-            <div className="text-xs opacity-85">
-              {days === 1 ? 'día' : 'días'}
-            </div>
-          )}
+        <svg
+          width="220"
+          height="220"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="rgba(255,255,255,0.12)"
+          strokeWidth="0.6"
+          aria-hidden="true"
+          className="absolute -top-8 -right-12 lg:-top-10 lg:-right-16 lg:size-[420px]"
+        >
+          <circle cx="9" cy="13" r="5.5" />
+          <circle cx="15" cy="13" r="5.5" />
+        </svg>
+        <div className="text-sm font-semibold tracking-[0.04em] opacity-85 lg:text-lg">
+          Hola, {view.group.name}
         </div>
-      )}
-    </header>
+        <Names
+          {...(on === 'intro' ? { 'data-title': '', tabIndex: -1 } : {})}
+          className="m-0 break-words outline-none text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance lg:text-[4rem]"
+        >
+          {w.coupleNames.replace(' y ', ' & ')}
+        </Names>
+        <p className="m-0 text-base leading-normal opacity-90 lg:text-xl">
+          {w.date
+            ? capitalize(longDate.format(parseDay(w.date)))
+            : 'Fecha por confirmar'}
+          {w.venueName && (
+            <>
+              <br />
+              {w.venueName}
+              {w.venueCity ? `, ${w.venueCity}` : ''}
+            </>
+          )}
+        </p>
+        {days !== null && days >= 0 && (
+          <div className="mt-2 w-fit rounded-xl bg-white/15 px-3.5 py-2.5 text-center">
+            <div className="text-[1.75rem] font-extrabold">
+              {days === 0 ? '¡Hoy!' : days}
+            </div>
+            {days > 0 && (
+              <div className="text-xs opacity-85">
+                {days === 1 ? 'día' : 'días'}
+              </div>
+            )}
+          </div>
+        )}
+      </header>
     );
   };
 
@@ -327,30 +505,39 @@ export default function RsvpForm() {
     return (
       <Screen wide>
         <div className="flex min-h-svh flex-col lg:contents">
-          {cover(true)}
+          {cover('intro')}
           <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-8 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[480px] lg:justify-center lg:gap-6 lg:py-12">
-            <p className="m-0 text-base leading-relaxed text-[#3D3734] lg:text-xl">
-              Nos haría muchísima ilusión que nos acompañarais.
-              {w.rsvpDeadline && (
-                <>
-                  {' '}
-                  Confirmadnos antes del{' '}
-                  <strong className="font-bold text-[#1F1B1A]">
-                    {shortDate.format(parseDay(w.rsvpDeadline))}
-                  </strong>{' '}
-                  para que podamos prepararlo todo.
-                </>
-              )}
-            </p>
-            {!view.isOpen && <Closed />}
-            <button
-              type="button"
-              disabled={!view.isOpen}
-              onClick={() => setPhase('form')}
-              className="mt-auto min-h-[52px] lg:mt-0 rounded-[14px] bg-[#8C3B55] text-base font-bold text-white disabled:opacity-50"
-            >
-              Confirmar asistencia
-            </button>
+            {view.isOver ? (
+              <p className="m-0 text-base leading-relaxed text-[#3D3734] lg:text-xl">
+                La boda ya se ha celebrado.
+              </p>
+            ) : !view.isOpen ? (
+              <Closed />
+            ) : (
+              <p className="m-0 text-base leading-relaxed text-[#3D3734] lg:text-xl">
+                Nos haría muchísima ilusión que nos acompañarais.
+                {w.rsvpDeadline && (
+                  <>
+                    {' '}
+                    Confirmadnos antes del{' '}
+                    <strong className="font-bold text-[#1F1B1A]">
+                      {shortDate.format(parseDay(w.rsvpDeadline))}
+                    </strong>{' '}
+                    para que podamos prepararlo todo.
+                  </>
+                )}
+              </p>
+            )}
+            {view.isOpen && (
+              <button
+                type="button"
+                onClick={openForm}
+                className="min-h-[52px] flex-none rounded-[14px] bg-[#8C3B55] text-base font-bold text-white"
+              >
+                Confirmar asistencia
+              </button>
+            )}
+            <Details view={view} token={token} />
           </div>
         </div>
       </Screen>
@@ -359,106 +546,82 @@ export default function RsvpForm() {
 
   if (phase === 'done') {
     const going = view.guests.filter((g) => g.rsvpStatus === 'ATTENDING');
-    const details = (g: RsvpView['guests'][number]) =>
-      [
-        g.allergenIds.length > 0 &&
-          `Alergias: ${list(
-            view.allergens
-              .filter((a) => g.allergenIds.includes(a.id))
-              .map((a) => a.name.toLowerCase()),
-          )}`,
-        g.dietaryNotes && `Menú: ${g.dietaryNotes}`,
-        g.needsBus && 'Usará el autobús',
-      ].filter(Boolean) as string[];
-    return (
-      <Screen wide>
-        {cover(false)}
-        <div className="flex min-h-svh flex-col items-center justify-center gap-4 px-7 py-10 text-center">
-          <div className="flex size-20 items-center justify-center rounded-full bg-[#E4F0E9]">
-            <svg
-              width="36"
-              height="36"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#2F6B4F"
-              strokeWidth="2.2"
-              aria-hidden="true"
+    const { info } = view;
+    const people = <People view={view} />;
+    const change = view.isOpen && !offline && (
+      <button
+        type="button"
+        onClick={openForm}
+        className="min-h-12 self-start text-base font-semibold text-[#8C3B55]"
+      >
+        Cambiar la respuesta
+      </button>
+    );
+    if (info && going.length)
+      return (
+        <Screen wide>
+          {cover('portal')}
+          <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[600px] lg:justify-center lg:py-12">
+            <div role="status" className="empty:hidden">
+              {view.isPreview && (
+                <Notice>
+                  Así lo ve quien ha confirmado. Es un ejemplo: aquí no hay
+                  nadie de verdad.
+                </Notice>
+              )}
+              {offline && (
+                <Notice>
+                  Sin conexión. Es lo último que se guardó en este móvil, sin
+                  vuestras alergias.
+                </Notice>
+              )}
+            </div>
+            <Section
+              focusable
+              title={
+                going.length === 1
+                  ? '¡Gracias! Tenemos tu sitio'
+                  : `¡Gracias! Tenemos vuestros ${going.length} sitios`
+              }
             >
-              <path d="M5 12l5 5L20 7" />
-            </svg>
-          </div>
-          <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.025em]">
-            {going.length ? '¡Gracias!' : 'Gracias por avisarnos'}
-          </h1>
-          <p className="m-0 max-w-[320px] text-base leading-relaxed text-[#3D3734]">
-            {going.length
-              ? `Tenemos ${going.length === 1 ? 'tu sitio reservado' : `${going.length} sitios reservados`}. Os escribiremos unos días antes con todos los detalles.`
-              : 'Os echaremos de menos. Si cambian vuestros planes, podéis volver a este enlace y cambiar la respuesta.'}
-          </p>
-          {going.length > 0 && (w.date || w.venueName) && (
-            <p className="m-0 max-w-[320px] text-base font-semibold">
-              {[
-                w.date && capitalize(longDate.format(parseDay(w.date))),
-                [w.venueName, w.venueCity].filter(Boolean).join(', '),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          )}
-          <section className="w-full max-w-[360px] text-left">
-            <h2 className="m-0 mb-2 text-base font-bold">
-              Lo que habéis respondido
-            </h2>
-            <ul className="m-0 list-none rounded-2xl border border-[#E7E2DC] bg-white px-4 py-1">
-              {view.guests.map((g) => (
-                <li
-                  key={g.id}
-                  className="border-b border-[#F1EEEA] py-3 text-base last:border-b-0"
-                >
-                  <div className="flex justify-between gap-3">
-                    <span className="min-w-0 font-semibold break-words">
-                      {g.firstName} {g.lastName ?? ''}
-                    </span>
-                    <span
-                      className={`flex-none font-semibold ${g.rsvpStatus === 'ATTENDING' ? 'text-[#2F6B4F]' : 'text-[#6B635E]'}`}
-                    >
-                      {g.rsvpStatus === 'ATTENDING'
-                        ? 'Viene'
-                        : g.rsvpStatus === 'DECLINED'
-                          ? 'No viene'
-                          : 'Sin respuesta'}
-                    </span>
-                  </div>
-                  {g.rsvpStatus === 'ATTENDING' &&
-                    details(g).map((d) => (
-                      <div
-                        key={d}
-                        className="text-base break-words text-[#3D3734]"
-                      >
-                        {d}
-                      </div>
-                    ))}
-                </li>
-              ))}
-            </ul>
-            {view.group.responseNote && (
-              <p className="m-0 mt-3 text-base leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
-                <span className="font-semibold">Vuestro mensaje:</span>{' '}
-                {view.group.responseNote}
+              {people}
+              {change}
+              {!view.isOpen && !view.isPreview && !offline && <Closed />}
+            </Section>
+            <Details view={view} token={token} />
+            {!view.isPreview && (
+              <p className="m-0 px-2 text-center text-base text-[#6B635E]">
+                Guardad este enlace: si algo cambia, lo veréis aquí.
               </p>
             )}
-          </section>
-          {view.isOpen ? (
-            <button
-              type="button"
-              onClick={() => setPhase('form')}
-              className="min-h-12 px-4 text-base font-semibold text-[#8C3B55]"
-            >
-              Cambiar la respuesta
-            </button>
-          ) : (
-            <Closed />
-          )}
+          </div>
+        </Screen>
+      );
+    return (
+      <Screen wide>
+        {cover('portal')}
+        <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[600px] lg:justify-center lg:py-12">
+          <Section
+            focusable
+            title={
+              view.isOver && going.length
+                ? '¡Gracias por acompañarnos!'
+                : going.length
+                  ? '¡Gracias!'
+                  : 'Gracias por avisarnos'
+            }
+          >
+            {!going.length && !view.isOver && (
+              <p className="m-0 text-base leading-relaxed text-[#3D3734]">
+                Os echaremos de menos.
+                {view.isOpen &&
+                  ' Si cambian vuestros planes, podéis volver a este enlace y cambiar la respuesta.'}
+              </p>
+            )}
+            {people}
+            {change}
+            {!view.isOpen && !view.isOver && <Closed />}
+          </Section>
         </div>
       </Screen>
     );
@@ -467,7 +630,7 @@ export default function RsvpForm() {
   // phase === 'form'
   return (
     <Screen wide>
-      {cover(false)}
+      {cover('form')}
       <form
         onSubmit={submit}
         onKeyDown={(e) => {
@@ -483,7 +646,7 @@ export default function RsvpForm() {
             type="button"
             onClick={() => (dirty ? leaving.current?.showModal() : leave())}
             aria-label="Volver"
-            className="flex size-11 items-center justify-center rounded-full border border-[#E7E2DC] bg-white"
+            className="flex size-11 flex-none items-center justify-center rounded-full border border-[#E7E2DC] bg-white"
           >
             <svg
               width="18"
@@ -497,11 +660,15 @@ export default function RsvpForm() {
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
-          <div>
-            <div className="text-xs text-[#6B635E]">
+          <div className="min-w-0 break-words">
+            <div className="text-sm text-[#6B635E]">
               Boda de {w.coupleNames}
             </div>
-            <h1 className="m-0 text-[1.75rem] font-extrabold tracking-[-0.02em]">
+            <h1
+              data-title
+              tabIndex={-1}
+              className="m-0 text-[1.75rem] leading-tight font-extrabold tracking-[-0.02em] outline-none"
+            >
               Vuestra confirmación
             </h1>
           </div>
@@ -513,22 +680,22 @@ export default function RsvpForm() {
             <fieldset
               key={g.id}
               data-guest={g.id}
-              className={`m-0 flex flex-col gap-3 rounded-2xl border bg-white p-4 ${tried && a.attending == null ? 'border-2 border-[#8C3B55]' : 'border-[#E7E2DC]'}`}
+              className={`m-0 flex min-w-0 flex-col gap-3 rounded-2xl border bg-white p-4 ${tried && a.attending == null ? 'border-2 border-[#8C3B55]' : 'border-[#E7E2DC]'}`}
             >
               <legend className="sr-only">
                 {g.firstName} {g.lastName ?? ''}
               </legend>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-lg font-bold">
+                <span className="min-w-0 text-lg font-bold break-words">
                   {g.firstName} {g.lastName ?? ''}
                 </span>
                 {g.ageGroup !== 'ADULT' && (
-                  <span className="rounded-full bg-[#F4E7EB] px-2.5 py-1 text-xs font-semibold text-[#8C3B55]">
+                  <span className="flex-none rounded-full bg-[#F4E7EB] px-2.5 py-1 text-xs font-semibold text-[#8C3B55]">
                     {g.ageGroup === 'CHILD' ? 'Niño/a' : 'Bebé'}
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2.5">
                 <Choice
                   on={a.attending === true}
                   onClick={() => setAnswer(g.id, { attending: true })}
@@ -549,35 +716,17 @@ export default function RsvpForm() {
               )}
               {a.attending && (
                 <>
-                  <Allergens
+                  {g.rsvpStatus === 'DECLINED' && (
+                    <p className="m-0 text-base text-[#3D3734]">
+                      Al decir que no venía se borraron sus alergias: si tiene,
+                      volved a marcarlas.
+                    </p>
+                  )}
+                  <Needs
                     all={view.allergens}
-                    value={a.allergenIds}
-                    onChange={(allergenIds) => setAnswer(g.id, { allergenIds })}
+                    value={a}
+                    onChange={(patch) => setAnswer(g.id, patch)}
                   />
-                  <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                    Otras intolerancias o menú especial
-                    <input
-                      type="text"
-                      className={field}
-                      placeholder="Por ejemplo: vegetariano"
-                      value={a.dietaryNotes}
-                      maxLength={500}
-                      onChange={(e) =>
-                        setAnswer(g.id, { dietaryNotes: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
-                    Usaré el autobús
-                    <input
-                      type="checkbox"
-                      checked={a.needsBus}
-                      onChange={(e) =>
-                        setAnswer(g.id, { needsBus: e.target.checked })
-                      }
-                      className="m-0 size-[22px] accent-[#8C3B55]"
-                    />
-                  </label>
                 </>
               )}
             </fieldset>
@@ -586,18 +735,26 @@ export default function RsvpForm() {
 
         {view.group.allowedPlusOnes > 0 && anyAttending && (
           <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-base font-bold">Acompañantes</h2>
+            <h2
+              id="acompanantes"
+              tabIndex={-1}
+              className="m-0 text-base font-bold outline-none"
+            >
+              Acompañantes
+            </h2>
             {plusOnes.map((p, i) => (
               <div
                 key={p.key}
                 data-plus={p.key}
                 className="flex flex-col gap-3 rounded-2xl border border-[#E7E2DC] bg-white p-4"
               >
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2.5">
                   <label className="flex flex-col gap-1.5 text-sm font-semibold">
                     Nombre
                     <input
                       type="text"
+                      // Recién añadido: a escribir el nombre.
+                      autoFocus={!p.id}
                       className={field}
                       value={p.firstName}
                       maxLength={100}
@@ -627,20 +784,37 @@ export default function RsvpForm() {
                     />
                   </label>
                 </div>
-                <Allergens
+                <Needs
                   all={view.allergens}
-                  value={p.allergenIds}
-                  onChange={(allergenIds) =>
+                  value={p}
+                  onChange={(patch) =>
                     setPlusOnes((all) =>
-                      all.map((x, j) => (j === i ? { ...x, allergenIds } : x)),
+                      all.map((x, j) => (j === i ? { ...x, ...patch } : x)),
                     )
                   }
                 />
+                {p.ageGroup !== 'BABY' && (
+                  <Check
+                    checked={p.ageGroup === 'CHILD'}
+                    onChange={(child) =>
+                      setPlusOnes((all) =>
+                        all.map((x, j) =>
+                          j === i
+                            ? { ...x, ageGroup: child ? 'CHILD' : 'ADULT' }
+                            : x,
+                        ),
+                      )
+                    }
+                  >
+                    Es un niño o una niña
+                  </Check>
+                )}
                 <button
                   type="button"
-                  onClick={() =>
-                    setPlusOnes((all) => all.filter((_, j) => j !== i))
-                  }
+                  onClick={() => {
+                    setPlusOnes((all) => all.filter((_, j) => j !== i));
+                    document.getElementById('acompanantes')?.focus();
+                  }}
                   className="min-h-11 self-start text-sm font-semibold text-[#8C3B55]"
                 >
                   Quitar acompañante
@@ -659,6 +833,7 @@ export default function RsvpForm() {
                       lastName: '',
                       ageGroup: 'ADULT',
                       dietaryNotes: '',
+                      needsBus: false,
                       allergenIds: [],
                     },
                   ])
@@ -675,7 +850,7 @@ export default function RsvpForm() {
           Un mensaje para los novios
           <textarea
             rows={3}
-            className="w-full resize-y rounded-xl border border-[#E7E2DC] bg-white px-3.5 py-3 text-base font-medium text-[#1F1B1A] placeholder:text-[#9A918B] focus:outline-none focus:ring-2 focus:ring-[#8C3B55]/40"
+            className="w-full resize-y rounded-xl border border-[#E7E2DC] bg-white px-3.5 py-3 text-base font-medium text-[#1F1B1A] placeholder:text-[#6B635E] focus:outline-none focus:ring-2 focus:ring-[#8C3B55]"
             placeholder="Opcional"
             maxLength={1000}
             value={note}
@@ -683,7 +858,10 @@ export default function RsvpForm() {
           />
         </label>
 
-        <div role="alert" className="text-base font-semibold text-[#8C3B55] empty:hidden">
+        <div
+          role="alert"
+          className="text-base font-semibold text-[#8C3B55] empty:hidden"
+        >
           {missing || error}
         </div>
         <button
@@ -703,7 +881,7 @@ export default function RsvpForm() {
           Aún no lo habéis enviado
         </h2>
         <p className="m-0 mt-2 text-base leading-relaxed text-[#3D3734]">
-          {view.group.respondedAt
+          {answered(view)
             ? 'Si salís ahora, vale lo que respondisteis la última vez.'
             : 'Si salís ahora, los novios no recibirán vuestra respuesta.'}
         </p>
@@ -771,6 +949,68 @@ function Choice({
   );
 }
 
+/** Alergias, dieta y autobús de una persona. */
+function Needs({
+  all,
+  value,
+  onChange,
+}: {
+  all: RsvpView['allergens'];
+  value: Pick<Answer, 'allergenIds' | 'dietaryNotes' | 'needsBus'>;
+  onChange: (
+    patch: Partial<Pick<Answer, 'allergenIds' | 'dietaryNotes' | 'needsBus'>>,
+  ) => void;
+}) {
+  return (
+    <>
+      <Allergens
+        all={all}
+        value={value.allergenIds}
+        onChange={(allergenIds) => onChange({ allergenIds })}
+      />
+      <label className="flex flex-col gap-1.5 text-sm font-semibold">
+        Otras intolerancias o menú especial
+        <input
+          type="text"
+          className={field}
+          placeholder="Por ejemplo: vegetariano"
+          value={value.dietaryNotes}
+          maxLength={500}
+          onChange={(e) => onChange({ dietaryNotes: e.target.value })}
+        />
+      </label>
+      <Check
+        checked={value.needsBus}
+        onChange={(needsBus) => onChange({ needsBus })}
+      >
+        Usaré el autobús
+      </Check>
+    </>
+  );
+}
+
+function Check({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  children: string;
+}) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+      {children}
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="m-0 size-[22px] flex-none accent-[#8C3B55]"
+      />
+    </label>
+  );
+}
+
 function Allergens({
   all,
   value,
@@ -812,9 +1052,84 @@ function Allergens({
   );
 }
 
+/** Quién viene, con lo que ha respondido y, si se ha publicado, su mesa. */
+function People({ view }: { view: RsvpView }) {
+  const { attending } = view.info ?? {};
+  const details = (g: RsvpView['guests'][number]) =>
+    [
+      g.allergenIds.length > 0 &&
+        `Alergias: ${list(
+          view.allergens
+            .filter((a) => g.allergenIds.includes(a.id))
+            .map((a) => a.name.toLowerCase()),
+        )}`,
+      g.dietaryNotes && `Dieta: ${g.dietaryNotes}`,
+      g.needsBus && 'Usará el autobús',
+    ].filter(Boolean) as string[];
+  return (
+    <>
+      <ul className="m-0 list-none p-0">
+        {view.guests.map((g) => {
+          const comes = g.rsvpStatus === 'ATTENDING';
+          const table = attending?.guests.find((x) => x.id === g.id)?.table;
+          return (
+            <li
+              key={g.id}
+              className="border-b border-[#F1EEEA] py-3 text-base last:border-b-0"
+            >
+              <div className="flex flex-wrap justify-between gap-x-3">
+                <span className="min-w-0 font-semibold break-words">
+                  {g.firstName} {g.lastName ?? ''}
+                </span>
+                {comes && attending?.showTables ? (
+                  <span
+                    className={`min-w-0 text-right break-words ${table ? 'font-extrabold text-[#8C3B55]' : 'text-[#6B635E]'}`}
+                  >
+                    {table ?? 'Mesa por asignar'}
+                  </span>
+                ) : (
+                  <span
+                    className={`flex-none font-semibold ${comes ? 'text-[#2F6B4F]' : 'text-[#6B635E]'}`}
+                  >
+                    {comes
+                      ? 'Viene'
+                      : g.rsvpStatus === 'DECLINED'
+                        ? 'No viene'
+                        : 'Sin respuesta'}
+                  </span>
+                )}
+              </div>
+              {comes &&
+                details(g).map((d) => (
+                  <div key={d} className="break-words text-[#3D3734]">
+                    {d}
+                  </div>
+                ))}
+            </li>
+          );
+        })}
+      </ul>
+      {view.group.responseNote && (
+        <p className="m-0 text-base leading-relaxed break-words whitespace-pre-line text-[#3D3734]">
+          <span className="font-semibold">Vuestro mensaje:</span>{' '}
+          {view.group.responseNote}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 rounded-xl bg-[#FBEBCB] px-4 py-3 text-base font-semibold text-[#5C3D05]">
+      {children}
+    </p>
+  );
+}
+
 function Closed() {
   return (
-    <p className="m-0 rounded-xl bg-[#F4E7EB] px-3.5 py-3 text-sm font-medium text-[#8C3B55]">
+    <p className="m-0 rounded-xl bg-[#F4E7EB] px-3.5 py-3 text-base font-medium text-[#8C3B55]">
       El plazo para confirmar ya ha terminado. Si necesitáis cambiar algo,
       escribid a los novios.
     </p>

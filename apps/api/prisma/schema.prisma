@@ -3082,6 +3082,7 @@ model Wedding {
   invoices      WeddingInvoice[]
   reminders     WeddingReminder[]
   deliveries    WeddingDelivery[]
+  guestPortal   WeddingGuestPortal?
 
   @@index([date])
   @@index([venueId, date])
@@ -3157,6 +3158,8 @@ model WeddingGuestGroup {
   respondedAt     DateTime?        @map("responded_at")
   /// Mensaje libre de la respuesta ("¡Allí estaremos!").
   responseNote    String?          @map("response_note") @db.Text
+  /// Última vez que se les mandaron los detalles (no es una invitación).
+  detailsSentAt   DateTime?        @map("details_sent_at")
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
@@ -3548,6 +3551,30 @@ enum WeddingDeliveryKind {
   MENUS
   ALLERGIES
   TABLES
+}
+
+/// Lo que ven los invitados en su enlace, además de la confirmación. Sin fila
+/// valen los valores por defecto: ni mesas ni menús hasta que se publiquen.
+model WeddingGuestPortal {
+  weddingId    String   @id @map("wedding_id") @db.Char(36)
+  showMenu     Boolean  @default(false) @map("show_menu")
+  showTables   Boolean  @default(false) @map("show_tables")
+  dressCode    String?  @map("dress_code") @db.Text
+  transport    String?  @db.Text
+  lodging      String?  @db.Text
+  /// Solo lo ve quien ha confirmado (puede llevar un número de cuenta).
+  gifts        String?  @db.Text
+  other        String?  @db.Text
+  contactName  String?  @map("contact_name") @db.VarChar(160)
+  contactPhone String?  @map("contact_phone") @db.VarChar(30)
+  /// Enlace de ejemplo para los novios y la organización.
+  previewToken String   @unique @map("preview_token") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  @@map("wedding_guest_portal")
 }
 
 /// Lo que los novios cierran para la finca. Sin fila, la entrega está
