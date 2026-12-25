@@ -14,6 +14,7 @@ import type {
 import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
 import type { HistoryUseCases } from './history.use-cases';
 import type { NoticesUseCases } from './notices.use-cases';
+import type { WeddingCatererRepositoryPort } from '../ports/wedding-caterer-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import {
   WeddingsUseCases,
@@ -73,6 +74,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     pack: d.packId
       ? { id: d.packId, name: 'Premium', priceCents: 550000 }
       : null,
+    caterer: null,
     couple: couple.map((c) => ({
       id: c,
       email: `${c}@x.es`,
@@ -143,6 +145,16 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     async () => undefined,
   );
   const venueChanged = jest.fn(async () => undefined);
+  const catererAssigned = jest.fn(async () => undefined);
+  const caterers = {
+    find: jest.fn(async (id: string) => ({
+      id,
+      name: 'Catering',
+      isActive: id !== 'cerrado',
+      isCatering: id !== 'flores',
+    })),
+    clearReceipts: jest.fn(async () => undefined),
+  };
   const uc = new WeddingsUseCases(
     weddings,
     venues,
@@ -150,11 +162,14 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     magicLink as unknown as MagicLinkUseCase,
     team,
     { record } as unknown as HistoryUseCases,
-    { venueChanged } as unknown as NoticesUseCases,
+    { venueChanged, catererAssigned } as unknown as NoticesUseCases,
+    caterers as unknown as WeddingCatererRepositoryPort,
   );
   return {
+    caterers,
     record,
     venueChanged,
+    catererAssigned,
     uc,
     weddings,
     venues,
@@ -309,5 +324,36 @@ describe('WeddingsUseCases', () => {
     await expect(uc.get(otherVenue, w.id)).rejects.toMatchObject({
       code: 'WEDDING_NOT_FOUND',
     });
+  });
+
+  it('asigna un catering y olvida lo que vio el anterior', async () => {
+    const { uc, weddings, caterers, catererAssigned, record } = setup();
+    const w = await uc.create(planner, base);
+    await uc.update(planner, w.id, { catererId: 'sabores' });
+    expect(weddings.update).toHaveBeenLastCalledWith(
+      w.id,
+      expect.objectContaining({ catererId: 'sabores' }),
+    );
+    expect(caterers.clearReceipts).toHaveBeenCalledWith(w.id);
+    expect(catererAssigned).toHaveBeenCalledWith(w.id);
+    expect(record).toHaveBeenCalled();
+  });
+
+  it('sin cambiar de catering no borra lo que ya ha visto', async () => {
+    const { uc, caterers } = setup();
+    const w = await uc.create(planner, base);
+    await uc.update(planner, w.id, { catererId: null, notes: 'x' });
+    expect(caterers.clearReceipts).not.toHaveBeenCalled();
+  });
+
+  it('el catering tiene que ser de esa categoría y estar activo', async () => {
+    const { uc } = setup();
+    const w = await uc.create(planner, base);
+    await expect(
+      uc.update(planner, w.id, { catererId: 'flores' }),
+    ).rejects.toThrow('no es de catering');
+    await expect(
+      uc.update(planner, w.id, { catererId: 'cerrado' }),
+    ).rejects.toThrow('desactivado');
   });
 });

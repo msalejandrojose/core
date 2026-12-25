@@ -25,7 +25,7 @@ CREATE TABLE `wedding_notice` (
     `user_id` CHAR(36) NOT NULL,
     `wedding_id` CHAR(36) NULL,
     `topic` ENUM('DELIVERED', 'CHANGED', 'DEADLINE', 'MESSAGE', 'VENUE_NOTE', 'PAYMENT', 'RSVP') NOT NULL,
-    `audience` ENUM('PLANNER', 'VENUE', 'COUPLE') NOT NULL,
+    `audience` ENUM('PLANNER', 'VENUE', 'COUPLE', 'CATERER') NOT NULL,
     `notice_key` VARCHAR(120) NOT NULL,
     `title` VARCHAR(200) NOT NULL,
     `body` VARCHAR(500) NOT NULL,
@@ -65,6 +65,14 @@ CREATE TABLE `wedding_venue_note` (
 
     PRIMARY KEY (`wedding_id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AlterTable
+ALTER TABLE `wedding_delivery` ADD COLUMN `first_delivered_at` DATETIME(3) NULL;
+
+-- De lo ya entregado, lo más parecido que se sabe a su primera entrega.
+UPDATE `wedding_delivery`
+SET `first_delivered_at` = COALESCE(`delivered_at`, `updated_at`)
+WHERE `snapshot` IS NOT NULL;
 
 -- AddForeignKey
 ALTER TABLE `wedding_change` ADD CONSTRAINT `wedding_change_wedding_id_fkey` FOREIGN KEY (`wedding_id`) REFERENCES `wedding`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;

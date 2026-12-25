@@ -4,6 +4,7 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  catererHistoryScope,
   changeRoleOf,
   csvCell,
   historyScope,
@@ -13,6 +14,7 @@ import {
   type ChangeRole,
   type ChangeSection,
 } from '../../domain/services/history';
+import { catererCanOpen } from '../../domain/services/caterer';
 import { DEFAULT_TIME_ZONE } from '../../domain/services/reminders';
 import { personName } from '../../domain/services/team';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
@@ -25,14 +27,23 @@ import {
   type WeddingHistoryRepositoryPort,
 } from '../ports/wedding-history-repository.port';
 import {
+  WEDDING_DELIVERY_REPOSITORY,
+  type WeddingDeliveryRepositoryPort,
+} from '../ports/wedding-delivery-repository.port';
+import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 import { NoticesUseCases } from './notices.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
-/** Quién hace el cambio: alguien con cuenta o un invitado desde su enlace. */
-export type ChangeSource = { actor: WeddingActor } | { guest: string };
+/**
+ * Quién hace el cambio: alguien con cuenta (`caterer` si lo hace como catering)
+ * o un invitado desde su enlace.
+ */
+export type ChangeSource =
+  | { actor: WeddingActor; caterer?: boolean }
+  | { guest: string };
 
 const PAGE = 50;
 const EXPORT_PAGE = 1000;
@@ -63,6 +74,8 @@ export class HistoryUseCases {
     private readonly history: WeddingHistoryRepositoryPort,
     @Inject(WEDDING_REPOSITORY)
     private readonly weddings: WeddingRepositoryPort,
+    @Inject(WEDDING_DELIVERY_REPOSITORY)
+    private readonly deliveries: WeddingDeliveryRepositoryPort,
     private readonly actors: WeddingActorResolver,
     private readonly notices: NoticesUseCases,
   ) {}
@@ -99,7 +112,7 @@ export class HistoryUseCases {
     weddingId: string,
     now = new Date(),
   ): Promise<HistoryView> {
-    const filter = await this.visible(actor, weddingId, {});
+    const { filter } = await this.visible(actor, weddingId, {}, now);
     return {
       sections: filter.sections,
       roles: filter.roles,
@@ -120,7 +133,7 @@ export class HistoryUseCases {
       limit?: number;
     },
   ): Promise<{ items: ChangeRow[]; nextCursor: string | null }> {
-    const filter = await this.visible(actor, weddingId, query);
+    const { filter } = await this.visible(actor, weddingId, query);
     const limit = query.limit ?? PAGE;
     const rows = await this.history.list(filter, {
       cursor: query.cursor ?? null,
@@ -135,7 +148,7 @@ export class HistoryUseCases {
 
   /** Todo el historial que ve quien lo pide, para abrirlo en Excel. */
   async exportCsv(actor: WeddingActor, weddingId: string): Promise<string> {
-    const filter = await this.visible(actor, weddingId, {});
+    const { filter, caterer } = await this.visible(actor, weddingId, {});
     const rows: ChangeRow[] = [];
     let cursor: string | null = null;
     do {
@@ -146,7 +159,7 @@ export class HistoryUseCases {
       rows.push(...page);
       cursor = page.length === EXPORT_PAGE ? page[page.length - 1].id : null;
     } while (cursor);
-    await this.record({ actor }, weddingId, [
+    await this.record({ actor, caterer }, weddingId, [
       {
         section: 'ACCESS',
         kind: 'DOWNLOAD',
@@ -178,10 +191,10 @@ export class HistoryUseCases {
     actor: WeddingActor,
     weddingId: string,
   ): Promise<void> {
-    const { sections } = await this.visible(actor, weddingId, {});
-    if (!sections.includes('DIET'))
+    const { filter, caterer } = await this.visible(actor, weddingId, {});
+    if (!filter.sections.includes('DIET'))
       throw new WeddingForbiddenError('history.download');
-    await this.record({ actor }, weddingId, [
+    await this.record({ actor, caterer }, weddingId, [
       {
         section: 'DIET',
         kind: 'DOWNLOAD',
@@ -202,7 +215,7 @@ export class HistoryUseCases {
     return {
       userId: source.actor.userId,
       name: user ? personName(user) : 'Alguien',
-      role: changeRoleOf(source.actor, weddingId),
+      role: source.caterer ? 'CATERING' : changeRoleOf(source.actor, weddingId),
     };
   }
 
@@ -211,21 +224,26 @@ export class HistoryUseCases {
     actor: WeddingActor,
     weddingId: string,
     only: { role?: ChangeRole; section?: ChangeSection },
-  ): Promise<ChangeFilter> {
+    now = new Date(),
+  ): Promise<{ filter: ChangeFilter; caterer: boolean }> {
     const wedding = await this.weddings.findById(weddingId);
+    if (!wedding) throw new WeddingNotFoundError(weddingId);
+    const own = historyScope(actor, {
+      id: weddingId,
+      venueId: wedding.venue?.id ?? null,
+    });
+    if (!own && !catererCanOpen(actor, wedding, now))
+      throw new WeddingNotFoundError(weddingId);
     const scope =
-      wedding &&
-      historyScope(actor, {
-        id: weddingId,
-        venueId: wedding.venue?.id ?? null,
-      });
-    if (!scope) throw new WeddingNotFoundError(weddingId);
-    return {
+      own ?? catererHistoryScope(await this.deliveries.rows([weddingId]));
+    const filter: ChangeFilter = {
       weddingId,
       roles: scope.roles.filter((r) => !only.role || r === only.role),
       sections: scope.sections.filter(
         (s) => !only.section || s === only.section,
       ),
+      since: scope.since,
     };
+    return { filter, caterer: !own };
   }
 }

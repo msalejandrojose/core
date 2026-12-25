@@ -67,6 +67,11 @@ import { WeddingNoticesController } from './infrastructure/http/wedding-notices.
 import { PrismaWeddingHistoryRepository } from './infrastructure/persistence/prisma-wedding-history.repository';
 import { PrismaWeddingNoticeRepository } from './infrastructure/persistence/prisma-wedding-notice.repository';
 import { NoticeScheduler } from './infrastructure/scheduler/notice.scheduler';
+import { WEDDING_CATERER_REPOSITORY } from './application/ports/wedding-caterer-repository.port';
+import { CatererUseCases } from './application/use-cases/caterer.use-cases';
+import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
+import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
+import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -90,6 +95,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
+ * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  */
 @Module({
@@ -111,6 +117,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingDeliveriesController,
     WeddingHistoryController,
     WeddingNoticesController,
+    WeddingCatererController,
   ],
   providers: [
     {
@@ -139,6 +146,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     NoticesUseCases,
     NoticeScheduler,
+    {
+      provide: WEDDING_CATERER_REPOSITORY,
+      useClass: PrismaWeddingCatererRepository,
+    },
+    CatererUseCases,
+    CatererNoticeScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

@@ -10,6 +10,7 @@ import type {
   WeddingNoticeRepositoryPort,
   WeddingParties,
 } from '../../application/ports/wedding-notice-repository.port';
+import { CATERING_CATEGORY } from '../../domain/services/caterer';
 import {
   emailAgain,
   withDefaults,
@@ -45,11 +46,29 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
             members: { select: { user: activeUser } },
           },
         },
+        caterer: {
+          select: {
+            id: true,
+            isActive: true,
+            category: { select: { code: true } },
+            members: { select: { user: activeUser } },
+          },
+        },
       },
     });
     if (!w) return null;
-    const active = (rows: { user: { id: string; isActive: boolean } }[]) =>
-      rows.filter((r) => r.user.isActive).map((r) => r.user.id);
+    const people = (
+      rows: { user: { id: string; email: string; isActive: boolean } }[],
+    ) =>
+      rows
+        .filter((r) => r.user.isActive)
+        .map(({ user: { id, email } }) => ({ id, email }));
+    const active = (rows: Parameters<typeof people>[0]) =>
+      people(rows).map((p) => p.id);
+    const caterer =
+      w.caterer?.isActive && w.caterer.category.code === CATERING_CATEGORY
+        ? w.caterer
+        : null;
     const coordinator = w.coordinator?.isActive ? [w.coordinator.id] : [];
     return {
       id: w.id,
@@ -63,9 +82,8 @@ export class PrismaWeddingNoticeRepository implements WeddingNoticeRepositoryPor
       },
       planners: [...new Set([...coordinator, ...active(w.team)])],
       couple: active(w.couple),
-      venueMembers: (w.venue?.members ?? [])
-        .filter((m) => m.user.isActive)
-        .map((m) => ({ id: m.user.id, email: m.user.email })),
+      venueMembers: people(w.venue?.members ?? []),
+      caterer: caterer && { id: caterer.id, members: people(caterer.members) },
     };
   }
 

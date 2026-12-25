@@ -16,7 +16,10 @@ const text = (v: string | null | undefined) => (v ? clip(v, MAX) : null);
 const whereOf = (f: ChangeFilter) => ({
   weddingId: f.weddingId,
   role: { in: f.roles },
-  section: { in: f.sections },
+  OR: f.sections.map((section) => ({
+    section,
+    createdAt: { gte: f.since?.[section] },
+  })),
 });
 
 @Injectable()

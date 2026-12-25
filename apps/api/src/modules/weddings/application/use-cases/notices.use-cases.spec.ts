@@ -11,6 +11,10 @@ import {
 } from '../../domain/services/notices';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
 import type {
+  CatererReceipt,
+  WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
+import type {
   DeliveryRow,
   WeddingDeliveryRepositoryPort,
 } from '../ports/wedding-delivery-repository.port';
@@ -65,6 +69,7 @@ function setup(over: Partial<WeddingParties> = {}) {
       { id: 'gerente', email: 'gerente@x.test' },
       { id: 'cocina', email: 'cocina@x.test' },
     ],
+    caterer: null,
     ...over,
   };
   const prefs = new Map<string, NoticePreferences>();
@@ -132,9 +137,13 @@ function setup(over: Partial<WeddingParties> = {}) {
   const send = jest.fn<Promise<void>, Parameters<MailerPort['send']>>(
     async () => undefined,
   );
+  const receipts: Partial<CatererReceipt>[] = [];
   const uc = new NoticesUseCases(
     repo,
     deliveries,
+    {
+      receipts: async () => receipts,
+    } as unknown as WeddingCatererRepositoryPort,
     {
       resolve: async (id: string) =>
         everyone.find((a) => a.userId === id) ?? person(id),
@@ -150,9 +159,18 @@ function setup(over: Partial<WeddingParties> = {}) {
   );
   const who = () => pushed.map((p) => p.userId).sort();
   const mailed = () => send.mock.calls.map(([m]) => m.to).sort();
-  return { uc, pushed, prefs, rows, send, who, mailed, markKeyRead };
+  return { uc, receipts, pushed, prefs, rows, send, who, mailed, markKeyRead };
 }
 
+const sabores = {
+  caterer: {
+    id: 's1',
+    members: [
+      { id: 'rosa', email: 'rosa@x.test' },
+      { id: 'gil', email: 'gil@x.test' },
+    ],
+  },
+};
 const NOON = new Date('2027-05-10T10:00:00Z');
 const minutes = (d: Date, n: number) => new Date(d.getTime() + n * 60_000);
 
@@ -274,6 +292,74 @@ describe('NoticesUseCases', () => {
     expect(v.topics.MESSAGE).toEqual({ inApp: false, email: true });
     expect(v.topics.CHANGED).toEqual({ inApp: true, email: true });
     expect(v.available).not.toContain('PAYMENT');
+  });
+
+  it('el catering recibe las entregas, con un solo email por persona', async () => {
+    const { uc, prefs, pushed, mailed } = setup({
+      ...sabores,
+      venueMembers: [],
+    });
+    prefs.set('gil', { ...withDefaults(), emailMode: 'DAILY' });
+    await uc.delivered(novia, W, 'MENUS', 0, NOON);
+    const own = pushed.filter((p) => p.audience === 'CATERER');
+    expect(own.map((p) => [p.userId, p.path, p.email])).toEqual([
+      ['rosa', `/catering/bodas/${W}`, false],
+      ['gil', `/catering/bodas/${W}`, true],
+    ]);
+    expect(mailed()).toEqual(['laura@x.test']);
+    // El de Rosa lo manda el repaso del catering; el de Gil va en su resumen.
+    expect(await uc.catererEmails(W, 'DELIVERED', NOON)).toEqual([
+      'rosa@x.test',
+    ]);
+  });
+
+  it('quien no quiere emails del catering no los recibe', async () => {
+    const { uc, prefs } = setup(sabores);
+    const p = withDefaults();
+    p.topics.CHANGED = { inApp: true, email: false };
+    prefs.set('rosa', p);
+    expect(await uc.catererEmails(W, 'CHANGED', NOON)).toEqual(['gil@x.test']);
+    // Quien también es de la finca ya tiene el aviso de la finca.
+    const both = setup({
+      ...sabores,
+      venueMembers: [{ id: 'rosa', email: 'rosa@x.test' }],
+    });
+    expect(await both.uc.catererEmails(W, 'CHANGED', NOON)).toEqual([
+      'gil@x.test',
+    ]);
+  });
+
+  it('al catering se le avisa de lo que ha cambiado desde que él lo vio', async () => {
+    const { uc, rows, receipts, pushed, markKeyRead } = setup(sabores);
+    const pedro = [{ key: 'g1', label: 'Pedro', value: 'Asiste' }];
+    rows.push({ weddingId: W, kind: 'GUESTS', snapshot: pedro });
+    receipts.push({ supplierId: 's1', kind: 'GUESTS', snapshot: [] });
+    await uc.changed({ actor: laura }, W, NOON);
+    expect(pushed.some((p) => p.audience === 'VENUE')).toBe(true);
+    expect(pushed.some((p) => p.audience === 'CATERER')).toBe(false);
+    await uc.catererAcknowledged(W, 's1', 'GUESTS', NOON);
+    expect(markKeyRead).toHaveBeenCalledTimes(2);
+    receipts[0].snapshot = pedro;
+    await uc.changed({ actor: laura }, W, NOON);
+    expect(pushed.filter((p) => p.audience === 'CATERER')).toHaveLength(2);
+    await uc.catererAcknowledged(W, 's1', 'GUESTS', NOON);
+    expect(markKeyRead).toHaveBeenCalledTimes(3);
+  });
+
+  it('un catering no se entera de una boda sin confirmar', async () => {
+    const { uc, who } = setup({ ...sabores, status: 'INQUIRY' });
+    await uc.delivered(novia, W, 'MENUS', 0, NOON);
+    expect(who()).not.toContain('rosa');
+  });
+
+  it('un catering nuevo se encuentra lo que ya estaba entregado', async () => {
+    const { uc, rows, pushed } = setup(sabores);
+    rows.push({ weddingId: W, kind: 'MENUS', snapshot: [] });
+    await uc.catererAssigned(W, NOON);
+    expect(pushed.map((p) => [p.userId, p.key])).toEqual([
+      ['rosa', `delivered:${W}:MENUS`],
+      ['gil', `delivered:${W}:MENUS`],
+    ]);
   });
 
   it('un fallo al avisar no rompe lo que lo ha provocado', async () => {

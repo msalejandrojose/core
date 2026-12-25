@@ -109,6 +109,10 @@ export interface ThreadRow {
   venueId: string | null;
   wedding: { id: string; title: string; date: Date | null } | null;
   venue: { id: string; name: string } | null;
+  /** Catering con el que se abrió, aunque ya no lleve la boda. */
+  caterer: { id: string; name: string } | null;
+  /** El mismo, solo si sigue llevando la boda: es quien puede leerlo. */
+  catererId: string | null;
   subject: string | null;
   includesVenue: boolean;
   includesCouple: boolean;
@@ -144,6 +148,7 @@ export interface ThreadFilter {
         venueIds: string[];
         coupleWeddingIds: string[];
         plannerWeddingIds?: string[];
+        catererIds?: string[];
       };
   weddingId?: string;
   venueId?: string;
@@ -155,6 +160,7 @@ export interface NewThreadData {
   subject: string | null;
   includesVenue: boolean;
   includesCouple: boolean;
+  catererId?: string | null;
 }
 
 export interface WeddingOpsRepositoryPort {

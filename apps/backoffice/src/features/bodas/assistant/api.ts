@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
-import type { BodasView } from '../layout/view-store';
+import type { WorkView } from '../layout/view-store';
 
 type S = components['schemas'];
 export type Reminder = S['ReminderDto'];
@@ -17,7 +17,7 @@ export type AiConversation = S['AiConversationDto'];
 export type AssistantDraft = S['AssistantDraftDto'];
 
 /** Agente de IA de cada vista (los crea el seed de bodas). */
-export const AGENT: Record<BodasView, string> = {
+export const AGENT: Record<WorkView, string> = {
   PLANNER: 'unaly-organizador',
   VENUE: 'unaly-finca',
 };
@@ -34,14 +34,15 @@ function unwrap<T>(res: { data?: T; error?: unknown }): T {
 
 // ── Recordatorios ────────────────────────────────────────────────────────
 
-export function useReminders(view: BodasView) {
+export function useReminders(view: WorkView | null) {
   return useQuery({
+    enabled: view !== null,
     queryKey: ['wedding-reminders', view],
     staleTime: 30_000,
     queryFn: async () =>
       unwrap(
         await apiClient.GET('/wedding-reminders', {
-          params: { query: { view } },
+          params: { query: { view: view! } },
         }),
       ),
   });
@@ -57,7 +58,7 @@ export function dueCount(list: ReminderList | undefined): number {
   );
 }
 
-export function useParseReminder(view: BodasView) {
+export function useParseReminder(view: WorkView) {
   return useMutation({
     mutationFn: async (text: string) =>
       unwrap(
@@ -70,7 +71,7 @@ export function useParseReminder(view: BodasView) {
   });
 }
 
-export function useCreateReminder(view: BodasView) {
+export function useCreateReminder(view: WorkView) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: NewReminder) =>
@@ -88,7 +89,7 @@ export function useCreateReminder(view: BodasView) {
   });
 }
 
-export function useToggleReminder(view: BodasView) {
+export function useToggleReminder(view: WorkView) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, done }: { id: string; done: boolean }) =>
@@ -104,7 +105,7 @@ export function useToggleReminder(view: BodasView) {
   });
 }
 
-export function useDeleteReminder(view: BodasView) {
+export function useDeleteReminder(view: WorkView) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {

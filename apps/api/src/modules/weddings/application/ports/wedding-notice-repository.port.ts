@@ -3,6 +3,7 @@ import type {
   NoticeTopic,
 } from '../../domain/services/notices';
 import type { PartyRole } from '../../domain/services/operations';
+import type { WeddingStatus } from '../../domain/services/wedding-actor';
 
 export const WEDDING_NOTICE_REPOSITORY = Symbol('WEDDING_NOTICE_REPOSITORY');
 
@@ -11,12 +12,14 @@ export interface WeddingParties {
   id: string;
   title: string;
   date: Date | null;
-  status: string;
+  status: WeddingStatus;
   venue: { id: string; name: string; email: string | null } | null;
   /** Coordinación y equipo de la boda. */
   planners: string[];
   couple: string[];
   venueMembers: { id: string; email: string }[];
+  /** El catering que la lleva, si tiene cuenta. */
+  caterer: { id: string; members: { id: string; email: string }[] } | null;
 }
 
 export interface NoticeContent {

@@ -29,6 +29,7 @@ export interface ChangeFilter {
   weddingId: string;
   roles: ChangeRole[];
   sections: ChangeSection[];
+  since?: Partial<Record<ChangeSection, Date>>;
 }
 
 export interface ChangeTotals {

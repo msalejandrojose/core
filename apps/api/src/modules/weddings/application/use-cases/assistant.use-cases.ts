@@ -27,7 +27,7 @@ import {
   plannerCan,
   weddingScopeOf,
   type WeddingActor,
-  type WeddingProfile,
+  type AssistantView,
 } from '../../domain/services/wedding-actor';
 import {
   WEDDING_ASSISTANT_REPOSITORY,
@@ -61,7 +61,7 @@ export interface ToolCall {
 interface Scoped {
   actor: WeddingActor;
   full: WeddingActor;
-  view: WeddingProfile;
+  view: AssistantView;
   tz: string;
   today: string;
 }
@@ -551,7 +551,7 @@ export class AssistantUseCases {
   }
 
   private toLabel(
-    view: WeddingProfile,
+    view: AssistantView,
     wedding: string | null,
     venue: string | null,
     couple: boolean,
@@ -570,6 +570,7 @@ const ROLE_LABEL = {
   PLANNER: 'Organización',
   VENUE: 'Finca',
   COUPLE: 'Novios',
+  CATERER: 'Catering',
 } as const;
 
 function str(v: unknown, field: string): string {

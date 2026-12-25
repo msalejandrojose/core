@@ -19,6 +19,10 @@ import {
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
 import {
+  WEDDING_CATERER_REPOSITORY,
+  type WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
+import {
   WEDDING_REPOSITORY,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
@@ -84,6 +88,8 @@ export class TeamUseCases {
     private readonly actors: WeddingActorResolver,
     private readonly magicLink: MagicLinkUseCase,
     private readonly history: HistoryUseCases,
+    @Inject(WEDDING_CATERER_REPOSITORY)
+    private readonly caterers: WeddingCatererRepositoryPort,
   ) {}
 
   async list(actor: WeddingActor): Promise<TeamView> {
@@ -134,6 +140,10 @@ export class TeamUseCases {
     if ((await this.venues.membershipsOf(user.id)).length)
       throw new WeddingInvalidError(
         'Ese email ya entra como equipo de una finca. Usa otro para el equipo organizador.',
+      );
+    if ((await this.caterers.membershipsOf(user.id)).length)
+      throw new WeddingInvalidError(
+        'Ese email ya entra como equipo de un catering. Usa otro para el equipo organizador.',
       );
     await this.team.setTeamRole(
       user.id,

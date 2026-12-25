@@ -1,6 +1,7 @@
 import {
   csvCell,
   guestChanges,
+  catererHistoryScope,
   historyScope,
   type HistoryGuest,
 } from './history';
@@ -54,6 +55,32 @@ describe('historyScope', () => {
     expect(
       historyScope(actor({ venues: [{ venueId: 'v2', role: 'MANAGER' }] }), W),
     ).toBeNull();
+  });
+});
+
+describe('catererHistoryScope', () => {
+  const day = (n: number) => new Date(Date.UTC(2027, 4, n));
+
+  it('sin nada entregado, solo entregas y plazos', () => {
+    expect(
+      catererHistoryScope([{ kind: 'MENUS', firstDeliveredAt: null }]).sections,
+    ).toEqual(['DELIVERIES']);
+  });
+
+  it('los cambios de invitados esperan a las alergias, que pueden llevar', () => {
+    const guests = { kind: 'GUESTS', firstDeliveredAt: day(1) } as const;
+    expect(catererHistoryScope([guests]).sections).toEqual(['DELIVERIES']);
+    const scope = catererHistoryScope([
+      guests,
+      { kind: 'ALLERGIES', firstDeliveredAt: day(3) },
+      { kind: 'TABLES', firstDeliveredAt: day(2) },
+    ]);
+    expect(scope.sections).toEqual(['GUESTS', 'DIET', 'SEATING', 'DELIVERIES']);
+    expect(scope.since).toEqual({
+      GUESTS: day(3),
+      DIET: day(3),
+      SEATING: day(2),
+    });
   });
 });
 

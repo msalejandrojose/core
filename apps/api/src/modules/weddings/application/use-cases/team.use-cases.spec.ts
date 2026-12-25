@@ -3,6 +3,7 @@ import type { MagicLinkUseCase } from '../../../iam/application/use-cases/magic-
 import { WeddingForbiddenError } from '../../domain/errors/wedding.errors';
 import { teamRole } from '../../domain/services/team';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
+import type { WeddingCatererRepositoryPort } from '../ports/wedding-caterer-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import type {
   TeamMemberRow,
@@ -44,7 +45,7 @@ const row = (id: string, roleCodes: string[]): TeamMemberRow => ({
   roleCodes,
 });
 
-function setup(opts: { venueMember?: boolean } = {}) {
+function setup(opts: { venueMember?: boolean; catererMember?: boolean } = {}) {
   const rows = new Map<string, TeamMemberRow>([
     ['me', row('me', ['organizador'])],
     ['ana', row('ana', ['bodas-colaborador'])],
@@ -74,6 +75,11 @@ function setup(opts: { venueMember?: boolean } = {}) {
       opts.venueMember ? [{ venueId: 'v1', role: 'STAFF' }] : [],
     ),
   };
+  const caterers = {
+    membershipsOf: jest.fn(async () =>
+      opts.catererMember ? [{ id: 's1', name: 'Catering' }] : [],
+    ),
+  };
   const magicLink = { send: jest.fn(async () => 'https://x') };
   const uc = new TeamUseCases(
     team as unknown as WeddingTeamRepositoryPort,
@@ -82,6 +88,7 @@ function setup(opts: { venueMember?: boolean } = {}) {
     actors as unknown as WeddingActorResolver,
     magicLink as unknown as MagicLinkUseCase,
     { record: jest.fn() } as unknown as HistoryUseCases,
+    caterers as unknown as WeddingCatererRepositoryPort,
   );
   return { uc, team, magicLink, actors };
 }
@@ -131,6 +138,19 @@ describe('TeamUseCases', () => {
         role: 'bodas-coordinacion',
       }),
     ).rejects.toThrow(/finca/);
+  });
+
+  it('no invita a quien ya entra como catering', async () => {
+    const { uc, team } = setup({ catererMember: true });
+    await expect(
+      uc.invite(admin, {
+        email: 'ana@catering.es',
+        firstName: null,
+        lastName: null,
+        role: 'bodas-coordinacion',
+      }),
+    ).rejects.toThrow('catering');
+    expect(team.setTeamRole).not.toHaveBeenCalled();
   });
 
   it('nadie cambia su propio acceso ni el del admin de la plataforma', async () => {

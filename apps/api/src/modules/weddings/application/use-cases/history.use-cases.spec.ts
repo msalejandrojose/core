@@ -5,6 +5,7 @@ import type {
   ChangeRow,
   WeddingHistoryRepositoryPort,
 } from '../ports/wedding-history-repository.port';
+import type { WeddingDeliveryRepositoryPort } from '../ports/wedding-delivery-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import { HistoryUseCases } from './history.use-cases';
 import type { NoticesUseCases } from './notices.use-cases';
@@ -36,6 +37,14 @@ const row = (id: string): ChangeRow => ({
   createdAt: new Date('2027-05-01T10:00:00Z'),
 });
 
+const cocina: WeddingActor = {
+  ...couple,
+  userId: 'cocina',
+  coupleWeddingIds: [],
+  catererIds: ['s1'],
+};
+const DELIVERED = new Date('2027-05-01T10:00:00Z');
+
 function setup(rows: ChangeRow[] = []) {
   const add = jest.fn<
     Promise<void>,
@@ -51,8 +60,17 @@ function setup(rows: ChangeRow[] = []) {
   const uc = new HistoryUseCases(
     { add, list } as unknown as WeddingHistoryRepositoryPort,
     {
-      findById: async () => ({ id: 'w1', venue: { id: 'v1' } }),
+      findById: async () => ({
+        id: 'w1',
+        venue: { id: 'v1' },
+        caterer: { id: 's1' },
+        status: 'BOOKED',
+        date: null,
+      }),
     } as unknown as WeddingRepositoryPort,
+    {
+      rows: async () => [{ kind: 'ALLERGIES', firstDeliveredAt: DELIVERED }],
+    } as unknown as WeddingDeliveryRepositoryPort,
     {
       findUser: async () => ({ firstName: 'Lucía', email: 'l@x.test' }),
     } as unknown as WeddingActorResolver,
@@ -96,6 +114,20 @@ describe('HistoryUseCases', () => {
     expect(rest.nextCursor).toBeNull();
     await uc.list(venue, 'w1', { section: 'ACCESS' });
     expect(list.mock.lastCall![0].sections).toEqual([]);
+  });
+
+  it('el catering solo ve lo entregado, y lo suyo se apunta como catering', async () => {
+    const { uc, add, list } = setup();
+    await uc.list(cocina, 'w1', {});
+    expect(list.mock.lastCall![0]).toMatchObject({
+      sections: ['DIET', 'DELIVERIES'],
+      since: { DIET: DELIVERED },
+    });
+    await uc.kitchenDownloaded(cocina, 'w1');
+    expect(add.mock.calls[0][1].role).toBe('CATERING');
+    await expect(
+      uc.list({ ...cocina, catererIds: ['otro'] }, 'w1', {}),
+    ).rejects.toMatchObject({ code: 'WEDDING_NOT_FOUND' });
   });
 
   it('exporta todo en CSV y lo deja apuntado', async () => {

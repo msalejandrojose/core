@@ -97,6 +97,7 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
   ],
   VENUE: ['DELIVERED', 'CHANGED', 'MESSAGE'],
   COUPLE: ['DELIVERED', 'CHANGED', 'DEADLINE', 'MESSAGE', 'VENUE_NOTE', 'RSVP'],
+  CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE'],
 };
 
 /** Temas que le pueden llegar, para no enseñar opciones que no hacen nada. */

@@ -316,6 +316,16 @@ const BodasHome = lazy(() =>
     default: m.BodasHome,
   })),
 );
+const CatererPanelPage = lazy(() =>
+  import('@/features/bodas/caterer/CatererPanelPage').then((m) => ({
+    default: m.CatererPanelPage,
+  })),
+);
+const CatererWeddingPage = lazy(() =>
+  import('@/features/bodas/caterer/CatererWeddingPage').then((m) => ({
+    default: m.CatererWeddingPage,
+  })),
+);
 const WeddingsPage = lazy(() =>
   import('@/features/bodas/pages/WeddingsPage').then((m) => ({
     default: m.WeddingsPage,
@@ -359,6 +369,11 @@ const VenueDeliveriesPage = lazy(() =>
 const HistoryPage = lazy(() =>
   import('@/features/bodas/history/HistoryPage').then((m) => ({
     default: m.HistoryPage,
+  })),
+);
+const CatererHistoryPage = lazy(() =>
+  import('@/features/bodas/history/HistoryPage').then((m) => ({
+    default: m.CatererHistoryPage,
   })),
 );
 const WeddingNoticesPage = lazy(() =>
@@ -465,7 +480,7 @@ export default function App() {
 
           {/* Rutas protegidas */}
           <Route element={<ProtectedRoute />}>
-            {/* Bodas: organizador y fincas, con su propio menú */}
+            {/* Bodas: organizador, fincas y catering, cada uno con su menú */}
             <Route element={<BodasLayout />}>
               <Route index element={<BodasHome />} />
               <Route path="/bodas" element={<WeddingsPage />} />
@@ -504,6 +519,15 @@ export default function App() {
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />
+              <Route path="/catering" element={<CatererPanelPage />} />
+              <Route
+                path="/catering/bodas/:id"
+                element={<CatererWeddingPage />}
+              />
+              <Route
+                path="/catering/bodas/:id/historial"
+                element={<CatererHistoryPage />}
+              />
             </Route>
             {/* Plataforma (usuarios, roles, notificaciones…) */}
             <Route element={<AppLayout />}>

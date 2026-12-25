@@ -5,6 +5,7 @@
 // se dice que han cambiado: el teléfono o el email no hacen falta aquí.
 
 import { dietText, type DietInfo } from './diet';
+import type { DeliveryKind } from './deliveries';
 import type { GuestAgeGroup, RsvpStatus } from './guests';
 import {
   plannerCan,
@@ -75,6 +76,8 @@ export function changeRoleOf(
 export interface HistoryScope {
   sections: ChangeSection[];
   roles: ChangeRole[];
+  /** De estas secciones, solo lo que ha pasado desde entonces. */
+  since?: Partial<Record<ChangeSection, Date>>;
 }
 
 /** Lo que recibe la finca. */
@@ -111,6 +114,32 @@ export function historyScope(
   if (w.venueId !== null && venueRoleOf(actor, w.venueId) !== null)
     return { sections: RECEIVED, roles: [...CHANGE_ROLES] };
   return null;
+}
+
+/**
+ * El catering ve los cambios de lo que ya le han entregado, desde que se lo
+ * entregaron: lo de antes era un borrador. Los de invitados pueden llevar
+ * alergias ("quitó a Pedro", con lo que tenía), así que esperan también a que
+ * las entreguen.
+ */
+export function catererHistoryScope(
+  deliveries: { kind: DeliveryKind; firstDeliveredAt: Date | null }[],
+): HistoryScope {
+  const at = (kind: DeliveryKind) =>
+    deliveries.find((d) => d.kind === kind)?.firstDeliveredAt ?? null;
+  const [guests, diet] = [at('GUESTS'), at('ALLERGIES')];
+  const from: [ChangeSection, Date | null][] = [
+    ['GUESTS', guests && diet && (guests > diet ? guests : diet)],
+    ['DIET', diet],
+    ['MENUS', at('MENUS')],
+    ['SEATING', at('TABLES')],
+  ];
+  const open = from.filter((f): f is [ChangeSection, Date] => f[1] !== null);
+  return {
+    sections: [...open.map(([s]) => s), 'DELIVERIES'],
+    roles: [...CHANGE_ROLES],
+    since: Object.fromEntries(open),
+  };
 }
 
 // ── Qué se cuenta de cada cambio ─────────────────────────────────────────

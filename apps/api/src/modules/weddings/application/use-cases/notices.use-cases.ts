@@ -12,10 +12,13 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import { euros } from '../../domain/services/assistant';
+import { inCatererWindow } from '../../domain/services/caterer';
 import {
   changesOf,
   DELIVERY_KINDS,
   dueDateOf,
+  type DeliveryData,
+  type DeliveryFact,
   type DeliveryKind,
 } from '../../domain/services/deliveries';
 import {
@@ -49,7 +52,12 @@ import {
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
 import {
+  WEDDING_CATERER_REPOSITORY,
+  type WeddingCatererRepositoryPort,
+} from '../ports/wedding-caterer-repository.port';
+import {
   WEDDING_DELIVERY_REPOSITORY,
+  type DeliveryRow,
   type WeddingDeliveryRepositoryPort,
 } from '../ports/wedding-delivery-repository.port';
 import {
@@ -78,6 +86,15 @@ const MAX_NOTE = 1000;
 interface Recipient {
   userId: string;
   audience: PartyRole;
+}
+
+/** Quién recibe el mismo aviso por otro email, y no hace falta mandarle dos. */
+type EmailedApart = (r: Recipient, prefs: NoticePreferences) => boolean;
+
+/** Lo que se ha entregado de una boda y cómo está ahora. */
+interface Delivered {
+  rows: DeliveryRow[];
+  data: DeliveryData;
 }
 
 export interface PreferencesView extends NoticePreferences {
@@ -112,6 +129,8 @@ export class NoticesUseCases {
     private readonly notices: WeddingNoticeRepositoryPort,
     @Inject(WEDDING_DELIVERY_REPOSITORY)
     private readonly deliveries: WeddingDeliveryRepositoryPort,
+    @Inject(WEDDING_CATERER_REPOSITORY)
+    private readonly caterers: WeddingCatererRepositoryPort,
     private readonly actors: WeddingActorResolver,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly config: ConfigService,
@@ -173,7 +192,7 @@ export class NoticesUseCases {
 
   // ── Lo que pasa en la boda ────────────────────────────────────────────
 
-  /** Se ha entregado una sección: a la finca y a la organización. */
+  /** Se ha entregado una sección: a la finca, al catering y a la organización. */
   async delivered(
     actor: WeddingActor,
     weddingId: string,
@@ -192,16 +211,17 @@ export class NoticesUseCases {
       const to = await this.recipients(w, 'DELIVERED', {
         // Si lo entrega uno de los novios, no hace falta avisar al otro.
         audiences: byCouple
-          ? ['PLANNER', 'VENUE']
-          : ['PLANNER', 'VENUE', 'COUPLE'],
+          ? ['PLANNER', 'VENUE', 'CATERER']
+          : ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'],
         except: actor.userId,
+        now,
       });
       await this.send(
         to,
         {
           topic: 'DELIVERED',
           weddingId,
-          key: `delivered:${weddingId}:${kind}`,
+          key: deliveredKey(weddingId, kind),
           title,
           body: `${w.title} · ${missing ? `${missing === 1 ? 'falta 1 persona' : `faltan ${missing} personas`} por resolver` : 'todo completo'}.`,
           important: false,
@@ -209,7 +229,7 @@ export class NoticesUseCases {
         },
         deliveriesPath(weddingId),
         now,
-        this.sameInbox(w),
+        this.emailedApart(w),
       );
     });
   }
@@ -225,8 +245,8 @@ export class NoticesUseCases {
     now = new Date(),
   ): Promise<void> {
     await this.safely('cambio tras entregar', async () => {
-      const pending = await this.pendingChanges(weddingId);
-      if (!pending.length) return;
+      const state = await this.deliveredState(weddingId);
+      if (!state) return;
       const w = await this.notices.parties(weddingId);
       if (!w || w.status === 'CANCELLED') return;
       if (w.date && localDate(now) > day(w.date)) return;
@@ -234,37 +254,64 @@ export class NoticesUseCases {
       const byCouple = !!actor?.coupleWeddingIds.includes(weddingId);
       const to = await this.recipients(w, 'CHANGED', {
         audiences: byCouple
-          ? ['PLANNER', 'VENUE']
-          : ['PLANNER', 'VENUE', 'COUPLE'],
+          ? ['PLANNER', 'VENUE', 'CATERER']
+          : ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'],
         except: actor?.userId,
-      });
-      const diet = pending.some((p) => p.kind === 'ALLERGIES');
-      const count = (n: number) => (n === 1 ? '1 cambio' : `${n} cambios`);
-      await this.send(
-        to,
-        {
-          topic: 'CHANGED',
-          weddingId,
-          key: changedKey(weddingId),
-          title: diet
-            ? 'Alergias cambiadas tras entregar'
-            : 'Cambios después de entregar',
-          body: `${w.title} · ${capital(joinNames(pending.map((p) => `${DELIVERY_NAME[p.kind]} (${count(p.changes)})`)))}.`,
-          important: diet,
-          revision: hash(pending.map((p) => [p.kind, p.revision])),
-        },
-        deliveriesPath(weddingId),
         now,
-        // Los cambios de alergias ya van al email de contacto de la finca.
-        diet ? this.sameInbox(w) : undefined,
+      });
+      // Lo que ha visto la finca no es lo que ha visto el catering.
+      const isCaterer = (r: Recipient) => r.audience === 'CATERER';
+      await this.sendChanges(
+        w,
+        to.filter((r) => !isCaterer(r)),
+        pendingChanges(state),
+        now,
       );
+      const caterers = to.filter(isCaterer);
+      if (caterers.length)
+        await this.sendChanges(
+          w,
+          caterers,
+          await this.catererPending(state, w.caterer!.id),
+          now,
+        );
     });
+  }
+
+  private async sendChanges(
+    w: WeddingParties,
+    to: Recipient[],
+    pending: PendingChange[],
+    now: Date,
+  ): Promise<void> {
+    if (!pending.length) return;
+    const diet = pending.some((p) => p.kind === 'ALLERGIES');
+    const count = (n: number) => (n === 1 ? '1 cambio' : `${n} cambios`);
+    await this.send(
+      to,
+      {
+        topic: 'CHANGED',
+        weddingId: w.id,
+        key: changedKey(w.id),
+        title: diet
+          ? 'Alergias cambiadas tras entregar'
+          : 'Cambios después de entregar',
+        body: `${w.title} · ${capital(joinNames(pending.map((p) => `${DELIVERY_NAME[p.kind]} (${count(p.changes)})`)))}.`,
+        important: diet,
+        revision: hash(pending.map((p) => [p.kind, p.revision])),
+      },
+      deliveriesPath(w.id),
+      now,
+      // Los cambios de alergias ya van en el email a la finca y al catering.
+      diet ? this.emailedApart(w) : undefined,
+    );
   }
 
   /** La finca ha dado por vistos los cambios: si no queda ninguno, fuera. */
   async acknowledged(weddingId: string, now = new Date()): Promise<void> {
     await this.safely('cambios vistos', async () => {
-      if ((await this.pendingChanges(weddingId)).length) return;
+      const state = await this.deliveredState(weddingId);
+      if (state && pendingChanges(state).length) return;
       for (const audience of ['VENUE', 'PLANNER', 'COUPLE'] as const)
         await this.notices.markKeyRead(
           changedKey(weddingId),
@@ -272,6 +319,77 @@ export class NoticesUseCases {
           now,
         );
     });
+  }
+
+  /** El catering ha visto una entrega: lo suyo va aparte de lo de la finca. */
+  async catererAcknowledged(
+    weddingId: string,
+    catererId: string,
+    kind: DeliveryKind,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('visto por el catering', async () => {
+      const who = { audience: 'CATERER' } as const;
+      await this.notices.markKeyRead(deliveredKey(weddingId, kind), who, now);
+      const state = await this.deliveredState(weddingId);
+      if (state && (await this.catererPending(state, catererId)).length) return;
+      await this.notices.markKeyRead(changedKey(weddingId), who, now);
+    });
+  }
+
+  /** La boda pasa a un catering: lo que ya estaba entregado, lo tiene ya. */
+  async catererAssigned(weddingId: string, now = new Date()): Promise<void> {
+    await this.safely('catering nuevo', async () => {
+      const state = await this.deliveredState(weddingId);
+      const w = state && (await this.notices.parties(weddingId));
+      if (!w) return;
+      const to = await this.recipients(w, 'DELIVERED', {
+        audiences: ['CATERER'],
+        now,
+      });
+      for (const { kind } of state.rows)
+        await this.push(
+          to,
+          {
+            topic: 'DELIVERED',
+            weddingId,
+            key: deliveredKey(weddingId, kind),
+            title: `Ya tienes ${DELIVERY_NAME[kind]}`,
+            body: `${w.title}.`,
+            important: false,
+            revision: null,
+          },
+          deliveriesPath(weddingId),
+          now,
+          this.emailedApart(w),
+        );
+    });
+  }
+
+  /**
+   * A quién del catering mandarle al momento el email de una entrega o de un
+   * cambio de alergias. Quien lo prefiere una vez al día lo lleva en su
+   * resumen, y quien además es de la finca o la organización ya tiene el suyo.
+   */
+  async catererEmails(
+    weddingId: string,
+    topic: 'DELIVERED' | 'CHANGED',
+    now = new Date(),
+  ): Promise<string[]> {
+    const w = await this.notices.parties(weddingId);
+    if (!w?.caterer) return [];
+    const to = await this.recipients(w, topic, {
+      audiences: ['PLANNER', 'VENUE', 'COUPLE', 'CATERER'],
+      now,
+    });
+    const ids = to.filter((r) => r.audience === 'CATERER').map((r) => r.userId);
+    const prefs = await this.prefsOf(ids);
+    return w.caterer.members
+      .filter(({ id }) => {
+        const p = prefs.get(id);
+        return p?.emailMode === 'NOW' && p.topics[topic].email;
+      })
+      .map((m) => m.email);
   }
 
   async message(
@@ -284,12 +402,17 @@ export class NoticesUseCases {
       const audiences: PartyRole[] = ['PLANNER'];
       if (thread.includesVenue) audiences.push('VENUE');
       if (thread.includesCouple) audiences.push('COUPLE');
+      if (thread.catererId) audiences.push('CATERER');
       const w = thread.weddingId
         ? await this.notices.parties(thread.weddingId)
         : null;
       // Un hilo con una finca, sin boda.
       const to = w
-        ? await this.recipients(w, 'MESSAGE', { audiences, except: authorId })
+        ? await this.recipients(w, 'MESSAGE', {
+            audiences,
+            except: authorId,
+            now,
+          })
         : await this.venueThread(thread, authorId);
       const about = thread.wedding?.title ?? thread.venue?.name;
       await this.send(
@@ -603,9 +726,9 @@ export class NoticesUseCases {
     notice: NoticeContent,
     path: (audience: PartyRole) => string,
     now: Date,
-    noEmail?: Set<string>,
+    apart?: EmailedApart,
   ): Promise<void> {
-    await this.push(to, notice, path, now, noEmail);
+    await this.push(to, notice, path, now, apart);
     await this.flush(
       now,
       to.map((r) => r.userId),
@@ -618,13 +741,14 @@ export class NoticesUseCases {
     notice: NoticeContent,
     path: (audience: PartyRole) => string,
     at: Date,
-    noEmail?: Set<string>,
+    apart?: EmailedApart,
   ): Promise<void> {
     if (!to.length) return;
     const prefs = await this.prefsOf(to.map((r) => r.userId));
     const rows = to
       .map((r) => {
-        const { inApp, email } = prefs.get(r.userId)!.topics[notice.topic];
+        const own = prefs.get(r.userId)!;
+        const { inApp, email } = own.topics[notice.topic];
         return {
           ...notice,
           title: clip(notice.title, 200),
@@ -633,7 +757,7 @@ export class NoticesUseCases {
           audience: r.audience,
           path: path(r.audience),
           inApp,
-          email: email && !noEmail?.has(r.userId),
+          email: email && !apart?.(r, own),
         };
       })
       .filter((r) => r.inApp || r.email);
@@ -648,7 +772,7 @@ export class NoticesUseCases {
   private async recipients(
     w: WeddingParties,
     topic: NoticeTopic,
-    opts: { audiences: PartyRole[]; except?: string },
+    opts: { audiences: PartyRole[]; except?: string; now?: Date },
   ): Promise<Recipient[]> {
     const out = new Map<string, PartyRole>();
     const add = (ids: string[], audience: PartyRole) => {
@@ -670,6 +794,15 @@ export class NoticesUseCases {
         'VENUE',
       );
     if (opts.audiences.includes('COUPLE')) add(w.couple, 'COUPLE');
+    if (
+      opts.audiences.includes('CATERER') &&
+      w.caterer &&
+      inCatererWindow(w, opts.now ?? new Date())
+    )
+      add(
+        w.caterer.members.map((m) => m.id),
+        'CATERER',
+      );
     return [...out].map(([userId, audience]) => ({ userId, audience }));
   }
 
@@ -688,38 +821,46 @@ export class NoticesUseCases {
     return [...out].map(([userId, audience]) => ({ userId, audience }));
   }
 
-  /** Lo entregado que ha cambiado sin que la finca lo haya visto. */
-  private async pendingChanges(weddingId: string) {
+  /** `null` si aún no se ha entregado nada. */
+  private async deliveredState(weddingId: string): Promise<Delivered | null> {
     const rows = (await this.deliveries.rows([weddingId])).filter(
       (r) => r.snapshot,
     );
-    if (!rows.length) return [];
+    if (!rows.length) return null;
     const data = (await this.deliveries.data([weddingId])).get(weddingId)!;
-    return DELIVERY_KINDS.flatMap((kind) => {
-      const snapshot = rows.find((r) => r.kind === kind)?.snapshot;
-      const changes = snapshot ? changesOf(kind, snapshot, data) : [];
-      return changes.length
-        ? [
-            {
-              kind,
-              changes: changes.length,
-              revision: hash(
-                changes.map((c) => [c.guestId, c.before, c.after]),
-              ),
-            },
-          ]
-        : [];
-    });
+    return { rows, data };
   }
 
-  /** Del equipo de la finca, quien ya recibe el email de contacto de la finca. */
-  private sameInbox(w: WeddingParties): Set<string> {
+  /** Lo que ha cambiado desde que lo vio el catering o, si no, la finca. */
+  private async catererPending(
+    state: Delivered,
+    catererId: string,
+  ): Promise<PendingChange[]> {
+    const receipts = await this.caterers.receipts([state.rows[0].weddingId]);
+    return pendingChanges(
+      state,
+      (kind) =>
+        receipts.find((r) => r.supplierId === catererId && r.kind === kind)
+          ?.snapshot,
+    );
+  }
+
+  /**
+   * De las entregas y de los cambios de alergias ya sale otro email: a la
+   * dirección de contacto de la finca y, a cada persona del catering que los
+   * quiere al momento, el de `CatererUseCases.notifyPending`.
+   */
+  private emailedApart(w: WeddingParties): EmailedApart {
     const contact = w.venue?.email?.trim().toLowerCase();
-    return new Set(
+    const inbox = new Set(
       w.venueMembers
         .filter((m) => m.email.toLowerCase() === contact)
         .map((m) => m.id),
     );
+    return (r, prefs) =>
+      r.audience === 'CATERER'
+        ? prefs.emailMode === 'NOW'
+        : inbox.has(r.userId);
   }
 
   private async prefsOf(
@@ -773,16 +914,44 @@ export class NoticesUseCases {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
+interface PendingChange {
+  kind: DeliveryKind;
+  changes: number;
+  revision: string;
+}
+
+/**
+ * Lo entregado que ha cambiado sin que lo hayan visto. `seen` es lo último que
+ * vio quien pregunta; sin él, lo que sabe la finca.
+ */
+function pendingChanges(
+  { rows, data }: Delivered,
+  seen: (kind: DeliveryKind) => DeliveryFact[] | null | undefined = () => null,
+): PendingChange[] {
+  return DELIVERY_KINDS.flatMap((kind) => {
+    const delivered = rows.find((r) => r.kind === kind)?.snapshot;
+    if (!delivered) return [];
+    const changes = changesOf(kind, seen(kind) ?? delivered, data);
+    if (!changes.length) return [];
+    const revision = hash(changes.map((c) => [c.guestId, c.before, c.after]));
+    return [{ kind, changes: changes.length, revision }];
+  });
+}
+
 const hash = (v: unknown) =>
   createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 
+const deliveredKey = (weddingId: string, kind: DeliveryKind) =>
+  `delivered:${weddingId}:${kind}`;
 const changedKey = (weddingId: string) => `changed:${weddingId}`;
 const messageKey = (threadId: string) => `message:${threadId}`;
 
 const deliveriesPath = (weddingId: string) => (audience: PartyRole) =>
   audience === 'COUPLE'
     ? '/tabs/home/entregas'
-    : `/bodas/${weddingId}/entregas`;
+    : audience === 'CATERER'
+      ? `/catering/bodas/${weddingId}`
+      : `/bodas/${weddingId}/entregas`;
 
 const canPublish = (actor: WeddingActor, w: WeddingParties) =>
   w.venue !== null && venueRoleOf(actor, w.venue.id) === 'MANAGER';

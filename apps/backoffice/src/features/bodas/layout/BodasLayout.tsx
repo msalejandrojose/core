@@ -18,9 +18,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
@@ -35,7 +36,16 @@ import { dueCount, useReminders } from '../assistant/api';
 import { useUnreadNotices } from '../notices/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
-import { useActiveView, useBodasView, type BodasView } from './view-store';
+import {
+  HOME,
+  SHARED,
+  useActiveView,
+  useBodasView,
+  VIEW_LABEL,
+  viewsOf,
+  type BodasView,
+  type WorkView,
+} from './view-store';
 
 /** Marca del producto. */
 export const BRAND = 'Unaly';
@@ -43,12 +53,17 @@ export const BRAND = 'Unaly';
 /**
  * Shell del backoffice de bodas: cabecera con pestañas en escritorio y, en
  * pantallas estrechas, un botón ☰ que abre el menú lateral. Las pestañas
- * cambian según el perfil (organizador o finca), como en el prototipo.
+ * cambian según el perfil (organizador, finca o catering), como en el prototipo.
  */
 export function BodasLayout() {
   const { data: ctx, isLoading, isError } = useWeddingContext();
-  const view = useActiveView(ctx);
   const { pathname } = useLocation();
+  const view = useActiveView(ctx, pathname);
+  const { view: chosen, setView } = useBodasView();
+  // Un enlace de otra vista la deja elegida para lo que se abra después.
+  useEffect(() => {
+    if (view && view !== chosen) setView(view);
+  }, [view, chosen, setView]);
   // El menú se abre en una ruta y se cierra solo al navegar a otra.
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname;
@@ -77,10 +92,17 @@ export function BodasLayout() {
     ) : (
       <NoAccess
         title="Tu cuenta no tiene acceso a bodas"
-        text="Pide al administrador que te dé acceso como organizador o como finca."
+        text="Pide al administrador que te dé acceso como organizador, finca o catering."
       />
     );
   }
+
+  // Lo que no es suyo no se lo daría la API: mejor su panel que un error.
+  const catering = pathname.startsWith('/catering');
+  if (
+    catering ? view !== 'CATERER' : view === 'CATERER' && !SHARED.has(pathname)
+  )
+    return <Navigate to={HOME[view]} replace />;
 
   // El asistente ocupa todo el ancho en el móvil, como un chat.
   const chat = pathname === '/asistente';
@@ -109,6 +131,13 @@ export function BodasLayout() {
 
 export interface BodasOutletContext {
   ctx: WeddingContext;
+  /** En las pantallas de la boda nunca es CATERER: el layout lo lleva a su panel. */
+  view: WorkView;
+}
+
+/** Contexto en las pantallas que también abre el catering. */
+export interface SharedOutletContext {
+  ctx: WeddingContext;
   view: BodasView;
 }
 
@@ -124,7 +153,17 @@ interface Tab {
 
 function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
   const unread = useUnreadThreads().data?.threads ?? 0;
-  const due = dueCount(useReminders(view).data);
+  const due = dueCount(useReminders(view === 'CATERER' ? null : view).data);
+  if (view === 'CATERER')
+    return [
+      { to: '/catering', label: 'Panel', icon: <LayoutGrid size={16} /> },
+      {
+        to: '/mensajes',
+        label: 'Mensajes',
+        icon: <MessageCircle size={16} />,
+        badge: unread,
+      },
+    ];
   if (view === 'PLANNER') {
     // Cada pestaña según el nivel del rol en su área.
     const can = (area: keyof WeddingContext['permissions']['areas']) =>
@@ -241,14 +280,16 @@ function TopNav({
   const navigate = useNavigate();
   const name = personName(ctx.user);
   const venue = ctx.venues[0];
-  const canSwitch =
-    ctx.profiles.includes('PLANNER') && ctx.profiles.includes('VENUE');
+  const views = viewsOf(ctx);
+  const canSwitch = views.length > 1;
   const roleLabel =
     view === 'PLANNER'
       ? 'Administración'
-      : ctx.venues.length === 1
-        ? venue.name
-        : 'Portal de fincas';
+      : view === 'CATERER'
+        ? ctx.caterers.map((c) => c.name).join(' · ')
+        : ctx.venues.length === 1
+          ? venue.name
+          : 'Portal de fincas';
 
   function signOut() {
     logout();
@@ -259,7 +300,7 @@ function TopNav({
   function switchTo(v: BodasView) {
     setView(v);
     onClose();
-    navigate(v === 'PLANNER' ? '/bodas' : '/finca');
+    navigate(HOME[v]);
   }
 
   return (
@@ -275,7 +316,7 @@ function TopNav({
           <Menu size={20} />
         </button>
         <Link
-          to={view === 'PLANNER' ? '/bodas' : '/finca'}
+          to={HOME[view]}
           className="flex min-h-11 min-w-0 items-center gap-2.5"
         >
           <Logo />
@@ -294,7 +335,7 @@ function TopNav({
               aria-label="Cambiar de vista"
               className="bg-background hidden gap-0.5 rounded-[10px] border p-[3px] lg:flex"
             >
-              {(['PLANNER', 'VENUE'] as const).map((v) => (
+              {views.map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -307,7 +348,7 @@ function TopNav({
                       : 'text-body font-medium',
                   )}
                 >
-                  {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                  {VIEW_LABEL[v]}
                 </button>
               ))}
             </div>
@@ -410,7 +451,7 @@ function TopNav({
                   <div className="text-muted-foreground px-3 pb-1 text-xs font-bold tracking-[0.08em] uppercase">
                     Cambiar de vista
                   </div>
-                  {(['PLANNER', 'VENUE'] as const).map((v) => (
+                  {views.map((v) => (
                     <button
                       key={v}
                       type="button"
@@ -422,7 +463,7 @@ function TopNav({
                           : 'text-body font-medium',
                       )}
                     >
-                      {v === 'PLANNER' ? 'Organizador' : 'Finca'}
+                      {VIEW_LABEL[v]}
                     </button>
                   ))}
                 </>

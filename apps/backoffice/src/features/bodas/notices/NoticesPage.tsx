@@ -264,8 +264,8 @@ function PreferencesForm({ initial }: { initial: NoticePreferences }) {
   return (
     <Panel title="Preferencias de avisos">
       <p className="text-muted-foreground -mt-2 text-[13px]">
-        Son solo tuyas: cada persona del equipo, de la finca y los novios elige
-        las suyas.
+        Son solo tuyas: cada persona del equipo, de la finca o del catering y
+        los novios elige las suyas.
       </p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <table className="w-full overflow-hidden rounded-xl border text-sm">

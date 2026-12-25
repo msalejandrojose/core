@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { useWeddings } from '../api';
 import { personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
-import type { BodasView } from '../layout/view-store';
+import type { WorkView } from '../layout/view-store';
 import {
   AGENT,
   useAsk,
@@ -36,7 +36,7 @@ import {
 import { RichText } from './RichText';
 import { when } from './when';
 
-const CHIPS: Record<BodasView, string[]> = {
+const CHIPS: Record<WorkView, string[]> = {
   PLANNER: [
     '¿Qué pagos vencen este mes?',
     '¿Qué finca tiene libre el 19 de junio para 150 personas?',
@@ -51,7 +51,7 @@ const CHIPS: Record<BodasView, string[]> = {
   ],
 };
 
-const CAN: Record<BodasView, { sees: string; not?: string }> = {
+const CAN: Record<WorkView, { sees: string; not?: string }> = {
   PLANNER: {
     sees: 'Consulta todas las bodas, fincas, pagos, tareas y mensajes. Redacta mensajes a novios y fincas y prepara recordatorios.',
   },
@@ -603,7 +603,7 @@ function DraftCard({ draft }: { draft: AssistantDraft }) {
   );
 }
 
-function TodayReminders({ view }: { view: BodasView }) {
+function TodayReminders({ view }: { view: WorkView }) {
   const list = useReminders(view);
   const toggle = useToggleReminder(view);
   const today = (list.data?.reminders ?? []).filter(

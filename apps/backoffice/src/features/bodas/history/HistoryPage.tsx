@@ -1,11 +1,13 @@
 import { ArrowRight, Download } from 'lucide-react';
 import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { WeddingDetail } from '../api';
 import { selectClass } from '../catering/dialogs';
-import { Avatar, EmptyState, Panel, Pill } from '../components/kit';
+import { useCatererWedding } from '../caterer/api';
+import { Avatar, EmptyState, PageTitle, Panel, Pill } from '../components/kit';
 import { initials, TONE_CLASSES } from '../format';
 import { WeddingShell } from '../guests/WeddingShell';
 import {
@@ -28,6 +30,41 @@ export function HistoryPage() {
   );
 }
 
+/** Para el catering: los cambios de lo que ya le han entregado. */
+export function CatererHistoryPage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const { data, isLoading, isError, refetch } = useCatererWedding(id);
+  if (isLoading) return <Skeleton className="h-96 w-full rounded-[18px]" />;
+  if (isError || !data)
+    return (
+      <Panel>
+        <EmptyState
+          title="No encontramos esta boda"
+          action={
+            <Button variant="outline" onClick={() => void refetch()}>
+              Reintentar
+            </Button>
+          }
+        />
+      </Panel>
+    );
+  const { wedding } = data;
+  return (
+    <>
+      <PageTitle
+        title="Historial"
+        subtitle="Los cambios de cada cosa, desde que te la entregaron."
+        crumbs={[
+          { label: 'Panel', to: '/catering' },
+          { label: wedding.title, to: `/catering/bodas/${wedding.id}` },
+          { label: 'Historial' },
+        ]}
+      />
+      <HistoryView w={wedding} />
+    </>
+  );
+}
+
 const ROLE_ORDER: ChangeRole[] = [
   'COUPLE',
   'PLANNER',
@@ -36,7 +73,7 @@ const ROLE_ORDER: ChangeRole[] = [
   'GUEST',
 ];
 
-function HistoryView({ w }: { w: WeddingDetail }) {
+function HistoryView({ w }: { w: Pick<WeddingDetail, 'id' | 'title'> }) {
   const [role, setRole] = useState<ChangeRole | undefined>();
   const [section, setSection] = useState<ChangeSection | undefined>();
   const summary = useHistorySummary(w.id);
@@ -219,7 +256,7 @@ function Aside({
   w,
   summary,
 }: {
-  w: WeddingDetail;
+  w: Pick<WeddingDetail, 'id' | 'title'>;
   summary: ReturnType<typeof useHistorySummary>['data'];
 }) {
   const download = useExportHistory(w.id, `Historial - ${w.title}.csv`);
@@ -242,8 +279,8 @@ function Aside({
           valor de antes y de después.
         </p>
         <p className="text-body text-sm leading-relaxed">
-          La finca solo ve los cambios de lo que recibe. Los importes, los
-          teléfonos y los emails no se copian aquí.
+          La finca y el catering solo ven los cambios de lo que reciben. Los
+          importes, los teléfonos y los emails no se copian aquí.
         </p>
       </Panel>
       <Panel title="Últimos 30 días" className="p-5">

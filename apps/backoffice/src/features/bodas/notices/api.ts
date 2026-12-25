@@ -15,10 +15,10 @@ export type NoticeTopic = Notice['topic'];
 export type NoticePreferences = S['NoticePreferencesDto'];
 export type VenueNote = S['VenueNoteDto'];
 
-const key = ['wedding-notices'] as const;
-const listKey = [...key, 'list'] as const;
-const unreadKey = [...key, 'unread'] as const;
-const preferencesKey = [...key, 'preferences'] as const;
+export const noticesKey = ['wedding-notices'] as const;
+const listKey = [...noticesKey, 'list'] as const;
+const unreadKey = [...noticesKey, 'unread'] as const;
+const preferencesKey = [...noticesKey, 'preferences'] as const;
 
 export function useNotices(unread: boolean) {
   return useInfiniteQuery({
