@@ -674,7 +674,7 @@ function TabLink({
                 : 'text-body font-medium',
             )
           : cn(
-              'box-border flex min-h-[46px] flex-none items-center gap-1.5 rounded-t-xl px-2 text-sm min-[1400px]:gap-[7px] min-[1400px]:px-3 whitespace-nowrap',
+              'box-border flex min-h-[46px] flex-none items-center gap-1.5 rounded-t-xl px-2 text-sm min-[1400px]:gap-[7px] min-[1400px]:px-[9px] whitespace-nowrap',
               on
                 ? 'bg-background text-primary font-extrabold'
                 : 'font-semibold text-white hover:bg-white/15',

@@ -36,13 +36,13 @@ type State =
 type Step = 'offer' | 'who' | 'code' | 'done' | 'interested' | 'ask';
 
 const main =
-  'flex min-h-12 w-full items-center justify-center rounded-xl bg-[#2F5A8C] px-5 text-base font-extrabold text-white disabled:bg-[#E7E2DC] disabled:text-[#5C544F]';
+  'flex min-h-12 w-full items-center justify-center rounded-[12px] bg-[#2F5A8C] px-5 text-base font-extrabold text-white disabled:bg-[#E7E2DC] disabled:text-[#5C544F]';
 const second =
-  'flex min-h-12 w-full items-center justify-center rounded-xl border border-[#D9D2CA] bg-white px-4 text-[15px] font-bold text-[#1F1B1A] disabled:opacity-60';
+  'flex min-h-12 w-full items-center justify-center rounded-[12px] border border-[#D9D2CA] bg-white px-4 text-[15px] font-bold text-[#1F1B1A] disabled:opacity-60';
 const link =
   'min-h-11 border-0 bg-transparent p-0 text-left text-[15px] font-bold text-[#2F5A8C]';
 const input =
-  'min-h-[46px] w-full rounded-xl border border-[#8A8079] bg-white px-3.5 text-base font-medium text-[#1F1B1A]';
+  'min-h-[46px] w-full rounded-[12px] border border-[#8A8079] bg-white px-3.5 text-base font-medium text-[#1F1B1A]';
 const h1 =
   'm-0 text-[27px] leading-[1.15] font-extrabold tracking-[-0.02em] outline-none';
 
@@ -165,7 +165,7 @@ function Open({
         {notice && (
           <p
             role="alert"
-            className="mx-5 mt-4 mb-0 rounded-xl bg-[#FBEFD9] px-4 py-3 text-[15px] font-bold text-[#7A470C]"
+            className="mx-5 mt-4 mb-0 rounded-[12px] bg-[#FBEFD9] px-4 py-3 text-[15px] font-bold text-[#7A470C]"
           >
             {notice}
           </p>
@@ -529,7 +529,11 @@ function Who({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-1 flex-col">
+    <form
+      onSubmit={(e) => void submit(e)}
+      onChange={() => setError('')}
+      className="flex flex-1 flex-col"
+    >
       <div className="flex flex-col gap-[18px] px-5 pt-3.5 pb-5">
         <button type="button" onClick={() => go('offer')} className={link}>
           Volver al presupuesto
@@ -745,7 +749,7 @@ function Done({
           : ''}
       </p>
       {o.paymentText && (
-        <div className="rounded-xl border border-[#E7E2DC] bg-white px-4 py-3.5 text-[15.5px] leading-normal break-words whitespace-pre-line">
+        <div className="rounded-[12px] border border-[#E7E2DC] bg-white px-4 py-3.5 text-[15.5px] leading-normal break-words whitespace-pre-line">
           {o.paymentText}
           {o.depositCents ? `\nConcepto: ${o.coupleNames}, ${day}` : ''}
         </div>

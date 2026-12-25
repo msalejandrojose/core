@@ -324,7 +324,10 @@ function OfferForm({
             : [{ label: 'Nuevo' }]),
         ]}
       />
-      <div className="flex flex-wrap items-start gap-6">
+      <div
+        onChange={() => setError('')}
+        className="flex flex-wrap items-start gap-6"
+      >
         <fieldset
           disabled={sharing || busy}
           className="flex min-w-0 flex-[3_1_320px] flex-col gap-4"
