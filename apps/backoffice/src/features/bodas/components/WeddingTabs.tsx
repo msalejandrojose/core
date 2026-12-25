@@ -63,7 +63,7 @@ export function WeddingTabs({ id }: { id: string }) {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              '-mb-px border-b-2 px-3.5 py-3 text-sm whitespace-nowrap',
+              '-mb-px border-b-2 px-3 py-3 text-sm whitespace-nowrap',
               isActive
                 ? 'border-primary text-primary font-semibold'
                 : 'text-body hover:text-foreground border-transparent font-medium',

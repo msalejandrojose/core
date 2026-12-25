@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { requestData, RsvpError, type DataRequestKind } from '../../lib/rsvp';
 
 const KINDS: { value: DataRequestKind; label: string }[] = [
-  { value: 'ACCESS', label: 'Ver los datos que tenéis' },
+  { value: 'ACCESS', label: 'Ver los datos guardados' },
   { value: 'RECTIFY', label: 'Corregir un dato' },
   { value: 'ERASE', label: 'Borrar los datos' },
 ];
@@ -19,9 +19,12 @@ const longDay = new Intl.DateTimeFormat('es-ES', {
 /** "Vuestros datos": privacidad y pedir ver, corregir o borrar los datos. */
 export default function DataRequestDialog({
   token,
+  solo,
   people,
 }: {
   token: string;
+  /** Una persona sola: de tú. Un grupo: de vosotros. */
+  solo: boolean;
   people: { id: string; name: string }[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -56,6 +59,8 @@ export default function DataRequestDialog({
     }
   }
 
+  const title = solo ? 'Tus datos' : 'Vuestros datos';
+
   return (
     <>
       <p className="m-0 text-center text-sm text-[#6B635E]">
@@ -77,7 +82,7 @@ export default function DataRequestDialog({
             }}
             className="min-h-11 px-2 text-[#6B635E] underline"
           >
-            Vuestros datos
+            {title}
           </button>
         )}
       </p>
@@ -87,7 +92,7 @@ export default function DataRequestDialog({
         className="m-auto max-h-[90svh] w-[min(100%-2.5rem,400px)] overflow-y-auto rounded-2xl border-0 bg-white p-5 text-left text-[#1F1B1A] backdrop:bg-black/50"
       >
         <h2 id="datos-titulo" className="m-0 text-xl font-extrabold">
-          Vuestros datos
+          {title}
         </h2>
         {dueDate ? (
           <>
@@ -95,8 +100,8 @@ export default function DataRequestDialog({
               role="status"
               className="m-0 mt-2 text-base leading-relaxed text-[#3D3734]"
             >
-              Petición enviada. Os contestaremos en {email.trim()} antes del{' '}
-              {dueDate}.
+              Petición enviada. {solo ? 'Te' : 'Os'} contestaremos en{' '}
+              {email.trim()} antes del {dueDate}.
             </p>
             <button
               type="button"
@@ -110,11 +115,11 @@ export default function DataRequestDialog({
         ) : (
           <form onSubmit={submit} className="mt-2 flex flex-col gap-4">
             <p className="m-0 text-base leading-relaxed text-[#3D3734]">
-              Podéis pedir ver, corregir o borrar lo que guardamos de vosotros.
-              Contestamos en un mes como máximo.
+              {solo ? 'Puedes' : 'Podéis'} pedir ver, corregir o borrar lo que
+              guardamos de {solo ? 'ti' : 'vosotros'}. Contestamos en un mes como máximo.
             </p>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              Qué necesitáis
+              {solo ? 'Qué necesitas' : 'Qué necesitáis'}
               <select
                 className={field}
                 value={kind}
@@ -144,7 +149,7 @@ export default function DataRequestDialog({
               </label>
             )}
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              Email para contestaros
+              {solo ? 'Email para contestarte' : 'Email para contestaros'}
               <input
                 type="email"
                 required

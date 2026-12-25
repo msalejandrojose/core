@@ -318,7 +318,10 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       babies: age('BABY'),
       needsBus,
       withDiet,
-      groupsInvited: groups.filter((g) => g.invitations.length > 0).length,
+      groupsInvited: groups.filter(
+        // Quien ha respondido la ha recibido, aunque el enlace se pasara a mano.
+        (g) => g.respondedAt || g.invitations.length > 0,
+      ).length,
       groupsOpened: groups.filter(
         (g) => g.respondedAt || g.invitations.some((i) => i.openedAt),
       ).length,

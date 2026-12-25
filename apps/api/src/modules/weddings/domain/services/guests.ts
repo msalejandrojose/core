@@ -12,12 +12,7 @@ export type RsvpStatus = 'PENDING' | 'ATTENDING' | 'DECLINED';
 export type GuestSide = 'PARTNER_A' | 'PARTNER_B' | 'BOTH';
 export type InvitationChannel = 'WHATSAPP' | 'EMAIL' | 'SMS' | 'PAPER';
 export type InvitationStatus =
-  | 'DRAFT'
-  | 'SENT'
-  | 'DELIVERED'
-  | 'OPENED'
-  | 'RESPONDED'
-  | 'FAILED';
+  'DRAFT' | 'SENT' | 'DELIVERED' | 'OPENED' | 'RESPONDED' | 'FAILED';
 
 /**
  * Ver la lista de invitados y las invitaciones: organizador con el área de
@@ -89,7 +84,8 @@ export function formatWeddingDate(date: Date | null): string | null {
 }
 
 export interface InvitationText {
-  groupName: string;
+  /** Nombres de pila del grupo. El nombre del grupo es interno: no se enseña. */
+  guestNames: string[];
   coupleNames: string;
   date: Date | null;
   venueName: string | null;
@@ -98,17 +94,34 @@ export interface InvitationText {
   isReminder: boolean;
 }
 
+/** "Ana", "Ana y Leo", "Ana, Leo, Marta y 2 más". */
+export function greetingNames(names: string[]): string {
+  const shown = names.length > 4 ? names.slice(0, 3) : names;
+  const rest = names.length - shown.length;
+  return new Intl.ListFormat('es', { type: 'conjunction' }).format(
+    rest ? [...shown, `${rest} más`] : shown,
+  );
+}
+
 /** Texto de la invitación o del recordatorio (WhatsApp y versión texto del email). */
 export function invitationText(t: InvitationText): string {
   const when = formatWeddingDate(t.date);
   const where = t.venueName ? ` en ${t.venueName}` : '';
   const deadline = t.deadline
-    ? ` antes del ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
+    ? ` hasta el ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
     : '';
-  if (t.isReminder) {
-    return `¡Hola, ${t.groupName}! Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+  const hello = t.guestNames.length
+    ? `¡Hola, ${greetingNames(t.guestNames)}!`
+    : '¡Hola!';
+  if (t.guestNames.length === 1) {
+    return t.isReminder
+      ? `${hello} Te recordamos que aún no nos has dicho si vienes a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Puedes confirmar${deadline} aquí: ${t.url}`
+      : `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañaras. Confirma${deadline} aquí: ${t.url}`;
   }
-  return `¡Hola, ${t.groupName}! ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+  if (t.isReminder) {
+    return `${hello} Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+  }
+  return `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
 }
 
 /**
@@ -154,11 +167,15 @@ export function answersVersion(
 
 /** Mensaje para quien ya ha confirmado, con el mismo enlace. */
 export function detailsText(t: {
-  groupName: string;
+  guestNames: string[];
   coupleNames: string;
   url: string;
 }): string {
-  return `¡Hola, ${t.groupName}! Ya podéis ver todos los detalles de la boda de ${t.coupleNames} aquí: ${t.url}`;
+  const hello = t.guestNames.length
+    ? `¡Hola, ${greetingNames(t.guestNames)}!`
+    : '¡Hola!';
+  const can = t.guestNames.length === 1 ? 'puedes' : 'podéis';
+  return `${hello} Ya ${can} ver todos los detalles de la boda de ${t.coupleNames} aquí: ${t.url}`;
 }
 
 /** Enlace público del grupo. */

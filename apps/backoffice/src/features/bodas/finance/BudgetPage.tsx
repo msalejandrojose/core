@@ -33,6 +33,7 @@ import { Field } from '../pages/NewWeddingPage';
 import {
   centsToInput,
   openQuoteFile,
+  eurosInput,
   parseEuros,
   PAYMENT_STATUS,
   QUOTE_STATUS,
@@ -698,8 +699,8 @@ function ItemDialog({
             </Field>
             <Field label="Previsto (€)">
               <Input
-                inputMode="decimal"
                 className={fieldClass}
+                {...eurosInput}
                 value={f.estimated}
                 onChange={(e) => setF({ ...f, estimated: e.target.value })}
               />
@@ -825,8 +826,8 @@ function QuoteDialog({
             <Field label="Importe (€)">
               <Input
                 required
-                inputMode="decimal"
                 className={fieldClass}
+                {...eurosInput}
                 value={f.amount}
                 onChange={(e) => setF({ ...f, amount: e.target.value })}
               />
@@ -1016,8 +1017,8 @@ function PaymentDialog({
             <Field label="Importe (€)">
               <Input
                 required
-                inputMode="decimal"
                 className={fieldClass}
+                {...eurosInput}
                 value={f.amount}
                 onChange={(e) => setF({ ...f, amount: e.target.value })}
               />

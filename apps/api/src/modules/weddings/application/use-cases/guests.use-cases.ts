@@ -363,10 +363,13 @@ export class GuestsUseCases {
           ...r,
         });
       };
+      const guestNames = group.guests
+        .filter((g) => !g.isPlusOne)
+        .map((g) => g.firstName);
       const text = input.details
-        ? detailsText({ groupName: group.name, coupleNames, url })
+        ? detailsText({ guestNames, coupleNames, url })
         : invitationText({
-            groupName: group.name,
+            guestNames,
             coupleNames,
             date: wedding.date,
             venueName: wedding.venue?.name ?? null,
@@ -422,7 +425,7 @@ export class GuestsUseCases {
             title: input.details
               ? `La boda de ${coupleNames}`
               : input.reminder
-                ? '¿Venís a la boda?'
+                ? `Boda de ${coupleNames}`
                 : `${coupleNames} se casan`,
             intro: text.replace(/ aquí: \S+$/, '.'),
             cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
