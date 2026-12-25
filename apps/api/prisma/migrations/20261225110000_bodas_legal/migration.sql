@@ -60,7 +60,8 @@ CREATE TABLE `wedding_legal_acceptance` (
 -- CreateTable
 CREATE TABLE `wedding_processor_agreement` (
     `id` CHAR(36) NOT NULL,
-    `venue_id` CHAR(36) NOT NULL,
+    `venue_id` CHAR(36) NULL,
+    `supplier_id` CHAR(36) NULL,
     `version` INTEGER NOT NULL,
     `sent_at` DATETIME(3) NULL,
     `signed_at` DATE NULL,
@@ -70,6 +71,7 @@ CREATE TABLE `wedding_processor_agreement` (
     `updated_at` DATETIME(3) NOT NULL,
 
     UNIQUE INDEX `wedding_processor_agreement_venue_id_version_key`(`venue_id`, `version`),
+    UNIQUE INDEX `wedding_processor_agreement_supplier_id_version_key`(`supplier_id`, `version`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -116,6 +118,9 @@ ALTER TABLE `wedding_legal_acceptance` ADD CONSTRAINT `wedding_legal_acceptance_
 
 -- AddForeignKey
 ALTER TABLE `wedding_processor_agreement` ADD CONSTRAINT `wedding_processor_agreement_venue_id_fkey` FOREIGN KEY (`venue_id`) REFERENCES `wedding_venue`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `wedding_processor_agreement` ADD CONSTRAINT `wedding_processor_agreement_supplier_id_fkey` FOREIGN KEY (`supplier_id`) REFERENCES `wedding_supplier`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `wedding_processor_agreement` ADD CONSTRAINT `wedding_processor_agreement_file_id_fkey` FOREIGN KEY (`file_id`) REFERENCES `stored_file`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;

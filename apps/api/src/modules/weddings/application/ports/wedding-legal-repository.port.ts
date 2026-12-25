@@ -17,7 +17,6 @@ export interface LegalAcceptanceData {
 }
 
 export interface AgreementRow {
-  venueId: string;
   version: number;
   sentAt: Date | null;
   signedAt: Date | null;
@@ -25,8 +24,10 @@ export interface AgreementRow {
   file: { id: string; name: string } | null;
 }
 
-export interface AgreementVenue {
+/** Quien trata datos de invitados por encargo: una finca o un catering. */
+export interface AgreementParty {
   id: string;
+  type: 'VENUE' | 'CATERER';
   name: string;
   email: string | null;
   /** De la versión más nueva a la más antigua. */
@@ -115,11 +116,15 @@ export interface WeddingLegalRepositoryPort {
   acceptanceCounts(
     documentIds: string[],
   ): Promise<{ people: number; accepted: number }>;
-  // Acuerdos con fincas
-  agreementVenues(): Promise<AgreementVenue[]>;
-  markAgreementSent(venueId: string, version: number, at: Date): Promise<void>;
+  // Acuerdos con fincas y caterings
+  agreementParties(): Promise<AgreementParty[]>;
+  markAgreementSent(
+    party: AgreementParty,
+    version: number,
+    at: Date,
+  ): Promise<void>;
   signAgreement(
-    venueId: string,
+    party: AgreementParty,
     version: number,
     data: { signedAt: Date; signerName: string; fileId: string },
   ): Promise<void>;

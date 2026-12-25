@@ -24,7 +24,7 @@ import {
   useSaveLegalSettings,
   useSignAgreement,
   versionName,
-  type AgreementVenue,
+  type AgreementParty,
   type LegalDocumentStatus,
   type LegalOverview,
   type LegalSettings,
@@ -249,15 +249,15 @@ export function DocumentDialog({
 // ── Acuerdo firmado ──────────────────────────────────────────────────────
 
 export function AgreementDialog({
-  venues,
-  venueId,
+  parties,
+  partyId,
   onClose,
 }: {
-  venues: AgreementVenue[];
-  venueId: string;
+  parties: AgreementParty[];
+  partyId: string;
   onClose: () => void;
 }) {
-  const [venue, setVenue] = useState(venueId);
+  const [party, setParty] = useState(partyId);
   const [signerName, setSignerName] = useState('');
   const [signedAt, setSignedAt] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -271,7 +271,7 @@ export function AgreementDialog({
     try {
       const fileId = await uploadFile(file);
       sign.mutate(
-        { venueId: venue, signerName, signedAt, fileId },
+        { partyId: party, signerName, signedAt, fileId },
         { onSuccess: onClose },
       );
     } catch {
@@ -284,21 +284,21 @@ export function AgreementDialog({
   return (
     <LegalDialog
       title="Registrar acuerdo firmado"
-      description="Sube el acuerdo que te ha devuelto la finca con su firma."
+      description="Sube el acuerdo que te han devuelto firmado."
       onClose={onClose}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label="Finca">
+        <Field label="Finca o catering">
           <select
             required
             className={selectClass}
-            value={venue}
-            onChange={(e) => setVenue(e.target.value)}
+            value={party}
+            onChange={(e) => setParty(e.target.value)}
           >
-            <option value="">Elige una finca</option>
-            {venues.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
+            <option value="">Elige una finca o un catering</option>
+            {parties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
               </option>
             ))}
           </select>

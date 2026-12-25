@@ -183,8 +183,9 @@ export class AgreementDto {
   file!: AgreementFileDto | null;
 }
 
-export class AgreementVenueDto {
+export class AgreementPartyDto {
   @ApiProperty() id!: string;
+  @ApiProperty({ enum: ['VENUE', 'CATERER'] }) type!: 'VENUE' | 'CATERER';
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
   @ApiProperty({ type: [AgreementDto] }) agreements!: AgreementDto[];
@@ -257,7 +258,7 @@ export class LegalOverviewDto {
     description: 'Versión vigente del acuerdo con las fincas.',
   })
   dpaVersion!: number | null;
-  @ApiProperty({ type: [AgreementVenueDto] }) agreements!: AgreementVenueDto[];
+  @ApiProperty({ type: [AgreementPartyDto] }) agreements!: AgreementPartyDto[];
   @ApiProperty({ type: [RetentionWeddingDto] })
   toErase!: RetentionWeddingDto[];
   @ApiProperty({ type: [RetentionWeddingDto] }) trash!: RetentionWeddingDto[];
@@ -280,6 +281,7 @@ export class LegalOverviewDto {
       dpaVersion: o.dpaVersion,
       agreements: o.agreements.map((v) => ({
         id: v.id,
+        type: v.type,
         name: v.name,
         email: v.email,
         agreements: v.agreements.map((a) => ({

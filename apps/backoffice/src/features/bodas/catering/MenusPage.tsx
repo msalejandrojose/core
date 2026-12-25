@@ -1,5 +1,4 @@
 import {
-  ChefHat,
   FileSpreadsheet,
   Pencil,
   Plus,
@@ -19,7 +18,7 @@ import { toast } from '@/lib/toast';
 import type { WeddingDetail } from '../api';
 import { EmptyState, Panel, Pill, Segmented, Stat } from '../components/kit';
 import { KIND_LABEL as DELIVERY_LABEL, useDeliveries } from '../deliveries/api';
-import { formatDateTime, formatDayLong } from '../format';
+import { formatDateTime } from '../format';
 import { useGuests, type Guest } from '../guests/api';
 import { guestName, RSVP_META } from '../guests/model';
 import { WeddingShell } from '../guests/WeddingShell';
@@ -38,13 +37,11 @@ import {
   useSendToKitchen,
   useWeddingMenus,
   type Menu,
-  type KitchenSheet,
-  type Seating,
   type WeddingMenus,
 } from './api';
 import { MenuDialog, selectClass } from './dialogs';
+import { KitchenSheetPanel } from './KitchenSheetPanel';
 import { downloadKitchenExcel } from './kitchen-excel';
-import { DIET_LABEL, tableSummary, type TableRow } from './table-summary';
 
 type Section = 'menus' | 'invitados' | 'cocina';
 
@@ -448,91 +445,6 @@ function GuestMenuRow({
 
 // ── Hoja de cocina ───────────────────────────────────────────────────────
 
-/** Qué va a cada mesa: menús y necesidades. También sale al imprimir. */
-function TableSummary({ k, seating }: { k: KitchenSheet; seating: Seating }) {
-  const { rows, total } = tableSummary(k, seating);
-  const num = 'px-2 py-2 text-right tabular-nums';
-  const cells = (r: TableRow) => (
-    <>
-      <td className={num}>
-        {r.people}
-        {r.pending > 0 && (
-          <span className="text-muted-foreground block text-xs">
-            {r.pending} sin responder
-          </span>
-        )}
-      </td>
-      {r.menus.map((n, i) => (
-        <td key={k.menus[i].id} className={num}>
-          {n || '—'}
-        </td>
-      ))}
-      <td
-        className={cn(num, r.withoutMenu > 0 && 'text-warning font-semibold')}
-      >
-        {r.withoutMenu || '—'}
-      </td>
-      <td
-        className={cn(
-          'py-2 pl-3',
-          r.severe && r !== total && 'text-destructive font-semibold',
-        )}
-      >
-        {r.needs || '—'}
-      </td>
-    </>
-  );
-  return (
-    <>
-      <h3 className="mt-2 font-extrabold">Por mesas</h3>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm print:min-w-0">
-          <thead className="text-muted-foreground text-xs">
-            <tr>
-              <th className="py-2 pr-3 text-left font-semibold">Mesa</th>
-              <th className="px-2 py-2 text-right font-semibold">Personas</th>
-              {k.menus.map((m) => (
-                <th key={m.id} className="px-2 py-2 text-right font-semibold">
-                  {m.name}
-                </th>
-              ))}
-              <th className="px-2 py-2 text-right font-semibold">Sin menú</th>
-              <th className="py-2 pl-3 text-left font-semibold">Necesidades</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr
-                key={r.id ?? 'sin-mesa'}
-                className="dark:border-border break-inside-avoid border-t border-[#F1EEEA] align-top"
-              >
-                <th
-                  scope="row"
-                  className={cn(
-                    'py-2 pr-3 text-left font-semibold',
-                    !r.id && 'text-primary',
-                  )}
-                >
-                  {r.name}
-                </th>
-                {cells(r)}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 align-top font-extrabold">
-              <th scope="row" className="py-2 pr-3 text-left font-extrabold">
-                {total.name}
-              </th>
-              {cells(total)}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </>
-  );
-}
-
 function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
   const { view, ctx } = useOutletContext<BodasOutletContext>();
   // El Excel lleva la lista entera: solo para quien ve los invitados.
@@ -630,169 +542,11 @@ function Kitchen({ w, canSend }: { w: WeddingDetail; canSend: boolean }) {
         )}
       </div>
 
-      <Panel>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <div className="text-muted-foreground flex items-center gap-2 text-sm font-semibold">
-              <ChefHat className="size-4" /> Hoja de cocina
-            </div>
-            <div className="text-xl font-extrabold">{k.weddingTitle}</div>
-            <div className="text-muted-foreground text-sm">
-              {[k.date ? formatDayLong(k.date) : null, k.venueName]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
-            <div className="text-sm font-semibold">
-              Datos del {formatDateTime(new Date(dataUpdatedAt).toISOString())}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Pill tone="green">{k.totals.attending} confirmados</Pill>
-            {k.totals.pending > 0 && (
-              <Pill tone="amber">{k.totals.pending} sin responder</Pill>
-            )}
-            {k.totals.babies > 0 && <Pill>{k.totals.babies} bebés</Pill>}
-            {k.totals.withoutMenu > 0 && (
-              <Pill tone="amber">{k.totals.withoutMenu} sin menú</Pill>
-            )}
-            {k.totals.conflicts > 0 && (
-              <Pill tone="plum">
-                {k.totals.conflicts}{' '}
-                {k.totals.conflicts === 1 ? 'conflicto' : 'conflictos'}
-              </Pill>
-            )}
-          </div>
-        </div>
-
-        {k.menus.length === 0 ? (
-          <EmptyState title="Sin menús asignados" />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {k.menus.map((m) => (
-              <div key={m.id} className="rounded-xl border p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-bold">{m.name}</span>
-                  <span className="text-2xl font-extrabold">{m.attending}</span>
-                </div>
-                <div className="text-muted-foreground text-xs">
-                  {KIND_LABEL[m.kind]}
-                  {m.pending > 0 && ` · +${m.pending} por confirmar`}
-                </div>
-                <ol className="mt-2 flex flex-col gap-0.5 text-sm">
-                  {m.dishes.map((d, i) => (
-                    <li key={i}>
-                      {d.name}
-                      {d.allergens.length > 0 && (
-                        <span className="text-warning text-xs">
-                          {' '}
-                          ({d.allergens.join(', ')})
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {seating.data && seating.data.guests.length > 0 && (
-          <TableSummary k={k} seating={seating.data} />
-        )}
-
-        <h3 className="mt-2 font-extrabold">Alergias y adaptaciones</h3>
-        {k.adaptations.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Nadie ha indicado alergias ni dieta especial.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-muted-foreground text-left text-xs">
-                <tr>
-                  <th className="py-2 pr-3 font-semibold">Invitado</th>
-                  <th className="py-2 pr-3 font-semibold">Mesa</th>
-                  <th className="py-2 pr-3 font-semibold">Menú</th>
-                  <th className="py-2 pr-3 font-semibold">Alergias / dieta</th>
-                  <th className="py-2 font-semibold">Platos a adaptar</th>
-                </tr>
-              </thead>
-              <tbody>
-                {k.adaptations.map((a) => (
-                  <tr
-                    key={a.guestId}
-                    className="dark:border-border border-t border-[#F1EEEA] align-top"
-                  >
-                    <td className="py-2 pr-3">
-                      <div className="font-semibold">{a.name}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {a.groupName}
-                        {a.rsvpStatus === 'PENDING' && ' · sin confirmar'}
-                      </div>
-                    </td>
-                    <td className="py-2 pr-3">{a.tableName ?? '—'}</td>
-                    <td className="py-2 pr-3">{a.menuName ?? 'Sin menú'}</td>
-                    <td className="py-2 pr-3">
-                      {a.severeAllergy && (
-                        <div className="text-destructive font-extrabold">
-                          GRAVE{!a.allergens.length && ': sin concretar'}
-                        </div>
-                      )}
-                      {a.allergens.length > 0 && (
-                        <div className="text-warning font-semibold">
-                          {a.allergens.join(', ')}
-                        </div>
-                      )}
-                      {(a.diet || a.isPregnant) && (
-                        <div className="font-semibold">
-                          {[
-                            a.diet && DIET_LABEL[a.diet],
-                            a.isPregnant && 'Embarazo',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </div>
-                      )}
-                      {a.dietaryNotes && (
-                        <div className="text-body">{a.dietaryNotes}</div>
-                      )}
-                    </td>
-                    <td className="py-2">
-                      {a.conflicts.length > 0 && (
-                        <div className="text-destructive font-semibold">
-                          {a.conflicts.join(', ')}
-                        </div>
-                      )}
-                      {a.unchecked && (
-                        <div className="text-warning font-semibold">
-                          Sin comprobar: {a.unchecked}
-                        </div>
-                      )}
-                      {!a.conflicts.length && !a.unchecked && 'Ninguno'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {k.notes.length > 0 && (
-          <>
-            <h3 className="mt-2 font-extrabold">Mensajes al responder</h3>
-            <p className="text-muted-foreground text-sm">
-              Léelos: hay quien cuenta aquí una alergia y no la marca.
-            </p>
-            <ul className="flex flex-col gap-1.5 text-sm">
-              {k.notes.map((n) => (
-                <li key={n.groupName}>
-                  <strong>{n.groupName}:</strong> {n.note}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Panel>
+      <KitchenSheetPanel
+        k={k}
+        seating={seating.data}
+        updatedAt={dataUpdatedAt}
+      />
     </div>
   );
 }

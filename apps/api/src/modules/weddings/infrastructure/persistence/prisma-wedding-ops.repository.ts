@@ -19,14 +19,24 @@ import type {
   WeddingDayRow,
   WeddingOpsRepositoryPort,
 } from '../../application/ports/wedding-ops-repository.port';
+import type { PartyRole } from '../../domain/services/operations';
 
 const person = {
   select: { id: true, email: true, firstName: true, lastName: true },
 };
 
 const threadInclude = {
-  wedding: { select: { id: true, title: true, date: true, venueId: true } },
+  wedding: {
+    select: {
+      id: true,
+      title: true,
+      date: true,
+      venueId: true,
+      catererId: true,
+    },
+  },
   venue: { select: { id: true, name: true } },
+  caterer: { select: { id: true, name: true } },
   messages: {
     orderBy: { createdAt: 'desc' },
     take: 1,
@@ -313,7 +323,7 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
     threadId: string,
     data: {
       authorId: string;
-      authorRole: 'PLANNER' | 'VENUE' | 'COUPLE';
+      authorRole: PartyRole;
       body: string;
       fileId: string | null;
     },
@@ -414,6 +424,11 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
             weddingId: { in: filter.scope.coupleWeddingIds },
           },
           { weddingId: { in: filter.scope.plannerWeddingIds ?? [] } },
+          // Si la boda cambia de catering, el de antes deja de ver sus hilos.
+          ...(filter.scope.catererIds ?? []).map((catererId) => ({
+            catererId,
+            wedding: { catererId },
+          })),
         ],
       });
     }
@@ -462,6 +477,11 @@ export class PrismaWeddingOpsRepository implements WeddingOpsRepositoryPort {
       subject: r.subject,
       includesVenue: r.includesVenue,
       includesCouple: r.includesCouple,
+      caterer: r.caterer,
+      catererId:
+        r.catererId && r.wedding?.catererId === r.catererId
+          ? r.catererId
+          : null,
       lastMessageAt: r.lastMessageAt,
       createdAt: r.createdAt,
       lastMessage: r.messages[0] ?? null,

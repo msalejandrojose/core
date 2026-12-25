@@ -16,7 +16,7 @@ export interface SupplierCategory {
 
 export interface Supplier {
   id: string;
-  category: { id: string; name: string };
+  category: { id: string; code: string; name: string };
   name: string;
   contactName: string | null;
   email: string | null;

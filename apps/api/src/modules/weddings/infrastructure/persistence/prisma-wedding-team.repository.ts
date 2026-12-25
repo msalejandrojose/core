@@ -71,6 +71,7 @@ export class PrismaWeddingTeamRepository implements WeddingTeamRepositoryPort {
       where: {
         userType: 'BACKOFFICE',
         weddingVenueMemberships: { none: {} },
+        weddingSupplierMemberships: { none: {} },
         userRoles: { some: { userRole: { code: { in: roleCodes } } } },
       },
       orderBy: [{ firstName: 'asc' }, { email: 'asc' }],

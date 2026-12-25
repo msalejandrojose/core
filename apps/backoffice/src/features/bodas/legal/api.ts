@@ -12,7 +12,7 @@ export type LegalSettings = S['LegalSettingsDto'];
 export type LegalDocumentStatus = S['LegalDocumentStatusDto'];
 export type LegalKind = LegalDocumentStatus['kind'];
 export type LegalBlock = S['LegalBlockDto'];
-export type AgreementVenue = S['AgreementVenueDto'];
+export type AgreementParty = S['AgreementPartyDto'];
 export type DataRequest = S['DataRequestDto'];
 export type RetentionWedding = S['RetentionWeddingDto'];
 
@@ -133,9 +133,9 @@ export const usePublishLegal = (kind: LegalKind) =>
 
 export const useSendAgreement = () =>
   useLegalMutation(
-    (venueId: string) =>
-      apiClient.POST('/wedding-legal/agreements/{venueId}/send', {
-        params: { path: { venueId } },
+    (partyId: string) =>
+      apiClient.POST('/wedding-legal/agreements/{partyId}/send', {
+        params: { path: { partyId } },
       }),
     'Acuerdo enviado por email',
     'No se ha podido enviar',
@@ -143,9 +143,9 @@ export const useSendAgreement = () =>
 
 export const useSignAgreement = () =>
   useLegalMutation(
-    ({ venueId, ...body }: S['SignAgreementDto'] & { venueId: string }) =>
-      apiClient.POST('/wedding-legal/agreements/{venueId}', {
-        params: { path: { venueId } },
+    ({ partyId, ...body }: S['SignAgreementDto'] & { partyId: string }) =>
+      apiClient.POST('/wedding-legal/agreements/{partyId}', {
+        params: { path: { partyId } },
         body,
       }),
     'Acuerdo registrado',
@@ -255,10 +255,10 @@ export function useGuestSearch(q: string) {
 }
 
 /** Abre el acuerdo firmado. */
-export function openAgreement(venueId: string, version: number) {
+export function openAgreement(partyId: string, version: number) {
   return openViewUrl(() =>
-    apiClient.GET('/wedding-legal/agreements/{venueId}/{version}/view-url', {
-      params: { path: { venueId, version } },
+    apiClient.GET('/wedding-legal/agreements/{partyId}/{version}/view-url', {
+      params: { path: { partyId, version } },
     }),
   );
 }

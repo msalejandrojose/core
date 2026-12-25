@@ -161,46 +161,46 @@ export class WeddingLegalController {
     await this.legal.publish(await this.actor(user), kind);
   }
 
-  // ── Acuerdos con fincas ────────────────────────────────────────────────
+  // ── Acuerdos con fincas y caterings ────────────────────────────────────────
 
-  @Post('wedding-legal/agreements/:venueId/send')
+  @Post('wedding-legal/agreements/:partyId/send')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Enviar el acuerdo por email para que lo firmen' })
   @ApiNoContentResponse()
   async sendAgreement(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('venueId', ParseUUIDPipe) venueId: string,
+    @Param('partyId', ParseUUIDPipe) partyId: string,
   ): Promise<void> {
-    await this.legal.sendAgreement(await this.actor(user), venueId);
+    await this.legal.sendAgreement(await this.actor(user), partyId);
   }
 
-  @Post('wedding-legal/agreements/:venueId')
+  @Post('wedding-legal/agreements/:partyId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Registrar el acuerdo firmado' })
   @ApiNoContentResponse()
   async signAgreement(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('venueId', ParseUUIDPipe) venueId: string,
+    @Param('partyId', ParseUUIDPipe) partyId: string,
     @Body() dto: SignAgreementDto,
   ): Promise<void> {
-    await this.legal.signAgreement(await this.actor(user), venueId, {
+    await this.legal.signAgreement(await this.actor(user), partyId, {
       ...dto,
       signedAt: parseDateOnly(dto.signedAt),
     });
   }
 
-  @Get('wedding-legal/agreements/:venueId/:version/view-url')
+  @Get('wedding-legal/agreements/:partyId/:version/view-url')
   @ApiOperation({ summary: 'URL temporal para ver el acuerdo firmado' })
   @ApiOkResponse({ type: ViewUrlDto })
   async agreementUrl(
     @CurrentUser() user: AccessTokenPayload,
-    @Param('venueId', ParseUUIDPipe) venueId: string,
+    @Param('partyId', ParseUUIDPipe) partyId: string,
     @Param('version', ParseIntPipe) version: number,
   ): Promise<ViewUrlDto> {
     return {
       url: await this.legal.agreementFileUrl(
         await this.actor(user),
-        venueId,
+        partyId,
         version,
       ),
     };

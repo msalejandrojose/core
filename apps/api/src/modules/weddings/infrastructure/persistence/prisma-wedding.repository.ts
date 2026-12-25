@@ -115,6 +115,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       include: {
         ...listInclude,
         pack: { select: { id: true, name: true, priceCents: true } },
+        caterer: { select: { id: true, name: true } },
         couple: {
           orderBy: { createdAt: 'asc' },
           include: { user: { select: { ...personSelect, lastLoginAt: true } } },
@@ -147,6 +148,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       rsvpDeadline: row.rsvpDeadline,
       publicSlug: row.publicSlug,
       pack: row.pack,
+      caterer: row.caterer,
       couple: row.couple.map((c) => c.user),
       guestsDeclined: rsvp.DECLINED,
       guestsPending: rsvp.PENDING,
@@ -274,6 +276,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         userType: 'BACKOFFICE',
         isActive: true,
         weddingVenueMemberships: { none: {} },
+        weddingSupplierMemberships: { none: {} },
       },
       orderBy: [{ firstName: 'asc' }, { email: 'asc' }],
       select: personSelect,
@@ -287,6 +290,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         userType: 'BACKOFFICE',
         isActive: true,
         weddingVenueMemberships: { none: {} },
+        weddingSupplierMemberships: { none: {} },
       },
     });
     return n > 0;

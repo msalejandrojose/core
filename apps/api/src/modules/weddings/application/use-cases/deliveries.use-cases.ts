@@ -103,21 +103,21 @@ export interface DeliveriesOverviewItem {
   }[];
 }
 
-const KIND_NAME: Record<DeliveryKind, string> = {
+export const KIND_NAME: Record<DeliveryKind, string> = {
   GUESTS: 'invitados',
   MENUS: 'menús',
   ALLERGIES: 'alergias',
   TABLES: 'mesas',
 };
 
-const KIND_WITH_ARTICLE: Record<DeliveryKind, string> = {
+export const KIND_WITH_ARTICLE: Record<DeliveryKind, string> = {
   GUESTS: 'la lista de invitados',
   MENUS: 'el reparto de menús',
   ALLERGIES: 'la lista de alergias y dietas',
   TABLES: 'el plano de mesas',
 };
 
-const revisionOf = (facts: DeliveryFact[]) =>
+export const revisionOf = (facts: DeliveryFact[]) =>
   createHash('sha256')
     .update(JSON.stringify(facts.map((f) => [f.key, f.label, f.value])))
     .digest('hex')

@@ -63,6 +63,11 @@ import { LegalUseCases } from './application/use-cases/legal.use-cases';
 import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
 import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
 import { DataRetentionScheduler } from './infrastructure/scheduler/data-retention.scheduler';
+import { WEDDING_CATERER_REPOSITORY } from './application/ports/wedding-caterer-repository.port';
+import { CatererUseCases } from './application/use-cases/caterer.use-cases';
+import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
+import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
+import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
 import { WeddingTeamController } from './infrastructure/http/wedding-team.controller';
 import { PrismaWeddingTeamRepository } from './infrastructure/persistence/prisma-wedding-team.repository';
 import { WEDDING_TEAM_REPOSITORY } from './application/ports/wedding-team-repository.port';
@@ -85,6 +90,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * El día de la boda en directo, con enlace sin cuenta para los proveedores.
  * Portal del invitado: los detalles de la boda en su mismo enlace.
  * Entregas a la finca: plazos, foto de lo entregado y cambios posteriores.
+ * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
  * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
  * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
@@ -107,6 +113,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     SupplierDayController,
     WeddingDeliveriesController,
     WeddingLegalController,
+    WeddingCatererController,
   ],
   providers: [
     {
@@ -130,6 +137,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     LegalUseCases,
     DataRetentionScheduler,
+    {
+      provide: WEDDING_CATERER_REPOSITORY,
+      useClass: PrismaWeddingCatererRepository,
+    },
+    CatererUseCases,
+    CatererNoticeScheduler,
     WeddingActorResolver,
     VenuesUseCases,
     WeddingsUseCases,

@@ -6,10 +6,11 @@ import {
   type LegalKind,
   type LegalSettings,
 } from '../../domain/services/legal';
+import { CATERING_CATEGORY } from '../../domain/services/caterer';
 import { DIET_LABEL } from '../../domain/services/diet';
 import type { DeliveryFact } from '../../domain/services/deliveries';
 import type {
-  AgreementVenue,
+  AgreementParty,
   DataRequestData,
   DataRequestRow,
   ExportSheet,
@@ -69,6 +70,34 @@ const toRequest = (
   resolution: r.resolution,
 });
 
+const partySelect = {
+  id: true,
+  name: true,
+  email: true,
+  agreements: {
+    orderBy: { version: 'desc' as const },
+    select: {
+      version: true,
+      sentAt: true,
+      signedAt: true,
+      signerName: true,
+      file: { select: { id: true, originalName: true } },
+    },
+  },
+} satisfies Prisma.WeddingVenueSelect;
+
+const toParty = (
+  type: AgreementParty['type'],
+  p: Prisma.WeddingVenueGetPayload<{ select: typeof partySelect }>,
+): AgreementParty => ({
+  ...p,
+  type,
+  agreements: p.agreements.map((a) => ({
+    ...a,
+    file: a.file && { id: a.file.id, name: a.file.originalName },
+  })),
+});
+
 const fullName = (g: { firstName: string | null; lastName: string | null }) =>
   [g.firstName, g.lastName].filter(Boolean).join(' ');
 
@@ -92,15 +121,23 @@ const RSVP = {
 };
 const AGE = { ADULT: 'Adulto', CHILD: 'Niño/a', BABY: 'Bebé' };
 
-/** Personas con acceso a bodas: novios, fincas y equipo organizador. */
+/** Personas con acceso a bodas: novios, fincas, caterings y equipo organizador. */
 const PEOPLE: Prisma.UserWhereInput = {
   isActive: true,
   OR: [
     { weddingCouples: { some: { wedding: { deletedAt: null } } } },
     { weddingVenueMemberships: { some: { venue: { isActive: true } } } },
     {
+      weddingSupplierMemberships: {
+        some: {
+          supplier: { isActive: true, category: { code: CATERING_CATEGORY } },
+        },
+      },
+    },
+    {
       userType: 'BACKOFFICE',
       weddingVenueMemberships: { none: {} },
+      weddingSupplierMemberships: { none: {} },
       userRoles: { some: {} },
     },
   ],
@@ -237,58 +274,69 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     return { people, accepted };
   }
 
-  // ── Acuerdos con fincas ────────────────────────────────────────────────
+  // ── Acuerdos con fincas y caterings ────────────────────────────────────
 
-  async agreementVenues(): Promise<AgreementVenue[]> {
-    const rows = await this.prisma.weddingVenue.findMany({
-      where: { isActive: true },
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        agreements: {
-          orderBy: { version: 'desc' },
-          select: {
-            venueId: true,
-            version: true,
-            sentAt: true,
-            signedAt: true,
-            signerName: true,
-            file: { select: { id: true, originalName: true } },
-          },
+  async agreementParties(): Promise<AgreementParty[]> {
+    const [venues, caterers] = await Promise.all([
+      this.prisma.weddingVenue.findMany({
+        where: { isActive: true },
+        select: partySelect,
+      }),
+      this.prisma.weddingSupplier.findMany({
+        where: {
+          isActive: true,
+          category: { code: CATERING_CATEGORY },
+          // Solo los que ya ven datos: tienen cuenta o llevan alguna boda.
+          OR: [
+            { members: { some: {} } },
+            { cateredWeddings: { some: { deletedAt: null } } },
+          ],
         },
-      },
-    });
-    return rows.map((v) => ({
-      ...v,
-      agreements: v.agreements.map((a) => ({
-        ...a,
-        file: a.file ? { id: a.file.id, name: a.file.originalName } : null,
-      })),
-    }));
+        select: partySelect,
+      }),
+    ]);
+    return [
+      ...venues.map((v) => toParty('VENUE', v)),
+      ...caterers.map((c) => toParty('CATERER', c)),
+    ].sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
   async markAgreementSent(
-    venueId: string,
+    party: AgreementParty,
     version: number,
     at: Date,
   ): Promise<void> {
-    await this.prisma.weddingProcessorAgreement.upsert({
-      where: { venueId_version: { venueId, version } },
-      create: { venueId, version, sentAt: at },
-      update: { sentAt: at },
-    });
+    await this.saveAgreement(party, version, { sentAt: at });
   }
 
   async signAgreement(
-    venueId: string,
+    party: AgreementParty,
     version: number,
     data: { signedAt: Date; signerName: string; fileId: string },
   ): Promise<void> {
+    await this.saveAgreement(party, version, data);
+  }
+
+  private async saveAgreement(
+    { id, type }: AgreementParty,
+    version: number,
+    data: {
+      sentAt?: Date;
+      signedAt?: Date;
+      signerName?: string;
+      fileId?: string;
+    },
+  ): Promise<void> {
+    const venue = type === 'VENUE';
     await this.prisma.weddingProcessorAgreement.upsert({
-      where: { venueId_version: { venueId, version } },
-      create: { venueId, version, ...data },
+      where: venue
+        ? { venueId_version: { venueId: id, version } }
+        : { supplierId_version: { supplierId: id, version } },
+      create: {
+        ...(venue ? { venueId: id } : { supplierId: id }),
+        version,
+        ...data,
+      },
       update: data,
     });
   }
@@ -385,6 +433,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingThread.deleteMany({ where });
         await tx.weddingReminder.deleteMany({ where });
         await tx.weddingDelivery.deleteMany({ where });
+        await tx.weddingCatererReceipt.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
         await tx.weddingDayEvent.deleteMany({ where });
         await tx.weddingDayLink.deleteMany({ where });
@@ -414,6 +463,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
               userType: 'APP',
               weddingCouples: { none: {} },
               weddingVenueMemberships: { none: {} },
+              weddingSupplierMemberships: { none: {} },
             },
             select: { id: true },
           })
@@ -810,11 +860,11 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           })
         ).map((x) => x.id),
       );
-      for (const d of deliveries) {
-        if (!Array.isArray(d.snapshot)) continue;
-        const facts = d.snapshot as unknown as DeliveryFact[];
-        // También lo de una ficha anterior suya, si la quitaron y la volvieron
-        // a añadir: en la foto sigue con el identificador de antes.
+      // También lo de una ficha anterior suya, si la quitaron y la volvieron a
+      // añadir: en la foto sigue con el identificador de antes.
+      const without = (snapshot: Prisma.JsonValue) => {
+        if (!Array.isArray(snapshot)) return null;
+        const facts = snapshot as unknown as DeliveryFact[];
         const rest = facts.filter(
           (f) =>
             f.key !== guestId &&
@@ -822,11 +872,33 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
               f.label !== fullName(g) ||
               f.group !== g.group.name),
         );
-        if (rest.length === facts.length) continue;
-        await tx.weddingDelivery.update({
-          where: { id: d.id },
-          data: { snapshot: rest as unknown as Prisma.InputJsonValue },
-        });
+        return rest.length === facts.length
+          ? null
+          : (rest as unknown as Prisma.InputJsonValue);
+      };
+      for (const d of deliveries) {
+        const snapshot = without(d.snapshot);
+        if (snapshot)
+          await tx.weddingDelivery.update({
+            where: { id: d.id },
+            data: { snapshot },
+          });
+      }
+      // Lo que ya había visto el catering se guarda aparte.
+      const receipts = await tx.weddingCatererReceipt.findMany({
+        where: { weddingId: g.weddingId },
+      });
+      for (const r of receipts) {
+        const snapshot = without(r.snapshot);
+        if (snapshot)
+          await tx.weddingCatererReceipt.updateMany({
+            where: {
+              weddingId: r.weddingId,
+              supplierId: r.supplierId,
+              kind: r.kind,
+            },
+            data: { snapshot },
+          });
       }
       await tx.weddingGuest.delete({ where: { id: guestId } });
 

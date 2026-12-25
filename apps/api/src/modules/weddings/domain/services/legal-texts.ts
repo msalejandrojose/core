@@ -9,7 +9,7 @@
 import type { LegalKind } from './legal';
 
 export const DEFAULT_LEGAL_TEXTS: Record<LegalKind, string> = {
-  TERMS: `Estas condiciones regulan el uso de Unaly, la herramienta con la que parejas, organizadores y fincas preparan una boda. Al aceptarlas, te comprometes a cumplirlas.
+  TERMS: `Estas condiciones regulan el uso de Unaly, la herramienta con la que parejas, organizadores, fincas y caterings preparan una boda. Al aceptarlas, te comprometes a cumplirlas.
 
 ## Quién presta el servicio
 Unaly es un servicio de {{titular}}, con NIF {{nif}} y domicilio en {{domicilio}}. Puedes escribirnos a {{email}}.
@@ -79,7 +79,7 @@ No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones autom
 
 ## Quién los ve
 - La pareja y el equipo organizador de la boda.
-- La finca y, a través de ella, el catering: solo lo que necesitan, como asistencia, menús, mesas y alergias. No ven el presupuesto de la pareja.
+- La finca y el catering: solo lo que necesitan, como asistencia, menús, mesas y alergias. No ven el presupuesto de la pareja.
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca.
 - Empresas que nos prestan servicios técnicos de alojamiento, almacenamiento y envío de email, con contrato y solo para eso.
 - Si usas el asistente, la empresa que presta el modelo de inteligencia artificial recibe tu pregunta y los datos de la boda necesarios para contestarla.
@@ -127,11 +127,11 @@ Si enlazamos a otros sitios, no respondemos de su contenido.
 Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribunales de {{tribunales}}, o en los de tu domicilio si eres consumidor.
 `,
 
-  DPA: `Este acuerdo regula cómo la finca (en adelante, el encargado) trata datos personales por cuenta de {{titular}} (en adelante, el responsable), conforme al artículo 28 del Reglamento General de Protección de Datos.
+  DPA: `Este acuerdo regula cómo la finca o el catering que lo firma (en adelante, el encargado) trata datos personales por cuenta de {{titular}} (en adelante, el responsable), conforme al artículo 28 del Reglamento General de Protección de Datos.
 
 ## Partes
 - Responsable: {{titular}}, NIF {{nif}}, {{domicilio}}.
-- Encargado: la finca que firma, con los datos que figuran junto a su firma.
+- Encargado: la finca o el catering que firma, con los datos que figuran junto a su firma.
 
 ## Objeto y duración
 El encargado accede a los datos de las bodas que se celebran en sus instalaciones para preparar y servir el evento. El acuerdo dura mientras el encargado use Unaly.
@@ -150,7 +150,7 @@ El encargado accede a los datos de las bodas que se celebran en sus instalacione
 - Poner a disposición del responsable la información necesaria para demostrar que cumple, y permitir auditorías.
 
 ## Catering y otros subencargados
-El encargado puede compartir con el catering de la boda los datos de menús y alergias que necesite. Tiene que haberle impuesto por escrito las mismas obligaciones, y responde de que las cumpla. Para cualquier otro subencargado hace falta autorización previa y por escrito del responsable.
+Si el encargado es la finca, puede compartir con el catering de la boda los datos de menús y alergias que necesite. Tiene que haberle impuesto por escrito las mismas obligaciones, y responde de que las cumpla. Para cualquier otro subencargado hace falta autorización previa y por escrito del responsable.
 
 ## Al terminar
 Pasados {{conservacion}} desde cada boda, el encargado destruye las copias que tenga, en papel o en archivos, salvo lo que la ley obligue a conservar.

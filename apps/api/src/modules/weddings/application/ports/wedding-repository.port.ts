@@ -41,6 +41,8 @@ export interface WeddingDetail extends WeddingListItem {
   publicSlug: string | null;
   pack: { id: string; name: string; priceCents: number } | null;
   couple: (WeddingPerson & { lastLoginAt: Date | null })[];
+  /** Catering asignado: su equipo ve lo que hace falta para cocina. */
+  caterer: { id: string; name: string } | null;
   guestsDeclined: number;
   guestsPending: number;
   spaceBookings: {
@@ -87,6 +89,7 @@ export interface WeddingCreateData {
 
 export type WeddingUpdateData = Partial<WeddingCreateData> & {
   rsvpDeadline?: Date | null;
+  catererId?: string | null;
 };
 
 export interface WeddingPack {
@@ -131,7 +134,7 @@ export interface WeddingRepositoryPort {
   coupleWeddingIdsOf(userId: string): Promise<string[]>;
   listPacks(): Promise<WeddingPack[]>;
   packExists(id: string): Promise<boolean>;
-  /** Equipo organizador: usuarios BACKOFFICE activos que no son de una finca. */
+  /** Equipo organizador: usuarios BACKOFFICE activos que no son de una finca ni de un catering. */
   listPlanners(): Promise<WeddingPerson[]>;
   isPlanner(userId: string): Promise<boolean>;
 }

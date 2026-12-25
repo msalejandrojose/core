@@ -18,7 +18,6 @@ import {
   WeddingLegalNotFoundError,
   WeddingNotFoundError,
   WeddingRsvpNotFoundError,
-  WeddingVenueNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import { ASSISTANT_AGENTS } from '../../domain/services/assistant';
 import {
@@ -44,7 +43,7 @@ import {
 } from '../ports/wedding-guest-repository.port';
 import {
   WEDDING_LEGAL_REPOSITORY,
-  type AgreementVenue,
+  type AgreementParty,
   type DataRequestKind,
   type DataRequestRow,
   type GuestDataSheet,
@@ -122,7 +121,7 @@ export interface LegalOverview {
   documents: LegalDocumentStatus[];
   acceptances: { people: number; accepted: number; published: boolean };
   dpaVersion: number | null;
-  agreements: AgreementVenue[];
+  agreements: AgreementParty[];
   /** Bodas celebradas con datos, la que antes se borra primero. */
   toErase: TrashedWedding[];
   trash: TrashedWedding[];
@@ -141,7 +140,7 @@ const clean = (v: string | null | undefined) => v?.trim() || null;
 
 /**
  * Lo legal mínimo: textos con versiones que se aceptan al entrar, acuerdos
- * con las fincas, papelera de bodas, borrado de datos y peticiones de las
+ * con fincas y caterings, papelera de bodas, borrado de datos y peticiones de las
  * personas sobre sus datos.
  */
 @Injectable()
@@ -223,7 +222,7 @@ export class LegalUseCases {
     const [settings, docs, agreements, weddings, requests] = await Promise.all([
       this.legal.settings(),
       this.legal.documents(),
-      this.legal.agreementVenues(),
+      this.legal.agreementParties(),
       this.legal.retentionWeddings(new Date(today)),
       this.legal.listRequests(REQUESTS_SHOWN),
     ]);
@@ -327,20 +326,20 @@ export class LegalUseCases {
     });
   }
 
-  // ── Acuerdos con fincas ────────────────────────────────────────────────
+  // ── Acuerdos con fincas y caterings ────────────────────────────────────────
 
-  async sendAgreement(actor: WeddingActor, venueId: string): Promise<void> {
+  async sendAgreement(actor: WeddingActor, partyId: string): Promise<void> {
     this.assertManage(actor);
-    const { venue, version } = await this.agreementOf(venueId);
-    if (!venue.email)
+    const { party, version } = await this.agreementOf(partyId);
+    if (!party.email)
       throw new WeddingInvalidError(
-        'La finca no tiene email: añádelo en su ficha.',
+        `${party.name} no tiene email: añádelo en su ficha.`,
       );
     const url = this.webUrl(`/legal/${LEGAL_PATHS.DPA}`);
     const { privacyEmail } = await this.legal.settings();
-    const intro = `Para compartir con ${venue.name} los datos de los invitados, como las alergias, necesitamos que firméis el acuerdo de encargo de tratamiento. Leedlo, imprimidlo, firmadlo y enviádnoslo a ${privacyEmail ?? 'nuestro email'}.`;
+    const intro = `Para compartir con ${party.name} los datos de los invitados, como las alergias, necesitamos que firméis el acuerdo de encargo de tratamiento. Leedlo, imprimidlo, firmadlo y enviádnoslo a ${privacyEmail ?? 'nuestro email'}.`;
     await this.mailer.send({
-      to: venue.email,
+      to: party.email,
       subject: 'Acuerdo de protección de datos para firmar',
       html: renderActionEmail({
         title: 'Acuerdo de protección de datos',
@@ -350,17 +349,17 @@ export class LegalUseCases {
       }),
       text: `${intro}\n${url}`,
     });
-    await this.legal.markAgreementSent(venueId, version, new Date());
+    await this.legal.markAgreementSent(party, version, new Date());
   }
 
   async signAgreement(
     actor: WeddingActor,
-    venueId: string,
+    partyId: string,
     input: { signedAt: Date; signerName: string; fileId: string },
     now = new Date(),
   ): Promise<void> {
     this.assertManage(actor);
-    const { version } = await this.agreementOf(venueId);
+    const { party, version } = await this.agreementOf(partyId);
     const signerName = input.signerName.trim();
     if (!signerName) throw new WeddingInvalidError('Escribe quién lo firma.');
     if (input.signedAt.toISOString().slice(0, 10) > localDate(now))
@@ -369,18 +368,18 @@ export class LegalUseCases {
       );
     if (!(await this.legal.fileExists(input.fileId)))
       throw new WeddingInvalidError('No encontramos el fichero subido.');
-    await this.legal.signAgreement(venueId, version, { ...input, signerName });
+    await this.legal.signAgreement(party, version, { ...input, signerName });
   }
 
   /** URL de corta duración para ver el acuerdo firmado (relativa a /v1). */
   async agreementFileUrl(
     actor: WeddingActor,
-    venueId: string,
+    partyId: string,
     version: number,
   ): Promise<string> {
     this.assertManage(actor);
-    const file = (await this.legal.agreementVenues())
-      .find((v) => v.id === venueId)
+    const file = (await this.legal.agreementParties())
+      .find((v) => v.id === partyId)
       ?.agreements.find((a) => a.version === version)?.file;
     if (!file) throw new WeddingLegalNotFoundError('agreement');
     return `/files/view?token=${this.viewTokens.issue(file.id, 600)}`;
@@ -715,18 +714,19 @@ export class LegalUseCases {
     };
   }
 
-  private async agreementOf(venueId: string) {
-    const [venues, dpa] = await Promise.all([
-      this.legal.agreementVenues(),
+  private async agreementOf(partyId: string) {
+    const [parties, dpa] = await Promise.all([
+      this.legal.agreementParties(),
       this.legal.latestPublished('DPA'),
     ]);
-    const venue = venues.find((v) => v.id === venueId);
-    if (!venue) throw new WeddingVenueNotFoundError(venueId);
+    const party = parties.find((p) => p.id === partyId);
+    if (!party)
+      throw new WeddingInvalidError('No encontramos esa finca o catering.');
     if (!dpa)
       throw new WeddingInvalidError(
         'Publica antes el acuerdo de encargo de tratamiento.',
       );
-    return { venue, version: dpa.version };
+    return { party, version: dpa.version };
   }
 
   private async openable(id: string): Promise<DataRequestRow> {

@@ -18,7 +18,7 @@ import {
   useSaveLegalSettings,
   useSendAgreement,
   versionName,
-  type AgreementVenue,
+  type AgreementParty,
   type LegalDocumentStatus,
   type LegalOverview,
   type LegalSettings,
@@ -47,7 +47,7 @@ const SHOWN = 5;
 
 /**
  * Legal y protección de datos (pantalla del prototipo): textos, quién los ha
- * aceptado, acuerdos con las fincas, borrado, papelera y peticiones.
+ * aceptado, acuerdos con fincas y caterings, borrado, papelera y peticiones.
  */
 export function LegalPage() {
   const { ctx, view } = useOutletContext<BodasOutletContext>();
@@ -63,7 +63,7 @@ export function LegalPage() {
     <>
       <PageTitle
         title="Legal y protección de datos"
-        subtitle="Textos legales, aceptaciones, acuerdos con fincas y cuánto tiempo se guardan los datos."
+        subtitle="Textos legales, aceptaciones, acuerdos con fincas y caterings y cuánto tiempo se guardan los datos."
         actions={
           <Button variant="outline" onClick={() => setEditing(true)}>
             Datos del titular
@@ -166,7 +166,7 @@ function DocumentsPanel({ documents }: { documents: LegalDocumentStatus[] }) {
                     </button>
                     {d.kind === 'DPA' && (
                       <div className="text-muted-foreground text-xs">
-                        Lo firman las fincas
+                        Lo firman las fincas y los caterings
                       </div>
                     )}
                   </td>
@@ -180,7 +180,7 @@ function DocumentsPanel({ documents }: { documents: LegalDocumentStatus[] }) {
                     {d.mustAccept
                       ? 'Obligatoria al entrar'
                       : d.kind === 'DPA'
-                        ? 'Firma por finca'
+                        ? 'Una firma por finca o catering'
                         : 'Informativo'}
                   </td>
                 </tr>
@@ -228,7 +228,7 @@ function Figure({ value, label }: { value: number; label: string }) {
 
 // ── Acuerdos ─────────────────────────────────────────────────────────────
 
-function agreementState(v: AgreementVenue, current: number | null) {
+function agreementState(v: AgreementParty, current: number | null) {
   const signed = v.agreements.find((a) => a.signedAt);
   const sent = v.agreements.find((a) => a.version === current)?.sentAt;
   if (signed && signed.version === current)
@@ -248,7 +248,7 @@ function AgreementsPanel({ data }: { data: LegalOverview }) {
     <Panel
       padded={false}
       className="gap-3 overflow-hidden"
-      title="Acuerdos de encargo con fincas"
+      title="Acuerdos de encargo con fincas y caterings"
       action={
         <Button
           disabled={!published || data.agreements.length === 0}
@@ -260,17 +260,17 @@ function AgreementsPanel({ data }: { data: LegalOverview }) {
     >
       <p className="text-muted-foreground -mt-2 px-6 text-[13px]">
         {published
-          ? 'Ven datos de invitados, alergias incluidas, así que cada una debe firmar el acuerdo antes de recibir entregas. Aquí se lleva la cuenta: no se bloquea nada.'
+          ? 'Ven datos de invitados, alergias incluidas, así que cada finca y cada catering debe firmar el acuerdo antes de recibir entregas. Aquí se lleva la cuenta: no se bloquea nada.'
           : 'Publica antes el acuerdo de encargo de tratamiento para poder enviarlo y registrar las firmas.'}
       </p>
       {data.agreements.length === 0 ? (
-        <EmptyState title="Todavía no hay fincas" />
+        <EmptyState title="Todavía no hay fincas ni caterings" />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr>
-                <th className={th}>Finca</th>
+                <th className={th}>Finca o catering</th>
                 <th className={th}>Versión</th>
                 <th className={th}>Estado</th>
                 <th className={th}>Firmado</th>
@@ -284,7 +284,12 @@ function AgreementsPanel({ data }: { data: LegalOverview }) {
                 const upToDate = s.signed?.version === data.dpaVersion;
                 return (
                   <tr key={v.id}>
-                    <td className={cn(td, 'font-semibold')}>{v.name}</td>
+                    <td className={td}>
+                      <span className="font-semibold">{v.name}</span>
+                      <div className="text-muted-foreground text-xs">
+                        {v.type === 'VENUE' ? 'Finca' : 'Catering'}
+                      </div>
+                    </td>
                     <td className={td}>
                       {version === null ? '—' : versionName(version)}
                     </td>
@@ -325,7 +330,7 @@ function AgreementsPanel({ data }: { data: LegalOverview }) {
                               title={
                                 v.email
                                   ? undefined
-                                  : 'La finca no tiene email en su ficha'
+                                  : 'No tiene email en su ficha'
                               }
                               onClick={() => send.mutate(v.id)}
                             >
@@ -351,8 +356,8 @@ function AgreementsPanel({ data }: { data: LegalOverview }) {
       )}
       {signing !== null && (
         <AgreementDialog
-          venues={data.agreements}
-          venueId={signing}
+          parties={data.agreements}
+          partyId={signing}
           onClose={() => setSigning(null)}
         />
       )}
