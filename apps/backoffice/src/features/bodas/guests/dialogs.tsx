@@ -208,6 +208,9 @@ export function GuestDialog({
     rsvpStatus: guest?.rsvpStatus ?? 'PENDING',
     allergenIds: guest?.allergens.map((a) => a.id) ?? [],
     dietaryNotes: guest?.dietaryNotes ?? '',
+    diet: (guest?.diet ?? '') as NonNullable<Guest['diet']> | '',
+    isPregnant: guest?.isPregnant ?? false,
+    severeAllergy: guest?.severeAllergy ?? false,
     needsBus: guest?.needsBus ?? false,
     email: guest?.email ?? '',
     phone: guest?.phone ?? '',
@@ -224,6 +227,9 @@ export function GuestDialog({
       rsvpStatus: f.rsvpStatus,
       allergenIds: f.allergenIds,
       dietaryNotes: f.dietaryNotes.trim() || null,
+      diet: f.diet || null,
+      isPregnant: f.isPregnant,
+      severeAllergy: f.severeAllergy,
       needsBus: f.needsBus,
       email: f.email.trim() || null,
       phone: f.phone.trim() || null,
@@ -327,12 +333,48 @@ export function GuestDialog({
               </div>
             </fieldset>
           )}
+          <Field label="Dieta">
+            <select
+              value={f.diet}
+              onChange={(e) =>
+                setF({ ...f, diet: e.target.value as typeof f.diet })
+              }
+              className={selectClass}
+            >
+              <option value="">Come de todo</option>
+              <option value="VEGETARIAN">Vegetariana</option>
+              <option value="VEGAN">Vegana</option>
+              <option value="PESCATARIAN">Pescetariana</option>
+            </select>
+          </Field>
+          <div className="flex flex-col justify-end gap-1 text-sm font-semibold">
+            <label className="flex min-h-9 items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-primary size-5"
+                checked={f.severeAllergy}
+                onChange={(e) =>
+                  setF({ ...f, severeAllergy: e.target.checked })
+                }
+              />
+              Su alergia es grave
+            </label>
+            <label className="flex min-h-9 items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-primary size-5"
+                checked={f.isPregnant}
+                onChange={(e) => setF({ ...f, isPregnant: e.target.checked })}
+              />
+              Embarazo
+            </label>
+          </div>
           <div className="sm:col-span-2">
-            <Field label="Otras intolerancias o menú especial">
+            <Field label="Otras intolerancias o indicaciones">
               <Input
                 value={f.dietaryNotes}
                 onChange={(e) => setF({ ...f, dietaryNotes: e.target.value })}
-                placeholder="Vegetariano, sin lactosa…"
+                placeholder="Servir aparte, nada crudo…"
                 className={fieldClass}
               />
             </Field>

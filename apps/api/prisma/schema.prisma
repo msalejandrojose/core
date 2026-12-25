@@ -2699,6 +2699,12 @@ enum WeddingGuestAgeGroup {
   BABY
 }
 
+enum WeddingGuestDiet {
+  VEGETARIAN
+  VEGAN
+  PESCATARIAN
+}
+
 enum WeddingRsvpStatus {
   PENDING
   ATTENDING
@@ -3169,26 +3175,30 @@ model WeddingGuestGroup {
 }
 
 model WeddingGuest {
-  id           String               @id @default(uuid()) @db.Char(36)
-  weddingId    String               @map("wedding_id") @db.Char(36)
-  groupId      String               @map("group_id") @db.Char(36)
-  firstName    String               @map("first_name") @db.VarChar(100)
-  lastName     String?              @map("last_name") @db.VarChar(120)
-  email        String?              @db.VarChar(255)
-  phone        String?              @db.VarChar(30)
-  ageGroup     WeddingGuestAgeGroup @default(ADULT) @map("age_group")
-  isPlusOne    Boolean              @default(false) @map("is_plus_one")
-  rsvpStatus   WeddingRsvpStatus    @default(PENDING) @map("rsvp_status")
-  respondedAt  DateTime?            @map("responded_at")
-  menuId       String?              @map("menu_id") @db.Char(36)
+  id            String               @id @default(uuid()) @db.Char(36)
+  weddingId     String               @map("wedding_id") @db.Char(36)
+  groupId       String               @map("group_id") @db.Char(36)
+  firstName     String               @map("first_name") @db.VarChar(100)
+  lastName      String?              @map("last_name") @db.VarChar(120)
+  email         String?              @db.VarChar(255)
+  phone         String?              @db.VarChar(30)
+  ageGroup      WeddingGuestAgeGroup @default(ADULT) @map("age_group")
+  isPlusOne     Boolean              @default(false) @map("is_plus_one")
+  rsvpStatus    WeddingRsvpStatus    @default(PENDING) @map("rsvp_status")
+  respondedAt   DateTime?            @map("responded_at")
+  menuId        String?              @map("menu_id") @db.Char(36)
   /// Intolerancias y adaptaciones en texto libre (además de los alérgenos).
-  dietaryNotes String?              @map("dietary_notes") @db.VarChar(500)
-  needsBus     Boolean              @default(false) @map("needs_bus")
-  tableId      String?              @map("table_id") @db.Char(36)
-  seatNumber   Int?                 @map("seat_number")
-  notes        String?              @db.Text
-  createdAt    DateTime             @default(now()) @map("created_at")
-  updatedAt    DateTime             @updatedAt @map("updated_at")
+  dietaryNotes  String?              @map("dietary_notes") @db.VarChar(500)
+  diet          WeddingGuestDiet?
+  isPregnant    Boolean              @default(false) @map("is_pregnant")
+  /// Alguna de sus alergias es grave: cocina la aísla y sirve aparte.
+  severeAllergy Boolean              @default(false) @map("severe_allergy")
+  needsBus      Boolean              @default(false) @map("needs_bus")
+  tableId       String?              @map("table_id") @db.Char(36)
+  seatNumber    Int?                 @map("seat_number")
+  notes         String?              @db.Text
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
 
   wedding   Wedding                @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   group     WeddingGuestGroup      @relation(fields: [groupId], references: [id], onDelete: Cascade)

@@ -51,10 +51,7 @@ type Menus = components['schemas']['WeddingMenusDto'];
 const name = (g: Pick<Guest, 'firstName' | 'lastName'>) =>
   [g.firstName, g.lastName].filter(Boolean).join(' ');
 
-const dietOf = (g: Guest) =>
-  [...g.allergens.map((a) => a.name), g.dietaryNotes]
-    .filter(Boolean)
-    .join(', ');
+const dietOf = (g: Guest) => g.dietSummary ?? '';
 
 /**
  * Lista de invitados de los novios: por familias, con su respuesta y sus
