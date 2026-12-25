@@ -669,3 +669,76 @@ ion-tab-button {
 .bodas-photo__actions button[aria-pressed='true'] ion-icon {
   color: #f2b8c8;
 }
+
+/* Textos legales y "Antes de continuar" */
+.bodas-legal-gate {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+}
+.bodas-legal-accept,
+.bodas-legal-text {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  font-size: var(--fs-md);
+  line-height: 1.55;
+}
+.bodas-legal-accept ion-checkbox::part(label) {
+  white-space: normal;
+}
+.bodas-legal-accept {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: calc(32px + env(safe-area-inset-top));
+}
+.bodas-legal-accept h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bodas-legal-accept p {
+  margin: 0;
+}
+.bodas-legal-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-legal-link strong,
+.bodas-legal-link small {
+  display: block;
+}
+.bodas-legal-link small {
+  color: var(--core-muted);
+  font-size: var(--fs-sm);
+}
+.bodas-legal-link ion-icon {
+  flex: none;
+  color: var(--core-clay);
+}
+.bodas-legal-note {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--core-surface-inset);
+  font-size: var(--fs-sm);
+}
+.bodas-legal-text h2 {
+  margin: 20px 0 6px;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+}
+.bodas-legal-text p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.bodas-legal-item {
+  display: list-item;
+  margin-left: 20px !important;
+}

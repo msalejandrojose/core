@@ -5,7 +5,7 @@ import {
   WeddingRsvpClosedError,
   WeddingRsvpNotFoundError,
 } from '../../domain/errors/wedding.errors';
-import type { GuestDiet } from '../../domain/services/diet';
+import { hasNeeds, type GuestDiet } from '../../domain/services/diet';
 import {
   answersVersion,
   rsvpOpen,
@@ -22,6 +22,7 @@ import {
   type AllergenRef,
   type GuestData,
   type Guest,
+  type RsvpAnswer,
   type GuestGroup,
   type WeddingGuestRepositoryPort,
 } from '../ports/wedding-guest-repository.port';
@@ -51,6 +52,8 @@ export interface RsvpView {
     allowedPlusOnes: number;
     respondedAt: Date | null;
     responseNote: string | null;
+    /** Ya dio su consentimiento para tratar alergias y dietas. */
+    healthConsent: boolean;
   };
   guests: {
     id: string;
@@ -104,6 +107,8 @@ export interface RsvpSubmitInput {
     allergenIds?: string[];
   }[];
   note?: string | null;
+  /** Obligatorio si alguien indica alergias, dieta o embarazo (dato de salud). */
+  healthConsent?: boolean;
   /** La de la vista: si ya no coincide, no se guarda. */
   version?: string;
 }
@@ -172,6 +177,7 @@ export class RsvpUseCases {
         allowedPlusOnes: group.allowedPlusOnes,
         respondedAt: group.respondedAt,
         responseNote: group.responseNote,
+        healthConsent: group.healthConsentAt !== null,
       },
       guests: group.guests.map((g) => ({
         id: g.id,
@@ -221,6 +227,7 @@ export class RsvpUseCases {
         allowedPlusOnes: 0,
         respondedAt: new Date(),
         responseNote: null,
+        healthConsent: false,
       },
       guests: [
         {
@@ -315,25 +322,37 @@ export class RsvpUseCases {
       return { guestId: was?.id ?? null, data };
     });
 
+    const answers = invited.map((g): RsvpAnswer => {
+      const a = byId.get(g.id)!;
+      return {
+        guestId: g.id,
+        rsvpStatus: a.attending ? 'ATTENDING' : 'DECLINED',
+        dietaryNotes: a.attending ? clean(a.dietaryNotes) : null,
+        // Una página abierta de antes no los manda: se quedan como estaban.
+        diet: a.attending ? (a.diet === undefined ? g.diet : a.diet) : null,
+        isPregnant: a.attending && (a.isPregnant ?? g.isPregnant),
+        severeAllergy: a.attending && (a.severeAllergy ?? g.severeAllergy),
+        needsBus: a.attending && (a.needsBus ?? false),
+        allergenIds: a.attending ? validAllergens(a.allergenIds) : [],
+      };
+    });
+    // Alergias, dieta y embarazo son datos de salud: sin consentimiento no se guardan.
+    const health = [...answers, ...plusOneData.map((p) => p.data)].some((g) =>
+      hasNeeds({ ...g, allergens: g.allergenIds.map((name) => ({ name })) }),
+    );
+    if (health && !input.healthConsent) {
+      throw new WeddingInvalidError(
+        'Para guardar alergias, dieta o embarazo necesitamos vuestro consentimiento.',
+      );
+    }
+
     const saved = await this.guests.applyRsvp(
       group.id,
       group.weddingId,
-      invited.map((g) => {
-        const a = byId.get(g.id)!;
-        return {
-          guestId: g.id,
-          rsvpStatus: a.attending ? 'ATTENDING' : 'DECLINED',
-          dietaryNotes: a.attending ? clean(a.dietaryNotes) : null,
-          // Una página abierta de antes no los manda: se quedan como estaban.
-          diet: a.attending ? (a.diet === undefined ? g.diet : a.diet) : null,
-          isPregnant: a.attending && (a.isPregnant ?? g.isPregnant),
-          severeAllergy: a.attending && (a.severeAllergy ?? g.severeAllergy),
-          needsBus: a.attending && (a.needsBus ?? false),
-          allergenIds: a.attending ? validAllergens(a.allergenIds) : [],
-        };
-      }),
+      answers,
       plusOneData,
       clean(input.note),
+      health,
       input.version,
     );
     if (!saved) throw new WeddingRsvpChangedError();

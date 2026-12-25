@@ -19,6 +19,8 @@ export interface RsvpView {
     allowedPlusOnes: number;
     respondedAt: string | null;
     responseNote: string | null;
+    /** Ya dieron su permiso para guardar alergias, dieta y embarazo. */
+    healthConsent: boolean;
   };
   guests: {
     id: string;
@@ -137,8 +139,13 @@ export class RsvpError extends Error {
   }
 }
 
-async function call(token: string, init?: RequestInit): Promise<RsvpView> {
-  const res = await fetch(`${getApiUrl()}/rsvp/${encodeURIComponent(token)}`, {
+async function call<T = RsvpView>(
+  token: string,
+  init?: RequestInit,
+  path = '',
+): Promise<T> {
+  const url = `${getApiUrl()}/rsvp/${encodeURIComponent(token)}${path}`;
+  const res = await fetch(url, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
@@ -154,7 +161,7 @@ async function call(token: string, init?: RequestInit): Promise<RsvpView> {
     }
     throw new RsvpError(res.status, message, code);
   }
-  return res.json() as Promise<RsvpView>;
+  return res.json() as Promise<T>;
 }
 
 export function fetchRsvp(token: string): Promise<RsvpView> {
@@ -167,10 +174,30 @@ export function submitRsvp(
     guests: RsvpAnswer[];
     plusOnes: RsvpPlusOne[];
     note: string | null;
+    healthConsent: boolean;
     version: string;
   },
 ): Promise<RsvpView> {
   return call(token, { method: 'POST', body: JSON.stringify(body) });
+}
+
+export type DataRequestKind = 'ACCESS' | 'RECTIFY' | 'ERASE';
+
+/** Pide ver, corregir o borrar los datos de una persona de la invitación. */
+export function requestData(
+  token: string,
+  body: {
+    kind: DataRequestKind;
+    guestId: string;
+    email: string;
+    message: string | null;
+  },
+): Promise<{ dueDate: string }> {
+  return call(
+    token,
+    { method: 'POST', body: JSON.stringify(body) },
+    '/data-request',
+  );
 }
 
 /** En Android el archivo se queda en Descargas: mejor Google Calendar. */

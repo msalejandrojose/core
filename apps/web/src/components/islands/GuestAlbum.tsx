@@ -261,6 +261,14 @@ function Privacy({ info, onClose }: { info: AlbumInfo; onClose: () => void }) {
             : 'Seis meses después de la boda se borra todo: las fotos y los nombres.'}
         </li>
       </ul>
+      <a
+        href="/legal/privacidad"
+        target="_blank"
+        rel="noreferrer"
+        className="min-h-6 text-sm font-bold text-[#8C3B55] underline"
+      >
+        Política de privacidad
+      </a>
       <button type="button" onClick={onClose} className={secondary}>
         Entendido
       </button>

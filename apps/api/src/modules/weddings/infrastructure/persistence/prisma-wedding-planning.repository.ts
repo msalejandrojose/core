@@ -113,8 +113,10 @@ const toDocument = (r: DocumentRow): WeddingDocument => ({
 });
 
 function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
-  if (scope.all) return {};
+  // Las bodas de la papelera no las ve nadie.
+  if (scope.all) return { deletedAt: null };
   return {
+    deletedAt: null,
     OR: [
       ...(scope.venueIds.length ? [{ venueId: { in: scope.venueIds } }] : []),
       ...(scope.weddingIds.length ? [{ id: { in: scope.weddingIds } }] : []),
@@ -390,7 +392,15 @@ export class PrismaWeddingPlanningRepository implements WeddingPlanningRepositor
   }
 
   async deleteDocument(id: string) {
-    await this.prisma.weddingDocument.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      const { fileId } = await tx.weddingDocument.delete({ where: { id } });
+      // El fichero se quita del almacenamiento en el siguiente repaso, si no
+      // lo usa nada más.
+      await tx.weddingFilePurge.createMany({
+        data: [{ fileId }],
+        skipDuplicates: true,
+      });
+    });
   }
 
   async sign(

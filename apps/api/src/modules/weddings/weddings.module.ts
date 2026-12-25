@@ -68,9 +68,15 @@ import { AlbumDownloadTokenService } from './infrastructure/http/album-download-
 import { PrismaWeddingAlbumRepository } from './infrastructure/persistence/prisma-wedding-album.repository';
 import { WEDDING_ALBUM_REPOSITORY } from './application/ports/wedding-album-repository.port';
 import { AlbumExpiryScheduler } from './infrastructure/scheduler/album-expiry.scheduler';
+import { AlbumEraser } from './application/use-cases/album-eraser';
 import { AlbumFiles } from './application/use-cases/album-files';
 import { AlbumUseCases } from './application/use-cases/album.use-cases';
 import { GuestAlbumUseCases } from './application/use-cases/guest-album.use-cases';
+import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
+import { LegalUseCases } from './application/use-cases/legal.use-cases';
+import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
+import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
+import { DataRetentionScheduler } from './infrastructure/scheduler/data-retention.scheduler';
 import { WEDDING_HISTORY_REPOSITORY } from './application/ports/wedding-history-repository.port';
 import { WEDDING_NOTICE_REPOSITORY } from './application/ports/wedding-notice-repository.port';
 import { HistoryUseCases } from './application/use-cases/history.use-cases';
@@ -111,6 +117,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
  * Historial de cambios de cada boda y avisos por persona, con preferencias.
  * Catering con cuenta propia, separado de la finca (`domain/services/caterer.ts`).
  * Equipo y permisos: cuatro roles con niveles por área (`domain/services/team.ts`).
+ * Lo legal: textos con versiones que se aceptan al entrar, acuerdos con las
+ * fincas, papelera, borrado de datos por plazo y peticiones de los invitados.
  */
 @Module({
   imports: [
@@ -138,6 +146,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingAlbumController,
     AlbumDownloadController,
     GuestAlbumController,
+    WeddingLegalController,
     WeddingHistoryController,
     WeddingNoticesController,
     WeddingCatererController,
@@ -163,10 +172,17 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       useClass: PrismaWeddingAlbumRepository,
     },
     AlbumFiles,
+    AlbumEraser,
     AlbumDownloadTokenService,
     AlbumUseCases,
     GuestAlbumUseCases,
     AlbumExpiryScheduler,
+    {
+      provide: WEDDING_LEGAL_REPOSITORY,
+      useClass: PrismaWeddingLegalRepository,
+    },
+    LegalUseCases,
+    DataRetentionScheduler,
     {
       provide: WEDDING_HISTORY_REPOSITORY,
       useClass: PrismaWeddingHistoryRepository,

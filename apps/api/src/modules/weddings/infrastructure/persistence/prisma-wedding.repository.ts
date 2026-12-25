@@ -34,8 +34,10 @@ const listInclude = {
 type ListRow = Prisma.WeddingGetPayload<{ include: typeof listInclude }>;
 
 function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
-  if (scope.all) return {};
+  // Las bodas de la papelera no las ve nadie.
+  if (scope.all) return { deletedAt: null };
   return {
+    deletedAt: null,
     OR: [
       ...(scope.venueIds.length ? [{ venueId: { in: scope.venueIds } }] : []),
       ...(scope.weddingIds.length ? [{ id: { in: scope.weddingIds } }] : []),
@@ -110,7 +112,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   async findById(id: string): Promise<WeddingDetail | null> {
     const row = await this.prisma.wedding.findUnique({
-      where: { id },
+      where: { id, deletedAt: null },
       include: {
         ...listInclude,
         pack: { select: { id: true, name: true, priceCents: true } },
@@ -165,6 +167,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
             holdUntil: hold.holdUntil,
           }
         : null,
+      dataErasedAt: row.dataErasedAt,
       updatedAt: row.updatedAt,
     };
   }
@@ -203,7 +206,11 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   }
 
   async update(id: string, data: WeddingUpdateData): Promise<void> {
-    await this.prisma.wedding.update({ where: { id }, data });
+    await this.prisma.wedding.update({
+      where: { id },
+      // Con otra fecha vuelve a contar el plazo para borrar los datos.
+      data: data.date === undefined ? data : { ...data, dataErasedAt: null },
+    });
   }
 
   async setVenueHold(
@@ -237,7 +244,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   async coupleWeddingIdsOf(userId: string): Promise<string[]> {
     const rows = await this.prisma.weddingCouple.findMany({
-      where: { userId },
+      where: { userId, wedding: { deletedAt: null } },
       select: { weddingId: true },
     });
     return rows.map((r) => r.weddingId);

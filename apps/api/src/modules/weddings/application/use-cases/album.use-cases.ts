@@ -48,6 +48,7 @@ import {
   type WeddingDetail,
   type WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
+import { AlbumEraser } from './album-eraser';
 import { AlbumFiles, type AlbumQr } from './album-files';
 import { coupleAppUrl } from './album.links';
 import { HistoryUseCases } from './history.use-cases';
@@ -121,6 +122,7 @@ export class AlbumUseCases {
     private readonly weddings: WeddingRepositoryPort,
     @Inject(MAILER_PORT) private readonly mailer: MailerPort,
     private readonly files: AlbumFiles,
+    private readonly eraser: AlbumEraser,
     private readonly downloads: AlbumDownloadTokenService,
     private readonly actors: WeddingActorResolver,
     private readonly history: HistoryUseCases,
@@ -404,7 +406,10 @@ export class AlbumUseCases {
       return;
     }
     if (step === 'PURGE') {
-      await this.purge(album, now);
+      await this.eraser.expire(album, now);
+      this.logger.log(
+        `Álbum de ${album.weddingId} borrado al cumplir su plazo.`,
+      );
       return;
     }
     const notice = step === 'WEEK_NOTICE' ? 'weekNoticeAt' : 'monthNoticeAt';
@@ -442,20 +447,6 @@ export class AlbumUseCases {
         }),
       ),
     );
-  }
-
-  /** Primero los ficheros: si algo falla, se repite en el siguiente repaso. */
-  private async purge(album: Album, now: Date): Promise<void> {
-    for (;;) {
-      const { items } = await this.albums.photos(album.id, {}, { limit: 50 });
-      if (!items.length) break;
-      for (const p of items) {
-        await this.files.remove(p);
-        await this.albums.deletePhoto(p.id);
-      }
-    }
-    await this.albums.purge(album.id, now);
-    this.logger.log(`Álbum de ${album.weddingId} borrado al cumplir su plazo.`);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────

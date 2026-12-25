@@ -747,6 +747,21 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'No existe esa conversación o no estás en ella.',
   },
+  WEDDING_LEGAL_PENDING: {
+    httpStatus: 403,
+    level: 'info',
+    defaultMessage: 'Antes de seguir, acepta las condiciones y la privacidad.',
+  },
+  WEDDING_LEGAL_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este texto aún no está publicado.',
+  },
+  WEDDING_DATA_REQUEST_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'No existe esa petición.',
+  },
   WEDDING_STAFF_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',

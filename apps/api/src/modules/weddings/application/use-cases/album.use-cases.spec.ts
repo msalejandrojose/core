@@ -11,6 +11,8 @@ import type {
   WeddingAlbumRepositoryPort,
 } from '../ports/wedding-album-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
+import type { WeddingLegalRepositoryPort } from '../ports/wedding-legal-repository.port';
+import { AlbumEraser } from './album-eraser';
 import { AlbumFiles } from './album-files';
 import { AlbumUseCases } from './album.use-cases';
 import { GuestAlbumUseCases } from './guest-album.use-cases';
@@ -206,11 +208,17 @@ function setup() {
     lucia: couple,
     marta: planner,
   };
+  const legal = { eraseCoupleLeft: jest.fn(() => Promise.resolve()) };
   const mine = new AlbumUseCases(
     albums,
     weddings,
     mailer,
     files,
+    new AlbumEraser(
+      albums,
+      legal as unknown as WeddingLegalRepositoryPort,
+      files,
+    ),
     {
       issue: ({ userId }: { userId: string }) => userId,
       verify: (userId: string) => ({ weddingId: 'w', userId }),
@@ -229,7 +237,7 @@ function setup() {
     files,
     config,
   );
-  return { repo, disk, mailer, mine, guests, wedding };
+  return { repo, disk, legal, mailer, mine, guests, wedding };
 }
 
 async function open() {
@@ -427,7 +435,9 @@ describe('álbum para los novios y la organización', () => {
     await run('2027-06-11');
     expect(s.mailer.send).toHaveBeenCalledTimes(4);
     expect(s.disk.size).toBe(2);
+    expect(s.legal.eraseCoupleLeft).not.toHaveBeenCalled();
     await run('2027-06-12');
+    expect(s.legal.eraseCoupleLeft).toHaveBeenCalledWith('w');
     expect(s.disk.size).toBe(0);
     expect(s.repo.rows).toEqual([]);
     expect(s.repo.guests).toEqual([]);

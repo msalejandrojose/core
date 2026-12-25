@@ -197,3 +197,28 @@ export class WeddingStaffNotFoundError extends DomainError {
     });
   }
 }
+
+/** Hay una versión nueva de las condiciones o la privacidad por aceptar. */
+export class WeddingLegalPendingError extends DomainError {
+  constructor(kinds: string[]) {
+    super(
+      'WEDDING_LEGAL_PENDING',
+      'Antes de seguir, acepta las condiciones de uso y la política de privacidad.',
+      { kinds },
+    );
+  }
+}
+
+export class WeddingLegalNotFoundError extends DomainError {
+  constructor(what: string) {
+    super('WEDDING_LEGAL_NOT_FOUND', 'Este texto aún no está publicado.', {
+      what,
+    });
+  }
+}
+
+export class WeddingDataRequestNotFoundError extends DomainError {
+  constructor(id: string) {
+    super('WEDDING_DATA_REQUEST_NOT_FOUND', 'No existe esa petición.', { id });
+  }
+}

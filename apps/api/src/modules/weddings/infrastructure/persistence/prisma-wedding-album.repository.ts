@@ -275,6 +275,7 @@ export class PrismaWeddingAlbumRepository implements WeddingAlbumRepositoryPort 
     const rows = await this.prisma.weddingAlbum.findMany({
       where: {
         purgedAt: null,
+        wedding: { deletedAt: null },
         OR: [
           { wedding: { date: { lte: weddingBefore } } },
           { monthNoticeAt: { not: null } },

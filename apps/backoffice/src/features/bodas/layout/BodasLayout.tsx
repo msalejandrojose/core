@@ -12,6 +12,7 @@ import {
   Menu,
   MessageCircle,
   Receipt,
+  Scale,
   Settings,
   Sparkles,
   UserRound,
@@ -33,6 +34,8 @@ import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/api/query-client';
 import { useWeddingContext, type WeddingContext } from '../api';
 import { dueCount, useReminders } from '../assistant/api';
+import { AcceptLegal } from '../legal/AcceptLegal';
+import { canManageLegal } from '../legal/model';
 import { useUnreadNotices } from '../notices/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
@@ -66,6 +69,7 @@ export function BodasLayout() {
   }, [view, chosen, setView]);
   // El menú se abre en una ruta y se cierra solo al navegar a otra.
   const [openAt, setOpenAt] = useState<string | null>(null);
+  const signOut = useSignOut();
   const open = openAt === pathname;
 
   if (isLoading) {
@@ -93,6 +97,23 @@ export function BodasLayout() {
       <NoAccess
         title="Tu cuenta no tiene acceso a bodas"
         text="Pide al administrador que te dé acceso como organizador, finca o catering."
+      />
+    );
+  }
+
+  if (ctx.legal.pending.length > 0) {
+    return (
+      <AcceptLegal
+        ctx={ctx}
+        brand={
+          <>
+            <Logo />
+            <span className="text-[19px] font-extrabold tracking-[-0.02em]">
+              {BRAND}
+            </span>
+          </>
+        }
+        onSignOut={signOut}
       />
     );
   }
@@ -127,6 +148,16 @@ export function BodasLayout() {
       </main>
     </div>
   );
+}
+
+function useSignOut() {
+  const logout = useAuthStore((s) => s.logout);
+  const navigate = useNavigate();
+  return () => {
+    logout();
+    queryClient.clear();
+    navigate('/login', { replace: true });
+  };
 }
 
 export interface BodasOutletContext {
@@ -209,6 +240,11 @@ function useTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         label: 'Equipo',
         icon: <Users size={16} />,
       },
+      canManageLegal(ctx) && {
+        to: '/legal',
+        label: 'Legal',
+        icon: <Scale size={16} />,
+      },
     ];
     return tabs.filter((t): t is Tab => Boolean(t));
   }
@@ -276,7 +312,7 @@ function TopNav({
 }) {
   const tabs = useTabs(ctx, view);
   const setView = useBodasView((s) => s.setView);
-  const logout = useAuthStore((s) => s.logout);
+  const signOut = useSignOut();
   const navigate = useNavigate();
   const name = personName(ctx.user);
   const venue = ctx.venues[0];
@@ -290,12 +326,6 @@ function TopNav({
         : ctx.venues.length === 1
           ? venue.name
           : 'Portal de fincas';
-
-  function signOut() {
-    logout();
-    queryClient.clear();
-    navigate('/login', { replace: true });
-  }
 
   function switchTo(v: BodasView) {
     setView(v);
@@ -603,21 +633,13 @@ function TabLink({
 const TAB_ITEMS = new Set(['disponibilidad', 'personal']);
 
 function NoAccess({ title, text }: { title: string; text: string }) {
-  const logout = useAuthStore((s) => s.logout);
-  const navigate = useNavigate();
+  const signOut = useSignOut();
   return (
     <div className="bg-background flex min-h-svh items-center justify-center p-6">
       <div className="bg-card flex max-w-md flex-col items-start gap-3 rounded-[18px] border p-8">
         <h1 className="text-2xl font-extrabold tracking-[-0.02em]">{title}</h1>
         <p className="text-body text-[15px] leading-relaxed">{text}</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            logout();
-            queryClient.clear();
-            navigate('/login', { replace: true });
-          }}
-        >
+        <Button variant="outline" onClick={signOut}>
           Volver al acceso
         </Button>
       </div>

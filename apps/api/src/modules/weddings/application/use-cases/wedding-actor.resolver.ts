@@ -6,7 +6,12 @@ import {
 } from '../../../iam/application/ports/user-repository.port';
 import { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
 import { User } from '../../../iam/domain/entities/user.entity';
-import { WeddingUserTypeConflictError } from '../../domain/errors/wedding.errors';
+import {
+  WeddingLegalPendingError,
+  WeddingUserTypeConflictError,
+} from '../../domain/errors/wedding.errors';
+import { ACCEPTED_KINDS } from '../../domain/services/legal';
+import { profilesOf } from '../../domain/services/wedding-actor';
 import type { PermissionLevel } from '../../../iam/domain/entities/permission-level';
 import {
   ALL_WEDDINGS_SECTION,
@@ -19,6 +24,10 @@ import type {
   PlannerArea,
   WeddingActor,
 } from '../../domain/services/wedding-actor';
+import {
+  WEDDING_LEGAL_REPOSITORY,
+  type WeddingLegalRepositoryPort,
+} from '../ports/wedding-legal-repository.port';
 import {
   WEDDING_TEAM_REPOSITORY,
   type WeddingTeamRepositoryPort,
@@ -57,9 +66,30 @@ export class WeddingActorResolver {
     private readonly team: WeddingTeamRepositoryPort,
     @Inject(WEDDING_CATERER_REPOSITORY)
     private readonly caterers: WeddingCatererRepositoryPort,
+    @Inject(WEDDING_LEGAL_REPOSITORY)
+    private readonly legal: WeddingLegalRepositoryPort,
   ) {}
 
-  async resolve(userId: string): Promise<WeddingActor> {
+  /**
+   * Nadie usa bodas sin aceptar las condiciones y la privacidad vigentes.
+   * `allowPending` es para lo que hace falta antes: saber quién es y aceptar.
+   */
+  async resolve(
+    userId: string,
+    opts: { allowPending?: boolean } = {},
+  ): Promise<WeddingActor> {
+    const [actor, pending] = await Promise.all([
+      this.actorOf(userId),
+      opts.allowPending
+        ? Promise.resolve([])
+        : this.legal.pendingFor(userId, ACCEPTED_KINDS),
+    ]);
+    if (pending.length && profilesOf(actor).length)
+      throw new WeddingLegalPendingError(pending.map((d) => d.kind));
+    return actor;
+  }
+
+  private async actorOf(userId: string): Promise<WeddingActor> {
     const [planner, venues, coupleWeddingIds, caterers] = await Promise.all([
       this.plannerAccess(userId),
       this.venues.membershipsOf(userId),
