@@ -4,6 +4,7 @@ import { documentTextOutline, heart, heartOutline } from 'ionicons/icons';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
+import { AgentLinks } from './AgentLinks';
 import { useBudget, type BudgetItem, type Quote } from './budget';
 import { apiMessage, euros } from './format';
 import { openStoredFile } from './files';
@@ -31,7 +32,8 @@ export default function BudgetPage() {
           params: { path: { quoteId: q.id } },
         });
     setBusy(false);
-    if (res.error || !res.data) toast.warning(apiMessage(res.error, 'No se pudo guardar el voto'));
+    if (res.error || !res.data)
+      toast.warning(apiMessage(res.error, 'No se pudo guardar el voto'));
     else {
       setData(res.data);
       if (on) toast.success('Voto guardado');
@@ -66,10 +68,13 @@ export default function BudgetPage() {
       ) : loading || !data ? (
         <SkeletonList rows={5} />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="Aún no hay partidas"
-          description="La organización irá añadiendo aquí cada partida y sus presupuestos."
-        />
+        <>
+          <EmptyState
+            title="Aún no hay partidas"
+            description="La organización irá añadiendo aquí cada partida y sus presupuestos."
+          />
+          <AgentLinks placement="budget" to="/tabs/pagos/presupuesto/agente" />
+        </>
       ) : (
         <>
           <div className="bodas-card" style={{ display: 'grid', gap: 6 }}>
@@ -81,6 +86,8 @@ export default function BudgetPage() {
               <Muted>Vuestro objetivo: {euros(data.targetCents)}</Muted>
             )}
           </div>
+
+          <AgentLinks placement="budget" to="/tabs/pagos/presupuesto/agente" />
 
           {voting.map((i) => (
             <VotingItem

@@ -28,7 +28,9 @@ import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
 import MessagesPage from '@/features/wedding/MessagesPage';
 import ThreadPage from '@/features/wedding/ThreadPage';
-import AssistantPage from '@/features/wedding/AssistantPage';
+import AssistantPage, {
+  BudgetAgentPage,
+} from '@/features/wedding/AssistantPage';
 import RemindersPage from '@/features/wedding/RemindersPage';
 import WeddingNoticesPage from '@/features/wedding/NoticesPage';
 import { useUnreadNotices } from '@/features/wedding/notices';
@@ -99,6 +101,11 @@ export default function TabsShell() {
         </Route>
         <Route exact path="/tabs/pagos" component={PaymentsPage} />
         <Route exact path="/tabs/pagos/presupuesto" component={BudgetPage} />
+        <Route
+          exact
+          path="/tabs/pagos/presupuesto/agente/:code"
+          component={BudgetAgentPage}
+        />
         <Route exact path="/tabs/mensajes" component={MessagesPage} />
         <Route exact path="/tabs/mensajes/:id" component={ThreadPage} />
         <Route exact path="/tabs/notifications" component={NotificationsPage} />

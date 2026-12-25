@@ -47,7 +47,7 @@ export const AGENT_AUDIENCES: {
   },
   {
     code: 'PUBLIC',
-    label: 'Quien mira la web',
+    label: 'Web pública',
     placements: [{ code: 'home', label: 'Portada' }],
   },
 ];

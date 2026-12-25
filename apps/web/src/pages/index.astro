@@ -2,6 +2,7 @@
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/nunito/wght-italic.css';
 import Seo from '../components/Seo.astro';
+import VisitorAgent from '../components/islands/VisitorAgent';
 
 /*
   Landing pública de la herramienta de bodas. Página propia (sin cabecera ni pie
@@ -443,6 +444,9 @@ const tables: [number, number][] = [
         </div>
       </section>
     </main>
+
+    <!-- Agente para quien aún no es cliente: solo sale si está encendido -->
+    <VisitorAgent client:idle />
 
     <footer class="foot">
       <div class="wrap foot__in">

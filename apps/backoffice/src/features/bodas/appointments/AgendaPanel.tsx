@@ -177,7 +177,7 @@ function Editor({
                     aria-label={`${day}, desde`}
                     value={r.start}
                     onChange={(e) => set(r.id, { start: e.target.value })}
-                    className="bg-card h-11 w-[104px] rounded-[10px]"
+                    className="bg-card h-11 w-[104px] rounded-[10px] [&::-webkit-calendar-picker-indicator]:hidden"
                   />
                   a
                   <Input
@@ -185,7 +185,7 @@ function Editor({
                     aria-label={`${day}, hasta`}
                     value={r.end}
                     onChange={(e) => set(r.id, { end: e.target.value })}
-                    className="bg-card h-11 w-[104px] rounded-[10px]"
+                    className="bg-card h-11 w-[104px] rounded-[10px] [&::-webkit-calendar-picker-indicator]:hidden"
                   />
                   <button
                     type="button"

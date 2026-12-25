@@ -264,7 +264,7 @@ function Editor({
             </div>
             <Field
               label="Para qué sirve"
-              hint="Una frase. La ve quien lo usa al abrirlo."
+              hint="Una frase para reconocerlo en la lista."
             >
               <Input
                 className={fieldClass}

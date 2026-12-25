@@ -236,9 +236,16 @@ async function seedAssistants(prisma: PrismaService) {
       orderBy: { sortOrder: 'asc' },
     }));
   const names = {
-    PLANNER: 'Unaly · organizador',
-    VENUE: 'Unaly · finca',
-    COUPLE: 'Unaly · novios',
+    PLANNER: 'Asistente del organizador',
+    VENUE: 'Asistente de la finca',
+    COUPLE: 'Asistente de los novios',
+  } as const;
+  const jobs = {
+    PLANNER:
+      'Responde sobre todas las bodas y prepara mensajes y recordatorios.',
+    VENUE:
+      'Responde sobre los eventos de la finca, sin ver presupuestos ni pagos.',
+    COUPLE: 'Les dice qué les queda por hacer y les ayuda a no olvidar nada.',
   } as const;
   for (const view of ['PLANNER', 'VENUE', 'COUPLE'] as const) {
     const code = ASSISTANT_AGENTS[view];
@@ -258,7 +265,7 @@ async function seedAssistants(prisma: PrismaService) {
         data: {
           code,
           name: names[view],
-          description: 'Asistente de la herramienta de bodas.',
+          description: jobs[view],
           instructions: ASSISTANT_INSTRUCTIONS[view],
           modelId: model.id,
           reasoningEffort: 'low',
@@ -280,6 +287,17 @@ async function seedAssistants(prisma: PrismaService) {
       });
       console.log(`  ~ ${code}: para ${view}`);
     }
+    // Los nombres de antes, de cuando no los veía nadie, si siguen puestos.
+    if (existing.description === 'Asistente de la herramienta de bodas.')
+      await prisma.aiAgent.update({
+        where: { id: existing.id },
+        data: {
+          description: jobs[view],
+          ...(existing.name.startsWith('Unaly · ')
+            ? { name: names[view] }
+            : {}),
+        },
+      });
   }
   await seedNewAgents(prisma);
 }

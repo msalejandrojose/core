@@ -62,7 +62,11 @@ export function TestPanel({
   );
   const options = weddings.data?.data ?? [];
   const [chosen, setChosen] = useState<string | null>(null);
-  const sample = options.find((w) => w.id === chosen) ?? options[0] ?? null;
+  const sample =
+    options.find((w) => w.id === chosen) ??
+    options.find((w) => w.venue) ??
+    options[0] ??
+    null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState('');
   const test = useTestAgent();

@@ -63,7 +63,9 @@ function AgentChat({
             {agent.name}
           </DialogTitle>
           <DialogDescription>
-            {wedding ? `Boda de ${wedding.title}` : agent.description}
+            {wedding
+              ? `Sobre la boda de ${wedding.title}`
+              : 'Contesta con tus datos'}
           </DialogDescription>
         </div>
         {!chat.empty && (
@@ -75,7 +77,8 @@ function AgentChat({
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
         {chat.empty && (
           <p className="text-muted-foreground m-auto max-w-sm text-center text-[15px]">
-            {agent.description ?? 'Escribe tu pregunta.'}
+            ¿Qué necesitas? Lo que proponga enviar o reservar, siempre con tu
+            visto bueno.
           </p>
         )}
         <Thread chat={chat} />
