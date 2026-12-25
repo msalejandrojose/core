@@ -24,7 +24,9 @@ import BudgetPage from '@/features/wedding/BudgetPage';
 import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
 import AlbumPage from '@/features/wedding/AlbumPage';
+import GuestMessagesPage from '@/features/wedding/GuestMessagesPage';
 import GuestPortalPage from '@/features/wedding/GuestPortalPage';
+import SurveyPage from '@/features/wedding/SurveyPage';
 import SitePage from '@/features/wedding/SitePage';
 import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
@@ -89,6 +91,12 @@ export default function TabsShell() {
           component={GuestPortalPage}
         />
         <Route exact path="/tabs/home/album" component={AlbumPage} />
+        <Route exact path="/tabs/home/encuesta" component={SurveyPage} />
+        <Route
+          exact
+          path="/tabs/home/mensajes-invitados"
+          component={GuestMessagesPage}
+        />
         <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
         <Route exact path="/tabs/home/cronograma" component={TimelinePage} />
         <Route exact path="/tabs/home/asistente" component={AssistantPage} />

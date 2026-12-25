@@ -24,6 +24,7 @@ export const FIELD_TYPES: FieldTypeMeta[] = [
   { type: 'multiselect', label: 'Selección múltiple', hasOptions: true },
   { type: 'radio', label: 'Opción única (radio)', hasOptions: true },
   { type: 'checkbox', label: 'Casilla (sí/no)', hasOptions: false },
+  { type: 'rating', label: 'Estrellas', hasOptions: false },
 ];
 
 export function fieldTypeLabel(type: FormFieldType): string {
@@ -103,6 +104,8 @@ export function formatAnswer(
   };
 
   if (field.type === 'checkbox') return value ? 'Sí' : 'No';
+
+  if (field.type === 'rating') return `${String(value)} de ${field.max ?? 5}`;
 
   if (Array.isArray(value)) {
     if (value.length === 0) return '—';

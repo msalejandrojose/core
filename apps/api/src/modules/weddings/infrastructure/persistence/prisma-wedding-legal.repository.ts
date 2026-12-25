@@ -9,6 +9,12 @@ import {
   type LegalSettings,
 } from '../../domain/services/legal';
 import { CATERING_CATEGORY } from '../../domain/services/caterer';
+import type { PersistedFormSchema } from '../../../dynamic-forms/application/validators/field-spec';
+import {
+  answerText,
+  KEYS,
+  type SurveyAnswers,
+} from '../../domain/services/surveys';
 import { DIET_LABEL } from '../../domain/services/diet';
 import type { DeliveryFact } from '../../domain/services/deliveries';
 import type {
@@ -115,6 +121,20 @@ const moment = (d: Date | null) =>
 const euros = (cents: number | null) =>
   cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
 const yes = (v: boolean) => (v ? 'Sí' : 'No');
+
+/** Lo contestado, pregunta a pregunta; `hidden` tapa el mensaje a los novios. */
+const surveyAnswers = (
+  r: { answers: Prisma.JsonValue; schemaSnapshot: Prisma.JsonValue },
+  hidden?: string,
+): [string, string][] => {
+  const answers = r.answers as SurveyAnswers;
+  const { fields } = r.schemaSnapshot as unknown as PersistedFormSchema;
+  return fields.flatMap((f): [string, string][] => {
+    const answer = answerText(f, answers);
+    if (!answer) return [];
+    return [[f.label ?? f.key, (f.key === KEYS.message && hidden) || answer]];
+  });
+};
 
 const RSVP = {
   PENDING: 'Sin responder',
@@ -439,6 +459,10 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingAppointment.deleteMany({ where });
+        // La reseña de la finca se queda: es pública y la quita la pareja.
+        await tx.weddingSurveyResponse.deleteMany({ where });
+        await tx.weddingSurveyMail.deleteMany({ where });
+        await tx.weddingSurveySettings.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
         await tx.weddingSitePhoto.deleteMany({ where });
         await tx.weddingSite.deleteMany({ where });
@@ -607,6 +631,11 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           },
           orderBy: { sortOrder: 'asc' },
         },
+        surveyResponses: {
+          include: { guest: { select: { firstName: true, lastName: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        review: true,
         documents: {
           include: { file: { select: { originalName: true } } },
           orderBy: { createdAt: 'asc' },
@@ -737,6 +766,33 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         ],
       },
       {
+        name: 'Encuestas',
+        rows: [
+          ['Quién', 'Pregunta', 'Respuesta', 'Cuándo'],
+          ...w.surveyResponses.flatMap((r) =>
+            // El mensaje es para los novios: aquí consta, pero no se lee.
+            surveyAnswers(r, 'Mensaje privado para los novios').map(
+              ([question, answer]) => [
+                r.audience === 'COUPLE' ? 'Los novios' : 'Un invitado',
+                question,
+                answer,
+                r.audience === 'COUPLE' ? moment(r.updatedAt) : '',
+              ],
+            ),
+          ),
+          ...(w.review
+            ? [
+                [
+                  w.review.signature,
+                  'Reseña de la finca',
+                  `${w.review.rating} de 5. ${w.review.text}`,
+                  moment(w.review.publishedAt),
+                ],
+              ]
+            : []),
+        ],
+      },
+      {
         name: 'Documentos',
         rows: [
           ['Título', 'Fichero', 'Subido'],
@@ -845,6 +901,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         table: { select: { name: true } },
         allergens: { include: { allergen: true } },
         account: { select: { email: true, createdAt: true } },
+        surveyResponse: true,
       },
     });
     if (!g) return null;
@@ -884,6 +941,12 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           .map((i) => moment(i.sentAt))
           .join(', '),
       ],
+      ...(g.surveyResponse ? surveyAnswers(g.surveyResponse) : []).map(
+        ([question, answer]): [string, string] => [
+          `Encuesta tras la boda: ${question}`,
+          answer,
+        ],
+      ),
     ];
     return {
       guestId: g.id,

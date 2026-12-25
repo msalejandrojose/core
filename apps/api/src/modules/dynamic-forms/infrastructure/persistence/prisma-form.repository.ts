@@ -84,7 +84,7 @@ export class PrismaFormRepository implements FormRepositoryPort {
     };
   }
 
-  private toDomain(row: { id: string; title: string; description: string | null; schema: unknown; status: string; createdById: string | null; createdAt: Date; updatedAt: Date }): Form {
+  private toDomain(row: { id: string; title: string; description: string | null; schema: unknown; status: string; createdById: string | null; managedBy: string | null; createdAt: Date; updatedAt: Date }): Form {
     return {
       id: row.id,
       title: row.title,
@@ -92,6 +92,7 @@ export class PrismaFormRepository implements FormRepositoryPort {
       schema: row.schema,
       status: row.status as Form['status'],
       createdById: row.createdById,
+      managedBy: row.managedBy,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

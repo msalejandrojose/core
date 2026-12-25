@@ -66,6 +66,7 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
 - De las parejas: nombre, email, teléfono, fecha y lugar de la boda, tareas, presupuesto, pagos, documentos y mensajes.
 - De los invitados: nombre, grupo, contacto, si asisten, si usan el autobús, menú, mesa y, si las indican, alergias, dieta, embarazo y otras necesidades de alimentación. Si crean una cuenta en la web de la boda, también su email y la contraseña, cifrada.
 - Del álbum de fotos de la boda: el nombre que escribe quien sube fotos y las propias fotos, sin la ubicación.
+- De las encuestas tras la boda: las notas y, si se escriben, los comentarios y el mensaje para la pareja. No guardamos la dirección IP ni el navegador.
 - De fincas, proveedores y equipo: nombre, contacto profesional, turnos y mensajes.
 - De uso: fecha de acceso, y dirección IP y navegador cuando se acepta un texto legal o se firma un documento.
 Los datos de los invitados nos los da la pareja o el propio invitado al confirmar su asistencia.
@@ -74,6 +75,7 @@ Los datos de los invitados nos los da la pareja o el propio invitado al confirma
 - Prestar el servicio y gestionar la boda: el contrato con la pareja, la finca o el organizador.
 - Gestionar invitados y proveedores: el interés legítimo en organizar la celebración a la que están invitados o en la que trabajan.
 - Álbum de fotos: el interés legítimo en compartir los recuerdos de la celebración. Quien salga en una foto puede pedir que se quite, y se oculta al momento.
+- Encuestas y reseñas tras la boda: el interés legítimo en mejorar el servicio. Son voluntarias, y la pareja puede quitar su reseña cuando quiera.
 - Alergias, embarazo y otras necesidades de salud: el consentimiento explícito de la persona. Es voluntario y se puede retirar en cualquier momento.
 - Facturar y cumplir la ley: la obligación legal.
 - Seguridad y prueba de las aceptaciones y firmas: el interés legítimo.
@@ -83,6 +85,7 @@ No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones autom
 - La pareja y el equipo organizador de la boda.
 - La finca y el catering: solo lo que necesitan, como asistencia, menús, mesas y alergias. No ven el presupuesto de la pareja.
 - Las fotos del álbum las ven la pareja y quien tenga su enlace. El equipo organizador, solo si la pareja quiere; la finca y el catering, no.
+- La finca y el equipo organizador ven las notas de los invitados sin su nombre, y solo si han contestado al menos cinco. El mensaje para la pareja lo lee solo la pareja. Las reseñas de las fincas las publica la pareja y las ve cualquiera.
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca.
 - Empresas que nos prestan servicios técnicos de alojamiento, almacenamiento y envío de email, con contrato y solo para eso.
 - Si usas el asistente, la empresa que presta el modelo de inteligencia artificial recibe tu pregunta y los datos de la boda necesarios para contestarla.
@@ -165,11 +168,14 @@ Se aplica la ley española. Los conflictos se resuelven en los juzgados y tribun
   RETENTION: `Guardamos los datos de cada boda solo el tiempo necesario. Este es el detalle.
 
 ## Datos de la boda
-{{conservacion}} después de la boda borramos los invitados y sus alergias, las invitaciones, las mesas, los menús de la boda, las tareas, el cronograma, el presupuesto y los pagos, los documentos, los mensajes y sus adjuntos, y la web de la boda con sus fotos y las cuentas de los invitados. También se borran las cuentas de la pareja, si no tienen otra boda.
+{{conservacion}} después de la boda borramos los invitados y sus alergias, las invitaciones, las mesas, los menús de la boda, las tareas, el cronograma, el presupuesto y los pagos, los documentos, los mensajes y sus adjuntos, y la web de la boda con sus fotos y las cuentas de los invitados, y las encuestas. También se borran las cuentas de la pareja, si no tienen otra boda.
 De la boda queda una ficha con el nombre de la pareja, la fecha y la finca, para nuestro historial.
 
 ## Álbum de fotos
 El álbum que llenan los invitados se borra seis meses después de la boda, con las fotos y los nombres de quien las subió. Avisamos a la pareja un mes y una semana antes. Hasta entonces se conservan también las cuentas de la pareja, para que pueda verlo y descargarlo.
+
+## Reseñas de las fincas
+La reseña que publica una pareja se queda en la página de la finca hasta que la pareja la quita o nos pide quitarla.
 
 ## Bodas retiradas
 Una boda retirada deja de verse para todos. Se puede recuperar durante {{conservacion}}; después se elimina entera, también su álbum.

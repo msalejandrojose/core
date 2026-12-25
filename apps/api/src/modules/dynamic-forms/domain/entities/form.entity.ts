@@ -9,6 +9,8 @@ export interface Form {
   schema: unknown; // JSON declarativo de campos
   status: FormStatus;
   createdById: string | null;
+  /** Pantalla que lo gestiona; con valor, aquí no se edita ni se borra. */
+  managedBy: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

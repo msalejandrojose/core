@@ -23,6 +23,7 @@ export const FIELD_TYPES = [
   'checkbox',
   'radio',
   'date',
+  'rating',
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -78,7 +79,7 @@ export interface PersistedFieldSchema {
   /** text / textarea / email */
   minLength?: number;
   maxLength?: number;
-  /** number */
+  /** number; en rating, `max` es el número de estrellas (5 si falta) */
   min?: number;
   max?: number;
   step?: number;

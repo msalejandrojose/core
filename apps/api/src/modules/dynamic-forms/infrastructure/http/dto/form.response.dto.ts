@@ -8,6 +8,12 @@ export class FormResponseDto {
   @ApiProperty() schema: unknown;
   @ApiProperty({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] }) status: FormStatus;
   @ApiPropertyOptional({ nullable: true }) createdById: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Función que lo gestiona; con valor, aquí no se edita.',
+  })
+  managedBy: string | null;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
 
@@ -19,6 +25,7 @@ export class FormResponseDto {
     dto.schema = form.schema;
     dto.status = form.status;
     dto.createdById = form.createdById;
+    dto.managedBy = form.managedBy;
     dto.createdAt = form.createdAt;
     dto.updatedAt = form.updatedAt;
     return dto;
