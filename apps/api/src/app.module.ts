@@ -21,6 +21,7 @@ import { AgentsModule } from './modules/agents/agents.module';
 import { RacingModule } from './modules/racing/racing.module';
 import { UserNotificationsModule } from './modules/user-notifications/user-notifications.module';
 import { DevicesModule } from './modules/devices/devices.module';
+import { InstagramModule } from './modules/instagram/instagram.module';
 import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
 import { WeddingsModule } from './modules/weddings/weddings.module';
 import { ErrorLogModule } from './infrastructure/error-log/error-log.module';
@@ -85,6 +86,7 @@ import { AppExceptionFilter } from './shared/filters/app-exception.filter';
     AgentsModule,
     WhatsappModule,
     WeddingsModule,
+    InstagramModule,
     ErrorLogModule,
     HealthModule,
   ],

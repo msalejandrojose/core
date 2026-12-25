@@ -363,16 +363,16 @@ model UserUserRole {
 /// (`users`), una operación (`users.create`) o una agrupación lógica.
 /// La jerarquía (self-FK `parentSectionId`) es la base de la herencia de permisos.
 model ApiSection {
-  id              String   @id @default(uuid()) @db.Char(36)
-  code            String   @unique @db.VarChar(255)
-  name            String   @db.VarChar(255)
-  description     String?  @db.Text
-  parentSectionId String?  @map("parent_section_id") @db.Char(36)
+  id              String           @id @default(uuid()) @db.Char(36)
+  code            String           @unique @db.VarChar(255)
+  name            String           @db.VarChar(255)
+  description     String?          @db.Text
+  parentSectionId String?          @map("parent_section_id") @db.Char(36)
   /// Solo en los permisos especiales (un elemento dentro de una sección):
   /// nivel de la sección madre que hace falta para tenerlo. `null` = sección.
   requiredLevel   PermissionLevel? @map("required_level")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   // Self-relación para jerarquía de secciones
   parentSection ApiSection?  @relation("SectionHierarchy", fields: [parentSectionId], references: [id])
@@ -407,15 +407,15 @@ model RoleApiSectionPermission {
 /// Gana sobre los permisos del rol cuando existe, incluyendo el nivel NONE
 /// para bloqueo explícito.
 model UserApiSectionPermission {
-  userId          String          @map("user_id") @db.Char(36)
-  apiSectionId    String          @map("api_section_id") @db.Char(36)
+  userId          String           @map("user_id") @db.Char(36)
+  apiSectionId    String           @map("api_section_id") @db.Char(36)
   /// Hasta aquí está aceptado, diga lo que diga su rol.
-  permissionLevel PermissionLevel @map("permission_level")
+  permissionLevel PermissionLevel  @map("permission_level")
   /// Por encima de aquí está denegado. Lo de en medio se hereda; sin valor, no
   /// hay nada denegado. Igual a `permissionLevel`, el nivel queda fijado.
   maxLevel        PermissionLevel? @map("max_level")
-  createdAt       DateTime        @default(now()) @map("created_at")
-  updatedAt       DateTime        @updatedAt @map("updated_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   // Relaciones
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -4588,6 +4588,8 @@ enum WeddingNoticeTopic {
   MUSIC
   /// Movimiento de un presupuesto de la finca (gerencia y, si les avisan, la organización).
   OFFER
+  /// Alguien necesita una persona en el Instagram de Unaly (administración).
+  INSTAGRAM
 }
 
 enum WeddingNoticeEmail {
@@ -5101,4 +5103,104 @@ model WeddingVenueOfferCode {
   offer WeddingVenueOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
 
   @@map("wedding_venue_offer_code")
+}
+
+// ---------------------------------------------------------------------------
+// Instagram de Unaly: lo que escriben por privado o en un comentario, que
+// contesta un agente o una persona.
+// ---------------------------------------------------------------------------
+
+/// La cuenta conectada (una). Los secretos van cifrados.
+model InstagramAccount {
+  id             String   @id @default(uuid()) @db.Char(36)
+  /// Id de la cuenta profesional: con él llegan los avisos de Meta.
+  igUserId       String   @unique @map("ig_user_id") @db.VarChar(64)
+  username       String   @db.VarChar(64)
+  accessToken    String   @map("access_token") @db.Text
+  /// Las claves duran 60 días y se renuevan solas.
+  tokenExpiresAt DateTime @map("token_expires_at")
+  /// Última vez que se conectó o se intentó renovar.
+  tokenTriedAt   DateTime @default(now()) @map("token_tried_at")
+  appSecret      String   @map("app_secret") @db.Text
+  /// Último fallo con Meta, para enseñarlo en el panel.
+  lastError      String?  @map("last_error") @db.VarChar(500)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("instagram_account")
+}
+
+enum InstagramConversationStatus {
+  /// Contesta el agente.
+  AGENT
+  /// El agente la ha pasado y nadie ha contestado aún.
+  WAITING
+  /// La lleva una persona: el agente no escribe.
+  HUMAN
+}
+
+model InstagramConversation {
+  id            String                      @id @default(uuid()) @db.Char(36)
+  /// Id de la persona para nuestra cuenta (IGSID).
+  contactId     String                      @unique @map("contact_id") @db.VarChar(64)
+  username      String?                     @db.VarChar(64)
+  name          String?                     @db.VarChar(160)
+  status        InstagramConversationStatus @default(AGENT)
+  /// Por qué la tiene que mirar una persona.
+  reason        String?                     @db.VarChar(300)
+  unread        Int                         @default(0)
+  /// Mensajes recibidos: si cambia mientras se contesta, ha llegado otro.
+  inbound       Int                         @default(0)
+  lastMessageAt DateTime                    @default(now()) @map("last_message_at")
+  /// Hay algo que el agente aún no ha contestado.
+  pendingSince  DateTime?                   @map("pending_since")
+  /// Mientras una petición la contesta, las demás no la tocan.
+  claimedUntil  DateTime?                   @map("claimed_until")
+  createdAt     DateTime                    @default(now()) @map("created_at")
+
+  messages InstagramMessage[]
+
+  @@index([lastMessageAt])
+  @@index([pendingSince])
+  @@map("instagram_conversation")
+}
+
+enum InstagramAuthor {
+  CONTACT
+  AGENT
+  PERSON
+}
+
+enum InstagramMessageKind {
+  DIRECT
+  /// Comentario público en una publicación.
+  COMMENT
+}
+
+enum InstagramMessageStatus {
+  RECEIVED
+  SENDING
+  SENT
+  FAILED
+}
+
+model InstagramMessage {
+  id             String                 @id @default(uuid()) @db.Char(36)
+  conversationId String                 @map("conversation_id") @db.Char(36)
+  author         InstagramAuthor
+  kind           InstagramMessageKind   @default(DIRECT)
+  /// Id de Meta del mensaje o del comentario: sus avisos pueden repetirse.
+  externalId     String?                @unique @map("external_id") @db.VarChar(255)
+  body           String                 @db.Text
+  status         InstagramMessageStatus
+  /// Comentario: ya se le ha mandado el único privado que permite Instagram.
+  answered       Boolean                @default(false)
+  sentAt         DateTime               @map("sent_at")
+  createdAt      DateTime               @default(now()) @map("created_at")
+
+  conversation InstagramConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([status, sentAt])
+  @@map("instagram_message")
 }

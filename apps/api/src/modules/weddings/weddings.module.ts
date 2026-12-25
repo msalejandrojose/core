@@ -378,5 +378,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     AssistantUseCases,
     WeddingAssistantTools,
   ],
+  // Para avisar desde otros módulos (Instagram).
+  exports: [NoticesUseCases],
 })
 export class WeddingsModule {}

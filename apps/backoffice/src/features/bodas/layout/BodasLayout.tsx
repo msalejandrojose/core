@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  MessagesSquare,
   Receipt,
   Scale,
   Settings,
@@ -43,6 +44,7 @@ import { AcceptLegal } from '../legal/AcceptLegal';
 import { canManageLegal } from '../legal/model';
 import { useUnreadNotices } from '../notices/api';
 import { StepBanner, StepsPill } from '../onboarding/StepBanner';
+import { useWaiting } from '../instagram/api';
 import { useUnreadThreads } from '../operations/api';
 import { initials, personName } from '../format';
 import {
@@ -254,6 +256,8 @@ function companyInitials(name: string): string {
 
 function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
   const unread = useUnreadThreads().data?.threads ?? 0;
+  const waiting =
+    useWaiting(view === 'PLANNER' && ctx.canManageAgents).data?.waiting ?? 0;
   const due = dueCount(useReminders(view === 'CATERER' ? null : view).data);
   if (view === 'CATERER')
     return [
@@ -328,6 +332,12 @@ function useMainTabs(ctx: WeddingContext, view: BodasView): Tab[] {
         to: '/agentes',
         label: 'Agentes',
         icon: <Bot size={16} />,
+      },
+      ctx.canManageAgents && {
+        to: '/instagram',
+        label: 'Instagram',
+        icon: <MessagesSquare size={16} />,
+        badge: waiting,
       },
     ];
     return tabs.filter((t): t is Tab => Boolean(t));

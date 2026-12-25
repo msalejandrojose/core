@@ -301,6 +301,11 @@ const MagicLinkPage = lazy(() =>
     default: m.MagicLinkPage,
   })),
 );
+const InstagramPage = lazy(() =>
+  import('@/features/bodas/instagram/InstagramPage').then((m) => ({
+    default: m.InstagramPage,
+  })),
+);
 const AgentsGuard = lazy(() =>
   import('@/features/bodas/agents/AgentsPage').then((m) => ({
     default: m.AgentsGuard,
@@ -609,6 +614,9 @@ export default function App() {
                 <Route path="conectores" element={<ConnectorsPage />} />
                 <Route path="nuevo" element={<AgentPage />} />
                 <Route path=":id" element={<AgentPage />} />
+              </Route>
+              <Route path="/instagram" element={<AgentsGuard />}>
+                <Route index element={<InstagramPage />} />
               </Route>
               <Route path="/presupuestos" element={<OffersPage />} />
               <Route path="/presupuestos/nuevo" element={<OfferFormPage />} />
