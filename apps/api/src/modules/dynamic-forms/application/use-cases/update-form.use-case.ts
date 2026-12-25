@@ -1,8 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Form } from '../../domain/entities/form.entity';
+import { FormManagedError } from '../../domain/errors/form-managed.error';
 import { FormNotFoundError } from '../../domain/errors/form-not-found.error';
 import { FormSchemaInvalidError } from '../../domain/errors/form-schema-invalid.error';
-import { FORM_REPOSITORY, type FormRepositoryPort } from '../ports/form-repository.port';
+import {
+  FORM_REPOSITORY,
+  type FormRepositoryPort,
+} from '../ports/form-repository.port';
 import { validateFormSchema } from '../validators/form-schema.validator';
 
 export interface UpdateFormInput {
@@ -22,6 +26,7 @@ export class UpdateFormUseCase {
   async execute(input: UpdateFormInput): Promise<Form> {
     const form = await this.forms.findById(input.id);
     if (!form) throw new FormNotFoundError(input.id);
+    if (form.managedBy) throw new FormManagedError(form.managedBy);
 
     if (input.schema !== undefined) {
       const schemaError = validateFormSchema(input.schema);

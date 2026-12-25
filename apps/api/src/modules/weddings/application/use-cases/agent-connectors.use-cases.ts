@@ -39,7 +39,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
-import { AppointmentsUseCases } from './appointments.use-cases';
+import { AppointmentsUseCases, untilWedding } from './appointments.use-cases';
 import {
   contactLines,
   localTime,
@@ -199,9 +199,11 @@ export class AgentConnectorsUseCases {
     const kind = kindOf(call);
     const place = await this.placeOf(call, s, kind);
     const day = (v: unknown) => optDate(v)?.toISOString().slice(0, 10);
+    const last = place.wedding && untilWedding(place.wedding).to;
+    const to = day(call.args.hasta);
     const slots = await this.appointments.slots(place.host, {
       from: day(call.args.desde),
-      to: day(call.args.hasta),
+      to: last && (!to || to > last) ? last : to,
     });
     return {
       sitio: place.name,
@@ -230,10 +232,12 @@ export class AgentConnectorsUseCases {
         `Propón entre una y ${MAX_OPTIONS} opciones de agenda_huecos.`,
       );
     const free = new Map(
-      (await this.appointments.slots(place.host)).map((x) => [
-        x.startsAt.getTime(),
-        x,
-      ]),
+      (
+        await this.appointments.slots(
+          place.host,
+          place.wedding && untilWedding(place.wedding),
+        )
+      ).map((x) => [x.startsAt.getTime(), x]),
     );
     const options = [
       ...new Set(
@@ -530,7 +534,7 @@ export class AgentConnectorsUseCases {
   ): Promise<{
     host: AppointmentHost;
     name: string;
-    wedding?: { id: string; title: string };
+    wedding?: { id: string; title: string; date: Date | null };
   }> {
     if (s.audience !== 'PUBLIC')
       return this.appointments.placeOf(s.actor, kind, weddingOf(call, s));

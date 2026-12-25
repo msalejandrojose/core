@@ -35,7 +35,7 @@ function TableSummary({ k, seating }: { k: KitchenSheet; seating: Seating }) {
           r.severe && r !== total && 'text-destructive font-semibold',
         )}
       >
-        {r.needs || '—'}
+        {k.dietsHidden ? 'Oculto' : r.needs || '—'}
       </td>
     </>
   );
@@ -175,7 +175,12 @@ export function KitchenSheetPanel({
       )}
 
       <h3 className="mt-2 font-extrabold">Alergias y adaptaciones</h3>
-      {!allergiesReady ? (
+      {k.dietsHidden ? (
+        <p className="bg-warning-soft rounded-xl px-4 py-3 text-sm">
+          <strong>Alergias ocultas.</strong> Tu rol no permite verlas, así que
+          esta hoja no sirve para cocinar: puede haber invitados con alergias.
+        </p>
+      ) : !allergiesReady ? (
         <p className="bg-warning-soft rounded-xl px-4 py-3 text-sm">
           <strong>Alergias sin entregar.</strong> Todavía no se sabe si hay
           alguna: los novios aún no han dado la lista por cerrada.
@@ -189,7 +194,9 @@ export function KitchenSheetPanel({
           <table className="w-full text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr>
-                <th className="py-2 pr-3 font-semibold">Invitado</th>
+                <th className="bg-card sticky left-0 max-w-36 py-2 pr-3 font-semibold">
+                  Invitado
+                </th>
                 <th className="py-2 pr-3 font-semibold">Mesa</th>
                 <th className="py-2 pr-3 font-semibold">Menú</th>
                 <th className="py-2 pr-3 font-semibold">Alergias / dieta</th>
@@ -202,7 +209,7 @@ export function KitchenSheetPanel({
                   key={a.guestId}
                   className="dark:border-border border-t border-[#F1EEEA] align-top"
                 >
-                  <td className="py-2 pr-3">
+                  <td className="bg-card sticky left-0 max-w-36 py-2 pr-3">
                     <div className="font-semibold">{a.name}</div>
                     <div className="text-muted-foreground text-xs">
                       {a.groupName}

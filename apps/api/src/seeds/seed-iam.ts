@@ -5,6 +5,8 @@ import {
   PASSWORD_HASHER,
   type PasswordHasherPort,
 } from '../modules/iam/application/ports/password-hasher.port';
+import { IAM_SPECIALS } from '../modules/iam/domain/services/special-permissions';
+import { seedSpecials } from './special-sections';
 import { PrismaService } from '../infrastructure/database/prisma/prisma.service';
 
 // Seed idempotente. Se puede correr N veces sin duplicar.
@@ -136,6 +138,7 @@ async function bootstrap() {
     }
     idByCode.set(s.code, row.id);
   }
+  await seedSpecials(prisma, IAM_SPECIALS);
   const rootSectionId = idByCode.get(ROOT_SECTION_CODE)!;
 
   console.log('→ Sembrando rol admin...');

@@ -1,6 +1,6 @@
 import { ArrowRight, Download } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useOutletContext, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ import { useCatererWedding } from '../caterer/api';
 import { Avatar, EmptyState, PageTitle, Panel, Pill } from '../components/kit';
 import { initials, TONE_CLASSES } from '../format';
 import { WeddingShell } from '../guests/WeddingShell';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 import {
   ROLE_META,
   SECTION_LABEL,
@@ -23,9 +24,21 @@ import {
 
 /** Quién ha cambiado qué en la boda, con el valor de antes y el de después. */
 export function HistoryPage() {
+  const { ctx, view } = useOutletContext<BodasOutletContext>();
+  const blocked = view === 'PLANNER' && !ctx.permissions.specials.history;
   return (
     <WeddingShell section="Historial">
-      {(w) => <HistoryView w={w} />}
+      {(w) =>
+        blocked ? (
+          <Panel>
+            <EmptyState title="Tu rol no permite ver el historial">
+              Pídeselo a quien lleva los permisos de tu equipo.
+            </EmptyState>
+          </Panel>
+        ) : (
+          <HistoryView w={w} />
+        )
+      }
     </WeddingShell>
   );
 }
@@ -218,7 +231,7 @@ function Change({ c }: { c: HistoryChange }) {
       />
       <div className="min-w-0 flex-1 text-sm leading-normal break-words">
         <strong className="font-bold">{c.actorName}</strong>{' '}
-        <Pill tone={role.tone} className="px-2 py-0.5 text-[11px]">
+        <Pill tone={role.tone} className="px-2 py-0.5 text-[12px]">
           {c.role === 'GUEST' ? 'Invitado' : role.label}
         </Pill>{' '}
         {c.action}

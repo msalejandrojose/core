@@ -58,7 +58,7 @@ export function CalendarPage() {
         title="Calendario"
         subtitle="Bodas, tareas que vencen y pre-reservas de las fincas"
         actions={
-          <span className="flex items-center gap-1">
+          <span className="flex flex-wrap items-center gap-1">
             <Button asChild variant="outline" className="mr-2">
               <Link to="/citas">Citas</Link>
             </Button>
@@ -70,7 +70,7 @@ export function CalendarPage() {
             >
               <ChevronLeft />
             </Button>
-            <span className="w-44 text-center font-bold">
+            <span className="w-40 text-center font-bold">
               {title.charAt(0).toUpperCase() + title.slice(1)}
             </span>
             <Button
@@ -102,7 +102,8 @@ export function CalendarPage() {
           <i className="bg-warning size-2.5 rounded-full" /> Tarea
         </span>
         <span className="flex items-center gap-1.5">
-          <i className="bg-info size-2.5 rounded-full" /> Pre-reserva o bloqueo
+          <i className="border-info size-2.5 rounded-full border-2 border-dashed" />{' '}
+          Pre-reserva o bloqueo
         </span>
       </div>
       {isLoading ? (
@@ -136,7 +137,7 @@ export function CalendarPage() {
                 ...(s?.holds ?? []).map((x, i) => (
                   <div
                     key={`h${i}`}
-                    className="bg-info-soft text-info line-clamp-2 break-words rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                    className="border-info text-info line-clamp-2 border border-dashed break-words rounded-md px-1.5 py-0.5 text-xs font-semibold"
                     title={x.notes ?? undefined}
                   >
                     {x.status === 'HOLD' ? 'Pre-reserva' : 'Bloqueado'} ·{' '}

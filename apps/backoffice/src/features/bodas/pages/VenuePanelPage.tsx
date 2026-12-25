@@ -1,4 +1,4 @@
-import { CalendarHeart, LayoutGrid, Users } from 'lucide-react';
+import { CalendarHeart, LayoutGrid, Sparkles, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,6 +22,7 @@ import {
 import { AppointmentsSummary } from '../appointments/AppointmentsPage';
 import { AgentButtons } from '../assistant/AgentButton';
 import { DeliveriesOverviewPanel } from '../deliveries/OverviewPanel';
+import { StepsGuide } from '../onboarding/StepsGuide';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
 /** Inicio del portal de la finca: próximas bodas y pre-reservas. Sin importes. */
@@ -37,7 +38,14 @@ export function VenuePanelPage() {
     from: today,
     status: ['INQUIRY', 'BOOKED'],
   });
-  const rows = data?.data ?? [];
+  // Quien además es de la organización ve más bodas: aquí, solo las de su finca.
+  const mine = new Set(ctx.venues.map((v) => v.id));
+  const rows = (data?.data ?? []).filter(
+    (w) => w.venue && mine.has(w.venue.id),
+  );
+  const planner = ctx.profiles.includes('PLANNER');
+  const allWeddings =
+    planner && venueId ? `/fincas/${venueId}?tab=bodas` : '/bodas';
   const booked = rows.filter((w) => w.status === 'BOOKED');
   const holds = rows.filter((w) => w.status === 'INQUIRY');
   const next = booked[0] ?? null;
@@ -54,6 +62,8 @@ export function VenuePanelPage() {
         subtitle={ctx.venues.map((v) => v.name).join(' · ')}
         actions={<AgentButtons audience="VENUE" placement="panel" />}
       />
+
+      <StepsGuide view="VENUE" />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat
@@ -100,7 +110,7 @@ export function VenuePanelPage() {
           )}
           <div className="border-t px-6 py-3 text-sm">
             <Link
-              to="/bodas"
+              to={allWeddings}
               className="text-primary font-semibold hover:underline"
             >
               Ver todas las bodas
@@ -156,9 +166,18 @@ export function VenuePanelPage() {
                     Equipo{ctx.venues.length > 1 ? ` · ${v.name}` : ''}
                   </Shortcut>
                 ))}
-              <Shortcut to="/bodas" icon={<CalendarHeart size={18} />}>
+              <Shortcut to={allWeddings} icon={<CalendarHeart size={18} />}>
                 Todas las bodas
               </Shortcut>
+              {/* En el menú, el asistente es el de la organización. */}
+              {planner && (
+                <Shortcut
+                  to="/asistente?vista=finca"
+                  icon={<Sparkles size={18} />}
+                >
+                  Asistente de la finca
+                </Shortcut>
+              )}
             </div>
           </Panel>
         </div>

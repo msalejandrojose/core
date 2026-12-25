@@ -19,6 +19,7 @@ import { Public } from '../../../iam/infrastructure/http/decorators/public.decor
 import { LegalUseCases } from '../../application/use-cases/legal.use-cases';
 import { RsvpUseCases } from '../../application/use-cases/rsvp.use-cases';
 import { RsvpSubmitDto, RsvpViewDto } from './dto/guests.dto';
+import { AskSongDto } from './dto/music.dto';
 import { InvitationDataRequestDto, DataRequestSentDto } from './dto/legal.dto';
 
 const RSVP_THROTTLE = { default: { limit: 30, ttl: 60_000 } };
@@ -74,6 +75,17 @@ export class RsvpController {
     @Body() dto: RsvpSubmitDto,
   ): Promise<RsvpViewDto> {
     return RsvpViewDto.from(await this.rsvp.submit(token, dto));
+  }
+
+  @Post(':token/songs')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Pedir una canción para el DJ' })
+  @ApiOkResponse({ type: RsvpViewDto })
+  async askSong(
+    @Param('token') token: string,
+    @Body() dto: AskSongDto,
+  ): Promise<RsvpViewDto> {
+    return RsvpViewDto.from(await this.rsvp.askSong(token, dto));
   }
 
   @Post(':token/data-request')

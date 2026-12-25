@@ -15,6 +15,7 @@ import {
   useSendInvitations,
   useWhatsappLinks,
   type GuestGroup,
+  type GuestList,
   type SendResult,
 } from './api';
 import { channelFor, type Channel, type SendKind } from './model';
@@ -37,6 +38,7 @@ export function SendDialog({
   kind,
   groups,
   prefer,
+  sees,
   onClose,
 }: {
   weddingId: string;
@@ -44,10 +46,11 @@ export function SendDialog({
   /** Los del momento de abrir: al enviar cambian de estado, no de lista. */
   groups: GuestGroup[];
   prefer: Channel;
+  sees: Pick<GuestList, 'canSeeContacts' | 'canSeeDiets'>;
   onClose: () => void;
 }) {
   const by = (c: Channel | null) =>
-    groups.filter((g) => channelFor(g, prefer) === c);
+    groups.filter((g) => channelFor(g, prefer, sees) === c);
   const whatsapp = by('WHATSAPP');
   const email = by('EMAIL');
   const none = by(null);
@@ -100,7 +103,8 @@ export function SendDialog({
   const summary = [
     whatsapp.length && `${whatsapp.length} por WhatsApp`,
     email.length && `${email.length} por email`,
-    none.length && `${none.length} sin móvil ni email`,
+    none.length &&
+      `${none.length} sin ${sees.canSeeDiets ? 'móvil ni email' : 'email'}`,
   ].filter(Boolean);
 
   return (
@@ -202,7 +206,14 @@ export function SendDialog({
         )}
 
         {none.length > 0 && (
-          <Block title="Sin móvil ni email" text="No se les puede enviar aún.">
+          <Block
+            title={sees.canSeeDiets ? 'Sin móvil ni email' : 'Sin email'}
+            text={
+              sees.canSeeDiets
+                ? 'No se les puede enviar aún.'
+                : 'Tu rol solo permite enviar por email.'
+            }
+          >
             <ul className="m-0 list-none p-0">
               {none.map((g) => (
                 <Item key={g.id} name={g.name} />
@@ -214,7 +225,7 @@ export function SendDialog({
               asChild
             >
               <Link to={`/bodas/${weddingId}/invitados`}>
-                Añadir móvil o email
+                Añadir {sees.canSeeDiets ? 'móvil o email' : 'email'}
               </Link>
             </Button>
           </Block>

@@ -14,6 +14,7 @@ import type {
 import type { WeddingTeamRepositoryPort } from '../ports/wedding-team-repository.port';
 import type { HistoryUseCases } from './history.use-cases';
 import type { NoticesUseCases } from './notices.use-cases';
+import type { WeddingOfferRepositoryPort } from '../ports/wedding-offer-repository.port';
 import type { WeddingCatererRepositoryPort } from '../ports/wedding-caterer-repository.port';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 import {
@@ -64,6 +65,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     budgetTargetCents: d.budgetTargetCents,
     tasksTotal: 0,
     tasksDone: 0,
+    tasksLate: 0,
     createdAt: new Date(),
     contactEmail: d.contactEmail,
     contactPhone: d.contactPhone,
@@ -119,6 +121,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
       else holds.delete(id);
     }),
     addCouple: jest.fn(),
+    removeCouple: jest.fn(),
     packExists: jest.fn(async () => true),
     isPlanner: jest.fn(async () => true),
     coupleWeddingIdsOf: jest.fn(async () => []),
@@ -156,6 +159,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     })),
     clearReceipts: jest.fn(async () => undefined),
   };
+  const offers = { find: jest.fn() };
   const uc = new WeddingsUseCases(
     weddings,
     venues,
@@ -165,8 +169,10 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     { record } as unknown as HistoryUseCases,
     { venueChanged, catererAssigned } as unknown as NoticesUseCases,
     caterers as unknown as WeddingCatererRepositoryPort,
+    offers as unknown as WeddingOfferRepositoryPort,
   );
   return {
+    offers,
     caterers,
     record,
     venueChanged,
@@ -215,6 +221,42 @@ describe('WeddingsUseCases', () => {
     expect(Math.round(days)).toBe(14);
   });
 
+  describe('desde un presupuesto firmado', () => {
+    const offer = {
+      venueId: VENUE,
+      date: DATE.toISOString().slice(0, 10),
+      status: 'SIGNED',
+      toldAt: new Date(),
+      weddingId: null,
+    };
+    const create = (over: object, input: Partial<CreateWeddingInput> = {}) => {
+      const t = setup({ taken: new Map([[VENUE, 'BOOKED']]) });
+      t.offers.find.mockResolvedValue({ ...offer, ...over });
+      const done = t.uc.create(planner, {
+        ...base,
+        requestVenueHold: true,
+        offerId: 'o1',
+        ...input,
+      });
+      return { ...t, done };
+    };
+
+    it('hereda la fecha que ya reservó la firma, sin pedir otra', async () => {
+      const t = create({});
+      await t.done;
+      expect(t.weddings.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ offerId: 'o1', hold: null }),
+      );
+    });
+
+    it('no vale sin firmar, ya usado, ni para otro día', async () => {
+      await expect(create({ status: 'SENT' }).done).rejects.toThrow(/firmado/);
+      await expect(create({ weddingId: 'w9' }).done).rejects.toThrow(/ya está/);
+      await expect(create({}, { date: null }).done).rejects.toThrow(/fecha/);
+    });
+  });
+
   it('no deja coger una fecha ocupada en la finca', async () => {
     const { uc, weddings } = setup({ taken: new Map([[VENUE, 'BOOKED']]) });
     await expect(uc.create(planner, base)).rejects.toMatchObject({
@@ -239,6 +281,69 @@ describe('WeddingsUseCases', () => {
       expect.objectContaining({ coupleUserIds: ['u1'] }),
     );
     expect(magicLink.send).toHaveBeenCalledTimes(1);
+  });
+
+  describe('un novio invita a su pareja', () => {
+    const couple = (id: string): WeddingActor => ({
+      userId: 'u1',
+      planner: { read: false, write: false },
+      venues: [],
+      coupleWeddingIds: [id],
+    });
+    async function wedding() {
+      const s = setup();
+      const w = await s.uc.create(planner, { ...base, inviteCouple: true });
+      s.magicLink.send.mockClear();
+      return { ...s, id: w.id };
+    }
+
+    it('le da acceso y le manda su enlace', async () => {
+      const { uc, id, weddings, magicLink } = await wedding();
+      await uc.invitePartner(couple(id), id, 'Hugo@Correo.es');
+      expect(weddings.addCouple).toHaveBeenCalledTimes(1);
+      expect(magicLink.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('no puede en una boda que no es la suya', async () => {
+      const { uc, id, weddings } = await wedding();
+      await expect(
+        uc.invitePartner(couple('otra'), id, 'hugo@correo.es'),
+      ).rejects.toMatchObject({ code: 'WEDDING_FORBIDDEN' });
+      expect(weddings.addCouple).not.toHaveBeenCalled();
+    });
+
+    it('no mete a quien ya está en otra boda', async () => {
+      const { uc, id, weddings, magicLink } = await wedding();
+      jest.mocked(weddings.coupleWeddingIdsOf).mockResolvedValue(['otra']);
+      await expect(
+        uc.invitePartner(couple(id), id, 'hugo@correo.es'),
+      ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+      expect(weddings.addCouple).not.toHaveBeenCalled();
+      expect(magicLink.send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [null, true],
+      [new Date(), false],
+    ])(
+      'cambia el email solo si la otra persona no ha entrado (%s)',
+      async (lastLoginAt, ok) => {
+        const { uc, id, weddings } = await wedding();
+        const w = (await weddings.findById(id))!;
+        jest.mocked(weddings.findById).mockResolvedValue({
+          ...w,
+          couple: [w.couple[0], { ...w.couple[0], id: 'mal', lastLoginAt }],
+        });
+        const run = uc.invitePartner(couple(id), id, 'bien@correo.es');
+        if (ok) {
+          await run;
+          expect(weddings.removeCouple).toHaveBeenCalledWith(id, 'mal');
+        } else {
+          await expect(run).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+          expect(weddings.removeCouple).not.toHaveBeenCalled();
+        }
+      },
+    );
   });
 
   it('para invitar a la pareja hace falta su email', async () => {

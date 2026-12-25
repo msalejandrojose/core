@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import type { WeddingSpecial } from '../../../domain/services/specials';
 import {
   IsArray,
   IsBoolean,
@@ -83,6 +84,8 @@ export class WeddingListItemDto {
   budgetTargetCents!: number | null;
   @ApiProperty() tasksTotal!: number;
   @ApiProperty() tasksDone!: number;
+  @ApiProperty({ description: 'Sin hacer y con la fecha límite pasada.' })
+  tasksLate!: number;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 
   static from(w: WeddingListItem): WeddingListItemDto {
@@ -101,6 +104,7 @@ export class WeddingListItemDto {
       budgetTargetCents: w.budgetTargetCents,
       tasksTotal: w.tasksTotal,
       tasksDone: w.tasksDone,
+      tasksLate: w.tasksLate,
       createdAt: w.createdAt,
     };
   }
@@ -246,10 +250,34 @@ export class PlannerAreasDto {
   team!: (typeof ACCESS)[number];
 }
 
+export class PlannerSpecialsDto implements Record<WeddingSpecial, boolean> {
+  @ApiProperty() signatures!: boolean;
+  @ApiProperty() history!: boolean;
+  @ApiProperty() contacts!: boolean;
+  @ApiProperty() diets!: boolean;
+  @ApiProperty() invitations!: boolean;
+  @ApiProperty() deleteGuests!: boolean;
+  @ApiProperty() payments!: boolean;
+  @ApiProperty() issueInvoices!: boolean;
+  @ApiProperty() deletePayments!: boolean;
+  @ApiProperty() commission!: boolean;
+}
+
 export class PlannerPermissionsDto {
   @ApiProperty({ description: 'Ve todas las bodas o solo las que lleva.' })
   allWeddings!: boolean;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description: 'Ids de las bodas que lleva. null = todas.',
+  })
+  weddingIds!: string[] | null;
   @ApiProperty({ type: PlannerAreasDto }) areas!: PlannerAreasDto;
+  @ApiProperty({
+    type: PlannerSpecialsDto,
+    description: 'Permisos especiales, ya con el nivel de su área.',
+  })
+  specials!: PlannerSpecialsDto;
 }
 
 export class WeddingContextDto {
@@ -363,7 +391,7 @@ export class CreateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -440,6 +468,16 @@ export class CreateWeddingDto {
   @IsBoolean()
   requestVenueHold?: boolean;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Presupuesto firmado de la finca del que sale: hereda la fecha reservada.',
+  })
+  @IsOptional()
+  @IsUUID()
+  offerId?: string | null;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
@@ -478,7 +516,7 @@ export class UpdateWeddingDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -550,6 +588,12 @@ export class UpdateWeddingDto {
   notes?: string | null;
 }
 
+export class InvitePartnerDto {
+  @ApiProperty({ description: 'Email de la otra persona de la pareja.' })
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  email!: string;
+}
+
 export class InviteCoupleDto {
   @ApiPropertyOptional({
     type: String,
@@ -559,6 +603,6 @@ export class InviteCoupleDto {
   })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 }

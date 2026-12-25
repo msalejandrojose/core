@@ -1,6 +1,8 @@
+import { localDate } from '../../domain/services/reminders';
 import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { WeddingOfferChangedError } from '../../domain/errors/wedding.errors';
 import type { Prisma } from '../../../../generated/prisma/client';
 import {
   WEDDING_STATUSES,
@@ -177,6 +179,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
     extra: {
       hold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
       coupleUserIds: string[];
+      offerId?: string | null;
     },
   ): Promise<string> {
     return this.prisma.$transaction(async (tx) => {
@@ -190,6 +193,21 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
             holdUntil: extra.hold.holdUntil,
             weddingId: wedding.id,
           },
+        });
+      }
+      if (extra.offerId) {
+        const offerId = extra.offerId;
+        const { count } = await tx.weddingVenueOffer.updateMany({
+          where: { id: offerId, status: 'SIGNED', weddingId: null },
+          data: { weddingId: wedding.id },
+        });
+        if (!count) throw new WeddingOfferChangedError();
+        await tx.weddingVenueAvailability.updateMany({
+          where: { offerId },
+          data: { weddingId: wedding.id },
+        });
+        await tx.weddingVenueOfferEvent.create({
+          data: { offerId, kind: 'WEDDING_CREATED' },
         });
       }
       if (extra.coupleUserIds.length) {
@@ -239,6 +257,12 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       where: { weddingId_userId: { weddingId, userId } },
       create: { weddingId, userId },
       update: {},
+    });
+  }
+
+  async removeCouple(weddingId: string, userId: string): Promise<void> {
+    await this.prisma.weddingCouple.deleteMany({
+      where: { weddingId, userId },
     });
   }
 
@@ -299,15 +323,16 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
 
   // ── Ayudas ─────────────────────────────────────────────────────────────
 
-  /** Respuestas de invitados y tareas hechas, en dos consultas para toda la página. */
+  /** Respuestas de invitados y tareas hechas y vencidas, en tres consultas para toda la página. */
   private async stats(ids: string[]) {
     const rsvp = new Map<
       string,
       Record<'ATTENDING' | 'DECLINED' | 'PENDING', number>
     >();
     const tasksDone = new Map<string, number>();
-    if (!ids.length) return { rsvp, tasksDone };
-    const [guests, tasks] = await Promise.all([
+    const tasksLate = new Map<string, number>();
+    if (!ids.length) return { rsvp, tasksDone, tasksLate };
+    const [guests, tasks, late] = await Promise.all([
       this.prisma.weddingGuest.groupBy({
         by: ['weddingId', 'rsvpStatus'],
         where: { weddingId: { in: ids } },
@@ -316,6 +341,15 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       this.prisma.weddingTask.groupBy({
         by: ['weddingId'],
         where: { weddingId: { in: ids }, status: 'DONE' },
+        _count: { _all: true },
+      }),
+      this.prisma.weddingTask.groupBy({
+        by: ['weddingId'],
+        where: {
+          weddingId: { in: ids },
+          status: { not: 'DONE' },
+          dueDate: { lt: new Date(localDate(new Date())) },
+        },
         _count: { _all: true },
       }),
     ]);
@@ -329,7 +363,8 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       rsvp.set(g.weddingId, row);
     }
     for (const t of tasks) tasksDone.set(t.weddingId, t._count._all);
-    return { rsvp, tasksDone };
+    for (const t of late) tasksLate.set(t.weddingId, t._count._all);
+    return { rsvp, tasksDone, tasksLate };
   }
 
   private toListItem(
@@ -351,6 +386,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       budgetTargetCents: r.budgetTargetCents,
       tasksTotal: r._count.tasks,
       tasksDone: stats.tasksDone.get(r.id) ?? 0,
+      tasksLate: stats.tasksLate.get(r.id) ?? 0,
       createdAt: r.createdAt,
     };
   }

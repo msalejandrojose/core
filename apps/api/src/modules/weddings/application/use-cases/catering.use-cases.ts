@@ -28,6 +28,7 @@ import {
   type DietInfo,
   type GuestDiet,
 } from '../../domain/services/diet';
+import { canSeeDiets } from '../../domain/services/guests';
 import { people, type ChangeEntry } from '../../domain/services/history';
 import {
   canSeeWedding,
@@ -81,6 +82,8 @@ export interface WeddingMenusView {
 }
 
 export interface KitchenSheet {
+  /** Hay alergias que quien pregunta no puede ver: no es que no las haya. */
+  dietsHidden: boolean;
   weddingTitle: string;
   date: Date | null;
   venueName: string | null;
@@ -356,7 +359,7 @@ export class CateringUseCases {
 
   async kitchen(actor: WeddingActor, weddingId: string): Promise<KitchenSheet> {
     const wedding = await this.visibleWedding(actor, weddingId);
-    return this.buildKitchen(wedding);
+    return this.forActor(actor, wedding, await this.buildKitchen(wedding));
   }
 
   /** Marca los menús como enviados y manda la hoja al email de la finca. */
@@ -398,7 +401,28 @@ export class CateringUseCases {
         );
       }
     }
-    return { sheet, emailedTo };
+    return { sheet: this.forActor(actor, wedding, sheet), emailedTo };
+  }
+
+  private forActor(
+    actor: WeddingActor,
+    wedding: WeddingDetail,
+    sheet: KitchenSheet,
+  ): KitchenSheet {
+    if (
+      canSeeDiets(actor, {
+        id: wedding.id,
+        venueId: wedding.venue?.id ?? null,
+      })
+    )
+      return sheet;
+    return {
+      ...sheet,
+      dietsHidden: true,
+      totals: { ...sheet.totals, conflicts: 0 },
+      adaptations: [],
+      notes: [],
+    };
   }
 
   private menuAdded(actor: WeddingActor, weddingId: string, menu: Menu) {
@@ -467,6 +491,7 @@ export class CateringUseCases {
       );
 
     return {
+      dietsHidden: false,
       notes,
       weddingTitle: wedding.title,
       date: wedding.date,
@@ -606,12 +631,16 @@ export class CateringUseCases {
  * Un hueco en "platos a adaptar" se lee como "no hay que adaptar nada". Si no
  * se ha podido cruzar con los platos, hay que decirlo.
  */
-function uncheckedReason(
+export function uncheckedReason(
   g: DietInfo,
-  menu: { kind: MenuKind; dishes: unknown[] } | null,
+  menu: Pick<Menu, 'kind' | 'dishes'> | null,
 ): string | null {
   if (!menu) return 'sin menú asignado';
   if (!menu.dishes.length) return 'el menú no tiene platos';
+  // El nombre del menú no basta: un plato de un menú vegetariano puede llevar
+  // pescado, y uno sin alérgenos marcados puede llevarlos.
+  const notDiet = g.diet ? menu.dishes.filter((d) => !dishFitsDiet(g, d)) : [];
+  const unmarked = menu.dishes.filter((d) => !d.allergens.length);
   return (
     [
       // Con una alergia que no está en la lista no hay nada que cruzar.
@@ -621,6 +650,14 @@ function uncheckedReason(
       g.diet &&
         !menuFitsDiet(g.diet, menu.kind) &&
         `su menú no es ${DIET_LABEL[g.diet].toLowerCase()}`,
+      g.diet &&
+        menuFitsDiet(g.diet, menu.kind) &&
+        notDiet.length &&
+        `sin marcar como ${DIET_LABEL[g.diet].toLowerCase()}: ${names(notDiet)}`,
+      g.severeAllergy &&
+        g.allergens.length &&
+        unmarked.length &&
+        `sin alérgenos marcados: ${names(unmarked)}`,
       g.isPregnant && 'embarazo',
       g.dietaryNotes && 'leer su indicación',
     ]
@@ -628,6 +665,19 @@ function uncheckedReason(
       .join(', ') || null
   );
 }
+
+const names = (dishes: { name: string }[]) =>
+  dishes.map((d) => d.name).join(' y ');
+
+const dishFitsDiet = (
+  g: DietInfo,
+  d: { isVegetarian: boolean; isVegan: boolean },
+) =>
+  g.diet === 'VEGETARIAN'
+    ? d.isVegetarian || d.isVegan
+    : g.diet === 'VEGAN'
+      ? d.isVegan
+      : true;
 
 const needsText = (a: KitchenSheet['adaptations'][number]): string =>
   dietText({ ...a, allergens: a.allergens.map((name) => ({ name })) }) ?? '';
@@ -692,7 +742,7 @@ function kitchenHtml(s: KitchenSheet): string {
         `<tr><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.name)}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.tableName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(a.menuName ?? '—')}</td><td style="padding:6px 8px;border-top:1px solid #E7E2DC">${e(needsText(a))}${reviewText(a) ? `<br><strong style="color:#8C3B55">${e(reviewText(a))}</strong>` : ''}</td></tr>`,
     )
     .join('');
-  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Arial,sans-serif;color:#1F1B1A">
+  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F7F5F2;font-family:Nunito,Arial,sans-serif;color:#1F1B1A">
 <div style="max-width:680px;margin:32px auto;background:#fff;border:1px solid #E7E2DC;border-radius:18px;padding:32px">
 <h1 style="margin:0 0 6px;font-size:22px">Hoja de cocina · ${e(s.weddingTitle)}</h1>
 <p style="margin:0;color:#3D3734">${s.date ? e(s.date.toISOString().slice(0, 10)) : ''}${s.venueName ? ` · ${e(s.venueName)}` : ''}</p>

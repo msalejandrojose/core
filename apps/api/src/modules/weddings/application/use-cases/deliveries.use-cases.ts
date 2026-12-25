@@ -31,7 +31,7 @@ import {
 } from '../../domain/services/deliveries';
 import { people } from '../../domain/services/history';
 import { DELIVERY_NAME } from '../../domain/services/notices';
-import { canSeeGuests } from '../../domain/services/guests';
+import { canSeeDiets, canSeeGuests } from '../../domain/services/guests';
 import { actorForView, localDate } from '../../domain/services/reminders';
 import {
   canSeeWedding,
@@ -91,6 +91,8 @@ export interface DeliveriesView {
   canDeliver: boolean;
   canSetDeadlines: boolean;
   canAcknowledge: boolean;
+  /** No puede ver las alergias: los cambios de alergias no vienen. */
+  dietsHidden: boolean;
   items: DeliveryView[];
 }
 
@@ -518,21 +520,31 @@ export class DeliveriesUseCases {
     ]);
     const ref = this.ref(wedding);
     const active = wedding.status !== 'CANCELLED';
+    const diets = canSeeDiets(actor, ref);
     return {
       weddingDate: wedding.date,
       venueName: wedding.venue?.name ?? null,
       canDeliver: active && canDeliver(actor, wedding.id),
       canSetDeadlines: active && canSetDeadlines(actor, ref),
       canAcknowledge: canAcknowledge(actor, ref),
-      items: DELIVERY_KINDS.map((kind) =>
-        this.present(
+      dietsHidden: !diets,
+      items: DELIVERY_KINDS.map((kind) => {
+        const item = this.present(
           kind,
           rows.find((r) => r.kind === kind),
           data,
           wedding.date,
           now,
-        ),
-      ),
+        );
+        if (diets) return item;
+        return {
+          ...item,
+          changes:
+            kind === 'ALLERGIES'
+              ? []
+              : item.changes.map((c) => ({ ...c, diet: null })),
+        };
+      }),
     };
   }
 

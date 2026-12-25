@@ -17,7 +17,8 @@ export type FormFieldType =
   | 'multiselect'
   | 'checkbox'
   | 'radio'
-  | 'date';
+  | 'date'
+  | 'rating';
 
 export interface FormFieldOption {
   value: string;
@@ -36,7 +37,7 @@ export interface FormFieldSchema {
   /** text / textarea / email */
   minLength?: number;
   maxLength?: number;
-  /** number */
+  /** number; en rating, cuántas estrellas (5 si no se dice) */
   min?: number;
   max?: number;
   step?: number;

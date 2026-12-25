@@ -10,6 +10,7 @@ import type {
 } from '../ports/wedding-day-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import { DayUseCases, type DayActionInput } from './day.use-cases';
+import type { MusicUseCases } from './music.use-cases';
 
 const NOW = new Date('2027-06-12T16:10:00Z');
 const base: WeddingActor = {
@@ -60,7 +61,10 @@ function setup(opts: { cancelled?: boolean; date?: Date } = {}) {
     item('banquete', '18:00'),
   ];
   const events: NewDayEvent[] = [];
-  const links = new Map<string, { token: string; arrivedAt: Date | null }>();
+  const links = new Map<
+    string,
+    { token: string; arrivedAt: Date | null; openedAt: Date | null }
+  >();
   const day: WeddingDayRepositoryPort = {
     items: async () => items,
     suppliers: async () =>
@@ -78,7 +82,11 @@ function setup(opts: { cancelled?: boolean; date?: Date } = {}) {
       return true;
     },
     setLink: async (_w, id, token) => {
-      links.set(id, { token, arrivedAt: links.get(id)?.arrivedAt ?? null });
+      links.set(id, {
+        token,
+        arrivedAt: links.get(id)?.arrivedAt ?? null,
+        openedAt: null,
+      });
     },
     findLink: async (token): Promise<DayLink | null> => {
       const hit = [...links].find(([, l]) => l.token === token);
@@ -87,6 +95,7 @@ function setup(opts: { cancelled?: boolean; date?: Date } = {}) {
             id: hit[0],
             weddingId: 'w1',
             arrivedAt: hit[1].arrivedAt,
+            openedAt: hit[1].openedAt,
             supplier: hit[0] === FOTO.id ? FOTO : DJ,
             wedding: {
               title: 'Lucía & Pablo',
@@ -96,6 +105,9 @@ function setup(opts: { cancelled?: boolean; date?: Date } = {}) {
             },
           }
         : null;
+    },
+    markOpened: async (id, at) => {
+      links.get(id)!.openedAt = at;
     },
     markArrived: async (l, _id, at) => {
       links.get(l.id)!.arrivedAt ??= at;
@@ -110,7 +122,18 @@ function setup(opts: { cancelled?: boolean; date?: Date } = {}) {
     get: (k: string) =>
       k === 'RSVP_PUBLIC_URL' ? 'https://unaly.test/rsvp' : undefined,
   } as unknown as ConfigService;
-  return { uc: new DayUseCases(day, weddings, config), events };
+  const played = jest.fn(async () => undefined);
+  const music = {
+    forSupplier: async (_w: string, id: string) =>
+      id === DJ.id ? { isDj: true } : null,
+    played,
+  } as unknown as MusicUseCases;
+  return {
+    uc: new DayUseCases(day, weddings, music, config),
+    events,
+    links,
+    played,
+  };
 }
 
 let n = 0;
@@ -223,6 +246,7 @@ describe('DayUseCases', () => {
     const v = await uc.createLink(planner, 'w1', FOTO.id, NOW);
     const s = await uc.supplierView(
       tokenOf(v.suppliers.find((x) => x.id === FOTO.id)!.url),
+      {},
       NOW,
     );
     expect(s.items.map((i) => [i.id, i.mine, i.description])).toEqual([
@@ -245,6 +269,31 @@ describe('DayUseCases', () => {
     expect(s.arrivedAt).toEqual(NOW);
   });
 
+  it('se apunta cuándo lo abre el proveedor, no la organización', async () => {
+    const { uc, links } = setup();
+    const v = await uc.createLink(planner, 'w1', DJ.id, NOW);
+    const token = tokenOf(v.suppliers.find((x) => x.id === DJ.id)!.url);
+    await uc.supplierView(token, { peek: true }, NOW);
+    expect(links.get(DJ.id)?.openedAt).toBeNull();
+    await uc.supplierView(token, {}, NOW);
+    await uc.supplierView(token, {}, new Date(NOW.getTime() + 60_000));
+    expect(links.get(DJ.id)?.openedAt).toEqual(NOW);
+  });
+
+  it('la música solo sale en el enlace de quien la pone', async () => {
+    const { uc, played } = setup();
+    const view = async (id: string) => {
+      const v = await uc.createLink(planner, 'w1', id, NOW);
+      const token = tokenOf(v.suppliers.find((x) => x.id === id)!.url);
+      return { token, day: await uc.supplierView(token, {}, NOW) };
+    };
+    expect((await view(FOTO.id)).day.music).toBeNull();
+    const dj = await view(DJ.id);
+    expect(dj.day.music).toEqual({ isDj: true });
+    await uc.supplierPlayed(dj.token, { songId: 's1', played: true }, NOW);
+    expect(played).toHaveBeenCalledWith('w1', DJ.id, 's1', true, NOW);
+  });
+
   it('un enlace nuevo anula el anterior; caduca tras la boda y si se cancela', async () => {
     const bad = { code: 'WEDDING_DAY_LINK_NOT_FOUND' };
     const { uc } = setup();
@@ -254,14 +303,16 @@ describe('DayUseCases', () => {
       );
     const old = await url(uc);
     const fresh = await url(uc);
-    await expect(uc.supplierView(old, NOW)).rejects.toMatchObject(bad);
-    await expect(uc.supplierView('', NOW)).rejects.toMatchObject(bad);
-    await expect(uc.supplierView(fresh, NOW)).resolves.toBeDefined();
+    await expect(uc.supplierView(old, {}, NOW)).rejects.toMatchObject(bad);
+    await expect(uc.supplierView('', {}, NOW)).rejects.toMatchObject(bad);
+    await expect(uc.supplierView(fresh, {}, NOW)).resolves.toBeDefined();
     await expect(
-      uc.supplierView(fresh, new Date('2027-06-16T00:00:00Z')),
+      uc.supplierView(fresh, {}, new Date('2027-06-16T00:00:00Z')),
     ).rejects.toMatchObject(bad);
     const c = setup({ cancelled: true }).uc;
-    await expect(c.supplierView(await url(c), NOW)).rejects.toMatchObject(bad);
+    await expect(c.supplierView(await url(c), {}, NOW)).rejects.toMatchObject(
+      bad,
+    );
   });
 
   it('solo se comparte con proveedores que salen en el cronograma', async () => {

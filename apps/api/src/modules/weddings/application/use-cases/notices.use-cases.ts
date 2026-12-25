@@ -51,9 +51,11 @@ import {
   zonedToUtc,
 } from '../../domain/services/reminders';
 import { personName } from '../../domain/services/team';
+import { giftKey } from '../../domain/services/gifts';
 import {
   canSeeWedding,
   plannerCan,
+  plannerMay,
   venueRoleOf,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
@@ -489,6 +491,60 @@ export class NoticesUseCases {
     });
   }
 
+  /** Un invitado ha hecho un regalo: solo a los novios, y sin la cantidad. */
+  async gift(
+    weddingId: string,
+    gift: { id: string; fromName: string; name: string; money: boolean },
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('regalo', async () => {
+      const w = await this.notices.parties(weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'GIFT', { audiences: ['COUPLE'] }),
+        {
+          topic: 'GIFT',
+          weddingId,
+          key: giftKey(gift.id),
+          title: `Un regalo de ${gift.fromName}`,
+          body: gift.money
+            ? `Para «${gift.name}». Mirad en vuestro banco si ha llegado.`
+            : `Se encargan de «${gift.name}».`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/home/regalos',
+        now,
+      );
+    });
+  }
+
+  /** Faltan canciones para algún momento: lo recuerda la organización. */
+  async music(
+    weddingId: string,
+    moments: string[],
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('música', async () => {
+      const w = await this.notices.parties(weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'MUSIC', { audiences: ['COUPLE'] }),
+        {
+          topic: 'MUSIC',
+          weddingId,
+          key: `music:${weddingId}`,
+          title: 'Faltan canciones por elegir',
+          body: `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/home/musica',
+        now,
+      );
+    });
+  }
+
   /**
    * Una cita pedida, cambiada o contestada: a quien la recibe, a los novios y
    * a la organización, menos a quien lo ha hecho.
@@ -523,6 +579,48 @@ export class NoticesUseCases {
           revision: null,
         },
         (audience) => (audience === 'COUPLE' ? '/tabs/home' : '/citas'),
+        now,
+      );
+    });
+  }
+
+  /**
+   * La pareja ha respondido a un presupuesto: a la gerencia de la finca. Si es
+   * la finca quien pide que se dé de alta la boda, a los administradores.
+   */
+  async offer(
+    offer: { id: string; coupleNames: string; venueName: string },
+    what: 'INTERESTED' | 'MESSAGE' | 'SIGNED' | 'TOLD',
+    managers: string[],
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('presupuesto', async () => {
+      const told = what === 'TOLD';
+      const venue = told ? [] : managers;
+      const ids = venue.length ? venue : await this.notices.admins();
+      const title = {
+        INTERESTED: `A ${offer.coupleNames} les interesa el presupuesto`,
+        MESSAGE: `Mensaje de ${offer.coupleNames}`,
+        SIGNED: `${offer.coupleNames} han firmado`,
+        TOLD: 'Hay una boda firmada por dar de alta',
+      }[what];
+      await this.send(
+        ids.map((userId) => ({
+          userId,
+          audience: venue.length ? 'VENUE' : 'PLANNER',
+        })),
+        {
+          topic: 'OFFER',
+          weddingId: null,
+          key: `offer:${offer.id}`,
+          title,
+          body: told
+            ? `${offer.coupleNames} · ${offer.venueName}`
+            : `Presupuesto de ${offer.venueName}`,
+          important: what === 'SIGNED' || told,
+          revision: null,
+        },
+        () => `/presupuestos/${offer.id}`,
         now,
       );
     });
@@ -830,7 +928,11 @@ export class NoticesUseCases {
         w.planners.map((id) => this.actors.resolve(id)),
       );
       const able = actors
-        .filter((a) => plannerCan(a, TOPIC_AREA[topic], 'READ', w.id))
+        .filter(
+          (a) =>
+            plannerCan(a, TOPIC_AREA[topic], 'READ', w.id) &&
+            (topic !== 'PAYMENT' || plannerMay(a, 'payments', w.id)),
+        )
         .map((a) => a.userId);
       add(able.length ? able : await this.notices.admins(), 'PLANNER');
     }

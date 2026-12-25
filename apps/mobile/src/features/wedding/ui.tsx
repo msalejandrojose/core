@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import {
   IonBackButton,
+  IonButton,
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
   IonPage,
   IonRefresher,
@@ -12,6 +15,7 @@ import {
   IonToggle,
   IonToolbar,
 } from '@ionic/react';
+import { arrowBackOutline } from 'ionicons/icons';
 
 export type Tone = 'plum' | 'green' | 'amber' | 'blue' | 'neutral';
 
@@ -35,14 +39,20 @@ export function Pill({
 export function Screen({
   title,
   back,
+  onBack,
   end,
+  footer,
   onRefresh,
   children,
 }: {
   title: string;
   /** Ruta a la que vuelve la flecha; sin ella es raíz de pestaña. */
   back?: string;
+  /** La flecha vuelve a un paso de la misma pantalla. */
+  onBack?: () => void;
   end?: ReactNode;
+  /** Botones fijos abajo. */
+  footer?: ReactNode;
   onRefresh?: () => Promise<unknown>;
   children: ReactNode;
 }) {
@@ -53,6 +63,13 @@ export function Screen({
           {back && (
             <IonButtons slot="start">
               <IonBackButton defaultHref={back} text="" aria-label="Volver" />
+            </IonButtons>
+          )}
+          {onBack && (
+            <IonButtons slot="start">
+              <IonButton aria-label="Volver" onClick={onBack}>
+                <IonIcon slot="icon-only" icon={arrowBackOutline} />
+              </IonButton>
             </IonButtons>
           )}
           <IonTitle>{title}</IonTitle>
@@ -74,6 +91,7 @@ export function Screen({
           {children}
         </div>
       </IonContent>
+      {footer && <IonFooter className="bodas-footer">{footer}</IonFooter>}
     </IonPage>
   );
 }

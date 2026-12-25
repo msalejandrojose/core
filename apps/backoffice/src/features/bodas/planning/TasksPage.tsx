@@ -89,7 +89,7 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
           }
         >
           {data.canManage
-            ? 'El plan por defecto trae 5 fases (arranque, proveedores, invitados, menú y últimos detalles) con fechas según el día de la boda.'
+            ? 'El plan por defecto trae 5 fases (arranque, proveedores, invitados, menú y últimos detalles) con fechas según el día de la boda. Si falta menos de un año, reparte los plazos en el tiempo que queda.'
             : 'El organizador aún no ha preparado las tareas.'}
         </EmptyState>
         {dialog && (
@@ -146,7 +146,7 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
           />
           Ocultar hechas
         </label>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
           <span className="text-muted-foreground text-sm">
             {data.progress.done} de {data.progress.total} hechas
             {data.canManage &&
@@ -309,7 +309,7 @@ function TaskRow({
   const left = daysUntil(t.dueDate);
   const late = !done && left !== null && left < 0;
   return (
-    <li className="dark:border-border flex items-center gap-3 border-t border-[#F1EEEA] px-6 py-2.5">
+    <li className="dark:border-border flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#F1EEEA] px-6 py-2.5">
       <input
         type="checkbox"
         className="size-4 accent-[var(--primary)]"
@@ -324,7 +324,7 @@ function TaskRow({
           save.mutate({ id: t.id, body: { status: done ? 'TODO' : 'DONE' } })
         }
       />
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 basis-[calc(100%-2rem)] flex-col sm:basis-0">
         <span
           className={cn(
             'text-sm font-semibold',

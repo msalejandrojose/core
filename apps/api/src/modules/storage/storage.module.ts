@@ -77,6 +77,11 @@ import { FileViewTokenService } from './infrastructure/http/file-view-token.serv
     ConfirmUploadUseCase,
     FileViewTokenService,
   ],
-  exports: [STORAGE_PORT, STORED_FILE_REPOSITORY, FileViewTokenService],
+  exports: [
+    STORAGE_PORT,
+    STORED_FILE_REPOSITORY,
+    FileViewTokenService,
+    UploadFileUseCase,
+  ],
 })
 export class StorageModule {}

@@ -1,0 +1,25 @@
+---
+import Seo from '../components/Seo.astro';
+import VenueReviews from '../components/islands/VenueReviews';
+import '../styles/globals.css';
+import '../styles/bodas.css';
+---
+
+<!--
+  Las reseñas de cada finca: /resenas/<finca>, que se sirve con esta página (ver
+  public/_redirects).
+-->
+<!doctype html>
+<html lang="es" class="bodas" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2F5A8C" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title="Reseñas de la finca" description="Lo que cuentan las parejas que se casaron aquí." />
+  </head>
+  <body style="margin:0;background:#FFFFFF">
+    <VenueReviews client:only="react" />
+  </body>
+</html>

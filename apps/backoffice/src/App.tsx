@@ -381,6 +381,11 @@ const AlbumPage = lazy(() =>
     default: m.AlbumPage,
   })),
 );
+const MusicPage = lazy(() =>
+  import('@/features/bodas/music/MusicPage').then((m) => ({
+    default: m.MusicPage,
+  })),
+);
 const MenusPage = lazy(() =>
   import('@/features/bodas/catering/MenusPage').then((m) => ({
     default: m.MenusPage,
@@ -466,6 +471,26 @@ const WeddingMessagesPage = lazy(() =>
     default: m.WeddingMessagesPage,
   })),
 );
+const OffersPage = lazy(() =>
+  import('@/features/bodas/offers/OffersPage').then((m) => ({
+    default: m.OffersPage,
+  })),
+);
+const OfferFormPage = lazy(() =>
+  import('@/features/bodas/offers/OfferFormPage').then((m) => ({
+    default: m.OfferFormPage,
+  })),
+);
+const OfferPricingPage = lazy(() =>
+  import('@/features/bodas/offers/OfferPricingPage').then((m) => ({
+    default: m.OfferPricingPage,
+  })),
+);
+const OfferPage = lazy(() =>
+  import('@/features/bodas/offers/OfferPage').then((m) => ({
+    default: m.OfferPage,
+  })),
+);
 const VenuePanelPage = lazy(() =>
   import('@/features/bodas/pages/VenuePanelPage').then((m) => ({
     default: m.VenuePanelPage,
@@ -479,6 +504,21 @@ const TeamPage = lazy(() =>
 const LegalPage = lazy(() =>
   import('@/features/bodas/legal/LegalPage').then((m) => ({
     default: m.LegalPage,
+  })),
+);
+const SurveyAnswersPage = lazy(() =>
+  import('@/features/bodas/surveys/AnswersPage').then((m) => ({
+    default: m.SurveyAnswersPage,
+  })),
+);
+const SurveyQuestionsPage = lazy(() =>
+  import('@/features/bodas/surveys/QuestionsPage').then((m) => ({
+    default: m.SurveyQuestionsPage,
+  })),
+);
+const WeddingSurveyPage = lazy(() =>
+  import('@/features/bodas/surveys/WeddingSurveyPage').then((m) => ({
+    default: m.WeddingSurveyPage,
   })),
 );
 const VenuesPage = lazy(() =>
@@ -529,6 +569,7 @@ export default function App() {
                 element={<InvitationsPage />}
               />
               <Route path="/bodas/:id/album" element={<AlbumPage />} />
+              <Route path="/bodas/:id/musica" element={<MusicPage />} />
               <Route path="/bodas/:id/menus" element={<MenusPage />} />
               <Route path="/bodas/:id/mesas" element={<SeatingPage />} />
               <Route
@@ -552,6 +593,15 @@ export default function App() {
               <Route path="/proveedores" element={<SuppliersPage />} />
               <Route path="/facturacion" element={<BillingPage />} />
               <Route path="/equipo" element={<TeamPage />} />
+              <Route path="/encuestas" element={<SurveyAnswersPage />} />
+              <Route
+                path="/encuestas/preguntas"
+                element={<SurveyQuestionsPage />}
+              />
+              <Route
+                path="/encuestas/bodas/:weddingId"
+                element={<WeddingSurveyPage />}
+              />
               <Route path="/legal" element={<LegalPage />} />
               <Route path="/citas" element={<AppointmentsPage />} />
               <Route path="/agentes" element={<AgentsGuard />}>
@@ -560,6 +610,17 @@ export default function App() {
                 <Route path="nuevo" element={<AgentPage />} />
                 <Route path=":id" element={<AgentPage />} />
               </Route>
+              <Route path="/presupuestos" element={<OffersPage />} />
+              <Route path="/presupuestos/nuevo" element={<OfferFormPage />} />
+              <Route
+                path="/presupuestos/precios"
+                element={<OfferPricingPage />}
+              />
+              <Route path="/presupuestos/:id" element={<OfferPage />} />
+              <Route
+                path="/presupuestos/:id/editar"
+                element={<OfferFormPage />}
+              />
               <Route path="/fincas" element={<VenuesPage />} />
               <Route path="/fincas/:id" element={<VenueDetailPage />} />
               <Route path="/finca" element={<VenuePanelPage />} />

@@ -67,6 +67,14 @@ export class PrismaWeddingSiteRepository implements WeddingSiteRepositoryPort {
     return { ...site, slug: wedding.publicSlug! };
   }
 
+  async publishedCover(weddingId: string): Promise<string | null> {
+    const row = await this.prisma.weddingSite.findFirst({
+      where: { weddingId, publishedAt: { not: null } },
+      select: { coverKey: true },
+    });
+    return row?.coverKey ?? null;
+  }
+
   async update(weddingId: string, data: SitePatch): Promise<void> {
     await this.prisma.weddingSite.update({ where: { weddingId }, data });
   }
@@ -87,16 +95,23 @@ export class PrismaWeddingSiteRepository implements WeddingSiteRepositoryPort {
   // ── Fotos ──────────────────────────────────────────────────────────────
 
   async fileKeys(weddingId: string): Promise<string[]> {
-    const [site, photos] = await Promise.all([
+    const [site, photos, gifts] = await Promise.all([
       this.prisma.weddingSite.findUnique({
         where: { weddingId },
         select: { coverKey: true },
       }),
       this.photos(weddingId),
+      this.prisma.weddingGift.findMany({
+        where: { weddingId, photoKey: { not: null } },
+        select: { photoKey: true, thumbKey: true },
+      }),
     ]);
     return [
       ...(site?.coverKey ? [site.coverKey] : []),
       ...photos.flatMap((p) => [p.storageKey, p.thumbKey]),
+      ...gifts
+        .flatMap((g) => [g.photoKey, g.thumbKey])
+        .filter((k): k is string => k !== null),
     ];
   }
 

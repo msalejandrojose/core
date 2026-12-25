@@ -60,14 +60,9 @@ import {
   UpdateAlbumPhotoDto,
   UploadAlbumPhotoDto,
 } from './dto/album.dto';
+import { attachment } from './attachment';
 
 const PAGE = 20;
-
-const attachment = (name: string) =>
-  `attachment; filename="${name
-    .normalize('NFD')
-    .replace(/[^\x20-\x7e]/g, '')
-    .replace(/["\\]/g, '')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 
 function sendPhoto(res: Response, file: { data: Buffer; name: string }): void {
   res.set({

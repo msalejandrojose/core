@@ -5,7 +5,9 @@ import {
   canSeeTask,
   canSeeTimelineItem,
   canUpdateTaskStatus,
+  DEFAULT_PLAN,
   dueDateFor,
+  planSchedule,
 } from '../../domain/services/planning';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
 import type {
@@ -102,6 +104,33 @@ describe('reglas de tareas, cronograma y documentos', () => {
         ?.toISOString()
         .slice(0, 10),
     ).toBe('2027-02-28');
+  });
+
+  it.each([300, 200, 90, 45, 10, 1])(
+    'con la boda a %i días reparte el plan sin retrasos y en orden',
+    (days) => {
+      const today = new Date('2027-01-01T00:00:00Z');
+      const boda = new Date(today.getTime() + days * 86_400_000);
+      const plan = planSchedule(boda, today);
+      expect(plan.squeezed).toBe(true);
+      const months = DEFAULT_PLAN.flatMap((p) =>
+        p.tasks.map((t) => t.monthsBefore),
+      ).sort((a, b) => b - a);
+      const dates = months.map((m) => plan.dueDate(m)!.getTime());
+      expect(dates[0]).toBeGreaterThanOrEqual(today.getTime());
+      expect(dates.at(-1)).toBe(boda.getTime());
+      expect(dates).toEqual([...dates].sort((a, b) => a - b));
+    },
+  );
+
+  it('con tiempo de sobra, sin fecha o ya pasada no cambia nada', () => {
+    const today = new Date('2027-01-01T00:00:00Z');
+    const boda = new Date('2028-06-10T00:00:00Z');
+    const plan = planSchedule(boda, today);
+    expect(plan.squeezed).toBe(false);
+    expect(plan.dueDate(12)).toEqual(dueDateFor(boda, 12));
+    expect(planSchedule(null, today).dueDate(3)).toBeNull();
+    expect(planSchedule(new Date('2026-06-01'), today).squeezed).toBe(false);
   });
 });
 

@@ -11,6 +11,7 @@ export class ApiSectionMapper {
       row.parentSectionId,
       row.createdAt,
       row.updatedAt,
+      row.requiredLevel,
     );
   }
 
@@ -21,6 +22,7 @@ export class ApiSectionMapper {
       name: section.name,
       description: section.description,
       parentSectionId: section.parentSectionId,
+      requiredLevel: section.requiredLevel,
     };
   }
 }

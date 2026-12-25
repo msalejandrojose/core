@@ -18,6 +18,10 @@ import {
   AREA_SECTIONS,
   PLANNER_AREAS,
 } from '../../domain/services/team';
+import {
+  SPECIAL_RULES,
+  WEDDING_SPECIAL_KEYS,
+} from '../../domain/services/specials';
 import type {
   AccessLevel,
   PlannerAccess,
@@ -117,11 +121,15 @@ export class WeddingActorResolver {
     );
     if (base === 'NONE') return { read: false, write: false };
     const others = PLANNER_AREAS.filter((a) => a !== 'weddings');
-    const [levels, all] = await Promise.all([
+    const [levels, all, blocked] = await Promise.all([
       Promise.all(
         others.map((a) => this.permissions.levelOf(userId, AREA_SECTIONS[a])),
       ),
       this.permissions.levelOf(userId, ALL_WEDDINGS_SECTION),
+      this.permissions.blockedSpecials(
+        userId,
+        WEDDING_SPECIAL_KEYS.map((k) => SPECIAL_RULES[k].code),
+      ),
     ]);
     // `null` en una subsección solo pasa si aún no existe (seed sin correr):
     // entonces hereda de `weddings`, como haría IAM.
@@ -134,6 +142,9 @@ export class WeddingActorResolver {
       read: true,
       write: base === 'WRITE',
       areas,
+      blocked: WEDDING_SPECIAL_KEYS.filter((k) =>
+        blocked.has(SPECIAL_RULES[k].code),
+      ),
       ...(seesAll
         ? {}
         : { onlyWeddingIds: await this.team.assignedWeddingIds(userId) }),

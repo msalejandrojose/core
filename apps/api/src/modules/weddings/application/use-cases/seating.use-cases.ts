@@ -9,7 +9,11 @@ import {
   people,
   type ChangeEntry,
 } from '../../domain/services/history';
-import { canSeeGuests } from '../../domain/services/guests';
+import {
+  canSeeDiets,
+  canSeeGuests,
+  withoutDiet,
+} from '../../domain/services/guests';
 import { canArrangeGuests, type TableShape } from '../../domain/services/menus';
 import {
   canSeeWedding,
@@ -47,6 +51,8 @@ export interface TableInput {
 
 export interface SeatingView {
   canEdit: boolean;
+  /** Si no, vienen vacías y hay que decirlo: no es que no tengan. */
+  canSeeDiets: boolean;
   tables: Table[];
   /** Invitados que no han dicho que no, con su mesa y sitio. */
   guests: SeatGuest[];
@@ -69,6 +75,10 @@ export class SeatingUseCases {
 
   async view(actor: WeddingActor, weddingId: string): Promise<SeatingView> {
     const wedding = await this.visibleWedding(actor, weddingId);
+    const diets = canSeeDiets(actor, {
+      id: weddingId,
+      venueId: wedding.venue?.id ?? null,
+    });
     const [tables, guests, spaces] = await Promise.all([
       this.catering.listTables(weddingId),
       this.catering.listSeatGuests(weddingId),
@@ -78,8 +88,11 @@ export class SeatingUseCases {
     ]);
     return {
       canEdit: canArrangeGuests(actor, weddingId),
+      canSeeDiets: diets,
       tables,
-      guests: guests.filter((g) => g.rsvpStatus !== 'DECLINED'),
+      guests: guests
+        .filter((g) => g.rsvpStatus !== 'DECLINED')
+        .map((g) => (diets ? g : withoutDiet(g))),
       spaces: spaces
         .filter((s) => s.isActive)
         .map((s) => ({ id: s.id, name: s.name })),
@@ -89,6 +102,12 @@ export class SeatingUseCases {
   async createTable(actor: WeddingActor, weddingId: string, input: TableInput) {
     const wedding = await this.editableWedding(actor, weddingId);
     const data = this.tableData(input);
+    // Sin sitio elegido, en el primer hueco: en 0,0 sale cortada en la esquina.
+    if (input.posX === undefined && input.posY === undefined) {
+      const n = (await this.catering.listTables(weddingId)).length;
+      data.posX = 3 + (n % 6) * 4.5;
+      data.posY = Math.min(18, 3 + Math.floor(n / 6) * 4.5);
+    }
     if (data.spaceId)
       await this.assertSpace(wedding.venue?.id ?? null, data.spaceId);
     const table = await this.catering.createTable(weddingId, data);

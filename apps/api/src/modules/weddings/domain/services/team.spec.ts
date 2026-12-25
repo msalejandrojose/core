@@ -141,6 +141,7 @@ describe('roles del equipo', () => {
   it('el front recibe el nivel de cada área', () => {
     expect(plannerPermissions(ext)).toEqual({
       allWeddings: false,
+      weddingIds: [MINE],
       areas: {
         weddings: 'READ',
         guests: 'READ',
@@ -148,6 +149,18 @@ describe('roles del equipo', () => {
         venues: 'NONE',
         messages: 'WRITE',
         team: 'NONE',
+      },
+      specials: {
+        signatures: false,
+        history: true,
+        contacts: true,
+        diets: true,
+        invitations: false,
+        deleteGuests: false,
+        payments: false,
+        issueInvoices: false,
+        deletePayments: false,
+        commission: false,
       },
     });
   });

@@ -177,11 +177,11 @@ function AgentRow({ a, catalog }: { a: AiAgent; catalog?: Catalog }) {
     .map((c) => c.label)
     .join(', ');
   return (
-    <li className={cn(COLS, 'py-4 text-[14.5px]')}>
+    <li className={cn(COLS, 'py-4 text-[15px]')}>
       <div className="min-w-0">
         <Link
           to={`/agentes/${a.id}`}
-          className="text-[15.5px] font-extrabold hover:underline"
+          className="text-[15px] font-extrabold hover:underline"
         >
           {a.name}
         </Link>

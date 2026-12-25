@@ -23,7 +23,13 @@ import {
   type WeddingStatus,
 } from '../../domain/services/wedding-actor';
 import type { ChangeEntry } from '../../domain/services/history';
+import { partnerNames } from '../../domain/services/onboarding';
 import { personName } from '../../domain/services/team';
+import {
+  WEDDING_OFFER_REPOSITORY,
+  type WeddingOfferRepositoryPort,
+} from '../ports/wedding-offer-repository.port';
+import { canSeeOffer } from '../../domain/services/offers';
 import {
   WEDDING_REPOSITORY,
   type WeddingDetail,
@@ -71,6 +77,8 @@ export interface CreateWeddingInput {
   inviteCouple: boolean;
   /** Pide la fecha a la finca como reserva provisional. */
   requestVenueHold: boolean;
+  /** Presupuesto firmado de la finca del que sale: ya tiene la fecha. */
+  offerId?: string | null;
 }
 
 export interface UpdateWeddingInput {
@@ -129,6 +137,8 @@ export class WeddingsUseCases {
     private readonly notices: NoticesUseCases,
     @Inject(WEDDING_CATERER_REPOSITORY)
     private readonly caterers: WeddingCatererRepositoryPort,
+    @Inject(WEDDING_OFFER_REPOSITORY)
+    private readonly offers: WeddingOfferRepositoryPort,
   ) {}
 
   /** Perfil del usuario: qué vistas puede abrir y sobre qué fincas/bodas. */
@@ -225,9 +235,9 @@ export class WeddingsUseCases {
       );
     }
     await this.assertRefs(input);
-    if (input.venueId && input.date) {
+    if (input.offerId) await this.assertOffer(actor, input.offerId, input);
+    else if (input.venueId && input.date)
       await this.assertDateFree(input.venueId, input.date);
-    }
 
     // La cuenta de los novios se resuelve antes de crear la boda: si el email
     // está cogido por un usuario del backoffice, no queda nada a medias.
@@ -258,9 +268,11 @@ export class WeddingsUseCases {
         notes: input.notes?.trim() || null,
       },
       {
-        hold: input.requestVenueHold
-          ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
-          : null,
+        offerId: input.offerId ?? null,
+        hold:
+          input.requestVenueHold && !input.offerId
+            ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
+            : null,
         coupleUserIds: couple ? [couple.id] : [],
       },
     );
@@ -434,6 +446,57 @@ export class WeddingsUseCases {
     return (await this.weddings.findById(id))!;
   }
 
+  /**
+   * Quien ya ha entrado invita a su pareja. Mientras la otra persona no entre
+   * se le puede reenviar el enlace o corregir el email; después, ya no.
+   */
+  async invitePartner(
+    actor: WeddingActor,
+    id: string,
+    email: string,
+  ): Promise<WeddingDetail> {
+    if (!actor.coupleWeddingIds.includes(id))
+      throw new WeddingForbiddenError('wedding.invitePartner');
+    const wedding = await this.weddings.findById(id);
+    if (!wedding) throw new WeddingNotFoundError(id);
+    const inviter = await this.actors.findUser(actor.userId);
+    const target = email.trim().toLowerCase();
+    if (target === inviter?.email.toLowerCase())
+      throw new WeddingInvalidError(
+        'Ese es tu email. Escribe el de tu pareja, para que tenga su propio acceso.',
+      );
+    const others = wedding.couple.filter((c) => c.id !== actor.userId);
+    if (others.some((c) => c.lastLoginAt) || others.length > 1)
+      throw new WeddingInvalidError('Ya estáis los dos en la app.');
+
+    const { me, partner } = partnerNames(wedding, inviter?.firstName ?? null);
+    const user = await this.actors.findOrCreateUser({
+      email: target,
+      userType: 'APP',
+      firstName: partner,
+      lastName: null,
+    });
+    // Nadie mete en su boda a quien ya lleva la suya.
+    const theirs = await this.weddings.coupleWeddingIdsOf(user.id);
+    if (theirs.some((w) => w !== id))
+      throw new WeddingInvalidError(
+        'Ese email ya se usa en otra boda. Probad con otro o escribid a la organización.',
+      );
+    for (const c of others)
+      if (c.id !== user.id) await this.weddings.removeCouple(id, c.id);
+    await this.weddings.addCouple(id, user.id);
+    await this.magicLink.send(user, {
+      subject: `${me} te invita a preparar vuestra boda`,
+      title: 'Vuestra boda, también en tu móvil',
+      intro: `Hola, ${partner}. ${me} ya está en la app de vuestra boda y te ha dado acceso: los dos veis y cambiáis lo mismo. No hace falta contraseña: entra con este enlace y la app te recordará.`,
+      cta: 'Entrar en nuestra boda',
+    });
+    await this.history.record({ actor }, id, [
+      { section: 'ACCESS', action: 'invitó a su pareja a la app' },
+    ]);
+    return (await this.weddings.findById(id))!;
+  }
+
   async packs(actor: WeddingActor): Promise<WeddingPack[]> {
     if (!plannerCan(actor, 'weddings', 'READ'))
       throw new WeddingForbiddenError('packs');
@@ -480,6 +543,30 @@ export class WeddingsUseCases {
         'El coordinador tiene que ser del equipo organizador.',
       );
     }
+  }
+
+  /** Solo se da de alta lo que se firmó: esa finca, ese día y una vez. */
+  private async assertOffer(
+    actor: WeddingActor,
+    offerId: string,
+    input: CreateWeddingInput,
+  ) {
+    const offer = await this.offers.find(offerId);
+    if (!offer || !canSeeOffer(actor, offer))
+      throw new WeddingInvalidError('Ese presupuesto ya no existe.');
+    if (offer.status !== 'SIGNED')
+      throw new WeddingInvalidError('Ese presupuesto no está firmado.');
+    if (offer.weddingId)
+      throw new WeddingInvalidError(
+        'La boda de ese presupuesto ya está dada de alta.',
+      );
+    if (
+      input.venueId !== offer.venueId ||
+      input.date?.toISOString().slice(0, 10) !== offer.date
+    )
+      throw new WeddingInvalidError(
+        'La finca y la fecha tienen que ser las del presupuesto firmado.',
+      );
   }
 
   private async assertCaterer(id: string) {

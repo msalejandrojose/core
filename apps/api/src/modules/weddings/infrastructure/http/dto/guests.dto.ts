@@ -31,6 +31,7 @@ import type {
   SendResult,
 } from '../../../application/use-cases/guests.use-cases';
 import type { RsvpView } from '../../../application/use-cases/rsvp.use-cases';
+import { RsvpMusicDto } from './music.dto';
 import { PortalInfoDto } from './portal.dto';
 
 const AGE_GROUPS = ['ADULT', 'CHILD', 'BABY'] as const;
@@ -209,6 +210,17 @@ export class GuestSummaryDto {
 export class GuestListDto {
   @ApiProperty({ description: 'Puede editar la lista y enviar invitaciones.' })
   canEdit!: boolean;
+  @ApiProperty({ description: 'Puede enviar invitaciones.' }) canSend!: boolean;
+  @ApiProperty() canDelete!: boolean;
+  @ApiProperty({
+    description:
+      'Si no, los teléfonos y correos vienen vacíos aunque los haya.',
+  })
+  canSeeContacts!: boolean;
+  @ApiProperty({
+    description: 'Si no, las alergias y dietas vienen vacías aunque las haya.',
+  })
+  canSeeDiets!: boolean;
   @ApiProperty({ type: String, format: 'date', nullable: true })
   rsvpDeadline!: string | null;
   @ApiProperty({ type: GuestSummaryDto }) summary!: GuestSummaryDto;
@@ -217,6 +229,10 @@ export class GuestListDto {
   static from(v: GuestListView): GuestListDto {
     return {
       canEdit: v.canEdit,
+      canSend: v.canSend,
+      canDelete: v.canDelete,
+      canSeeContacts: v.canSeeContacts,
+      canSeeDiets: v.canSeeDiets,
       rsvpDeadline: day(v.rsvpDeadline),
       summary: GuestSummaryDto.from(v.summary),
       groups: v.groups.map((x) => GuestGroupDto.from(x)),
@@ -264,7 +280,7 @@ export class GuestInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -356,7 +372,7 @@ export class GuestGroupInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -402,7 +418,7 @@ export class UpdateGuestGroupDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(emptyToNull)
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   contactEmail?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -539,6 +555,12 @@ export class RsvpViewDto {
     description: 'La web de la boda, si está publicada.',
   })
   site!: RsvpSiteDto | null;
+  @ApiProperty({
+    type: RsvpMusicDto,
+    nullable: true,
+    description: 'Para pedir canciones; null si ahora no puede.',
+  })
+  music!: RsvpMusicDto | null;
 
   static from(v: RsvpView): RsvpViewDto {
     return {
@@ -556,6 +578,7 @@ export class RsvpViewDto {
       isPreview: v.isPreview,
       info: v.info && PortalInfoDto.from(v.info),
       site: v.site,
+      music: v.music,
     };
   }
 }

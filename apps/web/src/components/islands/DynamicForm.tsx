@@ -8,6 +8,7 @@ import {
   type FormValues,
 } from '@core/forms';
 import { useEffect, useMemo, useState } from 'react';
+import { StarPicker } from './Stars';
 import {
   ApiError,
   fetchPublicForm,
@@ -175,7 +176,7 @@ function FormBody({ data }: { data: PublicFormResponse }) {
   return (
     <div>
       <header className="mb-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-fg">
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg">
           {form.title}
         </h1>
         {form.description && (
@@ -386,6 +387,15 @@ function Control({
         </div>
       );
     }
+    case 'rating':
+      return (
+        <StarPicker
+          label={field.label ?? field.name}
+          max={field.max}
+          value={typeof value === 'number' ? value : null}
+          onPick={onChange}
+        />
+      );
     case 'date':
       return (
         <input

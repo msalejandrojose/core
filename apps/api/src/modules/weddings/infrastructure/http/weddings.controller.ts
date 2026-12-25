@@ -16,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
@@ -29,6 +30,7 @@ import { parseDateOnly } from './dto/venues.dto';
 import {
   CreateWeddingDto,
   InviteCoupleDto,
+  InvitePartnerDto,
   ListWeddingsQueryDto,
   UpdateWeddingDto,
   WeddingContextDto,
@@ -163,6 +165,7 @@ export class WeddingsController {
       notes: dto.notes ?? null,
       inviteCouple: dto.inviteCouple ?? false,
       requestVenueHold: dto.requestVenueHold ?? false,
+      offerId: dto.offerId ?? null,
     });
     return WeddingDetailDto.fromDetail(wedding);
   }
@@ -215,6 +218,25 @@ export class WeddingsController {
     const actor = await this.actors.resolve(user.sub);
     return WeddingDetailDto.fromDetail(
       await this.weddings.inviteCouple(actor, id, dto.email ?? null),
+    );
+  }
+
+  @Post(':id/invite-partner')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Los novios: invitar a la otra persona de la pareja, reenviarle el enlace o corregir su email mientras no haya entrado',
+  })
+  @ApiOkResponse({ type: WeddingDetailDto })
+  async invitePartner(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InvitePartnerDto,
+  ): Promise<WeddingDetailDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return WeddingDetailDto.fromDetail(
+      await this.weddings.invitePartner(actor, id, dto.email),
     );
   }
 }

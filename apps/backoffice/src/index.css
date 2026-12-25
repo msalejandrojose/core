@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@fontsource-variable/nunito';
-@import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
 @custom-variant dark (&:is(.dark *));
@@ -131,6 +130,52 @@
   --sidebar-ring: oklch(0.72 0.1 0);
 }
 
+/*
+ * Un color por rol en el panel de bodas (`data-role` en <html>): organización
+ * ciruela, finca azul y catering grafito. `--role` es la cabecera, con texto
+ * blanco también en oscuro; lo demás tiñe botones, enlaces y pestañas.
+ * `--plum` no cambia con el rol: las etiquetas de aviso ("Tarde", "Vencido")
+ * dicen lo mismo a todos.
+ */
+:root {
+  --role-planner: #8c3b55;
+  --role-venue: #2f5a8c;
+  --role-caterer: #3b4248;
+  --role: var(--role-planner);
+  --plum: #8c3b55;
+  --plum-soft: #f4e7eb;
+}
+:root.dark {
+  --plum: oklch(0.72 0.1 0);
+  --plum-soft: oklch(0.32 0.05 0);
+}
+:root[data-role='venue'] {
+  --role: var(--role-venue);
+  --primary: #2f5a8c;
+  --primary-pressed: #234670;
+  --primary-soft: #e5edf7;
+  --ring: #2f5a8c;
+}
+:root[data-role='caterer'] {
+  --role: var(--role-caterer);
+  --primary: #3b4248;
+  --primary-pressed: #2a2f34;
+  --primary-soft: #e9ebed;
+  --ring: #3b4248;
+}
+:root.dark[data-role='venue'] {
+  --primary: oklch(0.72 0.11 257.9);
+  --primary-pressed: oklch(0.66 0.12 257.9);
+  --primary-soft: oklch(0.32 0.04 257.9);
+  --ring: oklch(0.72 0.11 257.9);
+}
+:root.dark[data-role='caterer'] {
+  --primary: oklch(0.82 0.012 245);
+  --primary-pressed: oklch(0.75 0.014 245);
+  --primary-soft: oklch(0.35 0.012 245);
+  --ring: oklch(0.82 0.012 245);
+}
+
 @theme inline {
   --font-sans: 'Nunito Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
@@ -170,6 +215,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-plum: var(--plum);
+  --color-plum-soft: var(--plum-soft);
+  --color-role: var(--role);
+  --color-role-venue: var(--role-venue);
+  --color-role-caterer: var(--role-caterer);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-primary-soft: var(--primary-soft);

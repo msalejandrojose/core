@@ -23,6 +23,7 @@ export interface UpdateApiSectionPatch {
 export interface ApiSectionRepositoryPort {
   findById(id: string): Promise<ApiSection | null>;
   findByCode(code: string): Promise<ApiSection | null>;
+  findByCodes(codes: string[]): Promise<ApiSection[]>;
   create(section: ApiSection): Promise<ApiSection>;
   update(id: string, patch: UpdateApiSectionPatch): Promise<ApiSection>;
   delete(id: string): Promise<void>;

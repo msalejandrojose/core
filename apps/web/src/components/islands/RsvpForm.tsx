@@ -21,6 +21,7 @@ import {
 import DataRequestDialog from './DataRequestDialog';
 import { keepOffline } from '../../lib/offline';
 import { Details, Section } from './GuestPortal';
+import RsvpSong from './RsvpSong';
 
 // Confirmación de asistencia de un grupo (familia) con el enlace que reciben
 // por WhatsApp o email: `/rsvp?t=<token>`. Pantallas como en el prototipo:
@@ -768,11 +769,23 @@ export default function RsvpForm() {
                 <Closed solo={solo} />
               )}
             </Section>
+            {view.music && !view.isPreview && !offline && (
+              <RsvpSong
+                token={token}
+                music={view.music}
+                siteUrl={
+                  view.site &&
+                  `${view.site.url}/canciones#invitacion=${encodeURIComponent(token)}`
+                }
+                solo={solo}
+                onView={(v) => load(v)}
+              />
+            )}
             {view.site && !view.isPreview && !offline && (
               <Section title={`${solo ? 'Tu' : 'Vuestra'} cuenta en la web`}>
                 <p className="m-0 text-base leading-relaxed text-[#3D3734]">
-                  En la web de la boda están los detalles, las fotos y lo que los
-                  novios han preparado para {solo ? 'ti' : 'vosotros'}.
+                  En la web de la boda están los detalles, las fotos y lo que
+                  los novios han preparado para {solo ? 'ti' : 'vosotros'}.
                 </p>
                 <a
                   href={view.site.accountUrl}

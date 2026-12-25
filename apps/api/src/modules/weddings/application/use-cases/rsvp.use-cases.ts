@@ -36,6 +36,11 @@ import { weddingOver } from '../../domain/services/guest-portal';
 import { DeliveriesUseCases } from './deliveries.use-cases';
 import { GuestPortalUseCases, type PortalInfo } from './guest-portal.use-cases';
 import { HistoryUseCases } from './history.use-cases';
+import {
+  MusicRequests,
+  type AskInput,
+  type GroupMusic,
+} from './music-requests';
 import { NoticesUseCases } from './notices.use-cases';
 
 /** Lo que ve un invitado al abrir su enlace: sin datos internos de la boda. */
@@ -81,7 +86,11 @@ export interface RsvpView {
   info: PortalInfo | null;
   /** La web de la boda, si está publicada, con el enlace para crear cuenta. */
   site: { url: string; accountUrl: string | null } | null;
+  /** Para pedir canciones; `null` si no viene nadie o ya no se puede. */
+  music: RsvpMusic | null;
 }
+
+export type RsvpMusic = Pick<GroupMusic, 'until' | 'left' | 'own'>;
 
 export interface RsvpSubmitInput {
   guests: {
@@ -161,6 +170,7 @@ export class RsvpUseCases {
     private readonly history: HistoryUseCases,
     private readonly notices: NoticesUseCases,
     private readonly portal: GuestPortalUseCases,
+    private readonly requests: MusicRequests,
   ) {}
 
   async view(token: string): Promise<RsvpView> {
@@ -168,10 +178,11 @@ export class RsvpUseCases {
     if (preview) return this.preview(preview);
     const { group, wedding } = await this.load(token);
     if (!group.respondedAt) await this.guests.markOpened(group.id);
-    const [allergens, info, site] = await Promise.all([
+    const [allergens, info, site, music] = await Promise.all([
       this.guests.listAllergens(),
       this.portal.info(wedding, group.guests),
       this.portal.publishedSite(wedding.id),
+      this.music(wedding, group),
     ]);
     return {
       wedding: publicWedding(wedding),
@@ -205,6 +216,7 @@ export class RsvpUseCases {
       site: site
         ? { url: site, accountUrl: `${site}#invitacion=${group.rsvpToken}` }
         : null,
+      music,
     };
   }
 
@@ -259,6 +271,7 @@ export class RsvpUseCases {
       isPreview: true,
       info: site ? withoutPersonal(info) : info,
       site: site ? { url: site, accountUrl: null } : null,
+      music: null,
     };
   }
 
@@ -374,6 +387,26 @@ export class RsvpUseCases {
       answered.guests.length,
     );
     return this.view(token);
+  }
+
+  /** Pide una canción para el DJ, sin cuenta: con el enlace del grupo. */
+  async askSong(token: string, input: AskInput): Promise<RsvpView> {
+    const { group, wedding } = await this.load(token);
+    await this.requests.ask(wedding, group, null, input);
+    return this.view(token);
+  }
+
+  private async music(
+    wedding: WeddingDetail,
+    group: GuestGroup,
+  ): Promise<RsvpMusic | null> {
+    const { state, isComing, until, left, own } = await this.requests.view(
+      wedding,
+      group,
+    );
+    return isComing && (state === 'OPEN' || state === 'PARTY')
+      ? { until, left, own }
+      : null;
   }
 
   /** En el historial, lo que ha cambiado con la respuesta del grupo. */

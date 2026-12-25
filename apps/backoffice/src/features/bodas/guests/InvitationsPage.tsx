@@ -85,7 +85,10 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
   const { ctx, view } = useOutletContext<BodasOutletContext>();
   const canManage = view === 'PLANNER' && ctx.canManage;
   const [filter, setFilter] = useState<Filter>('all');
-  const [channel, setChannel] = useState<Channel>('WHATSAPP');
+  const whatsapp = data.canSeeContacts && data.canSeeDiets;
+  const [channel, setChannel] = useState<Channel>(
+    whatsapp ? 'WHATSAPP' : 'EMAIL',
+  );
   const [selected, setSelected] = useState<string>(data.groups[0].id);
   /** Envío a varios, abierto con los grupos de ese momento. */
   const [bulk, setBulk] = useState<{
@@ -174,7 +177,9 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
               onChange={(e) => setChannel(e.target.value as Channel)}
               className="border-input bg-card h-11 w-full min-w-0 rounded-[10px] border px-3 text-base font-medium md:text-sm"
             >
-              <option value="WHATSAPP">WhatsApp (lo envías tú)</option>
+              {whatsapp && (
+                <option value="WHATSAPP">WhatsApp (lo envías tú)</option>
+              )}
               <option value="EMAIL">Email (sale desde la plataforma)</option>
             </select>
           </label>
@@ -189,7 +194,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
       <GuestPortalPanel
         weddingId={w.id}
         send={
-          data.canEdit && coming.length > 0
+          data.canSend && coming.length > 0
             ? {
                 count: coming.length,
                 onClick: () => setBulk({ kind: 'details', groups: coming }),
@@ -227,7 +232,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                 { value: 'draft', label: 'Sin enviar', count: drafts.length },
               ]}
             />
-            {data.canEdit && (
+            {data.canSend && (
               <div className="flex flex-wrap gap-2 [&>button]:h-11">
                 {drafts.length > 0 && (
                   <Button
@@ -271,7 +276,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
               <tbody className="max-md:block">
                 {rows.map((g) => {
                   const st = states.get(g.id)!;
-                  const via = channelFor(g, channel);
+                  const via = channelFor(g, channel, data);
                   const reminder = PENDING.includes(st);
                   const waiting = st === 'draft' || reminder;
                   return (
@@ -308,10 +313,10 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                         </Pill>
                       </td>
                       <td className="text-muted-foreground px-3 py-2 text-[13px] max-md:hidden">
-                        {lastActivity(g)}
+                        {lastActivity(g, data.canSeeContacts)}
                       </td>
                       <td className="px-5 py-2 max-md:col-span-2 max-md:pb-4 max-md:empty:hidden md:text-right">
-                        {data.canEdit && waiting && via && (
+                        {data.canSend && waiting && via && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -326,7 +331,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                             {CHANNEL_LABEL[via]}
                           </Button>
                         )}
-                        {data.canEdit && waiting && !via && (
+                        {data.canSend && waiting && !via && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -334,7 +339,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
                             asChild
                           >
                             <Link to={`/bodas/${w.id}/invitados`}>
-                              Añadir móvil o email
+                              Añadir {whatsapp ? 'móvil o email' : 'email'}
                             </Link>
                           </Button>
                         )}
@@ -355,6 +360,8 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           g={detail}
           state={states.get(detail.id)!}
           canEdit={data.canEdit}
+          canSend={data.canSend}
+          sees={data}
           weddingId={w.id}
           sending={send.isPending}
           onSend={(ch, kind) => run(detail, kind, ch)}
@@ -367,6 +374,7 @@ function Funnel({ w, data }: { w: WeddingDetail; data: GuestList }) {
           kind={bulk.kind}
           groups={bulk.groups}
           prefer={channel}
+          sees={data}
           onClose={() => setBulk(null)}
         />
       )}
@@ -379,10 +387,13 @@ const CHANNEL_LABEL: Record<Channel, string> = {
   EMAIL: 'email',
 };
 
-function lastActivity(g: GuestGroup): string {
+function lastActivity(g: GuestGroup, canSeeContacts: boolean): string {
   if (g.respondedAt) return `Respondió ${formatDateTime(g.respondedAt)}`;
   const l = g.lastInvitation;
-  if (!l) return g.contactPhone || g.contactEmail ? '—' : 'Falta móvil o email';
+  if (!l)
+    return !canSeeContacts || g.contactPhone || g.contactEmail
+      ? '—'
+      : 'Falta móvil o email';
   if (l.openedAt) return `Abrió ${formatDateTime(l.openedAt)}`;
   if (l.sentAt)
     return `${l.isReminder ? 'Recordatorio' : 'Enviada'} ${formatDateTime(l.sentAt)}`;
@@ -432,6 +443,8 @@ function Detail({
   g,
   state,
   canEdit,
+  canSend,
+  sees,
   weddingId,
   sending,
   onSend,
@@ -439,11 +452,14 @@ function Detail({
   g: GuestGroup;
   state: GroupState;
   canEdit: boolean;
+  canSend: boolean;
+  sees: Pick<GuestList, 'canSeeContacts' | 'canSeeDiets'>;
   weddingId: string;
   sending: boolean;
   onSend: (channel: Channel, kind: SendKind) => void;
 }) {
   const regenerate = useRegenerateLink(weddingId);
+  const whatsapp = sees.canSeeContacts && sees.canSeeDiets;
   const reminder = state !== 'draft';
   // A quien ya viene se le mandan los detalles; a quien no, nada.
   const kind = state === 'yes' ? 'details' : reminder ? 'remind' : 'invite';
@@ -467,7 +483,11 @@ function Detail({
       <div className="text-muted-foreground text-[13px]">
         {[g.contactName, g.contactPhone, g.contactEmail]
           .filter(Boolean)
-          .join(' · ') || 'Sin datos de contacto'}
+          .join(' · ') ||
+          (sees.canSeeContacts ? 'Sin datos de contacto' : null)}
+        {!sees.canSeeContacts && (
+          <div>Teléfono y email ocultos para tu rol</div>
+        )}
       </div>
       <div className="bg-background rounded-xl px-3.5 py-1">
         {g.guests.map((x) => (
@@ -492,65 +512,65 @@ function Detail({
       )}
       <div className="text-muted-foreground text-[13px]">
         {g.invitationsSent
-          ? `${g.invitationsSent} envío${g.invitationsSent > 1 ? 's' : ''} · ${lastActivity(g)}`
+          ? `${g.invitationsSent} envío${g.invitationsSent > 1 ? 's' : ''} · ${lastActivity(g, sees.canSeeContacts)}`
           : 'Aún no se ha enviado'}
         {g.detailsSentAt &&
           ` · Detalles enviados el ${formatDateTime(g.detailsSentAt)}`}
       </div>
-      {canEdit && g.rsvpUrl && (
-        <>
-          {state !== 'no' && (
-            <div className="flex flex-col gap-2 [&>button]:h-11">
-              <Button
-                variant="outline"
-                disabled={sending || !g.contactPhone}
-                onClick={() => onSend('WHATSAPP', kind)}
-              >
-                <MessageCircle />{' '}
-                {g.contactPhone
-                  ? `${verb} por WhatsApp`
-                  : 'WhatsApp: sin móvil'}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={sending || !g.contactEmail}
-                onClick={() => onSend('EMAIL', kind)}
-              >
-                <Mail />{' '}
-                {g.contactEmail ? `${verb} por email` : 'Email: sin dirección'}
-              </Button>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-1 [&>*]:h-11">
+      {canSend && state !== 'no' && (
+        <div className="flex flex-col gap-2 [&>button]:h-11">
+          {whatsapp && (
             <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(g.rsvpUrl!);
-                toast.success('Enlace copiado');
-              }}
+              variant="outline"
+              disabled={sending || !g.contactPhone}
+              onClick={() => onSend('WHATSAPP', kind)}
             >
-              <Copy /> Copiar enlace
+              <MessageCircle />{' '}
+              {g.contactPhone ? `${verb} por WhatsApp` : 'WhatsApp: sin móvil'}
             </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <a href={g.rsvpUrl} target="_blank" rel="noreferrer">
-                <Link2 /> Ver lo que ven
-              </a>
-            </Button>
-            <ConfirmDialog
-              trigger={
-                <Button variant="ghost" size="sm">
-                  <RefreshCw /> Cambiar enlace
-                </Button>
-              }
-              title="¿Crear un enlace nuevo?"
-              description="El enlace anterior dejará de funcionar. Úsalo si se reenvió a quien no debía."
-              destructiveLabel="Cambiar enlace"
-              isPending={regenerate.isPending}
-              onConfirm={() => regenerate.mutate(g.id)}
-            />
-          </div>
-        </>
+          )}
+          <Button
+            variant="outline"
+            disabled={sending || (sees.canSeeContacts && !g.contactEmail)}
+            onClick={() => onSend('EMAIL', kind)}
+          >
+            <Mail />{' '}
+            {g.contactEmail || !sees.canSeeContacts
+              ? `${verb} por email`
+              : 'Email: sin dirección'}
+          </Button>
+        </div>
+      )}
+      {canEdit && g.rsvpUrl && (
+        <div className="flex flex-wrap gap-1 [&>*]:h-11">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              void navigator.clipboard.writeText(g.rsvpUrl!);
+              toast.success('Enlace copiado');
+            }}
+          >
+            <Copy /> Copiar enlace
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <a href={g.rsvpUrl} target="_blank" rel="noreferrer">
+              <Link2 /> Ver lo que ven
+            </a>
+          </Button>
+          <ConfirmDialog
+            trigger={
+              <Button variant="ghost" size="sm">
+                <RefreshCw /> Cambiar enlace
+              </Button>
+            }
+            title="¿Crear un enlace nuevo?"
+            description="El enlace anterior dejará de funcionar. Úsalo si se reenvió a quien no debía."
+            destructiveLabel="Cambiar enlace"
+            isPending={regenerate.isPending}
+            onConfirm={() => regenerate.mutate(g.id)}
+          />
+        </div>
       )}
     </aside>
   );

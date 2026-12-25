@@ -1,4 +1,4 @@
-import { CalendarHeart } from 'lucide-react';
+import { CalendarHeart, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, PageTitle, Panel, Pill } from '../components/kit';
 import type { SharedOutletContext } from '../layout/BodasLayout';
 import { AgendaPanel } from './AgendaPanel';
+import { NewAppointmentDialog } from './NewAppointmentDialog';
 import {
   APPOINTMENT_LABEL,
   APPOINTMENT_STATUS,
@@ -21,29 +22,42 @@ export function AppointmentsPage() {
   const { ctx, view } = useOutletContext<SharedOutletContext>();
   const { data, isLoading, isError, refetch } = useAppointments();
   const [all, setAll] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const canAdd =
+    view !== 'PLANNER' || ctx.permissions.areas.weddings === 'WRITE';
   const list = data ?? [];
   const waiting = list.filter((a) => a.status === 'REQUESTED');
   const confirmed = list.filter((a) => a.status === 'CONFIRMED');
   const closed = list.filter(
     (a) => a.status === 'DECLINED' || a.status === 'CANCELLED',
   );
-  const hosts =
-    view === 'VENUE'
-      ? ctx.venues.map((v) => ({ ...v, type: 'venue' as const }))
-      : view === 'CATERER'
-        ? ctx.caterers.map((c) => ({ ...c, type: 'caterer' as const }))
-        : [];
+  // Las horas de todo lo que lleve la cuenta: puede ser de finca y de catering.
+  const hosts = [
+    ...ctx.venues.map((v) => ({ ...v, type: 'venue' as const })),
+    ...ctx.caterers.map((c) => ({ ...c, type: 'caterer' as const })),
+  ];
 
   return (
     <>
       <PageTitle
         title="Citas"
         subtitle={
-          view === 'PLANNER'
+          !hosts.length
             ? 'Pruebas de menú y visitas de todas las bodas. Las confirma la finca o el catering.'
             : 'Las parejas eligen entre vuestras horas libres. Ninguna cita queda cerrada hasta que la confirmáis.'
         }
+        actions={
+          canAdd && (
+            <Button
+              className="h-11 rounded-[10px] px-4 font-semibold"
+              onClick={() => setAdding(true)}
+            >
+              <Plus /> Nueva cita
+            </Button>
+          )
+        }
       />
+      {adding && <NewAppointmentDialog onClose={() => setAdding(false)} />}
       {isLoading ? (
         <Skeleton className="h-60 w-full rounded-[18px]" />
       ) : isError ? (

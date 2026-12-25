@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import {
   IonButton,
   IonButtons,
@@ -51,6 +51,14 @@ type Menus = components['schemas']['WeddingMenusDto'];
 const name = (g: Pick<Guest, 'firstName' | 'lastName'>) =>
   [g.firstName, g.lastName].filter(Boolean).join(' ');
 
+/** Lo mismo que pide la API para WhatsApp: un móvil de España o con prefijo. */
+const isPhone = (v: string) => {
+  const digits = v.replace(/\D/g, '');
+  const prefixed = /^\s*(\+|00)/.test(v);
+  return digits.length >= (prefixed ? 10 : 9) && digits.length <= 15;
+};
+const BAD_PHONE = 'Revisad el móvil: son 9 cifras, o el prefijo si es de fuera';
+
 const dietOf = (g: Guest) => g.dietSummary ?? '';
 
 /**
@@ -77,6 +85,7 @@ export default function GuestsPage() {
   const menuName = new Map(menus.data?.menus.map((m) => [m.id, m.name]));
   // Desde Entregas se llega ya con lo que falta: ?ver=PENDING o ?ver=NOMENU.
   const { pathname, search } = useLocation();
+  const history = useHistory();
   useEffect(() => {
     const ver = new URLSearchParams(search).get('ver');
     if (
@@ -84,7 +93,16 @@ export default function GuestsPage() {
       (ver === 'PENDING' || ver === 'NOMENU')
     )
       setFilter(ver);
-  }, [pathname, search]);
+    // Desde los primeros pasos, con la familia nueva ya abierta. Se quita de
+    // la dirección para que no se abra otra vez al volver a la pestaña.
+    if (
+      pathname.endsWith('/invitados') &&
+      new URLSearchParams(search).has('nueva')
+    ) {
+      setAdding(true);
+      history.replace(pathname);
+    }
+  }, [pathname, search, history]);
   const [sheet] = useIonActionSheet();
   const [alert] = useIonAlert();
 
@@ -135,6 +153,48 @@ export default function GuestsPage() {
     });
   }
 
+  function editPhone(group: GuestGroup) {
+    void alert({
+      header: `Móvil de ${group.name}`,
+      inputs: [
+        {
+          name: 'phone',
+          type: 'tel',
+          value: group.contactPhone ?? '',
+          placeholder: '600 111 222',
+        },
+      ],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Guardar',
+          handler: (v: { phone: string }) => {
+            const phone = v.phone.trim();
+            if (phone && !isPhone(phone)) {
+              toast.warning(BAD_PHONE);
+              return false;
+            }
+            void savePhone(group, phone || null);
+            return true;
+          },
+        },
+      ],
+    });
+  }
+
+  async function savePhone(group: GuestGroup, contactPhone: string | null) {
+    const { error: err } = await apiClient.PATCH('/guest-groups/{groupId}', {
+      params: { path: { groupId: group.id } },
+      body: { contactPhone },
+    });
+    if (err) {
+      toast.error(apiMessage(err, 'No se pudo guardar el móvil'));
+      return;
+    }
+    toast.success('Móvil guardado');
+    void reload();
+  }
+
   function openGroup(group: GuestGroup) {
     void sheet({
       header: group.name,
@@ -171,6 +231,16 @@ export default function GuestsPage() {
                     .writeText(group.rsvpUrl!)
                     .then(() => toast.success('Enlace copiado'));
                 },
+              },
+            ]
+          : []),
+        ...(data?.canEdit
+          ? [
+              {
+                text: group.contactPhone
+                  ? `Cambiar el móvil (${group.contactPhone})`
+                  : 'Añadir un móvil',
+                handler: () => editPhone(group),
               },
             ]
           : []),
@@ -290,7 +360,7 @@ export default function GuestsPage() {
               <EmptyState
                 title="Aún no hay invitados"
                 description="Añadid a vuestros invitados por familias: cada una recibe su invitación y confirma con su enlace."
-                actionLabel="Añadir familia"
+                actionLabel="Añadir familia o grupo"
                 onAction={() => setAdding(true)}
               />
             ) : (
@@ -374,7 +444,7 @@ export default function GuestsPage() {
         {weddingId && data?.canEdit && (
           <IonFab slot="fixed" vertical="bottom" horizontal="end">
             <IonFabButton
-              aria-label="Añadir familia"
+              aria-label="Añadir familia o grupo"
               onClick={() => setAdding(true)}
             >
               <IonIcon icon={add} />
@@ -426,6 +496,10 @@ function AddGroupModal({
       toast.warning('Pon un nombre al grupo y al menos una persona');
       return;
     }
+    if (phone.trim() && !isPhone(phone)) {
+      toast.warning(BAD_PHONE);
+      return;
+    }
     setSaving(true);
     const { error } = await apiClient.POST('/weddings/{id}/guest-groups', {
       params: { path: { id: weddingId } },
@@ -441,7 +515,7 @@ function AddGroupModal({
       toast.error(apiMessage(error, 'No se pudo añadir'));
       return;
     }
-    toast.success('Familia añadida');
+    toast.success('Grupo añadido');
     setGroupName('');
     setPhone('');
     setPeople('');
@@ -456,7 +530,7 @@ function AddGroupModal({
           <IonButtons slot="start">
             <IonButton onClick={onClose}>Cancelar</IonButton>
           </IonButtons>
-          <IonTitle>Nueva familia</IonTitle>
+          <IonTitle>Nueva familia o grupo</IonTitle>
           <IonButtons slot="end">
             <IonButton strong disabled={saving} onClick={() => void save()}>
               {saving ? <IonSpinner name="crescent" /> : 'Guardar'}

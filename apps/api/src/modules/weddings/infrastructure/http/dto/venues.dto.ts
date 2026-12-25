@@ -1,3 +1,4 @@
+import type { Shown } from '../../../application/use-cases/venues.use-cases';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -81,7 +82,7 @@ export class VenueInputDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -148,7 +149,12 @@ export class VenueDto {
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
   @ApiProperty({ type: String, nullable: true }) phone!: string | null;
   @ApiProperty({ type: Number, nullable: true }) maxCapacity!: number | null;
-  @ApiProperty() commissionBps!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: '`null` si quien pregunta no puede ver la comisión.',
+  })
+  commissionBps!: number | null;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() spacesCount!: number;
   @ApiProperty() membersCount!: number;
@@ -158,7 +164,7 @@ export class VenueDto {
   @ApiProperty({ type: String, nullable: true }) contactName!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
 
-  static from(v: VenueListItem): VenueDto {
+  static from(v: Shown<VenueListItem>): VenueDto {
     return {
       id: v.id,
       name: v.name,
@@ -186,7 +192,7 @@ export class VenueDetailDto extends VenueDto {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
 
-  static fromDetail(v: VenueDetail): VenueDetailDto {
+  static fromDetail(v: Shown<VenueDetail>): VenueDetailDto {
     return {
       ...VenueDto.from(v),
       legalName: v.legalName,
@@ -254,8 +260,7 @@ export class VenueSpaceDto {
   @ApiProperty() isIndoor!: boolean;
   @ApiProperty({ type: Number, nullable: true }) seatedCapacity!: number | null;
   @ApiProperty({ type: Number, nullable: true }) standingCapacity!:
-    | number
-    | null;
+    number | null;
   @ApiProperty() sortOrder!: number;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
@@ -276,7 +281,7 @@ export class DeleteSpaceResultDto {
 
 export class InviteVenueMemberDto {
   @ApiProperty()
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })

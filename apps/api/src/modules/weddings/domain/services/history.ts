@@ -9,6 +9,7 @@ import type { DeliveryKind } from './deliveries';
 import type { GuestAgeGroup, RsvpStatus } from './guests';
 import {
   plannerCan,
+  plannerMay,
   plannerCovers,
   venueRoleOf,
   type WeddingActor,
@@ -101,8 +102,15 @@ export function historyScope(
 ): HistoryScope | null {
   if (plannerCan(actor, 'weddings', 'READ', w.id)) {
     const guests = plannerCan(actor, 'guests', 'READ', w.id);
+    // Las altas y bajas de invitados llevan sus alergias ("quitó a Pedro", con
+    // lo que tenía), así que van con ellas.
+    const hidden: ChangeSection[] = plannerMay(actor, 'diets', w.id)
+      ? []
+      : ['GUESTS', 'DIET'];
     return {
-      sections: guests ? [...CHANGE_SECTIONS] : ['WEDDING', 'MENUS', 'ACCESS'],
+      sections: guests
+        ? CHANGE_SECTIONS.filter((s) => !hidden.includes(s))
+        : ['WEDDING', 'MENUS', 'ACCESS'],
       roles: [...CHANGE_ROLES],
     };
   }

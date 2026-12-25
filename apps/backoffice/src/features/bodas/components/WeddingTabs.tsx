@@ -30,9 +30,12 @@ export function WeddingTabs({ id }: { id: string }) {
           { to: `/bodas/${id}/invitaciones`, label: 'Invitaciones' },
         ]
       : []),
-    // La finca y el catering no entran en el álbum.
+    // La finca y el catering no entran en el álbum ni en la música.
     ...(planner && guests
-      ? [{ to: `/bodas/${id}/album`, label: 'Álbum' }]
+      ? [
+          { to: `/bodas/${id}/album`, label: 'Álbum' },
+          { to: `/bodas/${id}/musica`, label: 'Música' },
+        ]
       : []),
     { to: `/bodas/${id}/menus`, label: 'Menús' },
     ...(guests
@@ -53,7 +56,9 @@ export function WeddingTabs({ id }: { id: string }) {
     ...(planner && areas.finance !== 'NONE'
       ? [{ to: `/bodas/${id}/presupuesto`, label: 'Presupuesto' }]
       : []),
-    { to: `/bodas/${id}/historial`, label: 'Historial' },
+    ...(!planner || ctx.permissions.specials.history
+      ? [{ to: `/bodas/${id}/historial`, label: 'Historial' }]
+      : []),
   ];
   return (
     <nav

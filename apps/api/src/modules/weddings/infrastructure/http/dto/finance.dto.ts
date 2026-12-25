@@ -98,8 +98,7 @@ class SupplierQuoteWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    | string
-    | null;
+    string | null;
 }
 
 export class SupplierQuoteRefDto {
@@ -143,7 +142,7 @@ export class SupplierInputDto {
   contactName?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
-  @IsEmail()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
   email?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
@@ -204,8 +203,7 @@ export class QuoteDto {
   @ApiProperty({ enum: QUOTE_STATUSES }) status!: QStatus;
   @ApiProperty({ type: [HighlightDto] }) highlights!: HighlightDto[];
   @ApiProperty({ type: String, format: 'date', nullable: true }) validUntil!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: QuoteFileDto, nullable: true })
   file!: QuoteFileDto | null;
   @ApiProperty({ type: [QuoteVoteDto] }) votes!: QuoteVoteDto[];
@@ -221,11 +219,9 @@ export class BudgetItemDto {
   @ApiProperty() name!: string;
   @ApiProperty() estimatedCents!: number;
   @ApiProperty({ type: String, nullable: true }) acceptedQuoteId!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: Number, nullable: true }) acceptedAmountCents!:
-    | number
-    | null;
+    number | null;
   @ApiProperty() paidCents!: number;
   @ApiProperty({ description: 'Los novios pueden votar.' })
   votingOpen!: boolean;
@@ -261,11 +257,9 @@ export class PaymentDto {
   @ApiProperty() concept!: string;
   @ApiProperty() amountCents!: number;
   @ApiProperty({ type: String, format: 'date', nullable: true }) dueDate!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) paidAt!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({
     enum: PAYMENT_STATUSES,
     description: 'OVERDUE = pendiente con fecha pasada.',
@@ -301,6 +295,11 @@ export class BudgetTotalsDto {
 export class BudgetDto {
   @ApiProperty() canEdit!: boolean;
   @ApiProperty() canMarkPayments!: boolean;
+  @ApiProperty() canDeletePayments!: boolean;
+  @ApiProperty({
+    description: 'Si no, los pagos y lo pagado vienen vacíos aunque los haya.',
+  })
+  canSeePayments!: boolean;
   @ApiProperty({ type: Number, nullable: true }) targetCents!: number | null;
   @ApiProperty({ type: BudgetTotalsDto }) totals!: BudgetTotalsDto;
   @ApiProperty({ type: [BudgetItemDto] }) items!: BudgetItemDto[];
@@ -310,6 +309,8 @@ export class BudgetDto {
     return {
       canEdit: v.canEdit,
       canMarkPayments: v.canMarkPayments,
+      canDeletePayments: v.canDeletePayments,
+      canSeePayments: v.canSeePayments,
       targetCents: v.targetCents,
       totals: v.totals,
       items: v.items.map((i) => BudgetItemDto.from(i)),
@@ -466,15 +467,13 @@ class InvoiceWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    | string
-    | null;
+    string | null;
 }
 
 export class InvoiceDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, nullable: true, example: '2026-0007' }) number!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ enum: INVOICE_KINDS }) kind!: IKind;
   @ApiProperty({ enum: INVOICE_STATUSES }) status!: IStatus;
   @ApiProperty({ type: InvoiceWeddingDto, nullable: true })
@@ -486,8 +485,7 @@ export class InvoiceDto {
   @ApiProperty({ type: String, nullable: true }) billToAddress!: string | null;
   @ApiProperty() concept!: string;
   @ApiProperty({ type: Number, nullable: true }) commissionBaseCents!:
-    | number
-    | null;
+    number | null;
   @ApiProperty({ type: Number, nullable: true }) commissionBps!: number | null;
   @ApiProperty() subtotalCents!: number;
   @ApiProperty() vatBps!: number;
@@ -496,11 +494,9 @@ export class InvoiceDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   issuedAt!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) dueDate!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) paidAt!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 
   static from(i: Invoice): InvoiceDto {

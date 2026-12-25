@@ -181,6 +181,11 @@ export class KitchenNoteDto {
 }
 
 export class KitchenSheetDto {
+  @ApiProperty({
+    description:
+      'Quien pregunta no puede ver las alergias: vienen vacías aunque las haya.',
+  })
+  dietsHidden!: boolean;
   @ApiProperty() weddingTitle!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
     | string
@@ -291,6 +296,10 @@ export class SeatingDto {
     description: 'Puede mover mesas y sentar invitados (organizador o novios).',
   })
   canEdit!: boolean;
+  @ApiProperty({
+    description: 'Si no, las alergias vienen vacías aunque las haya.',
+  })
+  canSeeDiets!: boolean;
   @ApiProperty({ type: [TableDto] }) tables!: TableDto[];
   @ApiProperty({ type: [SeatGuestDto] }) guests!: SeatGuestDto[];
   @ApiProperty({ type: [SpaceRefDto] }) spaces!: SpaceRefDto[];
@@ -298,6 +307,7 @@ export class SeatingDto {
   static from(v: SeatingView): SeatingDto {
     return {
       canEdit: v.canEdit,
+      canSeeDiets: v.canSeeDiets,
       tables: v.tables.map((t) => TableDto.from(t)),
       guests: v.guests.map((g) => SeatGuestDto.from(g)),
       spaces: v.spaces,

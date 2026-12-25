@@ -1,6 +1,11 @@
 import { Building2, Plus, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useOutletContext,
+  useSearchParams,
+} from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -32,7 +37,9 @@ export function VenuesPage() {
   const [filter, setFilter] = useState<Filter>('active');
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  // Desde los primeros pasos se llega con el alta ya abierta.
+  const [creating, setCreating] = useState(params.has('nueva'));
   const create = useCreateVenue();
 
   useEffect(() => {
@@ -131,7 +138,7 @@ export function VenuesPage() {
         open={creating}
         onOpenChange={setCreating}
         isPending={create.isPending}
-        canEditCommission
+        canEditCommission={ctx.permissions.specials.commission}
         onSave={(body) =>
           create.mutate(body, {
             onSuccess: (v) => {

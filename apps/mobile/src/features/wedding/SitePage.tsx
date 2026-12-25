@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   IonButton,
   IonIcon,
@@ -37,6 +38,15 @@ export default function SitePage() {
   const { data, setData, error, reload } = useSite(weddingId);
   const portal = usePortal(weddingId);
   const [tab, setTab] = useState<Tab>('content');
+  // Desde los primeros pasos se llega a ?ver=estilo.
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    if (
+      pathname.endsWith('/web') &&
+      new URLSearchParams(search).get('ver') === 'estilo'
+    )
+      setTab('look');
+  }, [pathname, search]);
   // Con dos toques seguidos, la respuesta del primero no deshace el segundo.
   const last = useRef(0);
 

@@ -15,9 +15,6 @@ import { PhotoInput } from './SitePhotos';
 import type { SiteTabProps } from './SitePage';
 import { Muted } from './ui';
 import { useMyWedding } from './use-my-wedding';
-import '@fontsource/josefin-sans/600.css';
-import '@fontsource/marcellus/400.css';
-import '@fontsource/poiret-one/400.css';
 
 const STYLES: { key: SiteStyle; name: string }[] = [
   { key: 'PLUM', name: 'Ciruela' },

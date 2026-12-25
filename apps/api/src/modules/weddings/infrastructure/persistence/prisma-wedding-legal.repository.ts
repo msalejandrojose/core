@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { Prisma } from '../../../../generated/prisma/client';
 import { forgetPerson } from '../../domain/services/history-privacy';
+import { FORGOTTEN_GIVER, giftKey } from '../../domain/services/gifts';
+import { forgetIfUnwanted } from './prisma-wedding-music.repository';
 import { rsvpKey } from '../../domain/services/notices';
 import {
   EMPTY_SETTINGS,
@@ -9,6 +11,12 @@ import {
   type LegalSettings,
 } from '../../domain/services/legal';
 import { CATERING_CATEGORY } from '../../domain/services/caterer';
+import type { PersistedFormSchema } from '../../../dynamic-forms/application/validators/field-spec';
+import {
+  answerText,
+  KEYS,
+  type SurveyAnswers,
+} from '../../domain/services/surveys';
 import { DIET_LABEL } from '../../domain/services/diet';
 import type { DeliveryFact } from '../../domain/services/deliveries';
 import type {
@@ -23,6 +31,7 @@ import type {
   RetentionWedding,
   WeddingLegalRepositoryPort,
 } from '../../application/ports/wedding-legal-repository.port';
+import { eraseOffers } from './prisma-wedding-offer.repository';
 
 const documentSelect = {
   id: true,
@@ -115,6 +124,20 @@ const moment = (d: Date | null) =>
 const euros = (cents: number | null) =>
   cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
 const yes = (v: boolean) => (v ? 'Sí' : 'No');
+
+/** Lo contestado, pregunta a pregunta; `hidden` tapa el mensaje a los novios. */
+const surveyAnswers = (
+  r: { answers: Prisma.JsonValue; schemaSnapshot: Prisma.JsonValue },
+  hidden?: string,
+): [string, string][] => {
+  const answers = r.answers as SurveyAnswers;
+  const { fields } = r.schemaSnapshot as unknown as PersistedFormSchema;
+  return fields.flatMap((f): [string, string][] => {
+    const answer = answerText(f, answers);
+    if (!answer) return [];
+    return [[f.label ?? f.key, (f.key === KEYS.message && hidden) || answer]];
+  });
+};
 
 const RSVP = {
   PENDING: 'Sin responder',
@@ -435,11 +458,28 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingReminder.deleteMany({ where });
         await tx.weddingDelivery.deleteMany({ where });
         await tx.weddingCatererReceipt.deleteMany({ where });
+        await tx.weddingOnboarding.deleteMany({
+          where: { view: 'COUPLE', scopeId: id },
+        });
         await tx.weddingChange.deleteMany({ where });
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingAppointment.deleteMany({ where });
+        await eraseOffers(tx, where);
+        // La reseña de la finca se queda: es pública y la quita la pareja.
+        await tx.weddingSurveyResponse.deleteMany({ where });
+        await tx.weddingSurveyMail.deleteMany({ where });
+        await tx.weddingSurveySettings.deleteMany({ where });
         await tx.weddingGuestPortal.deleteMany({ where });
+        await tx.weddingGiftContribution.deleteMany({ where });
+        await tx.weddingGift.deleteMany({ where });
+        await tx.weddingGiftList.deleteMany({ where });
+        await tx.weddingSongVote.deleteMany({
+          where: { song: { weddingId: id } },
+        });
+        await tx.weddingSong.deleteMany({ where });
+        await tx.weddingMusicMoment.deleteMany({ where });
+        await tx.weddingMusic.deleteMany({ where });
         await tx.weddingSitePhoto.deleteMany({ where });
         await tx.weddingSite.deleteMany({ where });
         await tx.weddingGuestAccount.deleteMany({ where });
@@ -562,6 +602,13 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     });
   }
 
+  async queueFile(fileId: string): Promise<void> {
+    await this.prisma.weddingFilePurge.createMany({
+      data: [{ fileId }],
+      skipDuplicates: true,
+    });
+  }
+
   async unqueueUsedFiles(): Promise<void> {
     await this.prisma.weddingFilePurge.deleteMany({
       where: { file: { NOT: UNUSED_FILE } },
@@ -607,6 +654,12 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           },
           orderBy: { sortOrder: 'asc' },
         },
+        surveyResponses: {
+          include: { guest: { select: { firstName: true, lastName: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+        review: true,
+        venueOffers: { orderBy: { createdAt: 'asc' } },
         documents: {
           include: { file: { select: { originalName: true } } },
           orderBy: { createdAt: 'asc' },
@@ -709,6 +762,20 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         ],
       },
       {
+        name: 'Presupuesto firmado',
+        rows: [
+          ['Pareja', 'Total (€)', 'Señal (€)', 'Firmante', 'Correo', 'Firmado'],
+          ...w.venueOffers.map((o) => [
+            o.coupleNames,
+            euros(o.totalCents),
+            euros(o.depositCents),
+            o.signerName ?? '',
+            o.signerEmail ?? '',
+            moment(o.signedAt),
+          ]),
+        ],
+      },
+      {
         name: 'Pagos',
         rows: [
           ['Concepto', 'Importe (€)', 'Vence', 'Pagado', 'Quién paga'],
@@ -734,6 +801,33 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
               m.file?.originalName ?? '',
             ]),
           ),
+        ],
+      },
+      {
+        name: 'Encuestas',
+        rows: [
+          ['Quién', 'Pregunta', 'Respuesta', 'Cuándo'],
+          ...w.surveyResponses.flatMap((r) =>
+            // El mensaje es para los novios: aquí consta, pero no se lee.
+            surveyAnswers(r, 'Mensaje privado para los novios').map(
+              ([question, answer]) => [
+                r.audience === 'COUPLE' ? 'Los novios' : 'Un invitado',
+                question,
+                answer,
+                r.audience === 'COUPLE' ? moment(r.updatedAt) : '',
+              ],
+            ),
+          ),
+          ...(w.review
+            ? [
+                [
+                  w.review.signature,
+                  'Reseña de la finca',
+                  `${w.review.rating} de 5. ${w.review.text}`,
+                  moment(w.review.publishedAt),
+                ],
+              ]
+            : []),
         ],
       },
       {
@@ -845,9 +939,18 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         table: { select: { name: true } },
         allergens: { include: { allergen: true } },
         account: { select: { email: true, createdAt: true } },
+        surveyResponse: true,
       },
     });
     if (!g) return null;
+    const gifts = await this.prisma.weddingGiftContribution.count({
+      where: { weddingId: g.weddingId, guestId },
+    });
+    const songs = await this.prisma.weddingSongVote.findMany({
+      where: { groupId: g.groupId, OR: [{ guestId }, { guestId: null }] },
+      orderBy: { createdAt: 'asc' },
+      select: { note: true, song: { select: { title: true, artist: true } } },
+    });
     const fields: [string, string | null | undefined][] = [
       ['Nombre', fullName(g)],
       ['Boda', g.wedding.title],
@@ -877,6 +980,26 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       ['Notas', g.notes],
       ['Cuenta en la web de la boda', g.account?.email],
       ['Creó la cuenta el', moment(g.account?.createdAt ?? null)],
+      // Quién regala y cuánto solo lo ven los novios, tampoco la organización.
+      [
+        'Regalos de la lista',
+        gifts
+          ? `Ha apuntado ${gifts}. El detalle lo tienen los novios y se ve en la web de la boda, con su cuenta`
+          : null,
+      ],
+      [
+        'Canciones que ha pedido su grupo',
+        songs
+          .map(({ note, song: s }) =>
+            [
+              [s.title, s.artist].filter(Boolean).join(', '),
+              note && `«${note}»`,
+            ]
+              .filter(Boolean)
+              .join(': '),
+          )
+          .join('; '),
+      ],
       [
         'Invitaciones enviadas',
         g.group.invitations
@@ -884,6 +1007,12 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           .map((i) => moment(i.sentAt))
           .join(', '),
       ],
+      ...(g.surveyResponse ? surveyAnswers(g.surveyResponse) : []).map(
+        ([question, answer]): [string, string] => [
+          `Encuesta tras la boda: ${question}`,
+          answer,
+        ],
+      ),
     ];
     return {
       guestId: g.id,
@@ -959,6 +1088,8 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       const left = await tx.weddingGuest.count({
         where: { groupId: g.groupId },
       });
+      await this.forgetGifts(tx, g, !left);
+      await this.forgetSongs(tx, g, !left);
       await this.forgetInHistory(
         tx,
         g.weddingId,
@@ -993,6 +1124,65 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       }
     });
   }
+  /** Lo que regaló sigue contando para los novios, pero sin decir de quién es. */
+  private async forgetGifts(
+    tx: Prisma.TransactionClient,
+    g: { id: string; weddingId: string; groupId: string; firstName: string },
+    wholeGroup: boolean,
+  ): Promise<void> {
+    const mine = await tx.weddingGiftContribution.findMany({
+      where: {
+        weddingId: g.weddingId,
+        OR: [
+          { guestId: g.id },
+          wholeGroup
+            ? { groupId: g.groupId }
+            : { groupId: g.groupId, fromName: { contains: g.firstName } },
+        ],
+      },
+      select: { id: true },
+    });
+    const ids = mine.map((c) => c.id);
+    if (!ids.length) return;
+    await tx.weddingGiftContribution.updateMany({
+      where: { id: { in: ids } },
+      data: { fromName: FORGOTTEN_GIVER, message: null, guestId: null },
+    });
+    await tx.weddingNotice.deleteMany({
+      where: { weddingId: g.weddingId, key: { in: ids.map(giftKey) } },
+    });
+  }
+
+  /**
+   * Sus dedicatorias, y las que no se sabe quién del grupo escribió. Si el
+   * grupo se va entero, también sus votos.
+   */
+  private async forgetSongs(
+    tx: Prisma.TransactionClient,
+    g: { id: string; groupId: string },
+    wholeGroup: boolean,
+  ): Promise<void> {
+    if (!wholeGroup) {
+      await tx.weddingSongVote.updateMany({
+        where: {
+          groupId: g.groupId,
+          OR: [{ guestId: g.id }, { guestId: null }],
+        },
+        data: { note: null, guestId: null },
+      });
+      return;
+    }
+    const votes = await tx.weddingSongVote.findMany({
+      where: { groupId: g.groupId },
+      select: { songId: true },
+    });
+    await tx.weddingSongVote.deleteMany({ where: { groupId: g.groupId } });
+    await forgetIfUnwanted(
+      tx,
+      votes.map((v) => v.songId),
+    );
+  }
+
   /** Quita a la persona (y a su grupo, si ya no queda) del historial. */
   private async forgetInHistory(
     tx: Prisma.TransactionClient,
@@ -1037,4 +1227,5 @@ const UNUSED_FILE = {
   weddingMessageFiles: { none: {} },
   weddingInvoicePdfs: { none: {} },
   weddingAgreements: { none: {} },
+  weddingSignedOffers: { none: {} },
 } satisfies Prisma.StoredFileWhereInput;

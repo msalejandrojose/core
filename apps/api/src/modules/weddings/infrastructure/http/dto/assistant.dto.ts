@@ -60,8 +60,7 @@ export class ReminderDto {
   @ApiProperty({ format: 'date-time' }) dueAt!: string;
   @ApiProperty({ enum: AUDIENCES }) audience!: (typeof AUDIENCES)[number];
   @ApiProperty({ enum: ['MANUAL', 'ASSISTANT'] }) origin!:
-    | 'MANUAL'
-    | 'ASSISTANT';
+    'MANUAL' | 'ASSISTANT';
   @ApiProperty({ enum: GROUPS }) group!: ReminderGroup;
   @ApiProperty() done!: boolean;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
@@ -107,10 +106,7 @@ class AutoWeddingDto {
 export class AutoReminderDto {
   @ApiProperty({ example: 'payment:…' }) key!: string;
   @ApiProperty({ enum: ['PAYMENT', 'SIGNATURE', 'RSVP', 'DELIVERY'] }) kind!:
-    | 'PAYMENT'
-    | 'SIGNATURE'
-    | 'RSVP'
-    | 'DELIVERY';
+    'PAYMENT' | 'SIGNATURE' | 'RSVP' | 'DELIVERY';
   @ApiProperty() title!: string;
   @ApiProperty({ format: 'date-time' }) dueAt!: string;
   @ApiProperty({ enum: GROUPS }) group!: ReminderGroup;
@@ -262,9 +258,7 @@ export class AssistantDraftDto {
   @ApiProperty({ type: String, nullable: true }) conversationId!: string | null;
   @ApiProperty({ enum: DRAFT_KINDS }) kind!: (typeof DRAFT_KINDS)[number];
   @ApiProperty({ enum: ['PENDING', 'DONE', 'DISCARDED'] }) status!:
-    | 'PENDING'
-    | 'DONE'
-    | 'DISCARDED';
+    'PENDING' | 'DONE' | 'DISCARDED';
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   resolvedAt!: string | null;
@@ -405,7 +399,10 @@ export class VisitorDraftsDto {
 }
 
 export class VisitorConfirmDto extends VisitorDraftsDto {
-  @ApiProperty() @IsEmail() @MaxLength(255) email!: string;
+  @ApiProperty()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  @MaxLength(255)
+  email!: string;
   @ApiProperty({ description: 'Da permiso para que le escriban.' })
   @IsBoolean()
   consent!: boolean;

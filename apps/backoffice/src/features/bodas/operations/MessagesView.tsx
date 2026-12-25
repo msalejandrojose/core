@@ -371,6 +371,7 @@ function NewThreadDialog({
     ? (catered ?? []).map((w) => w.wedding)
     : (weddings?.data ?? []);
   const create = useCreateThread();
+  const [pickError, setPickError] = useState(false);
   const [f, setF] = useState({
     weddingId: weddingId ?? initialWeddingId ?? '',
     subject: '',
@@ -380,9 +381,15 @@ function NewThreadDialog({
     body: '',
   });
   const venueOnly = view === 'VENUE' && !f.weddingId;
+  // Ha buscado una boda y no la ha elegido: el mensaje saldría sin ella.
+  const unpicked = !weddingId && !caterer && !!q.trim() && !f.weddingId;
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (unpicked) {
+      setPickError(true);
+      return;
+    }
     create.mutate(
       {
         weddingId: f.weddingId || null,
@@ -437,6 +444,12 @@ function NewThreadDialog({
                   </option>
                 ))}
               </select>
+              {pickError && unpicked && (
+                <p role="alert" className="text-destructive text-sm">
+                  Elige la boda en la lista, o borra la búsqueda para escribir
+                  sin boda.
+                </p>
+              )}
             </Field>
           )}
           {planner && (

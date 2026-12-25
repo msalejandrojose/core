@@ -186,6 +186,7 @@ function DayDialog({
 }) {
   const set = useSetDay(venueId);
   const fromWedding = day?.manual?.fromWedding ?? false;
+  const offerId = day?.manual?.offerId ?? null;
   const confirmed = day?.weddings.some((w) => w.status !== 'INQUIRY') ?? false;
   const [f, setF] = useState<{
     status: SetDay['status'];
@@ -201,7 +202,7 @@ function DayDialog({
     holdUntil: day?.manual?.holdUntil ?? '',
     notes: day?.manual?.notes ?? '',
   });
-  const editable = canEdit && !fromWedding && !confirmed;
+  const editable = canEdit && !fromWedding && !confirmed && !offerId;
   const [tomorrow] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -254,6 +255,19 @@ function DayDialog({
           ) : null}
           {day?.manual?.notes && !editable && (
             <p className="text-sm">{day.manual.notes}</p>
+          )}
+          {offerId && !fromWedding && (
+            <p className="text-muted-foreground text-sm">
+              Esta fecha es de un presupuesto.{' '}
+              {canEdit && (
+                <Link
+                  className="text-primary font-semibold"
+                  to={`/presupuestos/${offerId}`}
+                >
+                  Abrirlo
+                </Link>
+              )}
+            </p>
           )}
           {fromWedding && (
             <p className="text-muted-foreground text-sm">

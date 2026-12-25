@@ -2,10 +2,13 @@ import {
   CalendarHeart,
   Check,
   Clock,
+  FileText,
   Lock,
+  Gift,
   MailOpen,
   MapPin,
   MessageCircle,
+  Music,
   TriangleAlert,
   Wallet,
   type LucideIcon,
@@ -91,6 +94,26 @@ const TOPIC: Record<
     tone: 'green',
     label: 'Respuestas',
     when: 'Un invitado responde',
+  },
+  // Solo les llega a los novios, en su app.
+  GIFT: {
+    icon: Gift,
+    tone: 'plum',
+    label: 'Regalos',
+    when: 'Un invitado hace un regalo',
+  },
+  // También es solo para los novios.
+  MUSIC: {
+    icon: Music,
+    tone: 'plum',
+    label: 'Música',
+    when: 'Faltan canciones por elegir',
+  },
+  OFFER: {
+    icon: FileText,
+    tone: 'blue',
+    label: 'Presupuestos',
+    when: 'Una pareja contesta o firma un presupuesto',
   },
 };
 
@@ -215,7 +238,7 @@ function Row({ n, onRead }: { n: Notice; onRead: () => void }) {
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-[15px] font-bold">{n.title}</span>
           {n.important && (
-            <Pill tone="amber" className="px-2 py-0.5 text-[11px]">
+            <Pill tone="amber" className="px-2 py-0.5 text-[12px]">
               Importante
             </Pill>
           )}

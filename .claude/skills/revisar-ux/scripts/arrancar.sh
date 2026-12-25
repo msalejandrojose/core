@@ -73,7 +73,7 @@ echo "→ Compilando la API y preparando ${DB_NAME}…"
   pnpm --filter @core/api build
   cd apps/api
   pnpm exec prisma migrate deploy
-  for s in seed-iam seed-sections seed-weddings; do node "dist/seeds/${s}.js"; done
+  for s in seed-iam sync-api-sections seed-sections seed-agents seed-weddings; do node "dist/seeds/${s}.js"; done
 ) >"${DIR}/preparar.log" 2>&1 || { tail -20 "${DIR}/preparar.log" >&2; exit 1; }
 
 start api apps/api "${API}/health" env \

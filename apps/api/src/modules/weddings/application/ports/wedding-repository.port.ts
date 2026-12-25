@@ -29,6 +29,8 @@ export interface WeddingListItem {
   budgetTargetCents: number | null;
   tasksTotal: number;
   tasksDone: number;
+  /** Sin hacer y con la fecha límite pasada. */
+  tasksLate: number;
   createdAt: Date;
 }
 
@@ -117,6 +119,8 @@ export interface WeddingRepositoryPort {
     extra: {
       hold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
       coupleUserIds: string[];
+      /** El presupuesto firmado: la fecha que reservó pasa a la boda. */
+      offerId?: string | null;
     },
   ): Promise<string>;
   update(id: string, data: WeddingUpdateData): Promise<void>;
@@ -131,6 +135,8 @@ export interface WeddingRepositoryPort {
     } | null,
   ): Promise<void>;
   addCouple(weddingId: string, userId: string): Promise<void>;
+  /** Quita el acceso de una persona invitada como pareja. */
+  removeCouple(weddingId: string, userId: string): Promise<void>;
   coupleWeddingIdsOf(userId: string): Promise<string[]>;
   listPacks(): Promise<WeddingPack[]>;
   packExists(id: string): Promise<boolean>;

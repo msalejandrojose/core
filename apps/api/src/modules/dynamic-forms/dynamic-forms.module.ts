@@ -105,6 +105,8 @@ import { AsyncValidatorsController } from './infrastructure/http/async-validator
   ],
   // GetFormResponseUseCase se exporta para que otros módulos (leads) lean una
   // respuesta por id sin acoplarse a la persistencia de dynamic-forms.
-  exports: [GetFormResponseUseCase],
+  // FORM_REPOSITORY, para los módulos que gestionan su propio formulario
+  // (`Form.managedBy`), como las encuestas de bodas.
+  exports: [GetFormResponseUseCase, FORM_REPOSITORY],
 })
 export class DynamicFormsModule {}

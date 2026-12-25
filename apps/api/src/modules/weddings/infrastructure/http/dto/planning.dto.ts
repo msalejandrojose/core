@@ -429,12 +429,14 @@ export class WeddingDocumentDto {
 
 export class DocumentsDto {
   @ApiProperty() canUpload!: boolean;
+  @ApiProperty() canRequestSignatures!: boolean;
   @ApiProperty() canManage!: boolean;
   @ApiProperty({ type: [WeddingDocumentDto] }) documents!: WeddingDocumentDto[];
 
   static from(v: DocumentsView): DocumentsDto {
     return {
       canUpload: v.canUpload,
+      canRequestSignatures: v.canRequestSignatures,
       canManage: v.canManage,
       documents: v.documents.map((d) => WeddingDocumentDto.from(d)),
     };

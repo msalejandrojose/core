@@ -22,7 +22,7 @@ function toValidations(field: FormFieldSchema): Validation[] {
     validations.push({ kind: 'maxLength', value: field.maxLength });
   if (typeof field.min === 'number')
     validations.push({ kind: 'min', value: field.min });
-  if (typeof field.max === 'number')
+  if (typeof field.max === 'number' && field.type !== 'rating')
     validations.push({ kind: 'max', value: field.max });
   if (field.pattern && field.pattern.trim())
     validations.push({ kind: 'pattern', value: field.pattern });
@@ -68,6 +68,8 @@ export function apiSchemaToCoreSchema(schema: FormSchemaJson): FormSchema {
         return { ...base, type: 'email' };
       case 'date':
         return { ...base, type: 'date' };
+      case 'rating':
+        return { ...base, type: 'rating', max: f.max };
       case 'text':
       default:
         return { ...base, type: 'text' };

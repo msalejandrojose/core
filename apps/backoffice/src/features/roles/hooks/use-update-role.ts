@@ -25,6 +25,7 @@ export function useUpdateRole(id: string) {
     onSuccess() {
       qc.invalidateQueries({ queryKey: ['roles'] });
       qc.invalidateQueries({ queryKey: ['role', id] });
+      qc.invalidateQueries({ queryKey: ['role-chain'] });
       toast.success('Rol actualizado');
     },
     onError(error) {

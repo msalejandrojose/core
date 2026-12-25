@@ -18,9 +18,16 @@ import {
 //   @Get(':id')
 //   @RequiresPermission('users', 'READ')
 //   findOne(...) { ... }
-export function RequiresPermission(section: string, level: PermissionLevel) {
+//
+// `special` añade un permiso especial: además del nivel, que no se lo hayan
+// quitado (ver domain/services/special-permissions.ts).
+export function RequiresPermission(
+  section: string,
+  level: PermissionLevel,
+  special?: string,
+) {
   return applyDecorators(
-    SetMetadata(REQUIRES_PERMISSION_KEY, { section, level }),
+    SetMetadata(REQUIRES_PERMISSION_KEY, { section, level, special }),
     UseGuards(JwtAuthGuard, PermissionGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({ description: 'Token inválido o ausente.' }),

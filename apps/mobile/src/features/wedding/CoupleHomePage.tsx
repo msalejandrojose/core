@@ -14,15 +14,19 @@ import {
   documentTextOutline,
   alarmOutline,
   globeOutline,
+  heartOutline,
+  giftOutline,
   gridOutline,
   imagesOutline,
+  musicalNotesOutline,
+  logoInstagram,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
   settingsOutline,
   walletOutline,
 } from 'ionicons/icons';
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { components } from '@core/api-client';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
@@ -35,15 +39,29 @@ import { useAppointments } from './appointments';
 import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
 import { apiMessage, dueLabel, euros, personName } from './format';
+import { FirstSteps } from './FirstSteps';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
+import { giftsHint, useGifts } from './gifts';
 import { deliveriesHint, useDeliveries } from './deliveries';
+import { musicHint, useMusic } from './music';
+import { useOnboarding } from './onboarding';
 import { siteHint, useSite } from './site';
+import {
+  feedbackHint,
+  isSurveyPending,
+  useFeedback,
+  useSurvey,
+} from './survey';
+import { daysTo, markSeen, readSeen, storyOffer } from './story';
+import { StoryCard } from './StoryCard';
+import { SurveyCard } from './SurveyCard';
 import { Muted, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
+import { WelcomeModal } from './WelcomeModal';
 
 type Seating = components['schemas']['SeatingDto'];
 
@@ -65,6 +83,12 @@ export default function CoupleHomePage() {
   const appointments = useAppointments(weddingId);
   const site = useSite(weddingId);
   const album = useAlbum(weddingId);
+  const steps = useOnboarding(weddingId);
+  const survey = useSurvey(weddingId);
+  const feedback = useFeedback(weddingId);
+  const gifts = useGifts(weddingId);
+  const music = useMusic(weddingId);
+  const [seenStories, setSeenStories] = useState<string[] | null>(null);
   const seating = useLoad<Seating>(weddingId, () =>
     apiClient.GET('/weddings/{id}/seating', {
       params: { path: { id: weddingId! } },
@@ -83,25 +107,39 @@ export default function CoupleHomePage() {
       deliveries.reload(),
       site.reload(),
       album.reload(),
+      survey.reload(),
+      feedback.reload(),
+      gifts.reload(),
+      music.reload(),
       seating.reload(),
       threads.reload(),
       appointments.reload(),
+      steps.reload(),
     ]);
 
   useIonViewWillEnter(() => {
+    // Puede que la acaben de compartir.
+    setSeenStories(null);
     void refreshNotices();
     if (weddingId)
       void Promise.all([
+        reloadWedding(true),
         tasks.reload(),
         budget.reload(),
         threads.reload(),
         deliveries.reload(),
         site.reload(),
         album.reload(),
+        survey.reload(),
+        feedback.reload(),
+        gifts.reload(),
+        music.reload(),
         seating.reload(),
         appointments.reload(),
+        steps.reload(),
       ]);
-  });
+    // Ionic se queda con la primera función si no se le dice cuándo cambia.
+  }, [weddingId]);
 
   const end = (
     <>
@@ -176,6 +214,19 @@ export default function CoupleHomePage() {
   ).length;
   const toDeliver = deliveriesHint(deliveries.data);
   const albumNow = albumHint(album.data);
+  const giftsNow = giftsHint(gifts.data);
+  const musicNow = musicHint(music.data);
+  const w = wedding.status === 'ok' ? wedding.wedding : null;
+  const days = daysTo(w?.date);
+  const story =
+    w && site.data && album.data && w.status !== 'CANCELLED' && !w.dataErasedAt
+      ? storyOffer({
+          days,
+          published: site.data.isPublished,
+          photos: album.data.photos,
+          seen: seenStories ?? readSeen(w.id),
+        })
+      : null;
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
 
   async function done(taskId: string) {
@@ -209,6 +260,32 @@ export default function CoupleHomePage() {
         </h2>
       </div>
       <MyWeddingCard progress={tasks.data?.progress} />
+      {wedding.status === 'ok' && (
+        <>
+          <WelcomeModal
+            isOpen={steps.guide?.couple?.welcome ?? false}
+            wedding={wedding.wedding}
+            onDone={() => steps.change({ seen: 'datos' })}
+          />
+          {steps.guide && (
+            <FirstSteps
+              guide={steps.guide}
+              weddingId={wedding.wedding.id}
+              change={steps.change}
+              reload={steps.reload}
+            />
+          )}
+        </>
+      )}
+      {isSurveyPending(survey.data) && <SurveyCard survey={survey.data} />}
+      {w && story && (
+        <StoryCard
+          offer={story}
+          wedding={w}
+          siteUrl={site.data?.url}
+          onDismiss={() => setSeenStories(markSeen(w.id, story.key))}
+        />
+      )}
 
       <div className="bodas-tiles">
         <Tile
@@ -251,11 +328,41 @@ export default function CoupleHomePage() {
           hint={siteHint(site.data)}
         />
         <Tile
+          to="/tabs/home/regalos"
+          icon={giftOutline}
+          title="Regalos"
+          hint={giftsNow.text}
+          hot={giftsNow.hot}
+        />
+        <Tile
+          to="/tabs/home/musica"
+          icon={musicalNotesOutline}
+          title="Música"
+          hint={musicNow.text}
+          hot={musicNow.hot}
+        />
+        <Tile
           to="/tabs/home/album"
           icon={imagesOutline}
           title="Álbum de los invitados"
           hint={albumNow.text}
           hot={albumNow.hot}
+        />
+        <Tile
+          to="/tabs/home/historia"
+          icon={logoInstagram}
+          title="Historia de Instagram"
+          hint={
+            days !== null && days < 0
+              ? 'Contad cómo fue'
+              : 'Contad que os casáis'
+          }
+        />
+        <Tile
+          to="/tabs/home/mensajes-invitados"
+          icon={heartOutline}
+          title="Mensajes de la boda"
+          hint={feedbackHint(feedback.data)}
         />
         <Tile
           to="/tabs/home/documentos"
@@ -284,10 +391,17 @@ export default function CoupleHomePage() {
         />
       </div>
 
-      <AppointmentList
-        items={appointments.data ?? []}
-        onChange={appointments.reload}
-      />
+      {w && appointments.data && (
+        <AppointmentList
+          items={appointments.data}
+          weddingId={w.id}
+          canAsk={
+            (w.status === 'INQUIRY' || w.status === 'BOOKED') &&
+            (days === null || days > 0)
+          }
+          onChange={appointments.reload}
+        />
+      )}
 
       <SectionTitle
         action={

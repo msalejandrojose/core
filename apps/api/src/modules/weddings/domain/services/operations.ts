@@ -24,6 +24,8 @@ export interface ManualDay {
   status: 'HOLD' | 'BOOKED' | 'BLOCKED' | 'AVAILABLE';
   holdUntil: Date | null;
   weddingId: string | null;
+  /** El presupuesto que guarda o reservó la fecha. */
+  offerId?: string | null;
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 } from '../../domain/errors/wedding.errors';
 import {
   canManageDocuments,
+  canRequestSignatures,
   canSeeDocument,
   canUploadDocument,
   type DocumentKind,
@@ -49,6 +50,7 @@ export interface DocumentView extends WeddingDocument {
 
 export interface DocumentsView {
   canUpload: boolean;
+  canRequestSignatures: boolean;
   canManage: boolean;
   documents: DocumentView[];
 }
@@ -69,6 +71,7 @@ export class DocumentsUseCases {
     const docs = await this.planning.listDocuments(weddingId);
     return {
       canUpload: canUploadDocument(actor, ref),
+      canRequestSignatures: canRequestSignatures(actor, ref),
       canManage: canManageDocuments(actor, ref),
       documents: docs
         .filter((d) => this.canSee(actor, ref, d))
@@ -91,6 +94,8 @@ export class DocumentsUseCases {
       throw new WeddingInvalidError('No encontramos el fichero subido.');
     }
     const requiresSignature = planner && !!input.requiresSignature;
+    if (requiresSignature && !canRequestSignatures(actor, ref))
+      throw new WeddingForbiddenError('documents.signatures');
     const signers = requiresSignature ? wedding.couple.map((c) => c.id) : [];
     if (requiresSignature && !signers.length) {
       throw new WeddingInvalidError(
@@ -136,6 +141,8 @@ export class DocumentsUseCases {
     if (input.visibleToVenue !== undefined)
       data.visibleToVenue = input.visibleToVenue;
     if (input.requiresSignature && !doc.requiresSignature) {
+      if (!canRequestSignatures(actor, docRef(doc)))
+        throw new WeddingForbiddenError('documents.signatures');
       const wedding = (await this.weddings.findById(doc.weddingId))!;
       const signers = wedding.couple.map((c) => c.id);
       if (!signers.length) {

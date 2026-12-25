@@ -52,6 +52,7 @@ import { AgendaPanel } from '../appointments/AgendaPanel';
 import { CartaTab } from '../catering/CartaTab';
 import { AvailabilityTab } from '../operations/AvailabilityTab';
 import { StaffTab } from '../operations/StaffTab';
+import { ReviewsTab } from '../surveys/ReviewsTab';
 import { VenueFormDialog } from './VenueFormDialog';
 
 type Tab =
@@ -60,6 +61,7 @@ type Tab =
   | 'disponibilidad'
   | 'carta'
   | 'personal'
+  | 'resenas'
   | 'equipo'
   | 'bodas';
 
@@ -68,6 +70,8 @@ export function VenueDetailPage() {
   const { ctx, view } = useOutletContext<BodasOutletContext>();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab | null) ?? 'ficha';
+  // Desde los primeros pasos se viene a marcar fechas, no a poner horario.
+  const calendarFirst = params.get('ver') === 'calendario';
   const { data: venue, isLoading, isError } = useVenue(id);
 
   if (isLoading) {
@@ -109,7 +113,14 @@ export function VenueDetailPage() {
             : undefined
         }
         actions={
-          !venue.isActive ? <Pill tone="neutral">De baja</Pill> : undefined
+          <>
+            {!venue.isActive && <Pill tone="neutral">De baja</Pill>}
+            {(canEdit || (isPlanner && ctx.canManage)) && (
+              <Button asChild variant="outline" className="h-11 rounded-xl">
+                <Link to={`/presupuestos?finca=${venue.id}`}>Presupuestos</Link>
+              </Button>
+            )}
+          </>
         }
       />
       <Segmented
@@ -124,6 +135,7 @@ export function VenueDetailPage() {
           { value: 'disponibilidad', label: 'Disponibilidad' },
           { value: 'carta', label: 'Carta' },
           { value: 'personal', label: 'Personal' },
+          { value: 'resenas', label: 'Reseñas' },
           ...(canEdit
             ? [
                 {
@@ -143,15 +155,21 @@ export function VenueDetailPage() {
           isPlanner={isPlanner && ctx.canManage}
         />
       )}
+      {tab === 'disponibilidad' && calendarFirst && (
+        <AvailabilityTab venueId={venue.id} />
+      )}
       {tab === 'disponibilidad' && canEdit && (
         <AgendaPanel type="venue" hostId={venue.id} />
       )}
       {tab === 'espacios' && (
         <VenueSpaces venueId={venue.id} canEdit={canEdit} />
       )}
-      {tab === 'disponibilidad' && <AvailabilityTab venueId={venue.id} />}
+      {tab === 'disponibilidad' && !calendarFirst && (
+        <AvailabilityTab venueId={venue.id} />
+      )}
       {tab === 'carta' && <CartaTab venueId={venue.id} canEdit={canEdit} />}
       {tab === 'personal' && <StaffTab venueId={venue.id} canEdit={canEdit} />}
+      {tab === 'resenas' && <ReviewsTab venueId={venue.id} />}
       {tab === 'equipo' && canEdit && <VenueTeam venue={venue} />}
       {tab === 'bodas' && <VenueWeddings venueId={venue.id} />}
     </>
@@ -169,7 +187,9 @@ function VenueInfo({
   canEdit: boolean;
   isPlanner: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [params] = useSearchParams();
+  // Desde los primeros pasos se llega con el formulario ya abierto.
+  const [editing, setEditing] = useState(canEdit && params.has('editar'));
   const update = useUpdateVenue(venue.id);
   return (
     <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
@@ -195,7 +215,7 @@ function VenueInfo({
           <Row label="Aforo máximo">{venue.maxCapacity ?? '—'}</Row>
           <Row label="Razón social">{venue.legalName ?? '—'}</Row>
           <Row label="CIF">{venue.taxId ?? '—'}</Row>
-          {isPlanner && (
+          {isPlanner && venue.commissionBps !== null && (
             <Row label="Comisión por boda">{venue.commissionBps / 100} %</Row>
           )}
         </div>
@@ -245,7 +265,7 @@ function VenueInfo({
         open={editing}
         onOpenChange={setEditing}
         isPending={update.isPending}
-        canEditCommission={isPlanner}
+        canEditCommission={isPlanner && venue.commissionBps !== null}
         onSave={(body) =>
           update.mutate(body, { onSuccess: () => setEditing(false) })
         }
@@ -266,7 +286,10 @@ function VenueSpaces({
   const { data: spaces, isLoading } = useVenueSpaces(venueId);
   const save = useSaveVenueSpace(venueId);
   const remove = useDeleteVenueSpace(venueId);
-  const [editing, setEditing] = useState<VenueSpace | 'new' | null>(null);
+  const [params] = useSearchParams();
+  const [editing, setEditing] = useState<VenueSpace | 'new' | null>(
+    canEdit && params.has('nuevo') ? 'new' : null,
+  );
 
   return (
     <Panel

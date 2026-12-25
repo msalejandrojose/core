@@ -39,8 +39,7 @@ export class TeamWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    | string
-    | null;
+    string | null;
   @ApiProperty() status!: string;
   @ApiProperty({ type: String, nullable: true }) venueName!: string | null;
   @ApiProperty({ description: 'Coordinadora principal (si no, en el equipo).' })
@@ -85,7 +84,9 @@ export class TeamViewDto {
 }
 
 export class InviteTeamMemberDto {
-  @ApiProperty() @IsEmail() email!: string;
+  @ApiProperty()
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  email!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
