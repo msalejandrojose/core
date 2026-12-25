@@ -1,0 +1,25 @@
+---
+import Seo from '../components/Seo.astro';
+import AlbumPoster from '../components/islands/AlbumPoster';
+import '../styles/globals.css';
+import '../styles/bodas.css';
+---
+
+<!--
+  Cartel A5 con el QR para imprimir: /album-cartel#<token>, el mismo del álbum.
+  El token va detrás de # para que no llegue a los registros del servidor.
+-->
+<!doctype html>
+<html lang="es" class="bodas" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#8C3B55" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <Seo title="Cartel del álbum" description="Cartel con el QR del álbum para poner en las mesas." />
+  </head>
+  <body style="margin:0;background:#F7F5F2">
+    <AlbumPoster client:only="react" />
+  </body>
+</html>

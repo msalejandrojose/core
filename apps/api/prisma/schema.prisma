@@ -3110,6 +3110,7 @@ model Wedding {
   deliveries      WeddingDelivery[]
   catererReceipts WeddingCatererReceipt[]
   guestPortal     WeddingGuestPortal?
+  album           WeddingAlbum?
   dataRequests    WeddingDataRequest[]
   changes         WeddingChange[]
   notices         WeddingNotice[]
@@ -3910,6 +3911,95 @@ model WeddingAssistantDraft {
 
   @@index([userId, conversationId, createdAt])
   @@map("wedding_assistant_draft")
+}
+
+// ---------------------------------------------------------------------------
+// Álbum de fotos de los invitados
+// ---------------------------------------------------------------------------
+
+enum WeddingAlbumPhotoStatus {
+  /// La ven los invitados.
+  VISIBLE
+  /// Recién subida, con «revisar antes de publicar» activado.
+  PENDING
+  /// Alguien ha pedido quitarla: nadie la ve hasta que decidan los novios.
+  REPORTED
+  /// La han ocultado los novios.
+  HIDDEN
+}
+
+/// Álbum que llenan los invitados desde un QR, sin cuenta. Los ficheros van al
+/// storage con su clave aquí (no son `StoredFile`): se borran de verdad, y
+/// `/files/:id/view` no puede servirlos.
+model WeddingAlbum {
+  id              String    @id @default(uuid()) @db.Char(36)
+  weddingId       String    @unique @map("wedding_id") @db.Char(36)
+  /// Enlace del QR. Corto para poder escribirlo a mano; se puede cambiar.
+  token           String    @unique @db.VarChar(64)
+  acceptsPhotos   Boolean   @default(true) @map("accepts_photos")
+  reviewFirst     Boolean   @default(false) @map("review_first")
+  guestsSeeAll    Boolean   @default(true) @map("guests_see_all")
+  /// Cuándo dejaron los novios que la organización vea las fotos; `null` = no.
+  plannerAccessAt DateTime? @map("planner_access_at")
+  /// Último email a los novios por fotos que revisar.
+  reviewNoticeAt  DateTime? @map("review_notice_at")
+  /// Avisos de que se va a borrar.
+  monthNoticeAt   DateTime? @map("month_notice_at")
+  weekNoticeAt    DateTime? @map("week_notice_at")
+  /// Ya se han borrado las fotos.
+  purgedAt        DateTime? @map("purged_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  wedding Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guests  WeddingAlbumGuest[]
+  photos  WeddingAlbumPhoto[]
+
+  @@map("wedding_album")
+}
+
+/// Quien entra en el álbum: solo su nombre. No se enlaza con `WeddingGuest`.
+model WeddingAlbumGuest {
+  id        String   @id @default(uuid()) @db.Char(36)
+  albumId   String   @map("album_id") @db.Char(36)
+  name      String   @db.VarChar(80)
+  /// SHA-256 de la clave que guarda su móvil para reconocerle.
+  keyHash   String   @unique @map("key_hash") @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  album  WeddingAlbum        @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photos WeddingAlbumPhoto[]
+
+  @@index([albumId])
+  @@map("wedding_album_guest")
+}
+
+model WeddingAlbumPhoto {
+  id           String                  @id @default(uuid()) @db.Char(36)
+  albumId      String                  @map("album_id") @db.Char(36)
+  guestId      String                  @map("guest_id") @db.Char(36)
+  /// La pone el móvil: si reintenta una subida, no se duplica.
+  clientId     String                  @map("client_id") @db.Char(36)
+  storageKey   String                  @map("storage_key") @db.VarChar(255)
+  thumbKey     String                  @map("thumb_key") @db.VarChar(255)
+  /// Foto y miniatura.
+  sizeBytes    Int                     @map("size_bytes")
+  width        Int
+  height       Int
+  status       WeddingAlbumPhotoStatus @default(VISIBLE)
+  favorite     Boolean                 @default(false)
+  /// Quién pidió quitarla. Nunca se enseña a nadie: solo evita que la misma
+  /// persona lo repita cuando los novios ya han decidido.
+  reportedById String?                 @map("reported_by_id") @db.Char(36)
+  createdAt    DateTime                @default(now()) @map("created_at")
+
+  album WeddingAlbum      @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  guest WeddingAlbumGuest @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@unique([guestId, clientId])
+  @@index([albumId, status, createdAt])
+  @@index([guestId, createdAt])
+  @@map("wedding_album_photo")
 }
 
 // ---------------------------------------------------------------------------
