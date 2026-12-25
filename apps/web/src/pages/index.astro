@@ -1,6 +1,5 @@
 ---
 import '@fontsource-variable/nunito';
-import '@fontsource-variable/ysabeau';
 import '../styles/web-boda.css';
 import '../styles/unaly.css';
 import Seo from '../components/Seo.astro';
@@ -18,7 +17,8 @@ import VisitorAgent from '../components/islands/VisitorAgent';
 /*
   Landing pública de Unaly: cuenta una boda, no una herramienta. Quien entra
   escribe sus nombres en la portada y toda la página pasa a ser la suya.
-  Titulares en Ysabeau y texto en Nunito, la letra de la app.
+  Toda en Nunito, la letra de la app; solo la muestra de la web de la boda usa
+  las de sus estilos.
   Fotos en public/media/unaly, generadas: son personas que no existen.
 */
 const BRAND = 'Unaly';
@@ -103,6 +103,11 @@ const site = import.meta.env.PUBLIC_SITE_URL || 'https://aj.es';
         { rootMargin: '0px 0px -95% 0px' },
       );
       [hero, day].forEach((el) => io.observe(el));
+
+      // El botón del agente deja libre el formulario.
+      new IntersectionObserver(([entry]) =>
+        document.body.classList.toggle('is-joining', entry.isIntersecting),
+      ).observe(document.getElementById('lead-form')!);
     </script>
 
     <style>
@@ -163,7 +168,7 @@ const site = import.meta.env.PUBLIC_SITE_URL || 'https://aj.es';
         min-height: 44px;
       }
       /* En la portada y en el día taparía los nombres y las horas. */
-      :global(body:has(.top:not(.is-solid)) .va-open) {
+      :global(body:is(:has(.top:not(.is-solid)), .is-joining) .va-open) {
         visibility: hidden;
       }
       .top:global(.is-solid) .top__cta {

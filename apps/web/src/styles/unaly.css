@@ -13,7 +13,6 @@
   --olive: #22352b;
   --gold: #e2b66d;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --display: 'Ysabeau Variable', 'Gill Sans', 'Optima', sans-serif;
   --r: 20px;
 }
 * {
@@ -50,15 +49,14 @@ body {
 h1,
 h2,
 .display {
-  font-family: var(--display);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   text-wrap: balance;
   overflow-wrap: break-word;
 }
 h2 {
-  font-size: clamp(2.7rem, 6.2vw, 5.6rem);
+  font-size: clamp(2.3rem, 5.2vw, 4.7rem);
 }
 h3 {
   font-size: 1.15rem;
