@@ -46,13 +46,12 @@ export interface RsvpView {
   info: PortalInfo | null;
 }
 
+/** Una persona sola: de tú. Un grupo: de vosotros. */
+export const isSolo = (v: RsvpView) =>
+  v.guests.filter((g) => !g.isPlusOne).length === 1;
+
 export type Course =
-  | 'APPETIZER'
-  | 'STARTER'
-  | 'MAIN'
-  | 'DESSERT'
-  | 'CHILDREN'
-  | 'OTHER';
+  'APPETIZER' | 'STARTER' | 'MAIN' | 'DESSERT' | 'CHILDREN' | 'OTHER';
 
 export interface PortalMenu {
   id: string;
@@ -145,11 +144,11 @@ async function call(token: string, init?: RequestInit): Promise<RsvpView> {
   });
   if (!res.ok) {
     let code: string | undefined;
-    let message = 'No hemos podido cargar la invitación. Inténtalo de nuevo.';
+    let message = 'Algo ha fallado por nuestra parte. Prueba en un momento.';
     try {
       const body = (await res.json()) as { message?: string; code?: string };
       code = body.code;
-      if (body.message) message = body.message;
+      if (body.message && res.status < 500) message = body.message;
     } catch {
       // cuerpo vacío o no JSON: mensaje genérico
     }

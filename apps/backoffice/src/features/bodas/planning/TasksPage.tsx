@@ -117,6 +117,7 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
     })),
     { phase: null, tasks: filtered.filter((t) => !t.phaseId) },
   ].filter((g) => g.phase || g.tasks.length);
+  const visible = data.tasks.filter((t) => t.visibleToCouple).length;
   const pct = data.progress.total
     ? Math.round((data.progress.done / data.progress.total) * 100)
     : 0;
@@ -147,7 +148,10 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
         </label>
         <div className="ml-auto flex items-center gap-3">
           <span className="text-muted-foreground text-sm">
-            {data.progress.done} de {data.progress.total}
+            {data.progress.done} de {data.progress.total} hechas
+            {data.canManage &&
+              visible < data.tasks.length &&
+              ` · los novios ven ${visible}`}
           </span>
           <Progress value={pct} />
           {data.canManage && (

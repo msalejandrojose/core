@@ -1,20 +1,30 @@
 import { Check } from 'lucide-react';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth.store';
 import {
   useCreateWedding,
   useVenueAvailability,
   useVenues,
   useWeddingPacks,
   useWeddingPlanners,
+  type Venue,
   type VenueAvailability,
   type WeddingDetail,
 } from '../api';
 import { fieldClass, PageTitle, Row } from '../components/kit';
+import { parseEuros } from '../finance/api';
 import { formatDayLong, formatEuros, personName } from '../format';
 
 const STEPS = ['Pareja', 'Fecha y finca', 'Paquete', 'Equipo'] as const;
@@ -44,7 +54,7 @@ const INITIAL: FormState = {
   leadSource: '',
   noDateYet: false,
   date: '',
-  estimatedGuests: '150',
+  estimatedGuests: '',
   venueId: null,
   packId: null,
   budget: '',
@@ -53,49 +63,119 @@ const INITIAL: FormState = {
   requestVenueHold: true,
 };
 
+type Errors = Partial<
+  Record<
+    | 'partnerAName'
+    | 'partnerBName'
+    | 'contactEmail'
+    | 'contactPhone'
+    | 'date'
+    | 'budget',
+    string
+  >
+>;
+
+const today = () => {
+  const d = new Date();
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-');
+};
+
+/** Lo escrito se guarda en esta pestaña: recargar o salir no lo borra. */
+function readDraft(key: string): { step: number; f: FormState } | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(key) ?? 'null') as {
+      step: number;
+      f: FormState;
+    } | null;
+    return d && { step: d.step, f: { ...INITIAL, ...d.f } };
+  } catch {
+    return null;
+  }
+}
+
 const AVAIL: Record<
-  VenueAvailability['status'],
+  VenueAvailability['status'] | 'CHECKING' | 'UNKNOWN',
   { label: string; className: string }
 > = {
   FREE: { label: 'Fecha libre', className: 'text-success' },
   HOLD: { label: 'Pre-reservada', className: 'text-warning' },
   BOOKED: { label: 'Fecha ocupada', className: 'text-primary' },
+  CHECKING: { label: 'Comprobando fecha…', className: 'text-muted-foreground' },
+  UNKNOWN: { label: 'Sin comprobar', className: 'text-warning' },
 };
 
 /** Alta de boda en 4 pasos, como el prototipo (NuevaBoda). */
 export function NewWeddingPage() {
-  const [step, setStep] = useState(1);
-  const [f, setF] = useState<FormState>(INITIAL);
+  const userId = useAuthStore((s) => s.user?.id);
+  const draftKey = `nueva-boda:${userId ?? ''}`;
+  const [draft] = useState(() => readDraft(draftKey));
+  const [recovered, setRecovered] = useState(Boolean(draft));
+  const [step, setStep] = useState(draft?.step ?? 1);
+  const [f, setF] = useState<FormState>(draft?.f ?? INITIAL);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const form = useRef<HTMLFormElement>(null);
   const [created, setCreated] = useState<WeddingDetail | null>(null);
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
     setF((s) => ({ ...s, [k]: v }));
     setError('');
+    setErrors((e) => ({ ...e, [k]: undefined }));
   };
+
+  useEffect(() => {
+    if (created || JSON.stringify(f) === JSON.stringify(INITIAL))
+      sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, JSON.stringify({ step, f }));
+  }, [draftKey, step, f, created]);
+
+  // Cada paso empieza por arriba, con el foco en su título.
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step && !created) return;
+    shown.current = step;
+    const title = form.current?.querySelector<HTMLElement>('h2');
+    title?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [step, created]);
 
   const venues = useVenues({ isActive: true });
   const day = !f.noDateYet && f.date ? f.date : null;
-  const availability = useVenueAvailability(day);
+  // De una fecha pasada no se dice si está libre: no se puede elegir.
+  const availability = useVenueAvailability(day && day >= today() ? day : null);
   const packs = useWeddingPacks();
   const planners = useWeddingPlanners();
   const create = useCreateWedding();
 
-  const venueCards = useMemo(() => {
+  const venueCards = useMemo<
+    (Venue & { status: keyof typeof AVAIL | null })[]
+  >(() => {
     const status = new Map(
       (availability.data ?? []).map((a) => [a.venueId, a.status]),
     );
     return (venues.data ?? []).map((v) => ({
       ...v,
-      status: day ? (status.get(v.id) ?? 'FREE') : null,
+      // Sin respuesta no se da por libre: se dice que no lo sabemos.
+      status:
+        !day || day < today()
+          ? null
+          : availability.isError
+            ? 'UNKNOWN'
+            : !availability.data
+              ? 'CHECKING'
+              : (status.get(v.id) ?? 'FREE'),
     }));
-  }, [venues.data, availability.data, day]);
+  }, [venues.data, availability.data, availability.isError, day]);
 
   const venue = venueCards.find((v) => v.id === f.venueId) ?? null;
   const pack = packs.data?.find((p) => p.id === f.packId) ?? null;
   const coordinator =
     planners.data?.find((p) => p.id === f.coordinatorId) ?? null;
   const guests = Number(f.estimatedGuests) || 0;
-  const budgetCents = f.budget ? Math.round(Number(f.budget) * 100) : null;
+  const budgetCents = parseEuros(f.budget);
   const couple =
     f.partnerAName || f.partnerBName
       ? `${f.partnerAName.trim() || '…'} & ${f.partnerBName.trim() || '…'}`
@@ -103,15 +183,41 @@ export function NewWeddingPage() {
   const canHold = Boolean(venue && day);
   const emailOk = /^\S+@\S+\.\S+$/.test(f.contactEmail.trim());
 
-  function validate(): string {
+  function fieldErrors(): Errors {
     if (step === 1) {
-      if (!f.partnerAName.trim() || !f.partnerBName.trim())
-        return 'Escribe los dos nombres.';
-      if (f.contactEmail.trim() && !emailOk) return 'Revisa el email.';
+      const phone = f.contactPhone.replace(/\D/g, '');
+      return {
+        ...(!f.partnerAName.trim() && { partnerAName: 'Escribe el nombre.' }),
+        ...(!f.partnerBName.trim() && { partnerBName: 'Escribe el nombre.' }),
+        ...(f.contactEmail.trim() &&
+          !emailOk && {
+            contactEmail:
+              'Falta algo en el email. Por ejemplo: pareja@email.com',
+          }),
+        ...(f.contactPhone.trim() &&
+          phone.length < 9 && {
+            contactPhone: 'Faltan números: son al menos 9.',
+          }),
+      };
     }
     if (step === 2 && !f.noDateYet) {
-      if (!f.date) return 'Elige una fecha o marca que aún no la tienen.';
+      if (!f.date)
+        return { date: 'Elige una fecha o marca que aún no la tienen.' };
+      if (f.date < today())
+        return { date: 'Esa fecha ya ha pasado. Elige otra.' };
+    }
+    if (step === 3 && f.budget.trim() && budgetCents === null)
+      return { budget: 'Escribe solo la cantidad. Por ejemplo: 35.000' };
+    return {};
+  }
+
+  function validate(): string {
+    if (step === 2 && !f.noDateYet) {
       if (!f.venueId) return 'Elige una finca o marca que aún no la tienen.';
+      if (venue?.status === 'CHECKING')
+        return 'Estamos comprobando la fecha. Prueba en un momento.';
+      if (venue?.status === 'UNKNOWN')
+        return 'No hemos podido comprobar si la fecha está libre.';
       if (venue?.status && venue.status !== 'FREE') {
         return `Esa fecha no está libre en ${venue.name}.`;
       }
@@ -121,6 +227,14 @@ export function NewWeddingPage() {
 
   function next(e: FormEvent) {
     e.preventDefault();
+    const wrong = fieldErrors();
+    setErrors(wrong);
+    const first = Object.keys(wrong)[0];
+    if (first) {
+      setError('');
+      form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
     const err = validate();
     if (err) return setError(err);
     if (step < 4) return setStep(step + 1);
@@ -143,7 +257,11 @@ export function NewWeddingPage() {
       {
         onSuccess: (w) => setCreated(w ?? null),
         onError: (err) =>
-          setError(getApiErrorMessage(err, 'No se pudo crear la boda.')),
+          setError(
+            err instanceof TypeError
+              ? 'No hay conexión. No se ha creado la boda; lo que has escrito sigue aquí.'
+              : getApiErrorMessage(err, 'No se pudo crear la boda.'),
+          ),
       },
     );
   }
@@ -155,7 +273,32 @@ export function NewWeddingPage() {
         crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: 'Nueva boda' }]}
       />
 
-      <ol aria-label="Pasos" className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      {recovered && !created && (
+        <div
+          role="status"
+          className="bg-info-soft text-info flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl px-4 py-1.5 text-sm font-medium"
+        >
+          Seguimos donde lo dejaste.
+          <button
+            type="button"
+            className="min-h-11 font-bold underline"
+            onClick={() => {
+              setF(INITIAL);
+              setStep(1);
+              setErrors({});
+              setError('');
+              setRecovered(false);
+            }}
+          >
+            Empezar de cero
+          </button>
+        </div>
+      )}
+
+      <ol
+        aria-label="Pasos"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2 md:grid-cols-4"
+      >
         {STEPS.map((label, i) => {
           const n = i + 1;
           const cur = n === step && !created;
@@ -165,6 +308,7 @@ export function NewWeddingPage() {
               <button
                 type="button"
                 aria-current={cur ? 'step' : undefined}
+                disabled={!cur && (n > step || Boolean(created))}
                 onClick={() => {
                   if (n < step && !created) {
                     setStep(n);
@@ -181,7 +325,7 @@ export function NewWeddingPage() {
                 <span
                   className={cn(
                     'flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-extrabold',
-                    cur && 'bg-primary text-white',
+                    cur && 'bg-primary text-primary-foreground',
                     past && 'bg-success-soft text-success',
                     !cur && !past && 'bg-secondary text-muted-foreground',
                   )}
@@ -197,19 +341,25 @@ export function NewWeddingPage() {
 
       <div className="flex flex-wrap items-start gap-5">
         <form
+          ref={form}
           onSubmit={next}
           noValidate
-          className="bg-card flex min-w-0 flex-[2_1_480px] flex-col gap-5 rounded-[18px] border p-7"
+          className="bg-card flex min-w-0 flex-[2_1_480px] flex-col gap-5 rounded-[18px] border p-5 max-md:basis-full md:p-6"
         >
           {created ? (
-            <Done wedding={created} />
+            <Done wedding={created} wanted={f} />
           ) : (
             <>
               {step === 1 && (
                 <Step title="¿Quiénes se casan?">
                   <Grid>
-                    <Field label="Nombre de la primera persona">
+                    <Field
+                      label="Nombre de la primera persona"
+                      error={errors.partnerAName}
+                    >
                       <Input
+                        name="partnerAName"
+                        aria-invalid={Boolean(errors.partnerAName)}
                         autoFocus
                         value={f.partnerAName}
                         onChange={(e) => set('partnerAName', e.target.value)}
@@ -217,16 +367,27 @@ export function NewWeddingPage() {
                         className={fieldClass}
                       />
                     </Field>
-                    <Field label="Nombre de la segunda persona">
+                    <Field
+                      label="Nombre de la segunda persona"
+                      error={errors.partnerBName}
+                    >
                       <Input
+                        name="partnerBName"
+                        aria-invalid={Boolean(errors.partnerBName)}
                         value={f.partnerBName}
                         onChange={(e) => set('partnerBName', e.target.value)}
                         placeholder="Por ejemplo, Raúl"
                         className={fieldClass}
                       />
                     </Field>
-                    <Field label="Email de contacto">
+                    <Field
+                      label="Email de contacto"
+                      hint="Opcional. Hace falta para invitarlos a su app."
+                      error={errors.contactEmail}
+                    >
                       <Input
+                        name="contactEmail"
+                        aria-invalid={Boolean(errors.contactEmail)}
                         type="email"
                         value={f.contactEmail}
                         onChange={(e) => set('contactEmail', e.target.value)}
@@ -234,8 +395,14 @@ export function NewWeddingPage() {
                         className={fieldClass}
                       />
                     </Field>
-                    <Field label="Teléfono">
+                    <Field
+                      label="Teléfono"
+                      hint="Opcional"
+                      error={errors.contactPhone}
+                    >
                       <Input
+                        name="contactPhone"
+                        aria-invalid={Boolean(errors.contactPhone)}
                         type="tel"
                         value={f.contactPhone}
                         onChange={(e) => set('contactPhone', e.target.value)}
@@ -244,7 +411,7 @@ export function NewWeddingPage() {
                       />
                     </Field>
                   </Grid>
-                  <Field label="¿Cómo nos conocieron?">
+                  <Field label="¿Cómo nos conocieron?" hint="Opcional">
                     <Input
                       value={f.leadSource}
                       onChange={(e) => set('leadSource', e.target.value)}
@@ -257,31 +424,36 @@ export function NewWeddingPage() {
 
               {step === 2 && (
                 <Step title="Fecha y finca">
-                  <label className="text-body flex items-center gap-2.5 text-sm font-medium">
+                  <label className="text-body flex min-h-11 items-center gap-2.5 text-sm font-medium">
                     <input
                       type="checkbox"
                       checked={f.noDateYet}
                       onChange={(e) => set('noDateYet', e.target.checked)}
-                      className="accent-primary size-4"
+                      className="accent-primary size-[22px]"
                     />
                     Aún no tienen fecha ni finca
                   </label>
                   {!f.noDateYet && (
                     <>
                       <Grid>
-                        <Field label="Fecha de la boda">
+                        <Field label="Fecha de la boda" error={errors.date}>
                           <Input
+                            name="date"
+                            aria-invalid={Boolean(errors.date)}
                             type="date"
+                            min={today()}
                             value={f.date}
                             onChange={(e) => set('date', e.target.value)}
                             className={fieldClass}
                           />
                         </Field>
-                        <Field label="Invitados aproximados">
+                        <Field label="Invitados aproximados" hint="Opcional">
                           <Input
                             type="number"
                             min={1}
-                            step={10}
+                            step={1}
+                            inputMode="numeric"
+                            placeholder="Por ejemplo, 150"
                             value={f.estimatedGuests}
                             onChange={(e) =>
                               set('estimatedGuests', e.target.value)
@@ -291,6 +463,21 @@ export function NewWeddingPage() {
                         </Field>
                       </Grid>
                       <div className="text-sm font-semibold">Finca</div>
+                      {availability.isError && (
+                        <div
+                          role="alert"
+                          className="bg-warning-soft text-warning flex flex-wrap items-center justify-between gap-x-4 rounded-xl px-4 py-1.5 text-sm font-medium"
+                        >
+                          No hemos podido comprobar qué fincas están libres.
+                          <button
+                            type="button"
+                            className="min-h-11 font-bold underline"
+                            onClick={() => void availability.refetch()}
+                          >
+                            Reintentar
+                          </button>
+                        </div>
+                      )}
                       {venueCards.length === 0 && !venues.isLoading ? (
                         <p className="text-muted-foreground text-sm">
                           Aún no hay fincas activas.{' '}
@@ -352,11 +539,13 @@ export function NewWeddingPage() {
                     </>
                   )}
                   {f.noDateYet && (
-                    <Field label="Invitados aproximados">
+                    <Field label="Invitados aproximados" hint="Opcional">
                       <Input
                         type="number"
                         min={1}
-                        step={10}
+                        step={1}
+                        inputMode="numeric"
+                        placeholder="Por ejemplo, 150"
                         value={f.estimatedGuests}
                         onChange={(e) => set('estimatedGuests', e.target.value)}
                         className={cn(fieldClass, 'max-w-[280px]')}
@@ -370,8 +559,7 @@ export function NewWeddingPage() {
                 <Step title="Paquete y presupuesto">
                   {packs.data && packs.data.length === 0 && (
                     <p className="text-muted-foreground text-sm">
-                      No hay paquetes configurados. Se cargan con{' '}
-                      <code>seed:weddings</code>.
+                      Aún no hay paquetes. Puedes seguir sin elegir uno.
                     </p>
                   )}
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
@@ -384,7 +572,7 @@ export function NewWeddingPage() {
                           aria-pressed={on}
                           onClick={() => set('packId', on ? null : p.id)}
                           className={cn(
-                            'flex flex-col items-start gap-1 rounded-[14px] p-4 text-left',
+                            'flex flex-col items-start gap-1 rounded-xl p-4 text-left',
                             on
                               ? 'bg-primary-soft border-primary border-2'
                               : 'bg-card border',
@@ -407,14 +595,18 @@ export function NewWeddingPage() {
                       );
                     })}
                   </div>
-                  <Field label="Presupuesto total de la pareja (€)">
+                  <Field
+                    label="Presupuesto total de la pareja (€)"
+                    hint="Opcional"
+                    error={errors.budget}
+                  >
                     <Input
-                      type="number"
-                      min={0}
-                      step={500}
+                      name="budget"
+                      aria-invalid={Boolean(errors.budget)}
+                      inputMode="decimal"
                       value={f.budget}
                       onChange={(e) => set('budget', e.target.value)}
-                      placeholder="40000"
+                      placeholder="Por ejemplo, 35.000"
                       className={cn(fieldClass, 'max-w-[280px]')}
                     />
                   </Field>
@@ -423,7 +615,14 @@ export function NewWeddingPage() {
 
               {step === 4 && (
                 <Step title="Equipo y accesos">
-                  <div className="text-sm font-semibold">Coordinador</div>
+                  <div className="flex flex-col gap-0.5">
+                    <div className="text-sm font-semibold">
+                      ¿Quién coordina la boda?
+                    </div>
+                    <div className="text-muted-foreground text-[13px]">
+                      Si no eliges a nadie, se queda sin coordinador.
+                    </div>
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     {(planners.data ?? []).map((p) => {
                       const on = p.id === f.coordinatorId;
@@ -471,32 +670,33 @@ export function NewWeddingPage() {
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4.5">
+                {error && (
+                  <p
+                    role="alert"
+                    className="text-destructive m-0 w-full text-sm font-semibold"
+                  >
+                    {error}
+                  </p>
+                )}
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     setStep(Math.max(1, step - 1));
                     setError('');
+                    setErrors({});
                   }}
                   className={cn(
-                    'h-11 rounded-[10px] px-4.5 font-semibold',
-                    step === 1 && 'invisible',
+                    'h-[52px] rounded-[10px] px-4.5 font-semibold md:h-11',
+                    step === 1 && 'hidden',
                   )}
                 >
                   Atrás
                 </Button>
-                {error && (
-                  <span
-                    role="alert"
-                    className="text-primary text-sm font-semibold"
-                  >
-                    {error}
-                  </span>
-                )}
                 <Button
                   type="submit"
                   disabled={create.isPending}
-                  className="h-11 rounded-[10px] px-5.5 text-[15px] font-bold"
+                  className="ml-auto h-[52px] rounded-[10px] px-5.5 text-[15px] font-bold max-md:flex-1 md:h-11"
                 >
                   {step < 4
                     ? 'Continuar'
@@ -511,7 +711,7 @@ export function NewWeddingPage() {
 
         <aside
           aria-label="Resumen"
-          className="bg-card flex min-w-0 flex-[1_1_280px] flex-col gap-3.5 rounded-[18px] border p-6"
+          className="bg-card flex min-w-0 flex-[1_1_280px] flex-col gap-3.5 rounded-[18px] border p-5 md:p-6"
         >
           <div className="text-muted-foreground text-[13px] font-bold">
             Resumen
@@ -547,9 +747,28 @@ export function NewWeddingPage() {
   );
 }
 
-function Done({ wedding }: { wedding: WeddingDetail }) {
+const list = (items: string[]) =>
+  new Intl.ListFormat('es', { type: 'conjunction' }).format(items);
+
+function Done({
+  wedding,
+  wanted,
+}: {
+  wedding: WeddingDetail;
+  wanted: FormState;
+}) {
+  const missing = [
+    !wedding.contactEmail && 'el email de la pareja',
+    !wedding.date && 'la fecha',
+    !wedding.venue && 'la finca',
+    !wedding.coordinator && 'quién la coordina',
+  ].filter((x) => typeof x === 'string');
   const parts = [
-    wedding.couple.length ? 'La pareja recibirá su invitación a la app.' : '',
+    wedding.couple.length
+      ? 'La pareja recibirá su invitación a la app.'
+      : wanted.inviteCouple && !wedding.contactEmail
+        ? 'No hemos invitado a la pareja a su app porque falta su email.'
+        : '',
     wedding.venueHold && wedding.venue
       ? `${wedding.venue.name} ya tiene la reserva provisional en su panel.`
       : '',
@@ -559,12 +778,21 @@ function Done({ wedding }: { wedding: WeddingDetail }) {
       <div className="bg-success-soft text-success flex size-14 items-center justify-center rounded-full">
         <Check size={26} strokeWidth={2.4} />
       </div>
-      <h2 className="text-[22px] font-extrabold tracking-[-0.02em]">
+      <h2
+        tabIndex={-1}
+        className="text-[22px] font-extrabold tracking-[-0.02em] outline-none"
+      >
         Boda de {wedding.title} creada
       </h2>
       {parts.length > 0 && (
         <p className="text-body text-[15px] leading-relaxed">
           {parts.join(' ')}
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="text-body text-[15px] leading-relaxed">
+          Falta por saber: {list(missing)}. Añádelo cuando quieras en su ficha,
+          con «Editar datos».
         </p>
       )}
       <Button
@@ -580,7 +808,12 @@ function Done({ wedding }: { wedding: WeddingDetail }) {
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-4.5">
-      <h2 className="text-xl font-extrabold tracking-[-0.02em]">{title}</h2>
+      <h2
+        tabIndex={-1}
+        className="text-xl font-extrabold tracking-[-0.02em] outline-none"
+      >
+        {title}
+      </h2>
       {children}
     </div>
   );
@@ -588,7 +821,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 
 function Grid({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
       {children}
     </div>
   );
@@ -596,15 +829,30 @@ function Grid({ children }: { children: ReactNode }) {
 
 export function Field({
   label,
+  hint,
+  error,
   children,
 }: {
   label: string;
+  hint?: string;
+  error?: string;
   children: ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
       {label}
       {children}
+      {error ? (
+        <span role="alert" className="text-destructive text-[13px]">
+          {error}
+        </span>
+      ) : (
+        hint && (
+          <span className="text-muted-foreground text-[13px] font-normal">
+            {hint}
+          </span>
+        )
+      )}
     </label>
   );
 }

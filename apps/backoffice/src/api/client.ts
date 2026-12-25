@@ -1,3 +1,4 @@
+import { loginPath } from '@/lib/login-path';
 import { createApiClient } from '@core/api-client';
 import { queryClient } from './query-client';
 import { getAuthToken, useAuthStore } from '@/store/auth.store';
@@ -32,7 +33,9 @@ apiClient.use({
       queryClient.clear();
       // Evita un bucle de redirección si el propio login devolviese 401.
       if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+        window.location.href = loginPath(
+          window.location.pathname + window.location.search,
+        );
       }
     }
     return response;
