@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { HOME, type BodasView } from '../layout/view-store';
+import { HOME, type BodasView } from '../layout/views';
 import {
   useChangeGuide,
   useGuide,
@@ -14,10 +14,12 @@ import { useOpenStep } from './use-open-step';
  * Acompaña el paso abierto desde la guía dentro de su pantalla: qué basta para
  * terminarlo y, una vez hecho, cuál es el siguiente.
  */
-export function StepBanner({ view }: { view: BodasView }) {
+export function StepBanner({ view: current }: { view: BodasView }) {
   const { pathname } = useLocation();
-  const { data: guide } = useGuide(view);
   const { open, setOpen } = useGuideStore();
+  // Con varios perfiles, la pantalla del paso puede abrirse con otra vista.
+  const view = open?.view ?? current;
+  const { data: guide } = useGuide(view);
   const openStep = useOpenStep(view);
   useGuideRefresh(view, !!guide);
 
@@ -90,7 +92,7 @@ export function StepsPill({ view }: { view: BodasView }) {
         setExpanded(true);
         change.mutate({ scopeId: guide.scopeId, hidden: false });
       }}
-      className="bg-primary-soft text-primary inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-sm sm:px-3.5 font-semibold whitespace-nowrap"
+      className="text-role inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full bg-white px-2.5 text-sm font-semibold whitespace-nowrap sm:px-3.5"
     >
       <span className="hidden sm:inline">Primeros pasos</span>
       <span className="sm:hidden">Pasos</span>

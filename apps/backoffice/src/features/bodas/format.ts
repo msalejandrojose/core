@@ -76,7 +76,7 @@ export function initials(text: string): string {
 export type Tone = 'plum' | 'green' | 'amber' | 'blue' | 'neutral';
 
 export const TONE_CLASSES: Record<Tone, string> = {
-  plum: 'bg-primary-soft text-primary',
+  plum: 'bg-plum-soft text-plum',
   green: 'bg-success-soft text-success',
   amber: 'bg-warning-soft text-warning',
   blue: 'bg-info-soft text-info',

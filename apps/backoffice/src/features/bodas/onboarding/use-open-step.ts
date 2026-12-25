@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import type { BodasView } from '../layout/view-store';
+import type { BodasView } from '../layout/views';
 import { useChangeGuide, useGuideStore, type Guide } from './api';
 import { STEPS } from './steps';
 

@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { BodasView } from '../layout/view-store';
+import type { BodasView } from '../layout/views';
 import {
   useChangeGuide,
   useGuide,

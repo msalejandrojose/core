@@ -103,7 +103,7 @@ function Detail({ w, updatedAt }: { w: CatererWedding; updatedAt: number }) {
                 wedding={wedding}
               />
               <Button asChild variant="outline">
-                <Link to={`/mensajes?nueva=${wedding.id}`}>
+                <Link to={`/mensajes?nueva=${wedding.id}&vista=catering`}>
                   <MessageCircle /> Escribir a la organización
                 </Link>
               </Button>

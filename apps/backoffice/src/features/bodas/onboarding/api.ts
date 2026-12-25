@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
-import type { BodasView } from '../layout/view-store';
+import type { BodasView } from '../layout/views';
 
 type S = components['schemas'];
 export type Guide = S['OnboardingGuideDto'];

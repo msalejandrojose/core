@@ -1,4 +1,4 @@
-import type { BodasView } from '../layout/view-store';
+import type { BodasView } from '../layout/views';
 import type { Guide, GuideStep } from './api';
 
 export interface StepText {
