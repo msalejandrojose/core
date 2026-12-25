@@ -101,6 +101,14 @@ import { CatererUseCases } from './application/use-cases/caterer.use-cases';
 import { WeddingCatererController } from './infrastructure/http/wedding-caterer.controller';
 import { PrismaWeddingCatererRepository } from './infrastructure/persistence/prisma-wedding-caterer.repository';
 import { CatererNoticeScheduler } from './infrastructure/scheduler/caterer-notice.scheduler';
+import { WEDDING_GIFT_REPOSITORY } from './application/ports/wedding-gift-repository.port';
+import { GiftsUseCases } from './application/use-cases/gifts.use-cases';
+import { GuestGiftsUseCases } from './application/use-cases/guest-gifts.use-cases';
+import {
+  GuestGiftsController,
+  WeddingGiftsController,
+} from './infrastructure/http/wedding-gifts.controller';
+import { PrismaWeddingGiftRepository } from './infrastructure/persistence/prisma-wedding-gift.repository';
 import { WEDDING_SITE_REPOSITORY } from './application/ports/wedding-site-repository.port';
 import { GuestSiteUseCases } from './application/use-cases/guest-site.use-cases';
 import { SiteEraser } from './application/use-cases/site-eraser';
@@ -158,6 +166,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingPortalController,
     WeddingSiteController,
     GuestSiteController,
+    WeddingGiftsController,
+    GuestGiftsController,
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
@@ -245,6 +255,9 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     SiteEraser,
     SiteUseCases,
     GuestSiteUseCases,
+    { provide: WEDDING_GIFT_REPOSITORY, useClass: PrismaWeddingGiftRepository },
+    GiftsUseCases,
+    GuestGiftsUseCases,
     {
       provide: WEDDING_CATERING_REPOSITORY,
       useClass: PrismaWeddingCateringRepository,

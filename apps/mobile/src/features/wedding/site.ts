@@ -41,7 +41,7 @@ export function removeAccount(weddingId: string, guestId: string) {
 // ── Fotos ────────────────────────────────────────────────────────────────
 
 /** Los dos tamaños, listos para mandar. Falla si el fichero no es una foto. */
-async function photoForm(file: File) {
+export async function photoForm(file: File) {
   const { photo, thumb } = await shrinkPhoto(file);
   const form = new FormData();
   form.append('photo', photo, 'foto.jpg');

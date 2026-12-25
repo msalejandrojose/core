@@ -21,11 +21,13 @@ export default function WeddingSiteMine({
   isOver,
   api,
   onChange,
+  onGifts,
 }: {
   mine: MySite;
   isOver: boolean;
   api: SiteApi;
   onChange: (m: MySite) => void;
+  onGifts: () => void;
 }) {
   const [saving, setSaving] = useState<{ guest: string; menu: string }>();
   const [status, setStatus] = useState<{ ok: boolean; text: string }>();
@@ -153,6 +155,16 @@ export default function WeddingSiteMine({
                   : '')}
             </p>
           </>
+        )}
+
+        {mine.hasGiftList && (
+          <button
+            type="button"
+            className="wb-button wb-mine__gifts"
+            onClick={onGifts}
+          >
+            Ver los regalos
+          </button>
         )}
 
         {mine.albumUrl && !mine.isPreview && (

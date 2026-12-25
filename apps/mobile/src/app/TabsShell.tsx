@@ -25,6 +25,7 @@ import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
 import AlbumPage from '@/features/wedding/AlbumPage';
 import GuestPortalPage from '@/features/wedding/GuestPortalPage';
+import GiftsPage from '@/features/wedding/GiftsPage';
 import SitePage from '@/features/wedding/SitePage';
 import DocumentsPage from '@/features/wedding/DocumentsPage';
 import TimelinePage from '@/features/wedding/TimelinePage';
@@ -88,6 +89,7 @@ export default function TabsShell() {
           path="/tabs/home/web-invitados"
           component={GuestPortalPage}
         />
+        <Route exact path="/tabs/home/regalos" component={GiftsPage} />
         <Route exact path="/tabs/home/album" component={AlbumPage} />
         <Route exact path="/tabs/home/documentos" component={DocumentsPage} />
         <Route exact path="/tabs/home/cronograma" component={TimelinePage} />

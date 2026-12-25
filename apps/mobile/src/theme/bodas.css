@@ -68,8 +68,7 @@
   --bodas-plum: #8c3b55;
 
   --core-font-sans:
-    'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto,
-    sans-serif;
+    'Nunito Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --core-font-serif: var(--core-font-sans);
 
   /* Los seis tamaños de la app. En rem: crecen con la letra del móvil. */
@@ -854,4 +853,131 @@ div.bodas-look {
 .bodas-legal-item {
   display: list-item;
   margin-left: 20px !important;
+}
+
+/* ---- Lista de regalos ---- */
+.bodas-gift-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.bodas-gift-totals > div + div {
+  padding-left: 16px;
+  border-left: 1px solid var(--core-border);
+}
+.bodas-gift-totals strong {
+  display: block;
+  font-size: clamp(22px, 1.75rem, 34px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.bodas-gift-totals [data-pending],
+.bodas-gift-asked {
+  color: var(--bodas-amber);
+}
+.bodas-gift-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-lg);
+}
+.bodas-gift-head :last-child {
+  white-space: nowrap;
+}
+.bodas-gift-asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-gift-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.bodas-gift-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bodas-gift-buttons ion-button {
+  margin: 0;
+}
+.bodas-gift-rows {
+  padding-block: 0;
+}
+.bodas-gift-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+}
+.bodas-gift-rows > div + div {
+  border-top: 1px solid var(--core-border);
+}
+.bodas-gift-rows button {
+  min-width: 0;
+  min-height: 44px;
+  flex: 1 1 9rem;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-gift-rows button strong {
+  display: block;
+}
+.bodas-gift-rows .bodas-gift-message {
+  flex: 1 0 100%;
+}
+.bodas-gift-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.bodas-gift-kinds button {
+  padding: 14px;
+  border: 2px solid var(--core-border);
+  border-radius: 14px;
+  background: var(--core-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.bodas-gift-kinds button[aria-pressed='true'] {
+  border-color: var(--ion-color-primary);
+}
+.bodas-gift-kinds :is(strong, span) {
+  display: block;
+}
+.bodas-gift-kinds span {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.bodas-gift-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bodas-gift-photo > :nth-last-child(2) {
+  flex: 1 1 9rem;
+}
+.bodas-gift-photo img {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.bodas-gift-bizum ion-item {
+  --background: transparent;
+  --padding-start: 0;
+  --inner-padding-end: 0;
+  --inner-border-width: 0;
 }

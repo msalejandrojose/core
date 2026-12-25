@@ -52,7 +52,7 @@ export interface WeddingSiteRepositoryPort {
   /** `false` si ya la usa otra boda. */
   setSlug(weddingId: string, slug: string): Promise<boolean>;
 
-  /** Todo lo que la web tiene en el almacenamiento, portada incluida. */
+  /** Todo lo que la web tiene en el almacenamiento: portada, fotos y regalos. */
   fileKeys(weddingId: string): Promise<string[]>;
   photos(weddingId: string): Promise<SitePhoto[]>;
   /** Al final de la galería. */
