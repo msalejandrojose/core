@@ -26,6 +26,8 @@ const QUESTIONS: Record<string, string | Record<string, string>> = {
   bodas_resumen: '¿Qué queda pendiente para la próxima boda?',
   bodas_mensajes: 'Resúmeme los mensajes sin leer',
   bodas_proponer_recordatorio: 'Recuérdame el lunes llamar a la floristería',
+  instagram_pasar_a_persona: '¿Me hacéis precio para 40 bodas al año?',
+  instagram_no_contestar: '¡Qué bonito todo! 😍',
 };
 
 const NEEDS_WEDDING = new Set(['COUPLE', 'VENUE', 'CATERER']);
@@ -34,6 +36,7 @@ const AS: Record<string, string> = {
   VENUE: 'Escribe como si fueras la finca',
   CATERER: 'Escribe como si fueras el catering',
   PUBLIC: 'Escribe como alguien que llega a la web',
+  INSTAGRAM: 'Escribe como alguien de Instagram',
 };
 
 interface Turn {
@@ -183,7 +186,11 @@ export function TestPanel({
                 {t.question}
               </div>
               {t.result ? (
-                <Answer result={t.result} labels={labels} />
+                <Answer
+                  result={t.result}
+                  labels={labels}
+                  confirms={audience !== 'INSTAGRAM'}
+                />
               ) : t.error ? (
                 <p className="text-destructive text-sm font-semibold">
                   {t.error}
@@ -240,16 +247,21 @@ export function TestPanel({
 function Answer({
   result,
   labels,
+  confirms,
 }: {
   result: TestResult;
   labels: Map<string, string>;
+  /** Lo que propone lo confirma quien habla con él. */
+  confirms: boolean;
 }) {
   const used = [
     ...new Set(result.toolsUsed.map((t) => labels.get(t)).filter(Boolean)),
   ].join(', ');
   return (
     <>
-      <RichText text={result.reply} />
+      {(confirms || !result.previews.length) && (
+        <RichText text={result.reply} />
+      )}
       {result.previews.map((p, i) => (
         <div
           key={i}
@@ -261,9 +273,11 @@ function Answer({
               {l}
             </span>
           ))}
-          <span className="text-muted-foreground mt-1">
-            Aquí le saldría el botón para confirmarlo.
-          </span>
+          {confirms && (
+            <span className="text-muted-foreground mt-1">
+              Aquí le saldría el botón para confirmarlo.
+            </span>
+          )}
         </div>
       ))}
       <p className="text-muted-foreground text-[13px]">

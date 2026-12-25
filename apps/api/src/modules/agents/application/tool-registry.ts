@@ -21,6 +21,18 @@ export interface AgentToolContext {
    * se apunta en `previews`, y `sampleId` es el dato de ejemplo que se usa.
    */
   test?: { sampleId: string | null; previews: ActionPreview[] };
+  /**
+   * Conversación de fuera de la app (p. ej. Instagram). Aquí apuntan las
+   * herramientas que no hay que contestar o que le toca a una persona.
+   */
+  channel?: ChannelOutcome;
+}
+
+export interface ChannelOutcome {
+  /** Por qué le toca a una persona. */
+  handoff: string | null;
+  /** No hace falta contestar. */
+  silent: boolean;
 }
 
 /** Grupo de herramientas con el que se enseñan en el panel. */

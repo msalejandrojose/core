@@ -37,6 +37,7 @@ import {
   type ActionPreview,
   type AgentTool,
   type AgentToolContext,
+  type ChannelOutcome,
 } from '../tool-registry';
 
 /** Rondas máximas de herramientas por mensaje, para no quedarse en bucle. */
@@ -77,6 +78,25 @@ export interface TestChatInput {
   message: string;
 }
 
+export interface ChannelChatInput {
+  agentCode: string;
+  /** Público de ese canal: el agente tiene que ser suyo. */
+  audience: string;
+  /** Herramientas que tiene siempre, aunque se las quiten en el panel. */
+  tools: string[];
+  /** Respuestas al día, entre todas las conversaciones. */
+  dailyLimit: number;
+  history: { role: 'USER' | 'ASSISTANT'; content: string }[];
+  message: string;
+}
+
+export interface ChannelChatResult extends ChannelOutcome {
+  /** `null` si no ha llegado a contestar. */
+  reply: string | null;
+  /** Todo lo que se le ha contado, para comprobar que no se inventa nada. */
+  known: string;
+}
+
 export interface TestChatResult {
   reply: string;
   toolsUsed: string[];
@@ -95,6 +115,8 @@ interface RunInput {
 
 interface RunResult {
   reply: string;
+  /** `false` si se quedó sin contestar y `reply` es una disculpa. */
+  answered: boolean;
   toolsUsed: string[];
   usage: TokenUsage;
   costUsd: number;
@@ -260,6 +282,59 @@ export class ChatWithAgentUseCase {
     };
   }
 
+  /**
+   * Alguien escribe desde otro canal, que guarda él la conversación. Decide
+   * quien llama si la respuesta se envía.
+   */
+  async channel(input: ChannelChatInput): Promise<ChannelChatResult> {
+    const agent = await this.enabledAgent(input.agentCode);
+    if (agent.audience !== input.audience)
+      throw new NotFoundException('AGENT_NOT_FOUND');
+    const today = await this.repo.countRequests(
+      agent.id,
+      new Date(Date.now() - DAY_MS),
+    );
+    if (today >= input.dailyLimit) {
+      this.logger.warn(
+        `Tope diario de ${agent.code} alcanzado (${input.dailyLimit}).`,
+      );
+      throw new HttpException('AI_BUSY', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const outcome: ChannelOutcome = { handoff: null, silent: false };
+    const out = await this.run({
+      agent: {
+        ...agent,
+        tools: [...new Set([...agent.tools, ...input.tools])],
+      },
+      ctx: {
+        userId: null,
+        timeZone: 'Europe/Madrid',
+        agentCode: agent.code,
+        audience: agent.audience,
+        channel: outcome,
+      },
+      userName: null,
+      history: input.history
+        .slice(-HISTORY)
+        .map((m) => ({ ...m, imageCount: 0 })),
+      message: input.message,
+      images: [],
+    });
+    return {
+      ...outcome,
+      reply: out.answered ? out.reply : null,
+      known: [
+        agent.instructions,
+        ...agent.skills.filter((s) => s.enabled).map((s) => s.instructions),
+      ].join('\n'),
+    };
+  }
+
+  async isEnabled(code: string): Promise<boolean> {
+    const agent = await this.repo.findAgentByCode(code);
+    return !!agent?.enabled && agent.model.enabled;
+  }
+
   private async enabledAgent(code: string): Promise<AiAgent> {
     const agent = await this.repo.findAgentByCode(code);
     if (!agent || !agent.enabled || !agent.model.enabled)
@@ -386,12 +461,14 @@ export class ChatWithAgentUseCase {
       previousResponseId = response.id;
     }
 
-    if (!reply) {
+    const answered = !!reply;
+    if (!answered) {
       reply =
         'No he podido terminar la respuesta. ¿Me lo preguntas de otra forma?';
     }
     return {
       reply,
+      answered,
       toolsUsed: [...used],
       usage,
       costUsd: Math.round(cost * 1_000_000) / 1_000_000,

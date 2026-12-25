@@ -89,6 +89,7 @@ No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones autom
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca.
 - Empresas que nos prestan servicios técnicos de alojamiento, almacenamiento y envío de email, con contrato y solo para eso.
 - Si usas el asistente, la empresa que presta el modelo de inteligencia artificial recibe tu pregunta y los datos de la boda necesarios para contestarla.
+- Si nos escribes por Instagram, puede contestarte un asistente con inteligencia artificial. La empresa que presta el modelo recibe lo que escribes en esa conversación. Puedes pedir que te conteste una persona.
 - Administraciones y tribunales, cuando la ley obliga.
 
 ## Dónde se guardan
@@ -182,6 +183,9 @@ Una boda retirada deja de verse para todos. Se puede recuperar durante {{conserv
 
 ## Conversaciones con el asistente
 Se borran cuando pasan {{conservacion}} sin usarse.
+
+## Mensajes de Instagram
+Lo que nos escribes por privado o en un comentario se borra de Unaly a los seis meses del último mensaje, o antes si nos lo pides. En Instagram se queda según sus normas.
 
 ## Lo que se guarda más tiempo
 - Facturas: el tiempo que exige la ley, con los datos fiscales de quien las recibe.
