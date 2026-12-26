@@ -7,7 +7,7 @@ import {
   requestDueDate,
   type LegalSettings,
 } from './legal';
-import { DEFAULT_LEGAL_TEXTS } from './legal-texts';
+import { DEFAULT_HOSTING, DEFAULT_LEGAL_TEXTS } from './legal-texts';
 
 const d = (day: string) => new Date(`${day}T00:00:00Z`);
 const full: LegalSettings = {
@@ -42,6 +42,12 @@ describe('textos legales', () => {
       expect(text).not.toMatch(/\{\{|\}\}|—/);
     },
   );
+
+  it('sin alojamiento escrito, dice las empresas de producción', () => {
+    const { text, missing } = fillLegalText('{{alojamiento}}', EMPTY_SETTINGS);
+    expect(text).toBe(DEFAULT_HOSTING);
+    expect(missing).toEqual([]);
+  });
 
   it('separa títulos, puntos y párrafos', () => {
     expect(legalBlocks('## Uno\nHola\n\n- a\n- b\nFin')).toEqual([

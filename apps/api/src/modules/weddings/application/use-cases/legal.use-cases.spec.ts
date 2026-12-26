@@ -242,6 +242,11 @@ describe('LegalUseCases', () => {
     expect(albums.beforeDestroying.mock.calls).toEqual([['papelera']]);
     // El fichero que falla se queda en la cola; el otro se borra.
     expect(legal.deleteFile.mock.calls).toEqual([['f2']]);
+    // Las conversaciones de todos los agentes de bodas, también las de la web.
+    expect(legal.deleteAssistantChats).toHaveBeenCalledWith(
+      expect.arrayContaining(['COUPLE', 'CATERER', 'PUBLIC']),
+      expect.any(Date),
+    );
   });
 
   it('sin plazo no se borra ninguna boda ni conversación', async () => {

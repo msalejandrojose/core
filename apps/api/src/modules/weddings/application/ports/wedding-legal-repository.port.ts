@@ -154,7 +154,7 @@ export interface WeddingLegalRepositoryPort {
   unqueueUsedFiles(): Promise<void>;
   deleteFile(id: string): Promise<void>;
   /** Borra las conversaciones con los asistentes de bodas sin uso desde entonces. */
-  deleteAssistantChats(agentCodes: string[], before: Date): Promise<number>;
+  deleteAssistantChats(audiences: string[], before: Date): Promise<number>;
   exportWedding(id: string): Promise<{ title: string; sheets: ExportSheet[] }>;
   // Peticiones de datos
   listRequests(limit: number): Promise<DataRequestRow[]>;

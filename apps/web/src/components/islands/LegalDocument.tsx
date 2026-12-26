@@ -59,8 +59,8 @@ export default function LegalDocument({ kind }: { kind: LegalKind }) {
       )}
       {kind === 'DPA' && (
         <div className="legal__sign">
-          <p>Por la organización (nombre, cargo, fecha y firma):</p>
-          <p>Por la finca (nombre, cargo, fecha y firma):</p>
+          <p>Por Unaly (nombre, cargo, fecha y firma):</p>
+          <p>Por la finca o el catering (nombre, NIF, cargo, fecha y firma):</p>
         </div>
       )}
       <button

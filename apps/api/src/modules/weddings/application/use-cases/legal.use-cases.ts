@@ -19,7 +19,7 @@ import {
   WeddingNotFoundError,
   WeddingRsvpNotFoundError,
 } from '../../domain/errors/wedding.errors';
-import { ASSISTANT_AGENTS } from '../../domain/services/assistant';
+import { AGENT_AUDIENCES } from '../../domain/services/assistant';
 import {
   ACCEPTED_KINDS,
   canManageLegal,
@@ -491,7 +491,7 @@ export class LegalUseCases {
         }
         if (this.graceOver(settings, today))
           await this.legal.deleteAssistantChats(
-            Object.values(ASSISTANT_AGENTS),
+            AGENT_AUDIENCES.map((a) => a.code),
             new Date(now.getTime() - settings.retentionDays * 86_400_000),
           );
       }
