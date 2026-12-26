@@ -89,6 +89,25 @@ export function useSaveDish(venueId: string) {
   });
 }
 
+/** Confirma los alérgenos de un plato tal como están. */
+export function useReviewDish(venueId: string) {
+  const refresh = useRefreshVenue(venueId);
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await apiClient.PATCH('/wedding-dishes/{dishId}', {
+        params: { path: { dishId: id } },
+        body: { allergensReviewed: true },
+      });
+      if (error) throw error;
+    },
+    onSuccess() {
+      refresh();
+      toast.success('Alérgenos revisados');
+    },
+    onError: fail('No se pudo marcar como revisado'),
+  });
+}
+
 export function useRemoveDish(venueId: string) {
   const refresh = useRefreshVenue(venueId);
   return useMutation({

@@ -320,6 +320,7 @@ export class AgentConnectorsUseCases {
           platos: m.dishes.map((d) => ({
             plato: d.name,
             alergenos: d.allergens,
+            alergenosRevisados: d.allergensReviewed,
           })),
         })) ?? 'Sin entregar todavía',
       alergiasYDietas: v.allergiesReady

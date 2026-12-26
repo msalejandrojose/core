@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,11 @@ import {
   useDeleteMenu,
   useDishes,
   useRemoveDish,
+  useReviewDish,
   type Dish,
   type Menu,
 } from './api';
+import { formatDay } from '../format';
 import { DishDialog, MenuDialog } from './dialogs';
 
 /** Pestaña "Carta" de la ficha de la finca: platos con alérgenos y menús. */
@@ -28,6 +30,7 @@ export function CartaTab({
   const dishes = useDishes(venueId);
   const menus = useCatalogMenus(venueId);
   const removeDish = useRemoveDish(venueId);
+  const review = useReviewDish(venueId);
   const deleteMenu = useDeleteMenu({ venueId });
   const [dish, setDish] = useState<Dish | null | undefined>(undefined);
   const [menu, setMenu] = useState<Menu | null | undefined>(undefined);
@@ -37,6 +40,9 @@ export function CartaTab({
   }
   const allDishes = dishes.data ?? [];
   const allMenus = menus.data ?? [];
+  const unreviewed = allDishes.filter(
+    (d) => d.isActive && !d.allergensReviewedAt,
+  ).length;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
@@ -127,66 +133,107 @@ export function CartaTab({
             Añade los platos con sus alérgenos para montar los menús.
           </EmptyState>
         ) : (
-          <ul className="pb-2">
-            {allDishes.map((d) => (
-              <li
-                key={d.id}
-                className="dark:border-border flex items-start gap-3 border-t border-[#F1EEEA] px-6 py-3"
-              >
-                <div className="flex flex-1 flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{d.name}</span>
-                    <span className="text-muted-foreground text-xs">
-                      {COURSE_LABEL[d.course]}
-                    </span>
-                    {d.isVegan ? (
-                      <Pill tone="green">Vegano</Pill>
-                    ) : d.isVegetarian ? (
-                      <Pill tone="green">Vegetariano</Pill>
-                    ) : null}
-                    {!d.isActive && <Pill>Retirado</Pill>}
+          <>
+            {unreviewed > 0 && (
+              <p className="bg-warning-soft mx-6 mb-4 rounded-xl px-4 py-3 text-sm">
+                <strong>
+                  {unreviewed === 1
+                    ? '1 plato con los alérgenos sin revisar.'
+                    : `${unreviewed} platos con los alérgenos sin revisar.`}
+                </strong>{' '}
+                Cocina verá el aviso en cada invitado con alergias que los tenga
+                en su menú.
+              </p>
+            )}
+            <ul className="pb-2">
+              {allDishes.map((d) => (
+                <li
+                  key={d.id}
+                  className="dark:border-border flex items-start gap-3 border-t border-[#F1EEEA] px-6 py-3"
+                >
+                  <div className="flex flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{d.name}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {COURSE_LABEL[d.course]}
+                      </span>
+                      {d.isVegan ? (
+                        <Pill tone="green">Vegano</Pill>
+                      ) : d.isVegetarian ? (
+                        <Pill tone="green">Vegetariano</Pill>
+                      ) : null}
+                      {!d.isActive && <Pill>Retirado</Pill>}
+                    </div>
+                    {d.allergens.length > 0 ? (
+                      <div className="text-warning text-xs font-semibold">
+                        {d.allergens.map((a) => a.name).join(' · ')}
+                      </div>
+                    ) : (
+                      d.allergensReviewedAt && (
+                        <div className="text-body text-xs font-semibold">
+                          No lleva alérgenos
+                        </div>
+                      )
+                    )}
+                    {d.allergensReviewedAt ? (
+                      <div className="text-muted-foreground text-xs">
+                        Revisado
+                        {d.allergensReviewedBy &&
+                          ` por ${d.allergensReviewedBy}`}{' '}
+                        el {formatDay(d.allergensReviewedAt)}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Pill tone="amber">Alérgenos sin revisar</Pill>
+                        {canEdit && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={review.isPending}
+                            aria-label={`${d.name}: ${d.allergens.length ? 'no lleva más alérgenos' : 'no lleva alérgenos'}`}
+                            onClick={() => review.mutate(d.id)}
+                          >
+                            <Check />
+                            {d.allergens.length
+                              ? 'No lleva más'
+                              : 'No lleva ninguno'}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  {d.allergens.length > 0 ? (
-                    <div className="text-warning text-xs font-semibold">
-                      {d.allergens.map((a) => a.name).join(' · ')}
-                    </div>
-                  ) : (
-                    <div className="text-muted-foreground text-xs">
-                      Sin alérgenos marcados
-                    </div>
+                  {canEdit && (
+                    <span className="flex">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Editar ${d.name}`}
+                        onClick={() => setDish(d)}
+                      >
+                        <Pencil />
+                      </Button>
+                      <ConfirmDialog
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Quitar ${d.name}`}
+                          >
+                            <Trash2 />
+                          </Button>
+                        }
+                        title={`¿Quitar ${d.name}?`}
+                        description="Si está en algún menú, se retira de la carta pero se mantiene en esos menús."
+                        destructiveLabel="Quitar"
+                        isPending={removeDish.isPending}
+                        onConfirm={() => removeDish.mutate(d.id)}
+                      />
+                    </span>
                   )}
-                </div>
-                {canEdit && (
-                  <span className="flex">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Editar ${d.name}`}
-                      onClick={() => setDish(d)}
-                    >
-                      <Pencil />
-                    </Button>
-                    <ConfirmDialog
-                      trigger={
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Quitar ${d.name}`}
-                        >
-                          <Trash2 />
-                        </Button>
-                      }
-                      title={`¿Quitar ${d.name}?`}
-                      description="Si está en algún menú, se retira de la carta pero se mantiene en esos menús."
-                      destructiveLabel="Quitar"
-                      isPending={removeDish.isPending}
-                      onConfirm={() => removeDish.mutate(d.id)}
-                    />
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
 

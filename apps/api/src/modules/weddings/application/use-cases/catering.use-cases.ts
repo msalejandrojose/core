@@ -61,6 +61,8 @@ export interface DishInput {
   isVegan?: boolean;
   isActive?: boolean;
   allergenIds?: string[];
+  /** Confirma que la lista de alérgenos está completa, aunque esté vacía. */
+  allergensReviewed?: boolean;
 }
 
 export interface MenuInput {
@@ -100,7 +102,13 @@ export interface KitchenSheet {
     id: string;
     name: string;
     kind: MenuKind;
-    dishes: { name: string; course: DishCourse; allergens: string[] }[];
+    dishes: {
+      name: string;
+      course: DishCourse;
+      allergens: string[];
+      /** Si no, que no lleve alérgenos no quiere decir nada. */
+      allergensReviewed: boolean;
+    }[];
     attending: number;
     pending: number;
   }[];
@@ -162,7 +170,7 @@ export class CateringUseCases {
 
   async createDish(actor: WeddingActor, venueId: string, input: DishInput) {
     await this.editableVenue(actor, venueId);
-    return this.catering.createDish(venueId, this.dishData(input));
+    return this.catering.createDish(venueId, this.dishData(actor, input));
   }
 
   async updateDish(
@@ -184,7 +192,17 @@ export class CateringUseCases {
       data.isVegetarian = input.isVegetarian;
     if (input.isVegan !== undefined) data.isVegan = input.isVegan;
     if (input.isActive !== undefined) data.isActive = input.isActive;
-    if (input.allergenIds !== undefined) data.allergenIds = input.allergenIds;
+    const allergenIds = input.allergenIds && [...new Set(input.allergenIds)];
+    if (allergenIds) data.allergenIds = allergenIds;
+    // Lo revisado es una lista concreta: si cambia, hay que confirmarla otra vez.
+    const changed =
+      !!allergenIds && !sameAllergens(dish.allergens, allergenIds);
+    if (input.allergensReviewed) {
+      if (changed || !dish.allergensReviewedAt)
+        Object.assign(data, reviewedNow(actor));
+    } else if (changed || input.allergensReviewed === false) {
+      Object.assign(data, NOT_REVIEWED);
+    }
     return this.catering.updateDish(dish.id, data);
   }
 
@@ -519,6 +537,7 @@ export class CateringUseCases {
           name: d.name,
           course: d.course,
           allergens: d.allergens.map((a) => a.name),
+          allergensReviewed: d.allergensReviewedAt !== null,
         })),
         attending: guests.filter(
           (g) => g.menuId === m.id && g.rsvpStatus === 'ATTENDING',
@@ -533,7 +552,7 @@ export class CateringUseCases {
 
   // ── Helpers ───────────────────────────────────────────────────────────
 
-  private dishData(input: DishInput): DishData {
+  private dishData(actor: WeddingActor, input: DishInput): DishData {
     const name = input.name.trim();
     if (!name) throw new WeddingInvalidError('Ponle nombre al plato.');
     return {
@@ -543,7 +562,8 @@ export class CateringUseCases {
       isVegetarian: input.isVegetarian ?? false,
       isVegan: input.isVegan ?? false,
       isActive: input.isActive ?? true,
-      allergenIds: input.allergenIds ?? [],
+      allergenIds: [...new Set(input.allergenIds ?? [])],
+      ...(input.allergensReviewed ? reviewedNow(actor) : NOT_REVIEWED),
     };
   }
 
@@ -627,6 +647,19 @@ export class CateringUseCases {
   }
 }
 
+const NOT_REVIEWED = {
+  allergensReviewedAt: null,
+  allergensReviewedById: null,
+};
+
+const reviewedNow = (actor: WeddingActor) => ({
+  allergensReviewedAt: new Date(),
+  allergensReviewedById: actor.userId,
+});
+
+const sameAllergens = (before: { id: string }[], ids: string[]) =>
+  before.length === ids.length && before.every((a) => ids.includes(a.id));
+
 /**
  * Un hueco en "platos a adaptar" se lee como "no hay que adaptar nada". Si no
  * se ha podido cruzar con los platos, hay que decirlo.
@@ -638,9 +671,9 @@ export function uncheckedReason(
   if (!menu) return 'sin menú asignado';
   if (!menu.dishes.length) return 'el menú no tiene platos';
   // El nombre del menú no basta: un plato de un menú vegetariano puede llevar
-  // pescado, y uno sin alérgenos marcados puede llevarlos.
+  // pescado, y uno con los alérgenos sin revisar puede llevar cualquiera.
   const notDiet = g.diet ? menu.dishes.filter((d) => !dishFitsDiet(g, d)) : [];
-  const unmarked = menu.dishes.filter((d) => !d.allergens.length);
+  const unreviewed = menu.dishes.filter((d) => !d.allergensReviewedAt);
   return (
     [
       // Con una alergia que no está en la lista no hay nada que cruzar.
@@ -654,10 +687,11 @@ export function uncheckedReason(
         menuFitsDiet(g.diet, menu.kind) &&
         notDiet.length &&
         `sin marcar como ${DIET_LABEL[g.diet].toLowerCase()}: ${names(notDiet)}`,
-      g.severeAllergy &&
-        g.allergens.length &&
-        unmarked.length &&
-        `sin alérgenos marcados: ${names(unmarked)}`,
+      (g.severeAllergy || g.allergens.length) &&
+        unreviewed.length &&
+        (unreviewed.length === menu.dishes.length && unreviewed.length > 1
+          ? 'ningún plato de su menú tiene los alérgenos revisados'
+          : `alérgenos sin revisar: ${names(unreviewed)}`),
       g.isPregnant && 'embarazo',
       g.dietaryNotes && 'leer su indicación',
     ]
@@ -666,8 +700,20 @@ export function uncheckedReason(
   );
 }
 
+const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
 const names = (dishes: { name: string }[]) =>
-  dishes.map((d) => d.name).join(' y ');
+  LIST.format(dishes.map((d) => d.name));
+
+/** «No lleva» solo si alguien lo ha comprobado. */
+const allergenText = (d: KitchenSheet['menus'][number]['dishes'][number]) =>
+  [
+    d.allergens.join(', '),
+    !d.allergensReviewed
+      ? 'alérgenos sin revisar'
+      : !d.allergens.length && 'sin alérgenos',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
 const dishFitsDiet = (
   g: DietInfo,
@@ -700,8 +746,7 @@ function kitchenText(s: KitchenSheet): string {
     ...s.menus.flatMap((m) => [
       `${m.name}: ${m.attending} confirmados${m.pending ? ` (+${m.pending} sin responder)` : ''}`,
       ...m.dishes.map(
-        (d) =>
-          `  - ${COURSE_LABEL[d.course]}: ${d.name}${d.allergens.length ? ` [${d.allergens.join(', ')}]` : ''}`,
+        (d) => `  - ${COURSE_LABEL[d.course]}: ${d.name} [${allergenText(d)}]`,
       ),
     ]),
     '',
@@ -731,7 +776,7 @@ function kitchenHtml(s: KitchenSheet): string {
 <ul style="margin:0;padding-left:18px">${m.dishes
         .map(
           (d) =>
-            `<li>${e(COURSE_LABEL[d.course])}: ${e(d.name)}${d.allergens.length ? ` <span style="color:#6B635E">(${e(d.allergens.join(', '))})</span>` : ''}</li>`,
+            `<li>${e(COURSE_LABEL[d.course])}: ${e(d.name)} <span style="color:${d.allergensReviewed ? '#6B635E' : '#8C3B55'}">(${e(allergenText(d))})</span></li>`,
         )
         .join('')}</ul>`,
     )

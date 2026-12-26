@@ -50,10 +50,25 @@ export class DishDto {
   @ApiProperty() isVegan!: boolean;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Cuándo se confirmó la lista de alérgenos (aunque esté vacía). `null` = sin revisar.',
+  })
+  allergensReviewedAt!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Quién la confirmó. Solo en la carta de la finca.',
+  })
+  allergensReviewedBy!: string | null;
 
   static from(d: Dish): DishDto {
     return {
       ...d,
+      allergensReviewedAt: iso(d.allergensReviewedAt),
       allergens: d.allergens.map((a) => AllergenDto.from(a)),
     };
   }
@@ -91,7 +106,11 @@ export class MenuDto {
     return {
       ...m,
       sentToKitchenAt: iso(m.sentToKitchenAt),
-      dishes: m.dishes.map((d) => DishDto.from(d)),
+      // Los menús también los ven los novios: sin nombres del equipo.
+      dishes: m.dishes.map((d) => ({
+        ...DishDto.from(d),
+        allergensReviewedBy: null,
+      })),
     };
   }
 }
@@ -136,6 +155,10 @@ export class KitchenDishDto {
   @ApiProperty() name!: string;
   @ApiProperty({ enum: DISH_COURSES }) course!: (typeof DISH_COURSES)[number];
   @ApiProperty({ type: [String] }) allergens!: string[];
+  @ApiProperty({
+    description: 'Si es `false`, la lista de alérgenos no está confirmada.',
+  })
+  allergensReviewed!: boolean;
 }
 
 export class KitchenMenuDto {
@@ -340,6 +363,14 @@ export class DishInputDto {
   @ArrayMaxSize(14)
   @IsUUID('all', { each: true })
   allergenIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Confirma que la lista de alérgenos está completa, aunque esté vacía. Si la lista cambia y no se envía, el plato vuelve a estar sin revisar.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allergensReviewed?: boolean;
 }
 
 export class UpdateDishDto extends PartialType(DishInputDto) {}
