@@ -12,11 +12,15 @@ import type {
   TableData,
   WeddingCateringRepositoryPort,
 } from '../../application/ports/wedding-catering-repository.port';
+import { personName } from '../../domain/services/team';
 
 const allergenSelect = { select: { id: true, code: true, name: true } };
 
 const dishInclude = {
   allergens: { include: { allergen: allergenSelect } },
+  allergensReviewedBy: {
+    select: { firstName: true, lastName: true, email: true },
+  },
 } satisfies Prisma.WeddingDishInclude;
 
 const menuInclude = {
@@ -45,6 +49,10 @@ function toDish(r: DishRow): Dish {
     allergens: r.allergens
       .map((a) => a.allergen)
       .sort((a, b) => a.name.localeCompare(b.name)),
+    allergensReviewedAt: r.allergensReviewedAt,
+    allergensReviewedBy: r.allergensReviewedBy
+      ? personName(r.allergensReviewedBy)
+      : null,
   };
 }
 

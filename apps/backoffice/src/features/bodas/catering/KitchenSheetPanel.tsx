@@ -162,6 +162,19 @@ export function KitchenSheetPanel({
                         ({d.allergens.join(', ')})
                       </span>
                     )}
+                    {!d.allergensReviewed ? (
+                      <span className="text-warning text-xs font-semibold">
+                        {' '}
+                        · alérgenos sin revisar
+                      </span>
+                    ) : (
+                      !d.allergens.length && (
+                        <span className="text-muted-foreground text-xs">
+                          {' '}
+                          (sin alérgenos)
+                        </span>
+                      )
+                    )}
                   </li>
                 ))}
               </ol>

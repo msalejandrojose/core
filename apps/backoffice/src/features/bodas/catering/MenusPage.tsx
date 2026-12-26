@@ -189,6 +189,12 @@ function WeddingMenuList({
                           ({d.allergens.map((a) => a.name).join(', ')})
                         </span>
                       )}
+                      {!d.allergensReviewedAt && (
+                        <span className="text-warning text-xs font-semibold">
+                          {' '}
+                          · alérgenos sin revisar
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -272,7 +278,13 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
           const conflicts = (menu?.dishes ?? [])
             .filter((d) => d.allergens.some((a) => mine.has(a.id)))
             .map((d) => d.name);
-          return { guest: x, groupName: g.name, conflicts };
+          const allergic = x.allergens.length > 0 || x.severeAllergy;
+          const unreviewed = allergic
+            ? (menu?.dishes ?? [])
+                .filter((d) => !d.allergensReviewedAt)
+                .map((d) => d.name)
+            : [];
+          return { guest: x, groupName: g.name, conflicts, unreviewed };
         }),
     );
   }, [guestsQ.data, data.menus]);
@@ -289,6 +301,7 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
     ? rows.filter(
         (r) =>
           r.conflicts.length ||
+          r.unreviewed.length ||
           (!r.guest.menuId && r.guest.ageGroup !== 'BABY'),
       )
     : rows;
@@ -364,20 +377,23 @@ function GuestMenus({ w, data }: { w: WeddingDetail; data: WeddingMenus }) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map(({ guest: x, groupName, conflicts: c }) => (
-                  <GuestMenuRow
-                    key={x.id}
-                    guest={x}
-                    groupName={groupName}
-                    conflicts={c}
-                    seesDiets={seesDiets}
-                    menus={data.menus}
-                    canAssign={data.canAssign}
-                    onChange={(menuId) =>
-                      assign.mutate({ guestId: x.id, menuId })
-                    }
-                  />
-                ))}
+                {shown.map(
+                  ({ guest: x, groupName, conflicts: c, unreviewed }) => (
+                    <GuestMenuRow
+                      key={x.id}
+                      guest={x}
+                      groupName={groupName}
+                      conflicts={c}
+                      unreviewed={unreviewed}
+                      seesDiets={seesDiets}
+                      menus={data.menus}
+                      canAssign={data.canAssign}
+                      onChange={(menuId) =>
+                        assign.mutate({ guestId: x.id, menuId })
+                      }
+                    />
+                  ),
+                )}
               </tbody>
             </table>
           </div>
@@ -391,6 +407,7 @@ function GuestMenuRow({
   guest: x,
   groupName,
   conflicts,
+  unreviewed,
   seesDiets,
   menus,
   canAssign,
@@ -399,6 +416,8 @@ function GuestMenuRow({
   guest: Guest;
   groupName: string;
   conflicts: string[];
+  /** Platos de su menú que nadie ha confirmado, si tiene alergias. */
+  unreviewed: string[];
   seesDiets: boolean;
   menus: Menu[];
   canAssign: boolean;
@@ -432,6 +451,11 @@ function GuestMenuRow({
         {conflicts.length > 0 && (
           <div className="text-destructive mt-1 text-xs font-semibold">
             Revisar: {conflicts.join(', ')}
+          </div>
+        )}
+        {unreviewed.length > 0 && (
+          <div className="text-warning mt-1 text-xs font-semibold">
+            Alérgenos sin revisar: {unreviewed.join(', ')}
           </div>
         )}
       </td>
