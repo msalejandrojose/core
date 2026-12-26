@@ -122,7 +122,7 @@ export function TestPanel({
   }
 
   return (
-    <aside aria-label="Probar el agente" className="lg:sticky lg:top-[132px]">
+    <aside aria-label="Probar el agente" className="lg:sticky lg:top-[183px]">
       <Panel className="p-5">
         <div>
           <h2 className="text-lg font-extrabold tracking-[-0.02em]">Probar</h2>

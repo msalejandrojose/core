@@ -29,7 +29,9 @@ type Filter = 'all' | 'ATTENDING' | 'PENDING' | 'DECLINED' | 'diet';
 
 export function GuestsPage() {
   return (
-    <WeddingShell section="Invitados">{(w) => <Guests w={w} />}</WeddingShell>
+    <WeddingShell section="Lista de invitados">
+      {(w) => <Guests w={w} />}
+    </WeddingShell>
   );
 }
 

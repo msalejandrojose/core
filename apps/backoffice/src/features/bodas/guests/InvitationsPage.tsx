@@ -71,7 +71,7 @@ function Invitations({ w }: { w: WeddingDetail }) {
       <>
         <Panel>
           <EmptyState title="Primero añade invitados">
-            Las invitaciones se envían por grupos desde la pestaña Invitados.
+            Las invitaciones se envían por grupos desde la lista de invitados.
           </EmptyState>
         </Panel>
         <GuestPortalPanel weddingId={w.id} />
