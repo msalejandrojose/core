@@ -47,7 +47,11 @@ import { downloadKitchenExcel } from './kitchen-excel';
 type Section = 'menus' | 'invitados' | 'cocina';
 
 export function MenusPage() {
-  return <WeddingShell section="Menús">{(w) => <Menus w={w} />}</WeddingShell>;
+  return (
+    <WeddingShell section="Menús y alergias">
+      {(w) => <Menus w={w} />}
+    </WeddingShell>
+  );
 }
 
 function Menus({ w }: { w: WeddingDetail }) {

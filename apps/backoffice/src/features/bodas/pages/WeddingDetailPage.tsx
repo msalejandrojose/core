@@ -28,7 +28,6 @@ import {
 import {
   EmptyState,
   fieldClass,
-  PageTitle,
   Panel,
   Pill,
   Row,
@@ -54,7 +53,7 @@ import type { BodasOutletContext } from '../layout/BodasLayout';
 import { canManageLegal } from '../legal/model';
 import { TrashButton } from '../legal/TrashButton';
 import { Field } from './NewWeddingPage';
-import { WeddingTabs } from '../components/WeddingTabs';
+import { WeddingTitle } from '../guests/WeddingTitle';
 
 export function WeddingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -120,16 +119,15 @@ function Detail({
 
   return (
     <>
-      <PageTitle
-        title={w.title}
-        crumbs={[{ label: 'Bodas', to: '/bodas' }, { label: w.title }]}
+      <WeddingTitle
+        w={w}
+        title="Resumen"
         actions={
           isPlanner && (
             <AgentButtons audience="PLANNER" placement="wedding" wedding={w} />
           )
         }
       />
-      <WeddingTabs id={w.id} />
       {w.dataErasedAt && (
         <p className="bg-secondary text-body rounded-2xl px-5 py-4 text-sm">
           Los datos de esta boda se borraron el {formatDay(w.dataErasedAt)}, al
