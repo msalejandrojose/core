@@ -25,6 +25,7 @@ import {
   canSeeOffer,
   FORGET_UNSIGNED_DAYS,
   isExpired,
+  leadsToWedding,
   NEED_TEXT,
   offerState,
   offerTotal,
@@ -104,6 +105,8 @@ const DATE_TEXT: Record<Exclude<OfferDateStatus, 'FREE'>, string> = {
  * firma son un presupuesto rápido que no compromete a nadie; con firma, al
  * firmarse queda reservada la fecha y la boda la da de alta la organización.
  */
+const HAS_WEDDING = 'La boda de este presupuesto ya está dada de alta.';
+
 @Injectable()
 export class OffersUseCases {
   private readonly logger = new Logger(OffersUseCases.name);
@@ -280,7 +283,8 @@ export class OffersUseCases {
   }
 
   async remove(actor: WeddingActor, id: string): Promise<void> {
-    await this.manageable(actor, id);
+    const offer = await this.manageable(actor, id);
+    if (offer.weddingId) throw new WeddingOfferChangedError(HAS_WEDDING);
     if (!(await this.offers.remove(id)))
       throw new WeddingOfferChangedError(
         'Ya está firmado: no se puede borrar.',
@@ -300,15 +304,26 @@ export class OffersUseCases {
     return this.get(actor, id);
   }
 
-  /** La finca no da de alta bodas: avisa a la organización, que sí puede. */
+  /**
+   * La finca no da de alta bodas: avisa a la organización, que sí puede. Vale
+   * lo firmado y, si no se pidió firma, lo que a la pareja le interesa.
+   */
   async tell(
     actor: WeddingActor,
     id: string,
     now = new Date(),
   ): Promise<OfferView> {
-    const offer = await this.signed(actor, id);
+    const offer = await this.manageable(actor, id);
     if (offer.weddingId)
       throw new WeddingInvalidError('La boda ya está dada de alta.');
+    if (!leadsToWedding(offer) || isExpired(offer, localDate(now)))
+      throw new WeddingInvalidError(
+        offer.asksSignature
+          ? 'Este presupuesto no está firmado.'
+          : 'La pareja aún no ha dicho que le interesa.',
+      );
+    if (!offer.date)
+      throw new WeddingInvalidError('Falta la fecha de la boda.');
     if (await this.offers.markFirst(id, 'toldAt', now))
       await this.notices.offer(
         { id, coupleNames: offer.coupleNames, venueName: offer.venue.name },
@@ -504,6 +519,7 @@ export class OffersUseCases {
     revision: number,
   ): Promise<Offer> {
     const offer = await this.manageable(actor, id);
+    if (offer.weddingId) throw new WeddingOfferChangedError(HAS_WEDDING);
     if (offer.status !== 'DRAFT' && offer.status !== 'SENT')
       throw new WeddingOfferChangedError(
         'Ya está firmado: no se puede cambiar.',
@@ -526,7 +542,8 @@ export class OffersUseCases {
       url: offerUrl(this.config, offer.token),
       canManage: canManageOffers(actor, offer.venueId),
       canCreateWedding:
-        offer.status === 'SIGNED' &&
+        leadsToWedding(offer) &&
+        offer.date !== null &&
         !offer.weddingId &&
         plannerCan(actor, 'weddings', 'WRITE'),
     };

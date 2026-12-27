@@ -110,6 +110,7 @@ export interface OfferListItem {
   validUntil: string;
   viewedAt: Date | null;
   interestedAt: Date | null;
+  weddingId: string | null;
   lastEvent: OfferEvent | null;
 }
 

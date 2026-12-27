@@ -29,7 +29,7 @@ import {
   WEDDING_OFFER_REPOSITORY,
   type WeddingOfferRepositoryPort,
 } from '../ports/wedding-offer-repository.port';
-import { canSeeOffer } from '../../domain/services/offers';
+import { canSeeOffer, leadsToWedding } from '../../domain/services/offers';
 import {
   WEDDING_REPOSITORY,
   type WeddingDetail,
@@ -235,8 +235,10 @@ export class WeddingsUseCases {
       );
     }
     await this.assertRefs(input);
-    if (input.offerId) await this.assertOffer(actor, input.offerId, input);
-    else if (input.venueId && input.date)
+    const offer = input.offerId
+      ? await this.assertOffer(actor, input.offerId, input)
+      : null;
+    if (!offer && input.venueId && input.date)
       await this.assertDateFree(input.venueId, input.date);
 
     // La cuenta de los novios se resuelve antes de crear la boda: si el email
@@ -270,7 +272,7 @@ export class WeddingsUseCases {
       {
         offerId: input.offerId ?? null,
         hold:
-          input.requestVenueHold && !input.offerId
+          input.requestVenueHold && !offer?.signed
             ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
             : null,
         coupleUserIds: couple ? [couple.id] : [],
@@ -545,7 +547,10 @@ export class WeddingsUseCases {
     }
   }
 
-  /** Solo se da de alta lo que se firmó: esa finca, ese día y una vez. */
+  /**
+   * Solo se da de alta lo que se firmó o lo que les interesa sin firma: esa
+   * finca, ese día y una vez. Sin firma, la fecha puede haberse ocupado.
+   */
   private async assertOffer(
     actor: WeddingActor,
     offerId: string,
@@ -554,19 +559,36 @@ export class WeddingsUseCases {
     const offer = await this.offers.find(offerId);
     if (!offer || !canSeeOffer(actor, offer))
       throw new WeddingInvalidError('Ese presupuesto ya no existe.');
-    if (offer.status !== 'SIGNED')
-      throw new WeddingInvalidError('Ese presupuesto no está firmado.');
+    if (!leadsToWedding(offer))
+      throw new WeddingInvalidError(
+        offer.asksSignature
+          ? 'Ese presupuesto no está firmado.'
+          : 'La pareja aún no ha dicho que le interesa ese presupuesto.',
+      );
     if (offer.weddingId)
       throw new WeddingInvalidError(
         'La boda de ese presupuesto ya está dada de alta.',
       );
     if (
+      !offer.date ||
       input.venueId !== offer.venueId ||
       input.date?.toISOString().slice(0, 10) !== offer.date
     )
       throw new WeddingInvalidError(
-        'La finca y la fecha tienen que ser las del presupuesto firmado.',
+        'La finca y la fecha tienen que ser las del presupuesto.',
       );
+    const signed = offer.status === 'SIGNED';
+    if (
+      !signed &&
+      (await this.offers.dateStatus(
+        offer.venueId,
+        offer.date,
+        offerId,
+        new Date(),
+      )) !== 'FREE'
+    )
+      throw new WeddingDateTakenError(offer.venueId, offer.date);
+    return { signed };
   }
 
   private async assertCaterer(id: string) {

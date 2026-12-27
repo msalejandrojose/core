@@ -85,6 +85,7 @@ export function DishDialog({
     isVegetarian: dish?.isVegetarian ?? false,
     isVegan: dish?.isVegan ?? false,
     allergenIds: dish?.allergens.map((a) => a.id) ?? [],
+    allergensReviewed: !!dish?.allergensReviewedAt,
   });
 
   function submit(e: FormEvent) {
@@ -99,6 +100,7 @@ export function DishDialog({
           isVegetarian: f.isVegetarian || f.isVegan,
           isVegan: f.isVegan,
           allergenIds: f.allergenIds,
+          allergensReviewed: f.allergensReviewed,
         },
       },
       { onSuccess: onClose },
@@ -175,9 +177,32 @@ export function DishDialog({
             Alérgenos
             <AllergenPicker
               value={f.allergenIds}
-              onChange={(allergenIds) => setF({ ...f, allergenIds })}
+              onChange={(allergenIds) =>
+                // Lo confirmado era la lista anterior.
+                setF({ ...f, allergenIds, allergensReviewed: false })
+              }
             />
           </div>
+          <label className="bg-secondary/60 flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={f.allergensReviewed}
+              onChange={(e) =>
+                setF({ ...f, allergensReviewed: e.target.checked })
+              }
+            />
+            <span>
+              <span className="block font-semibold">
+                {f.allergenIds.length
+                  ? 'Revisado: no lleva ningún otro alérgeno'
+                  : 'Revisado: no lleva ningún alérgeno'}
+              </span>
+              <span className="text-muted-foreground">
+                Hasta que lo confirmes, cocina lo verá como «sin revisar».
+              </span>
+            </span>
+          </label>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancelar

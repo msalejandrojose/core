@@ -293,6 +293,7 @@ model User {
   weddingDayEvents             WeddingDayEvent[]          @relation("WeddingDayEventUser")
   weddingDeliveries            WeddingDelivery[]          @relation("WeddingDeliveryUser")
   weddingDeliveriesSeen        WeddingDelivery[]          @relation("WeddingDeliveryAcknowledger")
+  weddingDishesReviewed        WeddingDish[]              @relation("WeddingDishReviewer")
   weddingQuoteVotes            WeddingQuoteVote[]
   weddingTasks                 WeddingTask[]              @relation("WeddingTaskAssignee")
   weddingDocsUploaded          WeddingDocument[]          @relation("WeddingDocumentUploader")
@@ -3010,20 +3011,25 @@ model WeddingAllergen {
 
 /// Plato de la carta de una finca (o de su catering).
 model WeddingDish {
-  id           String            @id @default(uuid()) @db.Char(36)
-  venueId      String            @map("venue_id") @db.Char(36)
-  name         String            @db.VarChar(160)
-  description  String?           @db.Text
-  course       WeddingDishCourse
-  isVegetarian Boolean           @default(false) @map("is_vegetarian")
-  isVegan      Boolean           @default(false) @map("is_vegan")
-  isActive     Boolean           @default(true) @map("is_active")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
+  id                    String            @id @default(uuid()) @db.Char(36)
+  venueId               String            @map("venue_id") @db.Char(36)
+  name                  String            @db.VarChar(160)
+  description           String?           @db.Text
+  course                WeddingDishCourse
+  isVegetarian          Boolean           @default(false) @map("is_vegetarian")
+  isVegan               Boolean           @default(false) @map("is_vegan")
+  isActive              Boolean           @default(true) @map("is_active")
+  /// Cuándo confirmó alguien que la lista de alérgenos está completa, aunque
+  /// esté vacía. Sin fecha, nadie lo ha mirado. Se borra si cambia la lista.
+  allergensReviewedAt   DateTime?         @map("allergens_reviewed_at")
+  allergensReviewedById String?           @map("allergens_reviewed_by_id") @db.Char(36)
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
 
-  venue     WeddingVenue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  allergens WeddingDishAllergen[]
-  menus     WeddingMenuDish[]
+  venue               WeddingVenue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  allergensReviewedBy User?                 @relation("WeddingDishReviewer", fields: [allergensReviewedById], references: [id], onDelete: SetNull)
+  allergens           WeddingDishAllergen[]
+  menus               WeddingMenuDish[]
 
   @@index([venueId])
   @@map("wedding_dish")

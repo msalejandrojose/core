@@ -620,11 +620,14 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
   }
 
   async deleteAssistantChats(
-    agentCodes: string[],
+    audiences: string[],
     before: Date,
   ): Promise<number> {
     const { count } = await this.prisma.aiConversation.deleteMany({
-      where: { agent: { code: { in: agentCodes } }, updatedAt: { lt: before } },
+      where: {
+        agent: { audience: { in: audiences } },
+        updatedAt: { lt: before },
+      },
     });
     return count;
   }

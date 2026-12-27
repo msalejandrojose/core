@@ -20,6 +20,10 @@ export interface Dish {
   isVegan: boolean;
   isActive: boolean;
   allergens: AllergenRef[];
+  /** Cuándo se confirmó la lista de alérgenos; `null` si nadie la ha mirado. */
+  allergensReviewedAt: Date | null;
+  /** Nombre de quien la confirmó, si sigue teniendo cuenta. */
+  allergensReviewedBy: string | null;
 }
 
 export interface DishData {
@@ -30,6 +34,8 @@ export interface DishData {
   isVegan: boolean;
   isActive: boolean;
   allergenIds: string[];
+  allergensReviewedAt: Date | null;
+  allergensReviewedById: string | null;
 }
 
 export interface Menu {

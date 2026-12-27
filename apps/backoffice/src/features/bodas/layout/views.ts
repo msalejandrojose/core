@@ -1,5 +1,8 @@
 import type { WeddingContext } from '../api';
 
+/** Marca del producto. */
+export const BRAND = 'Unaly';
+
 /** Vistas que trabajan con la boda entera: organización y finca. */
 export type WorkView = 'PLANNER' | 'VENUE';
 /** El catering tiene sus propias pantallas y solo comparte mensajes y avisos. */

@@ -150,7 +150,7 @@ export function NewWeddingPage() {
   );
 }
 
-/** Lo que ya se sabe por el presupuesto firmado. */
+/** Lo que ya se sabe por el presupuesto. */
 function fromOffer(o: Offer): FormState {
   const [a, ...rest] = o.coupleNames.split(/\s+(?:y|e|&|\+)\s+/i);
   return {
@@ -161,7 +161,8 @@ function fromOffer(o: Offer): FormState {
     date: o.date ?? '',
     estimatedGuests: String(o.guests),
     venueId: o.venue.id,
-    requestVenueHold: false,
+    // Al firmar quedó reservada; sin firma hay que pedírsela a la finca.
+    requestVenueHold: !o.signature,
   };
 }
 
@@ -270,7 +271,7 @@ function NewWedding({ offer }: { offer: Offer | null }) {
 
   function validate(): string {
     // La finca puede faltar: muchas parejas eligen antes la fecha.
-    // La de un presupuesto firmado ya está reservada para ellos.
+    // La de un presupuesto se comprueba al crearla: puede guardarla él mismo.
     if (step === 2 && !offer && !f.noDateYet && f.venueId) {
       if (venue?.status === 'CHECKING')
         return 'Estamos comprobando la fecha. Prueba en un momento.';
@@ -310,7 +311,7 @@ function NewWedding({ offer }: { offer: Offer | null }) {
         budgetTargetCents: budgetCents,
         coordinatorId: f.coordinatorId,
         inviteCouple: f.inviteCouple && emailOk,
-        requestVenueHold: !offer && f.requestVenueHold && canHold,
+        requestVenueHold: !offer?.signature && f.requestVenueHold && canHold,
         offerId: offer?.id ?? null,
       },
       {
@@ -486,8 +487,10 @@ function NewWedding({ offer }: { offer: Offer | null }) {
                   {offer ? (
                     <>
                       <p className="bg-success-soft text-success rounded-xl px-4 py-3 text-[15px] font-semibold">
-                        {offer.venue.name}, {formatDay(offer.date)}. La fecha
-                        quedó reservada al firmar el presupuesto.
+                        {offer.venue.name}, {formatDay(offer.date)}.{' '}
+                        {offer.signature
+                          ? 'La fecha quedó reservada al firmar el presupuesto.'
+                          : 'Les interesa el presupuesto, pero no lo han firmado.'}
                       </p>
                       <GuestsField
                         value={f.estimatedGuests}
@@ -732,7 +735,7 @@ function NewWedding({ offer }: { offer: Offer | null }) {
                     disabled={!emailOk}
                     onChange={(v) => set('inviteCouple', v)}
                   />
-                  {!offer && (
+                  {!offer?.signature && (
                     <Toggle
                       title="Pedir la fecha a la finca"
                       text={
