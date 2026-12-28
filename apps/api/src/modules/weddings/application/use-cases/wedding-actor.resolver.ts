@@ -10,6 +10,10 @@ import {
   WeddingLegalPendingError,
   WeddingUserTypeConflictError,
 } from '../../domain/errors/wedding.errors';
+import {
+  CATERER_ACCOUNTS,
+  onlyRetiredRole,
+} from '../../domain/services/active-roles';
 import { ACCEPTED_KINDS } from '../../domain/services/legal';
 import { profilesOf } from '../../domain/services/wedding-actor';
 import type { PermissionLevel } from '../../../iam/domain/entities/permission-level';
@@ -99,7 +103,7 @@ export class WeddingActorResolver {
       this.plannerAccess(userId),
       this.venues.membershipsOf(userId),
       this.weddings.coupleWeddingIdsOf(userId),
-      this.caterers.membershipsOf(userId),
+      CATERER_ACCOUNTS ? this.caterers.membershipsOf(userId) : [],
     ]);
     return {
       userId,
@@ -120,6 +124,10 @@ export class WeddingActorResolver {
       await this.permissions.levelOf(userId, WEDDINGS_SECTION),
     );
     if (base === 'NONE') return { read: false, write: false };
+    // Un rol que ya no se usa conserva sus permisos de IAM, pero no da acceso.
+    const member = await this.team.findMember(userId);
+    if (member && onlyRetiredRole(member.roleCodes))
+      return { read: false, write: false };
     const others = PLANNER_AREAS.filter((a) => a !== 'weddings');
     const [levels, all, blocked] = await Promise.all([
       Promise.all(

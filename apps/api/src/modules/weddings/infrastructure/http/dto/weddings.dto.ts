@@ -307,6 +307,8 @@ export class WeddingContextDto {
     description: 'Caterings en cuyo equipo está.',
   })
   caterers!: WeddingCatererRefDto[];
+  @ApiProperty({ description: 'Los caterings entran con cuenta propia.' })
+  catererAccounts!: boolean;
 
   static from(c: WeddingContext, legal: LegalGate): WeddingContextDto {
     return {

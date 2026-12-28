@@ -29,8 +29,12 @@ export class TeamRoleDto {
   @ApiProperty({ description: 'Ve todas las bodas o solo las que lleva.' })
   allWeddings!: boolean;
   @ApiProperty({ type: PlannerAreasDto }) areas!: PlannerAreasDto;
+  @ApiProperty({
+    description: 'Se puede dar y da acceso; si no, es un rol retirado.',
+  })
+  active!: boolean;
 
-  static from(r: TeamRoleDef): TeamRoleDto {
+  static from(r: TeamRoleDef & { active: boolean }): TeamRoleDto {
     return { ...r, areas: { ...r.areas } };
   }
 }
@@ -39,7 +43,8 @@ export class TeamWeddingDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    string | null;
+    | string
+    | null;
   @ApiProperty() status!: string;
   @ApiProperty({ type: String, nullable: true }) venueName!: string | null;
   @ApiProperty({ description: 'Coordinadora principal (si no, en el equipo).' })

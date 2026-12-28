@@ -415,6 +415,7 @@ function EditWeddingDialog({
   onSave: (body: UpdateWeddingBody) => void;
   isPending: boolean;
 }) {
+  const { ctx } = useOutletContext<BodasOutletContext>();
   const venues = useVenues({ isActive: true });
   const packs = useWeddingPacks();
   const planners = useWeddingPlanners();
@@ -547,7 +548,13 @@ function EditWeddingDialog({
               ))}
             </select>
           </Field>
-          <Field label="Catering (verá alergias y menús entregados)">
+          <Field
+            label={
+              ctx.catererAccounts
+                ? 'Catering (verá alergias y menús entregados)'
+                : 'Catering'
+            }
+          >
             <select
               value={f.catererId}
               onChange={(e) => set('catererId', e.target.value)}

@@ -5,6 +5,7 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { isActiveTeamRole } from '../../domain/services/active-roles';
 import {
   isTeamRole,
   personName,
@@ -60,7 +61,7 @@ export interface TeamMember {
 }
 
 export interface TeamView {
-  roles: TeamRoleDef[];
+  roles: (TeamRoleDef & { active: boolean })[];
   members: TeamMember[];
   canManage: boolean;
 }
@@ -100,7 +101,10 @@ export class TeamUseCases {
     ]);
     const weddings = await this.team.weddingsOf(rows.map((r) => r.id));
     return {
-      roles: TEAM_ROLES,
+      roles: TEAM_ROLES.map((r) => ({
+        ...r,
+        active: isActiveTeamRole(r.code),
+      })),
       members: rows.map((r) => this.view(actor, r, weddings.get(r.id) ?? [])),
       canManage: plannerCan(actor, 'team', 'WRITE'),
     };
@@ -122,7 +126,7 @@ export class TeamUseCases {
     input: InviteTeamInput,
   ): Promise<TeamMember> {
     this.assert(actor, 'WRITE');
-    const role = this.role(input.role);
+    const role = this.offered(input.role);
     const user = await this.actors.findOrCreateUser({
       email: input.email,
       userType: 'BACKOFFICE',
@@ -159,6 +163,7 @@ export class TeamUseCases {
     this.assert(actor, 'WRITE');
     const row = await this.member(userId);
     const code = teamRoleOf(row);
+    if (code !== PLATFORM_ADMIN_ROLE) this.offered(code);
     await this.sendInvite(
       userId,
       code === PLATFORM_ADMIN_ROLE ? null : this.role(code),
@@ -171,7 +176,7 @@ export class TeamUseCases {
     roleCode: string,
   ): Promise<TeamMember> {
     this.assert(actor, 'WRITE');
-    const role = this.role(roleCode);
+    const role = this.offered(roleCode);
     const row = await this.editable(actor, userId);
     if (teamRoleOf(row) !== role.code)
       await this.team.setTeamRole(
@@ -239,6 +244,16 @@ export class TeamUseCases {
   private role(code: string): TeamRoleDef {
     const role = isTeamRole(code) ? teamRole(code) : undefined;
     if (!role) throw new WeddingInvalidError('Ese rol no existe.');
+    return role;
+  }
+
+  /** Un rol que se puede dar hoy: los retirados siguen existiendo sin acceso. */
+  private offered(code: string): TeamRoleDef {
+    const role = this.role(code);
+    if (!isActiveTeamRole(role.code))
+      throw new WeddingInvalidError(
+        `El rol ${role.name} ya no se usa: da acceso como administrador o quítalo del equipo.`,
+      );
     return role;
   }
 

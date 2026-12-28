@@ -2,6 +2,14 @@ import type { AgendaHour } from '../../domain/services/appointments';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
 import { AppointmentsUseCases } from './appointments.use-cases';
 
+// Aquí se prueba con todos los roles activos; los que hay hoy, en
+// active-roles.spec.ts.
+jest.mock('../../domain/services/active-roles', () => ({
+  CATERER_ACCOUNTS: true,
+  isActiveTeamRole: () => true,
+  onlyRetiredRole: () => false,
+}));
+
 type Deps = ConstructorParameters<typeof AppointmentsUseCases>;
 
 // Viernes 1 de enero de 2027, 10:00 en España.

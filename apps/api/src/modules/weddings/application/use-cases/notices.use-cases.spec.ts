@@ -27,6 +27,14 @@ import type {
 import { NoticesUseCases } from './notices.use-cases';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 
+// Aquí se prueba con todos los roles activos; los que hay hoy, en
+// active-roles.spec.ts.
+jest.mock('../../domain/services/active-roles', () => ({
+  CATERER_ACCOUNTS: true,
+  isActiveTeamRole: () => true,
+  onlyRetiredRole: () => false,
+}));
+
 const W = 'w1';
 const none = { read: false, write: false };
 const full = { read: true, write: true };

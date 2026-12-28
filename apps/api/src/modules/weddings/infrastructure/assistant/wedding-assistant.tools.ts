@@ -8,6 +8,7 @@ import { AgentConnectorsUseCases } from '../../application/use-cases/agent-conne
 import type { ToolCall } from '../../application/use-cases/assistant-scope';
 import { AssistantUseCases } from '../../application/use-cases/assistant.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import {
   AGENT_AUDIENCES,
   type AgentAudienceCode,
@@ -129,7 +130,8 @@ export class WeddingAssistantTools implements OnModuleInit {
     };
     const a = this.assistant;
     const k = this.connectors;
-    for (const who of AGENT_AUDIENCES)
+    for (const who of AGENT_AUDIENCES) {
+      if (who.code === 'CATERER' && !CATERER_ACCOUNTS) continue;
       this.registry.registerAudience({
         ...who,
         open: who.code === 'PUBLIC',
@@ -138,6 +140,7 @@ export class WeddingAssistantTools implements OnModuleInit {
             who.code,
           ),
       });
+    }
     for (const c of CONNECTORS) this.registry.registerConnector(c);
     const tools: AgentTool[] = [
       {
