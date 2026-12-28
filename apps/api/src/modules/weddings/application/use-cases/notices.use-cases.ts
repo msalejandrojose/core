@@ -626,6 +626,35 @@ export class NoticesUseCases {
     });
   }
 
+  /** Alguien espera a una persona en el Instagram de Unaly. */
+  async instagram(
+    conversation: { id: string; who: string; reason: string },
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('Instagram', async () => {
+      const admins = await this.notices.admins();
+      const able = await Promise.all(
+        admins.map((id) => this.actors.managesAgents(id)),
+      );
+      await this.send(
+        admins
+          .filter((_, i) => able[i])
+          .map((userId) => ({ userId, audience: 'PLANNER' })),
+        {
+          topic: 'INSTAGRAM',
+          weddingId: null,
+          key: `instagram:${conversation.id}`,
+          title: `${conversation.who} espera respuesta en Instagram`,
+          body: conversation.reason,
+          important: true,
+          revision: null,
+        },
+        () => `/instagram?c=${conversation.id}`,
+        now,
+      );
+    });
+  }
+
   // ── Aviso fijado de la finca ──────────────────────────────────────────
 
   async venueNote(
