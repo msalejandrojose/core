@@ -14,5 +14,5 @@ Cada recorrido es una tarea real con su personaje. Al hacer una función nueva, 
 | `web-boda` | Carmen, 62 años, tía de la novia. | móvil | Ver hora y mesa, quitar el autobús del nieto y regalar 50 €. Volver otro día. |
 | `novios-web-regalos` | Lucía, la novia, en el sofá. | móvil | Cambiar la web, añadir un regalo, marcar uno recibido, compartir el QR y pedir cita con la finca. |
 | `organizacion` | Laura, dueña de la empresa. Nada técnica. | ordenador | Ver qué bodas necesitan atención, encender un agente, crear una cita y emitir una factura. |
-| `catering` | Rosa, jefa de cocina, de pie. | móvil | Menús y alergias de la próxima boda, imprimir la hoja y preguntar algo. |
+| `cocina-finca` | Rosa, jefa de cocina de la finca, de pie. | móvil | Menús y alergias de la próxima boda, imprimir la hoja y preguntar algo. |
 | `album-encuesta` | Sara, invitada, en la fiesta. | móvil | Subir tres fotos y borrar una. Días después, contestar la encuesta y cambiar una nota. |

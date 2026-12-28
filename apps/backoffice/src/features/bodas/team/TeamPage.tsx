@@ -66,7 +66,7 @@ export function TeamPage() {
     <>
       <PageTitle
         title="Equipo y permisos"
-        subtitle="Quién trabaja en Unaly, qué bodas lleva y qué puede tocar."
+        subtitle="Quién administra Unaly y qué bodas lleva. Las fincas y los novios entran desde su finca y su boda."
         actions={
           data?.canManage && (
             <Button onClick={() => setInviting(true)}>
@@ -116,6 +116,7 @@ export function TeamPage() {
                         </span>
                         <span className="text-muted-foreground block text-[13px]">
                           {roleName(data.roles, m.role)}
+                          {isRetired(data.roles, m.role) && ' · sin acceso'}
                           {m.pending && ' · invitación pendiente'}
                           {!m.isActive && ' · desactivada'}
                         </span>
@@ -163,6 +164,10 @@ function roleName(roles: TeamRole[], code: TeamMember['role']) {
   return roles.find((r) => r.code === code)?.name ?? code;
 }
 
+/** Tiene un rol que ya no se usa: no entra hasta que le den otro. */
+const isRetired = (roles: TeamRole[], code: TeamMember['role']) =>
+  roles.some((r) => r.code === code && !r.active);
+
 const tone = (v: string) =>
   v === 'No' ? 'neutral' : /ver|leer/i.test(v) ? 'blue' : 'green';
 
@@ -183,6 +188,9 @@ function MemberCard({
       ? PLATFORM_ADMIN_ROLE
       : (roles.find((r) => r.code === m.role) ?? PLATFORM_ADMIN_ROLE);
   const onlyOwn = !role.allWeddings;
+  const retired = isRetired(roles, m.role);
+  // Con un solo rol no hay nada que elegir.
+  const options = roles.filter((r) => r.active || r.code === m.role);
 
   return (
     <section
@@ -204,7 +212,7 @@ function MemberCard({
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold">
           Rol
-          {m.editable ? (
+          {m.editable && options.length > 1 ? (
             <select
               className={cn(selectClass, 'w-52')}
               value={m.role}
@@ -216,8 +224,8 @@ function MemberCard({
                 })
               }
             >
-              {roles.map((r) => (
-                <option key={r.code} value={r.code}>
+              {options.map((r) => (
+                <option key={r.code} value={r.code} disabled={!r.active}>
                   {r.name}
                 </option>
               ))}
@@ -228,34 +236,54 @@ function MemberCard({
         </label>
       </div>
 
-      <div>
-        <h3 className="mb-1 text-sm font-bold">Permisos</h3>
-        <p className="text-muted-foreground mb-2 text-xs">{role.description}</p>
-        <div className="dark:border-border overflow-hidden rounded-xl border border-[#F1EEEA]">
-          {permissionRows(role).map((p) => (
-            <div
-              key={p.label}
-              className="dark:border-border flex min-h-12 items-center justify-between gap-3 border-b border-[#F1EEEA] px-4 last:border-b-0"
-            >
-              <span className="text-sm">{p.label}</span>
-              <Pill tone={tone(p.value)}>{p.value}</Pill>
-            </div>
-          ))}
-        </div>
-        <p className="text-muted-foreground mt-1.5 text-xs">
-          Los permisos vienen del rol. Para un caso especial, ajústalos en{' '}
-          <Link to="/roles" className="text-primary hover:underline">
-            Ajustes avanzados › Roles
-          </Link>
-          .
+      {retired ? (
+        <p className="rounded-xl bg-[#FBF1DF] px-4 py-3 text-sm text-[#6B4A12]">
+          El rol {role.name} ya no se usa, así que {m.name} no puede entrar.
+          {canManage &&
+            ' Hazle administrador, que ve y cambia todo, o quítale el acceso.'}
         </p>
-      </div>
+      ) : (
+        <div>
+          <h3 className="mb-1 text-sm font-bold">Permisos</h3>
+          <p className="text-muted-foreground mb-2 text-xs">
+            {role.description}
+          </p>
+          <div className="dark:border-border overflow-hidden rounded-xl border border-[#F1EEEA]">
+            {permissionRows(role).map((p) => (
+              <div
+                key={p.label}
+                className="dark:border-border flex min-h-12 items-center justify-between gap-3 border-b border-[#F1EEEA] px-4 last:border-b-0"
+              >
+                <span className="text-sm">{p.label}</span>
+                <Pill tone={tone(p.value)}>{p.value}</Pill>
+              </div>
+            ))}
+          </div>
+          <p className="text-muted-foreground mt-1.5 text-xs">
+            Los permisos vienen del rol. Para un caso especial, ajústalos en{' '}
+            <Link to="/roles" className="text-primary hover:underline">
+              Ajustes avanzados › Roles
+            </Link>
+            .
+          </p>
+        </div>
+      )}
 
-      <MemberWeddings member={m} canManage={canManage} onlyOwn={onlyOwn} />
+      <MemberWeddings
+        member={m}
+        canManage={canManage && !retired}
+        note={
+          retired
+            ? 'Las que coordinaba o en las que estaba.'
+            : onlyOwn
+              ? 'Con este rol solo ve estas bodas: las que coordina y en las que está en el equipo.'
+              : 'Con este rol ve todas las bodas; aquí salen las que coordina o en las que está.'
+        }
+      />
 
       {canManage && m.editable && (
         <div className="flex flex-wrap gap-2 border-t pt-4">
-          {m.pending && (
+          {m.pending && !retired && (
             <Button
               variant="outline"
               disabled={resend.isPending}
@@ -285,11 +313,11 @@ function MemberCard({
 function MemberWeddings({
   member: m,
   canManage,
-  onlyOwn,
+  note,
 }: {
   member: TeamMember;
   canManage: boolean;
-  onlyOwn: boolean;
+  note: string;
 }) {
   const toggle = useTeamWedding();
   const [adding, setAdding] = useState('');
@@ -302,11 +330,7 @@ function MemberWeddings({
   return (
     <div>
       <h3 className="mb-1 text-sm font-bold">Bodas que lleva</h3>
-      <p className="text-muted-foreground mb-2 text-xs">
-        {onlyOwn
-          ? 'Con este rol solo ve estas bodas: las que coordina y en las que está en el equipo.'
-          : 'Con este rol ve todas las bodas; aquí salen las que coordina o en las que está.'}
-      </p>
+      <p className="text-muted-foreground mb-2 text-xs">{note}</p>
       {m.weddings.length === 0 ? (
         <div className="text-muted-foreground text-sm">No lleva bodas.</div>
       ) : (
@@ -401,11 +425,12 @@ function InviteDialog({
   onClose: () => void;
 }) {
   const invite = useInviteTeamMember();
+  const offered = roles.filter((r) => r.active);
   const [f, setF] = useState({
     email: '',
     firstName: '',
     lastName: '',
-    role: 'bodas-coordinacion' as TeamRoleCode,
+    role: offered[0]?.code ?? ('organizador' as TeamRoleCode),
   });
   const role = roles.find((r) => r.code === f.role);
 
@@ -460,24 +485,28 @@ function InviteDialog({
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Rol">
-              <select
-                value={f.role}
-                onChange={(e) =>
-                  setF({ ...f, role: e.target.value as TeamRoleCode })
-                }
-                className={selectClass}
-              >
-                {roles.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {offered.length > 1 && (
+              <Field label="Rol">
+                <select
+                  value={f.role}
+                  onChange={(e) =>
+                    setF({ ...f, role: e.target.value as TeamRoleCode })
+                  }
+                  className={selectClass}
+                >
+                  {offered.map((r) => (
+                    <option key={r.code} value={r.code}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             {role && (
               <p className="text-muted-foreground mt-1.5 text-xs">
-                {role.description}
+                {offered.length > 1
+                  ? role.description
+                  : 'Entrará como administrador: ve y cambia todas las bodas, el dinero, las fincas y el equipo.'}
               </p>
             )}
           </div>

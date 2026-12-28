@@ -1,3 +1,7 @@
+import {
+  ACTIVE_TEAM_ROLES,
+  RETIRED_TEAM_ROLES,
+} from '../../domain/services/active-roles';
 import { localDate } from '../../domain/services/reminders';
 import { searchWords } from '../../domain/services/search';
 import { Injectable } from '@nestjs/common';
@@ -46,6 +50,22 @@ function scopeWhere(scope: WeddingScope): Prisma.WeddingWhereInput {
     ],
   };
 }
+
+/** Quien solo tiene un rol retirado no entra, así que tampoco coordina. */
+const notRetired = {
+  OR: [
+    {
+      userRoles: {
+        none: { userRole: { code: { in: [...RETIRED_TEAM_ROLES] } } },
+      },
+    },
+    {
+      userRoles: {
+        some: { userRole: { code: { in: [...ACTIVE_TEAM_ROLES, 'admin'] } } },
+      },
+    },
+  ],
+} satisfies Prisma.UserWhereInput;
 
 @Injectable()
 export class PrismaWeddingRepository implements WeddingRepositoryPort {
@@ -317,6 +337,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         isActive: true,
         weddingVenueMemberships: { none: {} },
         weddingSupplierMemberships: { none: {} },
+        ...notRetired,
       },
       orderBy: [{ firstName: 'asc' }, { email: 'asc' }],
       select: personSelect,
@@ -331,6 +352,7 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
         isActive: true,
         weddingVenueMemberships: { none: {} },
         weddingSupplierMemberships: { none: {} },
+        ...notRetired,
       },
     });
     return n > 0;

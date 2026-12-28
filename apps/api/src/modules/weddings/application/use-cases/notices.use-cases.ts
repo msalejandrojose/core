@@ -11,6 +11,7 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import { euros } from '../../domain/services/assistant';
 import {
   APPOINTMENT_NAME,
@@ -972,6 +973,7 @@ export class NoticesUseCases {
       );
     if (opts.audiences.includes('COUPLE')) add(w.couple, 'COUPLE');
     if (
+      CATERER_ACCOUNTS &&
       opts.audiences.includes('CATERER') &&
       w.caterer &&
       inCatererWindow(w, opts.now ?? new Date())

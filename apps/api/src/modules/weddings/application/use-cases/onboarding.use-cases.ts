@@ -19,7 +19,7 @@ import {
   type OnboardingView,
 } from '../../domain/services/onboarding';
 import { localDate } from '../../domain/services/reminders';
-import { TEAM_ROLE_CODES } from '../../domain/services/team';
+import { ACTIVE_TEAM_ROLES } from '../../domain/services/active-roles';
 import {
   plannerCan,
   weddingScopeOf,
@@ -187,7 +187,7 @@ export class OnboardingUseCases {
   ): Promise<Found | null> {
     switch (view) {
       case 'PLANNER': {
-        const facts = await this.repo.plannerFacts([...TEAM_ROLE_CODES]);
+        const facts = await this.repo.plannerFacts([...ACTIVE_TEAM_ROLES]);
         return {
           data: {
             view,

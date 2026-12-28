@@ -15,14 +15,26 @@ export function AuthLayout() {
         />
         <div className="relative flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-xl bg-white/15">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
               <path
                 d="M7 6.5V12.5A5 5 0 0 0 17 12.5V6.5"
                 stroke="#fbf6f1"
                 strokeWidth="2.6"
                 strokeLinecap="round"
               />
-              <circle cx="12" cy="11.9" r="1.75" stroke="#e2b66d" strokeWidth="1.3" />
+              <circle
+                cx="12"
+                cy="11.9"
+                r="1.75"
+                stroke="#e2b66d"
+                strokeWidth="1.3"
+              />
             </svg>
           </span>
           <span className="text-lg font-extrabold tracking-[-0.01em]">
@@ -34,9 +46,8 @@ export function AuthLayout() {
             Cada boda, organizada en un solo sitio.
           </p>
           <p className="text-[17px] leading-relaxed text-pretty opacity-85">
-            El equipo organizador, las fincas, los caterings y los novios
-            trabajan sobre la misma información: fechas, invitados, menús y
-            tareas.
+            El equipo organizador, las fincas y los novios trabajan sobre la
+            misma información: fechas, invitados, menús y tareas.
           </p>
         </div>
         <p className="relative text-xs opacity-60">

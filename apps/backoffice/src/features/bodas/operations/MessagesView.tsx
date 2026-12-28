@@ -84,7 +84,7 @@ export function MessagesView({ weddingId }: { weddingId?: string }) {
         ) : data.length === 0 ? (
           <EmptyState title="Sin conversaciones">
             {view === 'PLANNER'
-              ? 'Abre una para hablar con la finca, el catering o los novios.'
+              ? 'Abre una para hablar con la finca o los novios.'
               : 'Abre una para hablar con la organización.'}
           </EmptyState>
         ) : (
@@ -474,16 +474,18 @@ function NewThreadDialog({
                 />
                 Incluir a los novios
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={f.includesCaterer}
-                  onChange={(e) =>
-                    setF({ ...f, includesCaterer: e.target.checked })
-                  }
-                />
-                Incluir al catering
-              </label>
+              {ctx.catererAccounts && (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={f.includesCaterer}
+                    onChange={(e) =>
+                      setF({ ...f, includesCaterer: e.target.checked })
+                    }
+                  />
+                  Incluir al catering
+                </label>
+              )}
             </div>
           )}
           <Field label="Asunto (opcional)">

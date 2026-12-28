@@ -6,6 +6,7 @@ import {
   WeddingNotFoundError,
   WeddingThreadNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import { catererCanOpen } from '../../domain/services/caterer';
 import {
   canSeeThread,
@@ -129,7 +130,7 @@ export class MessagesUseCases {
       venueId: input.venueId ?? null,
       includesVenue: input.includesVenue ?? false,
       includesCouple: input.includesCouple ?? false,
-      includesCaterer: input.includesCaterer ?? false,
+      includesCaterer: CATERER_ACCOUNTS && (input.includesCaterer ?? false),
     });
     if (!result.ok) throw new WeddingInvalidError(result.reason);
     const body = this.body(input.body);

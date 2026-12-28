@@ -27,6 +27,14 @@ import type { HistoryUseCases } from './history.use-cases';
 import type { NoticesUseCases } from './notices.use-cases';
 import type { WeddingActorResolver } from './wedding-actor.resolver';
 
+// Aquí se prueba con todos los roles activos; los que hay hoy, en
+// active-roles.spec.ts.
+jest.mock('../../domain/services/active-roles', () => ({
+  CATERER_ACCOUNTS: true,
+  isActiveTeamRole: () => true,
+  onlyRetiredRole: () => false,
+}));
+
 const W = 'w1';
 const S = 'sabores';
 const NOW = new Date('2027-05-01T10:00:00Z');

@@ -336,11 +336,14 @@ function SupplierDialog({
             ctx.permissions.areas.venues === 'WRITE' && (
               <>
                 <CatererTeam
+                  canInvite={ctx.catererAccounts}
                   supplierId={supplier.id}
                   name={supplier.name}
                   email={supplier.email}
                 />
-                <AgendaPanel type="caterer" hostId={supplier.id} />
+                {ctx.catererAccounts && (
+                  <AgendaPanel type="caterer" hostId={supplier.id} />
+                )}
               </>
             )}
           <DialogFooter>

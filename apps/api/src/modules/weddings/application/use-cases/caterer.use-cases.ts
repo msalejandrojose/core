@@ -12,6 +12,7 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import {
   catererCanOpen,
   catererSection,
@@ -192,6 +193,10 @@ export class CatererUseCases {
     input: CatererMemberInput,
   ): Promise<CatererMember[]> {
     const caterer = await this.managed(actor, supplierId);
+    if (!CATERER_ACCOUNTS)
+      throw new WeddingInvalidError(
+        'El catering ya no entra con su propia cuenta: sus menús y alergias los lleva la finca.',
+      );
     if (!caterer.isActive)
       throw new WeddingInvalidError(
         'Este catering está desactivado. Actívalo antes de dar acceso.',
@@ -365,6 +370,7 @@ export class CatererUseCases {
    * quien los quiere al momento: en la aplicación avisa `NoticesUseCases`.
    */
   async notifyPending(now = new Date()): Promise<void> {
+    if (!CATERER_ACCOUNTS) return;
     const weddings = await this.caterers.watched(new Date(localDate(now)));
     for (const w of weddings) {
       if (!w.caterer) continue;
