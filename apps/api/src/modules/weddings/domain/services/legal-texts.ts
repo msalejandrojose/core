@@ -98,6 +98,7 @@ Las fincas y los caterings son responsables de los datos que usan para dar su pr
 
 ## Qué datos tratamos
 - De quien nos deja su email en la web: el email, si es pareja o finca, lo que nos cuente y desde qué campaña ha llegado. Si pide una visita a una finca, también la fecha y la hora.
+- De quien nos escribe por Instagram: su nombre de usuario y lo que nos escribe por privado o en un comentario.
 - De las parejas: nombre, email, teléfono, fecha y lugar de la boda, tareas, presupuesto, pagos, documentos y mensajes. Si abren la lista de regalos, el titular y el número de cuenta, o el teléfono para Bizum.
 - De los invitados: nombre, grupo, contacto, si son adultos o niños, si asisten, si usan el autobús, menú, mesa, el mensaje de su respuesta, las canciones que piden y los regalos que apuntan. Si las indican, también alergias, dieta, embarazo y otras necesidades de alimentación. Si crean una cuenta en la web de la boda, su email y la contraseña, cifrada.
 - Del álbum de fotos de la boda: el nombre que escribe quien sube fotos y las propias fotos, sin la ubicación.
@@ -117,6 +118,7 @@ Si entras con Google, Apple o Facebook, ellos nos dan tu nombre y tu email.
 - Álbum de fotos: el interés legítimo en compartir los recuerdos de la celebración. Quien salga en una foto puede pedir que se quite, y se oculta al momento.
 - Encuestas y reseñas tras la boda: el interés legítimo en mejorar el servicio y en que otras parejas puedan elegir. Son voluntarias, y la pareja puede quitar su reseña cuando quiera.
 - Escribirte si nos dejas tu email en la web: tu consentimiento. Lo puedes retirar cuando quieras.
+- Contestarte si nos escribes por Instagram: el interés legítimo en atender lo que nos preguntas.
 - Facturar y cumplir la ley: la obligación legal.
 - Seguridad y prueba de las aceptaciones y firmas: el interés legítimo en proteger el servicio y poder demostrar lo acordado.
 Sin los datos marcados como obligatorios no podemos darte el servicio. No vendemos datos, no hacemos publicidad con ellos y no tomamos decisiones automatizadas que te afecten.
@@ -130,6 +132,7 @@ Sin los datos marcados como obligatorios no podemos darte el servicio. No vendem
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca, y el de la música, las canciones.
 - Las empresas que nos prestan servicios técnicos, con contrato y solo para eso. Están en el apartado siguiente.
 - Si usas el asistente, OpenAI, que presta el modelo de inteligencia artificial, recibe tu pregunta y los datos de la boda necesarios para contestarla.
+- Si nos escribes por Instagram, puede contestarte un asistente con inteligencia artificial. OpenAI recibe lo que escribes en esa conversación. Puedes pedir que te conteste una persona. Instagram, que es de Meta, trata tus mensajes según sus propias normas.
 - Administraciones y tribunales, cuando la ley obliga.
 
 ## Dónde se guardan
@@ -265,6 +268,9 @@ Una boda retirada deja de verse para todos. Se puede recuperar durante {{conserv
 
 ## Conversaciones con el asistente
 Se borran cuando pasan {{conservacion}} sin usarse.
+
+## Mensajes de Instagram
+Lo que nos escribes por privado o en un comentario se borra de Unaly a los seis meses del último mensaje, o antes si nos lo pides. En Instagram se queda según sus normas.
 
 ## Contactos de la web
 Si nos dejas tu email en la web o pides una visita a una finca, guardamos esos datos mientras hagan falta para atenderte. Puedes pedir que los borremos cuando quieras.

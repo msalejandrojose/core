@@ -1,6 +1,7 @@
 import type { WeddingContext } from '../api';
 import { dueCount, useReminders } from '../assistant/api';
 import { initials } from '../format';
+import { useWaiting } from '../instagram/api';
 import { canManageLegal } from '../legal/model';
 import { useUnreadThreads } from '../operations/api';
 import { viewsOf, type BodasView, type WorkView } from './views';
@@ -42,9 +43,11 @@ function group(label: string, ...items: MaybeItem[]): NavGroup[] {
 export function useNav(ctx: WeddingContext, main: BodasView): NavGroup[] {
   const unread = useUnreadThreads().data?.threads ?? 0;
   const due = dueCount(useReminders(main === 'CATERER' ? null : main).data);
+  const waiting =
+    useWaiting(main === 'PLANNER' && ctx.canManageAgents).data?.waiting ?? 0;
   const own =
     main === 'PLANNER'
-      ? plannerNav(ctx, unread, due)
+      ? plannerNav(ctx, unread, due, waiting)
       : main === 'VENUE'
         ? venueNav(ctx, unread)
         : catererNav(unread);
@@ -55,6 +58,8 @@ function plannerNav(
   ctx: WeddingContext,
   unread: number,
   due: number,
+  /** Conversaciones de Instagram que esperan a una persona. */
+  waiting: number,
 ): NavGroup[] {
   // Cada sección según el nivel del rol en su área, o si le toca por su finca
   // o su catering.
@@ -76,6 +81,11 @@ function plannerNav(
         to: '/mensajes',
         label: 'Mensajes',
         badge: unread,
+      },
+      ctx.canManageAgents && {
+        to: '/instagram',
+        label: 'Instagram',
+        badge: waiting,
       },
     ),
     ...group(

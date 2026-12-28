@@ -120,6 +120,33 @@ export const ERROR_CATALOG = {
     defaultMessage: 'La jerarquía especificada no es válida.',
   },
 
+  // Instagram
+  INSTAGRAM_CONVERSATION_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'warn',
+    defaultMessage: 'No existe esa conversación.',
+  },
+  INSTAGRAM_NOT_CONNECTED: {
+    httpStatus: 409,
+    level: 'warn',
+    defaultMessage: 'Instagram no está conectado.',
+  },
+  INSTAGRAM_WINDOW_CLOSED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'Instagram ya no deja contestar desde aquí.',
+  },
+  INSTAGRAM_TOO_LONG: {
+    httpStatus: 400,
+    level: 'info',
+    defaultMessage: 'El mensaje es demasiado largo.',
+  },
+  INSTAGRAM_REJECTED: {
+    httpStatus: 422,
+    level: 'warn',
+    defaultMessage: 'Instagram no lo acepta.',
+  },
+
   // Paginación
   INVALID_CURSOR: {
     httpStatus: 400,
