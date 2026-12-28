@@ -1,5 +1,4 @@
 import type { ConfigService } from '@nestjs/config';
-import type { MailerPort } from '../../../mailer/application/ports/mailer.port';
 import type { UserRepositoryPort } from '../ports/user-repository.port';
 import { RequestPasswordResetUseCase } from './request-password-reset.use-case';
 
