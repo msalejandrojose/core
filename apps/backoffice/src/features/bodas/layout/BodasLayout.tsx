@@ -59,7 +59,7 @@ export function BodasLayout() {
     ) : (
       <NoAccess
         title="Tu cuenta no tiene acceso a bodas"
-        text="Pide al administrador que te dé acceso como organizador, finca o catering."
+        text="Pide al administrador que te dé acceso como administrador o como finca."
       />
     );
   }

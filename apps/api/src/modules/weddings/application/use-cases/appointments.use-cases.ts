@@ -10,6 +10,7 @@ import {
   WeddingInvalidError,
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import {
   agendaProblem,
   APPOINTMENT_KINDS,
@@ -110,7 +111,8 @@ export class AppointmentsUseCases {
 
   /**
    * Con quién es la cita de una boda: la visita, con su finca; la prueba de
-   * menú, con su catering o, si cocina la finca, con la finca.
+   * menú, con su catering o, si cocina la finca o el catering no tiene
+   * cuenta, con la finca.
    */
   async placeOf(
     actor: WeddingActor,
@@ -121,7 +123,7 @@ export class AppointmentsUseCases {
     const w = await this.weddings.findById(weddingId);
     if (!w) throw new WeddingNotFoundError(weddingId);
     const place: Place | null =
-      kind === 'TASTING' && w.caterer
+      kind === 'TASTING' && w.caterer && (CATERER_ACCOUNTS || !w.venue)
         ? { host: { supplierId: w.caterer.id }, name: w.caterer.name }
         : w.venue && { host: { venueId: w.venue.id }, name: w.venue.name };
     if (

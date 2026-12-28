@@ -13,7 +13,7 @@ export function MessagesPage() {
         title="Mensajes"
         subtitle={
           view === 'PLANNER'
-            ? 'Conversaciones con fincas, caterings y novios'
+            ? 'Conversaciones con fincas y novios'
             : 'Conversaciones con la organización'
         }
       />

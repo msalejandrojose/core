@@ -75,7 +75,13 @@ export function AgentsPage() {
   const agents = useAiAgents();
   const catalog = useAgentCatalog();
   const [who, setWho] = useState<string | null>(null);
-  const rows = (agents.data ?? []).filter((a) => !who || a.audience === who);
+  // Los de un perfil que ya no entra (el catering) no los usa nadie.
+  const known = new Set(catalog.data?.audiences.map((a) => a.code));
+  const rows = (agents.data ?? []).filter((a) =>
+    who
+      ? a.audience === who
+      : !a.audience || !catalog.data || known.has(a.audience),
+  );
 
   return (
     <>

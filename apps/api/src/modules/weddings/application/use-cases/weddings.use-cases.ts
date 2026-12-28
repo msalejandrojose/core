@@ -7,6 +7,7 @@ import {
   WeddingNotFoundError,
   WeddingVenueNotFoundError,
 } from '../../domain/errors/wedding.errors';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import {
   canSeeWedding,
   canSeeWeddingAmounts,
@@ -112,6 +113,8 @@ export interface WeddingContext {
   weddings: { id: string; title: string; date: Date | null }[];
   /** Caterings en cuyo equipo está. */
   caterers: { id: string; name: string }[];
+  /** Si los caterings entran con cuenta propia. */
+  catererAccounts: boolean;
 }
 
 /** Estados en los que la boda ocupa la fecha de la finca. */
@@ -177,6 +180,7 @@ export class WeddingsUseCases {
         .filter((w): w is WeddingDetail => w !== null)
         .map((w) => ({ id: w.id, title: w.title, date: w.date })),
       caterers,
+      catererAccounts: CATERER_ACCOUNTS,
     };
   }
 

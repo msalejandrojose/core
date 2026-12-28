@@ -20,10 +20,13 @@ export function CatererTeam({
   supplierId,
   name,
   email: contact,
+  canInvite,
 }: {
   supplierId: string;
   name: string;
   email: string | null;
+  /** Si no, solo se puede quitar a quien tenía acceso de antes. */
+  canInvite: boolean;
 }) {
   const { data: members, isLoading } = useCatererMembers(supplierId);
   const invite = useInviteCatererMember(supplierId);
@@ -48,14 +51,18 @@ export function CatererTeam({
     send();
   };
 
+  if (!canInvite && !members?.length) return null;
+
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="text-sm font-bold">Personas con acceso</h3>
+        <h3 className="text-sm font-bold">
+          {canInvite ? 'Personas con acceso' : 'Personas que tenían acceso'}
+        </h3>
         <p className="text-muted-foreground text-sm">
-          Ven los menús, alergias, mesas y horarios de las bodas que lleva{' '}
-          {name}, sin presupuestos ni contactos de los invitados. El catering de
-          cada boda se elige en «Editar datos» de la boda.
+          {canInvite
+            ? `Ven los menús, alergias, mesas y horarios de las bodas que lleva ${name}, sin presupuestos ni contactos de los invitados. El catering de cada boda se elige en «Editar datos» de la boda.`
+            : 'El catering ya no entra con su cuenta: los menús y las alergias los lleva la finca. Estas personas tenían acceso y ahora no pueden entrar.'}
         </p>
       </div>
       {isLoading ? (
@@ -77,7 +84,7 @@ export function CatererTeam({
                       : 'aún no ha entrado'}
                   </span>
                 </span>
-                {!m.lastLoginAt && (
+                {canInvite && !m.lastLoginAt && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -110,34 +117,36 @@ export function CatererTeam({
           </ul>
         )
       )}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          type="email"
-          aria-label="Email de la persona del catering"
-          placeholder={contact ?? 'cocina@catering.es'}
-          className={fieldClass}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          onKeyDown={onEnter}
-        />
-        <Input
-          aria-label="Nombre de la persona del catering"
-          placeholder="Nombre"
-          className={`${fieldClass} sm:w-44`}
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          onKeyDown={onEnter}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11"
-          disabled={!email.trim() || invite.isPending}
-          onClick={send}
-        >
-          <UserPlus /> {invite.isPending ? 'Enviando…' : 'Dar acceso'}
-        </Button>
-      </div>
+      {canInvite && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            type="email"
+            aria-label="Email de la persona del catering"
+            placeholder={contact ?? 'cocina@catering.es'}
+            className={fieldClass}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={onEnter}
+          />
+          <Input
+            aria-label="Nombre de la persona del catering"
+            placeholder="Nombre"
+            className={`${fieldClass} sm:w-44`}
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            onKeyDown={onEnter}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            disabled={!email.trim() || invite.isPending}
+            onClick={send}
+          >
+            <UserPlus /> {invite.isPending ? 'Enviando…' : 'Dar acceso'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

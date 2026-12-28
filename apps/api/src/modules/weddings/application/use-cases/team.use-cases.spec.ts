@@ -14,6 +14,14 @@ import type { WeddingActorResolver } from './wedding-actor.resolver';
 import { TeamUseCases, teamRoleOf } from './team.use-cases';
 import type { HistoryUseCases } from './history.use-cases';
 
+// Aquí se prueba con todos los roles activos; los que hay hoy, en
+// active-roles.spec.ts.
+jest.mock('../../domain/services/active-roles', () => ({
+  CATERER_ACCOUNTS: true,
+  isActiveTeamRole: () => true,
+  onlyRetiredRole: () => false,
+}));
+
 const admin: WeddingActor = {
   userId: 'me',
   planner: { read: true, write: true },
