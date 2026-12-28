@@ -1,8 +1,9 @@
-import { type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { STATUS_META, TONE_CLASSES, type Tone } from '../format';
 import type { WeddingStatus } from '../api';
+import { NavGroupContext } from '../layout/nav-group';
 
 // Piezas de interfaz del backoffice de bodas, con las medidas del prototipo:
 // tarjetas blancas de radio 18px, títulos 800 con tracking negativo, píldoras
@@ -87,6 +88,8 @@ export function PageTitle({
   actions?: ReactNode;
   crumbs?: { label: string; to?: string }[];
 }) {
+  // En el móvil no hay pestañas a la vista: se dice de qué grupo es.
+  const group = useContext(NavGroupContext);
   return (
     <header className="flex flex-col gap-3">
       {crumbs && crumbs.length > 0 && (
@@ -110,6 +113,11 @@ export function PageTitle({
       )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
+          {group && !crumbs?.length && (
+            <div className="text-muted-foreground text-sm font-bold lg:hidden print:hidden">
+              {group}
+            </div>
+          )}
           <h1 className="text-[32px] leading-tight font-extrabold tracking-[-0.025em] text-balance">
             {title}
           </h1>

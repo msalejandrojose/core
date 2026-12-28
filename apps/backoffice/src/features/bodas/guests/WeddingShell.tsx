@@ -3,11 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useWedding, type WeddingDetail } from '../api';
-import { EmptyState, PageTitle, Panel } from '../components/kit';
-import { WeddingTabs } from '../components/WeddingTabs';
-import { formatDayLong } from '../format';
+import { EmptyState, Panel } from '../components/kit';
+import { WeddingTitle } from './WeddingTitle';
 
-/** Cabecera común de las pestañas de una boda (título, ruta y pestañas). */
+/** Carga la boda y pone el título de la sección. */
 export function WeddingShell({
   section,
   actions,
@@ -44,19 +43,7 @@ export function WeddingShell({
   }
   return (
     <>
-      <PageTitle
-        title={w.title}
-        subtitle={[formatDayLong(w.date), w.venue?.name]
-          .filter(Boolean)
-          .join(' · ')}
-        crumbs={[
-          { label: 'Bodas', to: '/bodas' },
-          { label: w.title, to: `/bodas/${w.id}` },
-          { label: section },
-        ]}
-        actions={actions}
-      />
-      <WeddingTabs id={w.id} />
+      <WeddingTitle w={w} title={section} actions={actions} />
       {children(w)}
     </>
   );

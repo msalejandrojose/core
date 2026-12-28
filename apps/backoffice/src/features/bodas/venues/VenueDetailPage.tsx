@@ -47,6 +47,7 @@ import {
 } from '../components/kit';
 import { formatDateTime, formatDay, initials, personName } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
+import { venueTabsInMenu } from '../layout/nav';
 import { Field } from '../pages/NewWeddingPage';
 import { AgendaPanel } from '../appointments/AgendaPanel';
 import { CartaTab } from '../catering/CartaTab';
@@ -65,9 +66,20 @@ type Tab =
   | 'equipo'
   | 'bodas';
 
+const TITLE: Record<Tab, string> = {
+  ficha: 'Ficha',
+  espacios: 'Espacios',
+  disponibilidad: 'Disponibilidad',
+  carta: 'Carta',
+  personal: 'Personal',
+  resenas: 'Reseñas',
+  equipo: 'Equipo',
+  bodas: 'Próximas bodas',
+};
+
 export function VenueDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { ctx, view } = useOutletContext<BodasOutletContext>();
+  const { ctx, main, view } = useOutletContext<BodasOutletContext>();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab | null) ?? 'ficha';
   // Desde los primeros pasos se viene a marcar fechas, no a poner horario.
@@ -97,16 +109,20 @@ export function VenueDetailPage() {
   const canEdit =
     (isPlanner && ctx.canManage) || membership?.role === 'MANAGER';
 
+  // Quien lleva solo esta finca tiene sus secciones en el menú, y su nombre en
+  // la cabecera.
+  const inMenu = venueTabsInMenu(ctx, main, venue.id);
+
   return (
     <>
       <PageTitle
-        title={venue.name}
-        subtitle={[
-          venue.city,
-          venue.maxCapacity ? `Aforo ${venue.maxCapacity}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
+        title={inMenu ? TITLE[tab] : venue.name}
+        subtitle={
+          (!inMenu || tab === 'ficha') &&
+          [venue.city, venue.maxCapacity ? `Aforo ${venue.maxCapacity}` : null]
+            .filter(Boolean)
+            .join(' · ')
+        }
         crumbs={
           isPlanner
             ? [{ label: 'Fincas', to: '/fincas' }, { label: venue.name }]
@@ -115,7 +131,7 @@ export function VenueDetailPage() {
         actions={
           <>
             {!venue.isActive && <Pill tone="neutral">De baja</Pill>}
-            {(canEdit || (isPlanner && ctx.canManage)) && (
+            {!inMenu && canEdit && (
               <Button asChild variant="outline" className="h-11 rounded-xl">
                 <Link to={`/presupuestos?finca=${venue.id}`}>Presupuestos</Link>
               </Button>
@@ -123,31 +139,33 @@ export function VenueDetailPage() {
           </>
         }
       />
-      <Segmented
-        label="Secciones de la finca"
-        value={tab}
-        onChange={(t) =>
-          setParams(t === 'ficha' ? {} : { tab: t }, { replace: true })
-        }
-        options={[
-          { value: 'ficha', label: 'Ficha' },
-          { value: 'espacios', label: 'Espacios', count: venue.spacesCount },
-          { value: 'disponibilidad', label: 'Disponibilidad' },
-          { value: 'carta', label: 'Carta' },
-          { value: 'personal', label: 'Personal' },
-          { value: 'resenas', label: 'Reseñas' },
-          ...(canEdit
-            ? [
-                {
-                  value: 'equipo' as const,
-                  label: 'Equipo',
-                  count: venue.membersCount,
-                },
-              ]
-            : []),
-          { value: 'bodas', label: 'Bodas', count: venue.upcomingWeddings },
-        ]}
-      />
+      {!inMenu && (
+        <Segmented
+          label="Secciones de la finca"
+          value={tab}
+          onChange={(t) =>
+            setParams(t === 'ficha' ? {} : { tab: t }, { replace: true })
+          }
+          options={[
+            { value: 'ficha', label: 'Ficha' },
+            { value: 'espacios', label: 'Espacios', count: venue.spacesCount },
+            { value: 'disponibilidad', label: 'Disponibilidad' },
+            { value: 'carta', label: 'Carta' },
+            { value: 'personal', label: 'Personal' },
+            { value: 'resenas', label: 'Reseñas' },
+            ...(canEdit
+              ? [
+                  {
+                    value: 'equipo' as const,
+                    label: 'Equipo',
+                    count: venue.membersCount,
+                  },
+                ]
+              : []),
+            { value: 'bodas', label: 'Bodas', count: venue.upcomingWeddings },
+          ]}
+        />
+      )}
       {tab === 'ficha' && (
         <VenueInfo
           venue={venue}

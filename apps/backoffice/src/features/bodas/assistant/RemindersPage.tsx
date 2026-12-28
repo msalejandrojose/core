@@ -266,7 +266,7 @@ export function RemindersPage() {
           })}
         </section>
 
-        <aside className="flex w-full flex-col gap-4 xl:sticky xl:top-[132px] xl:w-[340px]">
+        <aside className="flex w-full flex-col gap-4 xl:sticky xl:top-[183px] xl:w-[340px]">
           <Panel title="Avisos automáticos">
             <p className="text-body text-sm">
               Salen solos de los datos de cada boda y desaparecen cuando se

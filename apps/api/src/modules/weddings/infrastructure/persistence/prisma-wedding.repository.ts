@@ -198,14 +198,29 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       if (extra.offerId) {
         const offerId = extra.offerId;
         const { count } = await tx.weddingVenueOffer.updateMany({
-          where: { id: offerId, status: 'SIGNED', weddingId: null },
+          where: {
+            id: offerId,
+            weddingId: null,
+            OR: [
+              { status: 'SIGNED' },
+              {
+                status: 'SENT',
+                asksSignature: false,
+                interestedAt: { not: null },
+              },
+            ],
+          },
           data: { weddingId: wedding.id },
         });
         if (!count) throw new WeddingOfferChangedError();
-        await tx.weddingVenueAvailability.updateMany({
-          where: { offerId },
-          data: { weddingId: wedding.id },
-        });
+        // La fecha del presupuesto pasa a la boda, salvo que ya lleve la suya.
+        if (extra.hold)
+          await tx.weddingVenueAvailability.deleteMany({ where: { offerId } });
+        else
+          await tx.weddingVenueAvailability.updateMany({
+            where: { offerId },
+            data: { weddingId: wedding.id },
+          });
         await tx.weddingVenueOfferEvent.create({
           data: { offerId, kind: 'WEDDING_CREATED' },
         });

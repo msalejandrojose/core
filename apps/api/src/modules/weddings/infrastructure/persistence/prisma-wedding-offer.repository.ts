@@ -243,6 +243,7 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
         validUntil: true,
         viewedAt: true,
         interestedAt: true,
+        weddingId: true,
         events: { ...event, take: 1 },
       },
       orderBy: { updatedAt: 'desc' },
@@ -314,6 +315,7 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
           id,
           revision: offer.revision,
           status: { in: ['DRAFT', 'SENT'] },
+          weddingId: null,
         },
         data: {
           ...toData(content),
@@ -321,6 +323,8 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
           status: opts.status,
           ...(opts.status === 'SENT' ? { sentAt: opts.now } : {}),
           ...(opts.keepsAnswer ? {} : { viewedAt: null, interestedAt: null }),
+          // Lo que se le pasó a la organización era lo de antes.
+          toldAt: null,
         },
       });
       if (!count) return 'STALE';
@@ -346,6 +350,7 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
       const where = {
         id,
         status: { in: ['DRAFT', 'SENT'] },
+        weddingId: null,
       } satisfies Prisma.WeddingVenueOfferWhereInput;
       // Antes que el presupuesto: al borrarlo, el día se quedaría sin dueño.
       await tx.weddingVenueAvailability.deleteMany({
@@ -512,6 +517,8 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
   async forgetUnsigned(before: Date): Promise<number> {
     const { count } = await this.prisma.weddingVenueOffer.deleteMany({
       where: {
+        // Los que ya son una boda se borran con los datos de la boda.
+        weddingId: null,
         OR: [
           { status: 'SENT', validUntil: { lt: before } },
           {

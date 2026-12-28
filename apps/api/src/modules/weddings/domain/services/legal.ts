@@ -4,6 +4,7 @@
 // Nada obliga ni borra hasta que un administrador lo decide: sin versión
 // publicada no se pide aceptar, y sin plazo elegido no hay borrado automático.
 
+import { DEFAULT_HOSTING } from './legal-texts';
 import { addDays } from './reminders';
 import { plannerCan, plannerSeesAll, type WeddingActor } from './wedding-actor';
 
@@ -75,7 +76,7 @@ const HOLES: Record<
   tribunales: { label: 'Juzgados y tribunales', value: (s) => s.jurisdiction },
   alojamiento: {
     label: 'Dónde se alojan los datos',
-    value: (s) => s.hosting,
+    value: (s) => s.hosting?.trim() || DEFAULT_HOSTING,
   },
   conservacion: {
     label: 'Plazo de borrado',

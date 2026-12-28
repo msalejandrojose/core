@@ -80,7 +80,7 @@ const FIELDS: {
   {
     key: 'hosting',
     label: 'Dónde se alojan los datos y las copias',
-    placeholder: 'Por ejemplo: Google Cloud (Bélgica) y TiDB Cloud (Fráncfort)',
+    placeholder: 'Vacío: Google Cloud, TiDB Cloud, Cloudflare y Resend',
     max: 500,
   },
 ];
