@@ -21,6 +21,7 @@ export const NOTICE_TOPICS = [
   'GIFT',
   'MUSIC',
   'OFFER',
+  'INSTAGRAM',
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
@@ -58,6 +59,8 @@ const EMAIL_BY_DEFAULT: Record<NoticeTopic, boolean> = {
   // Lo manda la organización a mano: sin email, no se enterarían.
   MUSIC: true,
   OFFER: true,
+  // Solo se puede contestar durante 24 horas.
+  INSTAGRAM: true,
 };
 
 /** Lo guardado sobre las opciones por defecto; un tema nuevo sale activado. */
@@ -98,6 +101,7 @@ export const TOPIC_AREA: Record<NoticeTopic, PlannerArea> = {
   GIFT: 'guests',
   MUSIC: 'guests',
   OFFER: 'weddings',
+  INSTAGRAM: 'team',
 };
 
 const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
@@ -110,6 +114,7 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
     'PAYMENT',
     'APPOINTMENT',
     'OFFER',
+    'INSTAGRAM',
   ],
   VENUE: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT', 'OFFER'],
   COUPLE: [
@@ -134,6 +139,8 @@ export function topicsFor(actor: WeddingActor): NoticeTopic[] {
       (p) =>
         RECEIVES[p].includes(t) &&
         (p !== 'PLANNER' || plannerCan(actor, TOPIC_AREA[t], 'READ')) &&
+        // Es de administración, que es quien lleva el equipo.
+        (t !== 'INSTAGRAM' || plannerCan(actor, 'team', 'WRITE')) &&
         // Los presupuestos son de la gerencia de la finca.
         (t !== 'OFFER' ||
           p !== 'VENUE' ||

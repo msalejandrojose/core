@@ -11,6 +11,7 @@ import {
   Music,
   TriangleAlert,
   Wallet,
+  MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -114,6 +115,13 @@ const TOPIC: Record<
     tone: 'blue',
     label: 'Presupuestos',
     when: 'Una pareja contesta o firma un presupuesto',
+  },
+  INSTAGRAM: {
+    icon: MessagesSquare,
+    tone: 'amber',
+    label: 'Instagram',
+    when: 'Alguien espera tu respuesta en Instagram',
+    hint: 'Solo administración',
   },
 };
 

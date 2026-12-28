@@ -192,4 +192,49 @@ describe('ChatWithAgentUseCase', () => {
     );
     void useCase;
   });
+
+  describe('desde otro canal', () => {
+    const input = {
+      agentCode: 'coach',
+      audience: 'INSTAGRAM',
+      tools: ['pasar'],
+      dailyLimit: 10,
+      history: [],
+      message: 'Hola',
+    };
+    const text = {
+      id: 'r1',
+      text: 'Hola',
+      functionCalls: [],
+      usage: usage(1, 1),
+    };
+    function channel(responses: LlmResponse[], today = 0) {
+      const t = setup(responses);
+      const repo = t.repo as unknown as Record<string, jest.Mock>;
+      repo.countRequests = jest.fn().mockResolvedValue(today);
+      repo.findAgentByCode.mockResolvedValue({
+        ...AGENT,
+        audience: 'INSTAGRAM',
+      });
+      return { ...t, spies: repo };
+    }
+
+    it('contesta sin guardar la conversación', async () => {
+      const t = channel([text]);
+      const out = await t.useCase.channel(input);
+      expect(out).toMatchObject({ reply: 'Hola', handoff: null });
+      expect(out.known).toContain('Eres un coach.');
+      expect(t.spies.createConversation).not.toHaveBeenCalled();
+      expect(t.spies.addMessage).not.toHaveBeenCalled();
+    });
+
+    it('no usa un agente de otro público ni pasa del tope diario', async () => {
+      await expect(
+        channel([text]).useCase.channel({ ...input, audience: 'COUPLE' }),
+      ).rejects.toThrow('AGENT_NOT_FOUND');
+      await expect(channel([text], 10).useCase.channel(input)).rejects.toThrow(
+        'AI_BUSY',
+      );
+    });
+  });
 });
