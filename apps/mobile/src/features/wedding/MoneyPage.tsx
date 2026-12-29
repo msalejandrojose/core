@@ -21,7 +21,7 @@ const TABS = [
   { id: 'resumen', label: 'Resumen', Tab: MoneySummary },
   { id: 'gastos', label: 'Gastos', Tab: MoneyExpenses },
   { id: 'versiones', label: 'Versiones', Tab: MoneyVersions },
-  { id: 'regalos', label: 'Regalos', Tab: MoneyGifts },
+  { id: 'regalos', label: 'Recibidos', Tab: MoneyGifts },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 

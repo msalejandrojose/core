@@ -44,10 +44,10 @@ export function LeadsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Contactos"
+        title="Interesados"
         description="Quien ha escrito desde la web de Unaly y cómo va cada uno."
         actions={
-          <CreateLeadDialog trigger={<Button>Nuevo contacto</Button>} />
+          <CreateLeadDialog trigger={<Button>Añadir interesado</Button>} />
         }
       />
       <DataTable
@@ -75,7 +75,7 @@ export function LeadsPage() {
           resetPaging();
         }}
         searchPlaceholder="Buscar por nombre, email o empresa…"
-        emptyMessage="Aún no hay contactos"
+        emptyMessage="Aún no hay interesados"
         toolbar={
           <div className="flex items-center gap-2">
             <Select

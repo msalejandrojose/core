@@ -12,14 +12,12 @@ import {
 import {
   calendarClearOutline,
   documentTextOutline,
-  alarmOutline,
   globeOutline,
   heartOutline,
   giftOutline,
   gridOutline,
   imagesOutline,
   musicalNotesOutline,
-  logoInstagram,
   paperPlaneOutline,
   notificationsOutline,
   sparklesOutline,
@@ -38,7 +36,7 @@ import { AppointmentList } from './AppointmentList';
 import { useAppointments } from './appointments';
 import { albumHint, useAlbum } from './album';
 import { pendingVotes, useBudget } from './budget';
-import { apiMessage, dueLabel, euros, personName } from './format';
+import { apiMessage, daysUntil, dueLabel, euros, personName } from './format';
 import { FirstSteps } from './FirstSteps';
 import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
@@ -190,7 +188,7 @@ export default function CoupleHomePage() {
         <ErrorState onRetry={() => void reloadWedding(true)} />
         {readOfflineDay(user?.id) && (
           <IonButton fill="outline" routerLink="/tabs/home/cronograma">
-            Ver el cronograma guardado
+            Ver el horario guardado
           </IonButton>
         )}
       </Screen>
@@ -228,6 +226,109 @@ export default function CoupleHomePage() {
         })
       : null;
   const lastThread = (threads.data ?? []).find((t) => t.lastMessage);
+  const paymentSoon =
+    nextPayment &&
+    (nextPayment.status === 'OVERDUE' ||
+      (nextPayment.dueDate != null && daysUntil(nextPayment.dueDate) <= 14));
+  const money = [
+    votes.length &&
+      (votes.length === 1
+        ? '1 gasto por decidir'
+        : `${votes.length} gastos por decidir`),
+    paymentSoon &&
+      `${nextPayment.status === 'OVERDUE' ? 'Pago atrasado' : 'Próximo pago'}: ${euros(nextPayment.amountCents)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // Lo que toca ahora va primero: la última semana, el día; después, los recuerdos.
+  const after = days !== null && days < 0;
+  const lastWeek = days !== null && days >= 0 && days <= 7;
+  const albumTile = (
+    <Tile
+      to="/tabs/home/album"
+      icon={imagesOutline}
+      title="Álbum de los invitados"
+      hint={albumNow.text}
+      hot={albumNow.hot}
+    />
+  );
+  const banquet = (
+    <TileGroup title="El banquete">
+      <Tile
+        to="/tabs/home/mesas"
+        icon={gridOutline}
+        title="Mesas"
+        hint={
+          seating.data
+            ? unseated
+              ? `${unseated} sin sitio`
+              : 'Todos sentados'
+            : '…'
+        }
+        hot={unseated > 0}
+      />
+      <Tile
+        to="/tabs/home/entregas"
+        icon={paperPlaneOutline}
+        title="Enviar a la finca"
+        hint={deliveries.error ? 'A la finca' : toDeliver.text}
+        hot={toDeliver.hot}
+      />
+    </TileGroup>
+  );
+  const forGuests = (
+    <TileGroup title="Para vuestros invitados">
+      <Tile
+        to="/tabs/home/web"
+        icon={globeOutline}
+        title="Vuestra web"
+        hint={siteHint(site.data)}
+      />
+      <Tile
+        to="/tabs/home/regalos"
+        icon={giftOutline}
+        title="Lista de regalos"
+        hint={giftsNow.text}
+        hot={giftsNow.hot}
+      />
+      <Tile
+        to="/tabs/home/musica"
+        icon={musicalNotesOutline}
+        title="Música"
+        hint={musicNow.text}
+        hot={musicNow.hot}
+      />
+      {!after && albumTile}
+    </TileGroup>
+  );
+  const theDay = (
+    <TileGroup title="El día">
+      <Tile
+        to="/tabs/home/cronograma"
+        icon={calendarClearOutline}
+        title="Horario del día"
+        hint="Hora a hora"
+      />
+      <Tile
+        to="/tabs/home/documentos"
+        icon={documentTextOutline}
+        title="Documentos"
+        hint={toSign ? `${toSign} por firmar` : 'Nada pendiente'}
+        hot={toSign > 0}
+      />
+    </TileGroup>
+  );
+  const memories = (
+    <TileGroup title="Después de la boda">
+      {after && albumTile}
+      <Tile
+        to="/tabs/home/mensajes-invitados"
+        icon={heartOutline}
+        title="Dedicatorias de los invitados"
+        hint={feedbackHint(feedback.data)}
+      />
+    </TileGroup>
+  );
 
   async function done(taskId: string) {
     const before = tasks.data;
@@ -287,122 +388,6 @@ export default function CoupleHomePage() {
         />
       )}
 
-      <div className="bodas-tiles">
-        <Tile
-          to="/tabs/pagos"
-          icon={walletOutline}
-          title="Dinero"
-          hint={
-            votes.length
-              ? `${votes.length} por decidir`
-              : nextPayment
-                ? `Próximo pago ${euros(nextPayment.amountCents)}`
-                : 'Al día'
-          }
-          hot={votes.length > 0}
-        />
-        <Tile
-          to="/tabs/home/mesas"
-          icon={gridOutline}
-          title="Mesas"
-          hint={
-            seating.data
-              ? unseated
-                ? `${unseated} sin sitio`
-                : 'Todos sentados'
-              : '…'
-          }
-          hot={unseated > 0}
-        />
-        <Tile
-          to="/tabs/home/entregas"
-          icon={paperPlaneOutline}
-          title="Entregas"
-          hint={deliveries.error ? 'A la finca' : toDeliver.text}
-          hot={toDeliver.hot}
-        />
-        <Tile
-          to="/tabs/home/web"
-          icon={globeOutline}
-          title="Vuestra web"
-          hint={siteHint(site.data)}
-        />
-        <Tile
-          to="/tabs/home/regalos"
-          icon={giftOutline}
-          title="Regalos"
-          hint={giftsNow.text}
-          hot={giftsNow.hot}
-        />
-        <Tile
-          to="/tabs/home/musica"
-          icon={musicalNotesOutline}
-          title="Música"
-          hint={musicNow.text}
-          hot={musicNow.hot}
-        />
-        <Tile
-          to="/tabs/home/album"
-          icon={imagesOutline}
-          title="Álbum de los invitados"
-          hint={albumNow.text}
-          hot={albumNow.hot}
-        />
-        <Tile
-          to="/tabs/home/historia"
-          icon={logoInstagram}
-          title="Historia de Instagram"
-          hint={
-            days !== null && days < 0
-              ? 'Contad cómo fue'
-              : 'Contad que os casáis'
-          }
-        />
-        <Tile
-          to="/tabs/home/mensajes-invitados"
-          icon={heartOutline}
-          title="Mensajes de la boda"
-          hint={feedbackHint(feedback.data)}
-        />
-        <Tile
-          to="/tabs/home/documentos"
-          icon={documentTextOutline}
-          title="Documentos"
-          hint={toSign ? `${toSign} por firmar` : 'Nada pendiente'}
-          hot={toSign > 0}
-        />
-        <Tile
-          to="/tabs/home/cronograma"
-          icon={calendarClearOutline}
-          title="Cronograma"
-          hint="El día, hora a hora"
-        />
-        <Tile
-          to="/tabs/home/recordatorios"
-          icon={alarmOutline}
-          title="Recordatorios"
-          hint="Lo que no se os puede pasar"
-        />
-        <Tile
-          to="/tabs/home/asistente"
-          icon={sparklesOutline}
-          title="Pregunta a Unaly"
-          hint="Vuestro asistente"
-        />
-      </div>
-
-      {w && appointments.data && (
-        <AppointmentList
-          items={appointments.data}
-          weddingId={w.id}
-          canAsk={
-            (w.status === 'INQUIRY' || w.status === 'BOOKED') &&
-            (days === null || days > 0)
-          }
-          onChange={appointments.reload}
-        />
-      )}
-
       <SectionTitle
         action={
           <IonButton size="small" fill="clear" routerLink="/tabs/tareas">
@@ -412,10 +397,23 @@ export default function CoupleHomePage() {
       >
         Os toca a vosotros
       </SectionTitle>
+      {money && (
+        <IonList inset style={{ margin: 0 }}>
+          <IonItem button detail lines="none" routerLink="/tabs/pagos">
+            <IonIcon
+              slot="start"
+              icon={walletOutline}
+              color="primary"
+              aria-hidden="true"
+            />
+            <IonLabel className="ion-text-wrap">{money}</IonLabel>
+          </IonItem>
+        </IonList>
+      )}
       {!tasks.data ? (
         <SkeletonList rows={3} />
       ) : myTasks.length === 0 ? (
-        <Muted>Nada pendiente por vuestra parte. ¡Disfrutad!</Muted>
+        !money && <Muted>Nada pendiente por vuestra parte. ¡Disfrutad!</Muted>
       ) : (
         <IonList inset style={{ margin: 0 }}>
           {myTasks.slice(0, 3).map((t) => (
@@ -433,6 +431,18 @@ export default function CoupleHomePage() {
             </IonItem>
           ))}
         </IonList>
+      )}
+
+      {w && appointments.data && (
+        <AppointmentList
+          items={appointments.data}
+          weddingId={w.id}
+          canAsk={
+            (w.status === 'INQUIRY' || w.status === 'BOOKED') &&
+            (days === null || days > 0)
+          }
+          onChange={appointments.reload}
+        />
       )}
 
       {lastThread?.lastMessage && (
@@ -461,7 +471,29 @@ export default function CoupleHomePage() {
           </IonList>
         </>
       )}
+
+      {after && memories}
+      {lastWeek && theDay}
+      {banquet}
+      {forGuests}
+      {!lastWeek && theDay}
+      {!after && memories}
     </Screen>
+  );
+}
+
+function TileGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section style={{ display: 'grid', gap: 10 }}>
+      <SectionTitle>{title}</SectionTitle>
+      <div className="bodas-tiles">{children}</div>
+    </section>
   );
 }
 

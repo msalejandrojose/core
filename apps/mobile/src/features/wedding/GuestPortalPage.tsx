@@ -142,8 +142,8 @@ export default function GuestPortalPage() {
         </IonList>
       ) : (
         <Muted>
-          Cuando el cronograma tenga momentos, elegiréis aquí cuáles ven los
-          invitados.
+          Cuando el horario del día tenga momentos, elegiréis aquí cuáles ven
+          los invitados.
         </Muted>
       )}
 

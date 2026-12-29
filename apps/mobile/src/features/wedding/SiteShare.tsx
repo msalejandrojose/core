@@ -4,12 +4,13 @@ import {
   IonIcon,
   IonInput,
   IonItem,
+  IonLabel,
   IonList,
   IonRadio,
   IonRadioGroup,
   useIonAlert,
 } from '@ionic/react';
-import { copyOutline, shareOutline } from 'ionicons/icons';
+import { copyOutline, logoInstagram, shareOutline } from 'ionicons/icons';
 import { toast } from '@/lib/toast';
 import { siteBase, typedSlug, type Site } from './site';
 import type { SiteTabProps } from './SitePage';
@@ -161,6 +162,21 @@ export default function SiteShare({ site, change }: SiteTabProps) {
           )
         )}
       </div>
+
+      <IonList inset style={{ margin: 0 }}>
+        <IonItem button detail lines="none" routerLink="/tabs/home/historia">
+          <IonIcon
+            slot="start"
+            icon={logoInstagram}
+            color="primary"
+            aria-hidden="true"
+          />
+          <IonLabel className="ion-text-wrap">
+            <strong>Historia de Instagram</strong>
+            <p>Una imagen lista para contar vuestra boda</p>
+          </IonLabel>
+        </IonItem>
+      </IonList>
 
       <SectionTitle>Quién puede entrar</SectionTitle>
       <IonRadioGroup

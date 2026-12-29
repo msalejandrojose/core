@@ -65,7 +65,7 @@ export default function GiftsPage() {
 
   const shell = (children: ReactNode) => (
     <Screen
-      title="Regalos"
+      title="Lista de regalos"
       back="/tabs/home"
       onRefresh={reload}
       end={

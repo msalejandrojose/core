@@ -38,14 +38,14 @@ export default function SitePage() {
   const { data, setData, error, reload } = useSite(weddingId);
   const portal = usePortal(weddingId);
   const [tab, setTab] = useState<Tab>('content');
-  // Desde los primeros pasos se llega a ?ver=estilo.
+  // Desde los primeros pasos se llega a ?ver=estilo, y al volver de la
+  // historia, a ?ver=compartir.
   const { pathname, search } = useLocation();
   useEffect(() => {
-    if (
-      pathname.endsWith('/web') &&
-      new URLSearchParams(search).get('ver') === 'estilo'
-    )
-      setTab('look');
+    if (!pathname.endsWith('/web')) return;
+    const see = new URLSearchParams(search).get('ver');
+    if (see === 'estilo') setTab('look');
+    if (see === 'compartir') setTab('share');
   }, [pathname, search]);
   // Con dos toques seguidos, la respuesta del primero no deshace el segundo.
   const last = useRef(0);

@@ -5,6 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { PageTitle, Panel, Pill } from '../components/kit';
+import {
+  APPOINTMENT_LABEL,
+  APPOINTMENT_STATUS,
+  hourLabel,
+  slotDay,
+  slotLabel,
+  useAppointments,
+} from '../appointments/api';
 import { useCalendar, PARTY_LABEL } from './api';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -12,7 +20,7 @@ const ymd = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
-/** Calendario general: bodas, tareas que vencen y pre-reservas de fincas. */
+/** Calendario general: bodas, citas, tareas que vencen y pre-reservas de fincas. */
 export function CalendarPage() {
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -29,6 +37,11 @@ export function CalendarPage() {
   const from = ymd(cells[0]);
   const to = ymd(cells[41]);
   const { data, isLoading } = useCalendar(from, to);
+  // Solo las próximas y en pie: las canceladas dejan el hueco libre.
+  const appointments = useAppointments();
+  const visits = (appointments.data ?? []).filter(
+    (a) => a.status === 'REQUESTED' || a.status === 'CONFIRMED',
+  );
   const today = ymd(new Date());
   const title = month.toLocaleDateString('es-ES', {
     month: 'long',
@@ -39,16 +52,23 @@ export function CalendarPage() {
 
   const byDay = new Map<
     string,
-    { weddings: typeof w; tasks: typeof t; holds: typeof h }
+    {
+      weddings: typeof w;
+      visits: typeof visits;
+      tasks: typeof t;
+      holds: typeof h;
+    }
   >();
   const w = data?.weddings ?? [];
   const t = data?.tasks ?? [];
   const h = data?.holds ?? [];
   const slot = (d: string) => {
-    if (!byDay.has(d)) byDay.set(d, { weddings: [], tasks: [], holds: [] });
+    if (!byDay.has(d))
+      byDay.set(d, { weddings: [], visits: [], tasks: [], holds: [] });
     return byDay.get(d)!;
   };
   w.forEach((x) => slot(x.date).weddings.push(x));
+  visits.forEach((x) => slot(slotDay(x.startsAt)).visits.push(x));
   t.forEach((x) => slot(x.dueDate).tasks.push(x));
   h.forEach((x) => slot(x.date).holds.push(x));
 
@@ -56,7 +76,7 @@ export function CalendarPage() {
     <>
       <PageTitle
         title="Calendario"
-        subtitle="Bodas, tareas que vencen y pre-reservas de las fincas"
+        subtitle="Bodas, próximas citas, tareas que vencen y pre-reservas de las fincas"
         actions={
           <span className="flex flex-wrap items-center gap-1">
             <Button
@@ -96,6 +116,9 @@ export function CalendarPage() {
           <i className="bg-primary size-2.5 rounded-full" /> Boda
         </span>
         <span className="flex items-center gap-1.5">
+          <i className="bg-success size-2.5 rounded-full" /> Cita
+        </span>
+        <span className="flex items-center gap-1.5">
           <i className="bg-warning size-2.5 rounded-full" /> Tarea
         </span>
         <span className="flex items-center gap-1.5">
@@ -129,6 +152,25 @@ export function CalendarPage() {
                     title={x.venue?.name ?? undefined}
                   >
                     {x.title}
+                  </Link>
+                )),
+                ...(s?.visits ?? []).map((x) => (
+                  <Link
+                    key={`a${x.id}`}
+                    to="/citas"
+                    className="bg-success-soft text-success line-clamp-2 break-words rounded-md px-1.5 py-0.5 text-xs font-semibold hover:underline"
+                    title={[
+                      APPOINTMENT_LABEL[x.kind],
+                      x.wedding?.title,
+                      x.placeName,
+                      slotLabel(x.startsAt),
+                      APPOINTMENT_STATUS[x.status].label,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  >
+                    {hourLabel(x.startsAt)} {APPOINTMENT_LABEL[x.kind]}
+                    {x.status === 'REQUESTED' && ' (por confirmar)'}
                   </Link>
                 )),
                 ...(s?.holds ?? []).map((x, i) => (

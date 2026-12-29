@@ -100,5 +100,5 @@ export function leadDisplayName(lead: {
   company: string | null;
 }): string {
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ').trim();
-  return name || lead.email || lead.company || 'Contacto sin nombre';
+  return name || lead.email || lead.company || 'Sin nombre';
 }

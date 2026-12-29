@@ -73,7 +73,7 @@ const TITLE: Record<Tab, string> = {
   carta: 'Carta',
   personal: 'Personal',
   resenas: 'Reseñas',
-  equipo: 'Equipo',
+  equipo: 'Accesos',
   bodas: 'Próximas bodas',
 };
 
@@ -157,7 +157,7 @@ export function VenueDetailPage() {
               ? [
                   {
                     value: 'equipo' as const,
-                    label: 'Equipo',
+                    label: 'Accesos',
                     count: venue.membersCount,
                   },
                 ]
@@ -176,7 +176,8 @@ export function VenueDetailPage() {
       {tab === 'disponibilidad' && calendarFirst && (
         <AvailabilityTab venueId={venue.id} />
       )}
-      {tab === 'disponibilidad' && canEdit && (
+      {/* Quien lleva la finca lo tiene en Citas. */}
+      {tab === 'disponibilidad' && canEdit && !membership && (
         <AgendaPanel type="venue" hostId={venue.id} />
       )}
       {tab === 'espacios' && (
@@ -541,7 +542,7 @@ function SpaceDialog({
   );
 }
 
-// ── Equipo ───────────────────────────────────────────────────────────────
+// ── Accesos ───────────────────────────────────────────────────────────────
 
 function VenueTeam({ venue }: { venue: VenueDetail }) {
   const me = useAuthStore((s) => s.user?.id);
@@ -589,7 +590,7 @@ function VenueTeam({ venue }: { venue: VenueDetail }) {
                 <div className="text-muted-foreground text-sm">{m.email}</div>
               </div>
               <Pill tone={m.role === 'MANAGER' ? 'plum' : 'neutral'}>
-                {m.role === 'MANAGER' ? 'Gerente' : 'Personal'}
+                {m.role === 'MANAGER' ? 'Gerente' : 'Solo consulta'}
               </Pill>
               <span className="text-muted-foreground w-40 text-right text-xs">
                 {m.lastLoginAt
@@ -687,9 +688,9 @@ function VenueTeam({ venue }: { venue: VenueDetail }) {
                   className="border-input bg-card h-11 w-full rounded-[10px] border px-3 text-[15px]"
                 >
                   <option value="MANAGER">
-                    Gerente: edita la ficha, los espacios y el equipo
+                    Gerente: edita la ficha, los espacios y los accesos
                   </option>
-                  <option value="STAFF">Personal: solo consulta</option>
+                  <option value="STAFF">Solo consulta</option>
                 </select>
               </Field>
             </div>
