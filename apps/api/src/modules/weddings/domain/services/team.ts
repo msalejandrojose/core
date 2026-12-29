@@ -2,7 +2,7 @@
 //
 // Cada área del organizador es una subsección de IAM bajo `weddings`, así
 // que se configuran con los permisos de rol de siempre (y se pueden afinar
-// desde Ajustes avanzados). Una subsección sin permiso propio hereda el de
+// desde Ajustes). Una subsección sin permiso propio hereda el de
 // `weddings`. `weddings.all` decide si ve todas las bodas o solo las suyas
 // (las que coordina o en las que está en el equipo).
 //

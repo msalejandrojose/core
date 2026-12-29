@@ -82,12 +82,13 @@ function plannerNav(
         label: 'Mensajes',
         badge: unread,
       },
+      canSettings(ctx) && { to: '/whatsapp', label: 'WhatsApp' },
       ctx.canManageAgents && {
         to: '/instagram',
         label: 'Instagram',
         badge: waiting,
       },
-      canSettings(ctx) && { to: '/whatsapp', label: 'WhatsApp' },
+      canSettings(ctx) && { to: '/leads', label: 'Contactos' },
     ),
     ...group(
       'Fincas y proveedores',
@@ -105,11 +106,12 @@ function plannerNav(
         to: '/facturacion',
         label: 'Facturación',
       },
-      canSettings(ctx) && { to: '/leads', label: 'Contactos' },
       { to: '/encuestas', label: 'Encuestas' },
-      can('team') && { to: '/equipo', label: 'Equipo' },
-      canManageLegal(ctx) && { to: '/legal', label: 'Legal' },
       ctx.canManageAgents && { to: '/agentes', label: 'Agentes' },
+      canManageLegal(ctx) && { to: '/legal', label: 'Legal' },
+      // Quien entra en los ajustes lo tiene allí, junto a los usuarios.
+      can('team') &&
+        !canSettings(ctx) && { to: '/equipo', label: 'Equipo' },
     ),
   ];
 }
@@ -123,15 +125,23 @@ export const SETTINGS_NAV: NavGroup[] = [
   ...group(
     'Usuarios',
     { to: '/users', label: 'Usuarios' },
+    { to: '/equipo', label: 'Equipo' },
     { to: '/roles', label: 'Roles' },
   ),
   ...group(
     'Envíos',
-    { to: '/notifications/deliveries', label: 'Enviados' },
+    // Tipos de cuenta y Webhooks son técnicas: se abren por su dirección.
+    {
+      to: '/notifications/deliveries',
+      label: 'Enviados',
+      also: ['/notifications/webhooks'],
+    },
     { to: '/notifications/message-types', label: 'Plantillas' },
-    { to: '/notifications/accounts', label: 'Cuentas de envío' },
-    { to: '/notifications/account-types', label: 'Tipos de cuenta' },
-    { to: '/notifications/webhooks', label: 'Webhooks' },
+    {
+      to: '/notifications/accounts',
+      label: 'Cuentas de envío',
+      also: ['/notifications/account-types'],
+    },
   ),
   ...group(
     'Workflows',
