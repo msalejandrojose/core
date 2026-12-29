@@ -33,10 +33,10 @@ function toIso(day: string, hhmm: string, after?: Date): Date {
 }
 const tinyField = 'h-9 rounded-lg';
 
-/** Pestaña de operativa de la boda: espacios por franjas y personal con turnos. */
+/** Espacios y personal de la boda: espacios por franjas y personal con turnos. */
 export function OperationsPage() {
   return (
-    <WeddingShell section="Operativa">
+    <WeddingShell section="Espacios y personal">
       {(w) =>
         !w.venue ? (
           <Panel>

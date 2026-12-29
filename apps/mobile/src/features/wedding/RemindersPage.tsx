@@ -98,7 +98,7 @@ export default function RemindersPage() {
   return (
     <Screen
       title="Recordatorios"
-      back="/tabs/home"
+      back="/tabs/tareas"
       end={end}
       onRefresh={() => list.reload()}
     >

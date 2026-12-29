@@ -54,7 +54,7 @@ export const PORTAL_TEXTS: {
   {
     key: 'gifts',
     title: 'Regalo',
-    hint: 'Solo lo ve quien ha confirmado que viene. Si preferís una lista, montadla en «Regalos», en Inicio.',
+    hint: 'Solo lo ve quien ha confirmado que viene. Si preferís una lista, montadla en «Lista de regalos», en Inicio.',
     placeholder: 'Vuestra compañía es el mejor regalo. Si aun así queréis…',
   },
   {

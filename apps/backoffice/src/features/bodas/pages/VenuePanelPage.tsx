@@ -144,42 +144,43 @@ export function VenuePanelPage() {
               </ul>
             )}
           </Panel>
-          <Panel title="Accesos rápidos">
-            <div className="flex flex-col gap-1">
-              {ctx.venues.map((v) => (
-                <Shortcut
-                  key={v.id}
-                  to={`/fincas/${v.id}`}
-                  icon={<LayoutGrid size={18} />}
-                >
-                  {ctx.venues.length === 1 ? 'Ficha y espacios' : v.name}
-                </Shortcut>
-              ))}
-              {ctx.venues
-                .filter((v) => v.role === 'MANAGER')
-                .map((v) => (
+          {/* Quien solo lleva fincas ya lo tiene todo en el menú. */}
+          {planner && (
+            <Panel title="Accesos rápidos">
+              <div className="flex flex-col gap-1">
+                {ctx.venues.map((v) => (
                   <Shortcut
-                    key={`team-${v.id}`}
-                    to={`/fincas/${v.id}?tab=equipo`}
-                    icon={<Users size={18} />}
+                    key={v.id}
+                    to={`/fincas/${v.id}`}
+                    icon={<LayoutGrid size={18} />}
                   >
-                    Equipo{ctx.venues.length > 1 ? ` · ${v.name}` : ''}
+                    {ctx.venues.length === 1 ? 'Ficha y espacios' : v.name}
                   </Shortcut>
                 ))}
-              <Shortcut to={allWeddings} icon={<CalendarHeart size={18} />}>
-                Todas las bodas
-              </Shortcut>
-              {/* En el menú, el asistente es el de la organización. */}
-              {planner && (
+                {ctx.venues
+                  .filter((v) => v.role === 'MANAGER')
+                  .map((v) => (
+                    <Shortcut
+                      key={`team-${v.id}`}
+                      to={`/fincas/${v.id}?tab=equipo`}
+                      icon={<Users size={18} />}
+                    >
+                      Accesos{ctx.venues.length > 1 ? ` · ${v.name}` : ''}
+                    </Shortcut>
+                  ))}
+                <Shortcut to={allWeddings} icon={<CalendarHeart size={18} />}>
+                  Todas las bodas
+                </Shortcut>
+                {/* En el menú, el asistente es el de la organización. */}
                 <Shortcut
                   to="/asistente?vista=finca"
                   icon={<Sparkles size={18} />}
                 >
                   Asistente de la finca
                 </Shortcut>
-              )}
-            </div>
-          </Panel>
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
     </>

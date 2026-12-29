@@ -9,7 +9,7 @@ export default function TimelinePage() {
   const items = day?.items ?? [];
 
   return (
-    <Screen title="Cronograma" back="/tabs/home" onRefresh={reload}>
+    <Screen title="Horario del día" back="/tabs/home" onRefresh={reload}>
       <div role="status" style={{ display: 'contents' }}>
         {day && stale && (
           <div className="bodas-card" style={{ fontSize: 'var(--fs-sm)' }}>
@@ -24,7 +24,7 @@ export default function TimelinePage() {
         <SkeletonList rows={5} />
       ) : items.length === 0 ? (
         <EmptyState
-          title="Aún sin cronograma"
+          title="Aún sin horario"
           description="Lo montaremos con vosotros unas semanas antes."
         />
       ) : (

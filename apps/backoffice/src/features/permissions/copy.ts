@@ -33,7 +33,7 @@ export const SECTION_COPY: Record<string, { name: string; help?: string }> = {
     help: 'Formularios de la web y sus respuestas.',
   },
   files: { name: 'Archivos', help: 'Los ficheros que ha subido cualquiera.' },
-  leads: { name: 'Contactos', help: 'Quien ha pedido información.' },
+  leads: { name: 'Interesados', help: 'Quien ha pedido información.' },
   notifications: {
     name: 'Notificaciones',
     help: 'Correos, WhatsApp y avisos que se envían.',
