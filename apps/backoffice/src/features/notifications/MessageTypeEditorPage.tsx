@@ -1,7 +1,7 @@
-import { ArrowLeft } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { DetailHeader } from '@/components/DetailHeader';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -44,7 +44,6 @@ interface FormValues {
 
 export function MessageTypeEditorPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const [dynErrors, setDynErrors] = useState<FieldErrors>({});
 
   const { data: messageType, isLoading } = useMessageType(id);
@@ -119,28 +118,15 @@ export function MessageTypeEditorPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => navigate('/notifications/message-types')}
-          aria-label="Volver"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            {messageType.name}
-          </h1>
-          <p className="text-muted-foreground font-mono text-sm">
-            {messageType.key}
-          </p>
-        </div>
-      </div>
+      <DetailHeader
+        back="/notifications/message-types"
+        title={messageType.name}
+        subtitle={<span className="font-mono text-sm">{messageType.key}</span>}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between">
             <CardTitle>Contenido</CardTitle>
             <Button size="sm" disabled={update.isPending} onClick={submit}>
               {update.isPending ? 'Guardando…' : 'Guardar'}

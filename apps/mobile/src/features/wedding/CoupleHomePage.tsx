@@ -289,9 +289,9 @@ export default function CoupleHomePage() {
 
       <div className="bodas-tiles">
         <Tile
-          to="/tabs/pagos/presupuesto"
+          to="/tabs/pagos"
           icon={walletOutline}
-          title="Presupuesto"
+          title="Dinero"
           hint={
             votes.length
               ? `${votes.length} por decidir`

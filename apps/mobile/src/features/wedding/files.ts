@@ -35,3 +35,12 @@ export function openDocument(docId: string) {
     }),
   );
 }
+
+/** El PDF o la foto de una opción del presupuesto. */
+export function openQuoteFile(quoteId: string) {
+  return openViewUrl(() =>
+    apiClient.GET('/wedding-quotes/{quoteId}/file-url', {
+      params: { path: { quoteId } },
+    }),
+  );
+}

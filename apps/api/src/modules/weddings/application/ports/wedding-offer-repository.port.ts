@@ -1,4 +1,5 @@
 import type {
+  OfferAnswer,
   OfferCatalog,
   OfferEventKind,
   OfferLine,
@@ -87,6 +88,8 @@ export interface Offer extends OfferContent {
   sentAt: Date | null;
   viewedAt: Date | null;
   interestedAt: Date | null;
+  acceptedAt: Date | null;
+  declinedAt: Date | null;
   signature: OfferSignature | null;
   signedFile: { id: string; storageKey: string } | null;
   signedHash: string | null;
@@ -110,6 +113,8 @@ export interface OfferListItem {
   validUntil: string;
   viewedAt: Date | null;
   interestedAt: Date | null;
+  acceptedAt: Date | null;
+  declinedAt: Date | null;
   weddingId: string | null;
   lastEvent: OfferEvent | null;
 }
@@ -157,7 +162,8 @@ export interface WeddingOfferRepositoryPort {
   ): Promise<string>;
   /**
    * Guarda el contenido (sube la revisión y olvida lo que respondieron al
-   * anterior) y pone, mueve o quita la fecha guardada. `status` es cómo queda.
+   * anterior) y pone, mueve o quita la fecha guardada. Si la pareja lo tiene
+   * en su cuenta, allí también cambia. `status` es cómo queda.
    */
   save(
     offer: Pick<Offer, 'id' | 'revision' | 'venueId'>,
@@ -182,6 +188,17 @@ export interface WeddingOfferRepositoryPort {
     what: 'viewedAt' | 'interestedAt' | 'toldAt',
     at: Date,
   ): Promise<boolean>;
+  /**
+   * Lo que contesta la pareja a esa revisión. Una respuesta quita la otra;
+   * `false` si ya no se puede.
+   */
+  answer(
+    offer: Pick<Offer, 'id' | 'revision'>,
+    answer: OfferAnswer,
+    at: Date,
+  ): Promise<boolean>;
+  /** En qué presupuesto de pareja está guardado. */
+  savedIn(id: string): Promise<{ weddingId: string; quoteId: string } | null>;
   setDepositPaid(id: string, at: Date | null): Promise<void>;
   countMessages(id: string): Promise<number>;
 

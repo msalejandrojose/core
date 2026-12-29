@@ -13,25 +13,25 @@ export interface WorkflowIssue {
 export function validateWorkflow(state: EditorState): WorkflowIssue[] {
   const issues: WorkflowIssue[] = [];
 
-  if (!state.key.trim()) issues.push({ level: 'error', message: 'La key es obligatoria.' });
+  if (!state.key.trim()) issues.push({ level: 'error', message: 'El código es obligatorio.' });
   if (!state.name.trim())
     issues.push({ level: 'error', message: 'El nombre es obligatorio.' });
   if (state.triggers.length === 0)
-    issues.push({ level: 'error', message: 'Añade al menos un trigger.' });
+    issues.push({ level: 'error', message: 'Añade al menos un disparador.' });
   if (state.steps.length === 0)
-    issues.push({ level: 'error', message: 'Añade al menos un step.' });
+    issues.push({ level: 'error', message: 'Añade al menos un paso.' });
 
   state.triggers.forEach((t, i) => {
     if (t.kind === 'event' && !t.eventType?.trim()) {
       issues.push({
         level: 'error',
-        message: `El trigger ${i + 1} (evento) necesita un tipo de evento.`,
+        message: `El disparador ${i + 1} (evento) necesita un tipo de evento.`,
       });
     }
     if (t.kind === 'cron' && !t.cronExpression?.trim()) {
       issues.push({
         level: 'error',
-        message: `El trigger ${i + 1} (cron) necesita una expresión cron.`,
+        message: `El disparador ${i + 1} (cron) necesita una expresión cron.`,
       });
     }
   });
@@ -40,7 +40,7 @@ export function validateWorkflow(state: EditorState): WorkflowIssue[] {
   const keyCounts = new Map<string, number>();
   for (const s of state.steps) {
     if (!s.key.trim()) {
-      issues.push({ level: 'error', message: 'Hay un step sin key.' });
+      issues.push({ level: 'error', message: 'Hay un paso sin código.' });
       continue;
     }
     keyCounts.set(s.key, (keyCounts.get(s.key) ?? 0) + 1);
@@ -49,7 +49,7 @@ export function validateWorkflow(state: EditorState): WorkflowIssue[] {
     if (count > 1) {
       issues.push({
         level: 'error',
-        message: `La key de step "${key}" está duplicada.`,
+        message: `El código de paso "${key}" está repetido.`,
         stepKey: key,
       });
     }
@@ -62,7 +62,7 @@ export function validateWorkflow(state: EditorState): WorkflowIssue[] {
     if (!s.action.trim()) {
       issues.push({
         level: 'error',
-        message: `El step "${s.key || '?'}" no tiene acción.`,
+        message: `El paso "${s.key || '?'}" no tiene acción.`,
         stepKey: s.key,
       });
     }
@@ -78,7 +78,7 @@ export function validateWorkflow(state: EditorState): WorkflowIssue[] {
       if (typeof ref === 'string' && ref && !existing.has(ref)) {
         issues.push({
           level: 'error',
-          message: `El step "${s.key}" apunta (${label}) a un step inexistente: "${ref}".`,
+          message: `El paso "${s.key}" apunta (${label}) a un paso que no existe: "${ref}".`,
           stepKey: s.key,
         });
       }

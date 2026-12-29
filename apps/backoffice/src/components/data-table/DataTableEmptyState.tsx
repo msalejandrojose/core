@@ -16,7 +16,7 @@ export function DataTableEmptyState({
       <TableCell colSpan={colSpan} className="h-48 text-center">
         <div className="text-muted-foreground flex flex-col items-center gap-2">
           <Inbox size={32} />
-          <span className="text-sm">{message}</span>
+          <span className="text-[15px]">{message}</span>
           {cta && <div className="mt-1">{cta}</div>}
         </div>
       </TableCell>

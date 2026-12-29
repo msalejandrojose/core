@@ -11,6 +11,10 @@ import {
   renderActionEmail,
 } from '../../../iam/domain/services/action-email';
 import {
+  MAGIC_LINK_TTL_MS,
+  MagicLinkUseCase,
+} from '../../../iam/application/use-cases/magic-link.use-case';
+import {
   MAILER_PORT,
   type MailerPort,
 } from '../../../mailer/application/ports/mailer.port';
@@ -19,6 +23,7 @@ import {
   WeddingInvalidError,
   WeddingOfferChangedError,
   WeddingOfferLinkError,
+  WeddingUserTypeConflictError,
 } from '../../domain/errors/wedding.errors';
 import {
   CODE_ATTEMPTS,
@@ -49,6 +54,7 @@ import {
 import { NoticesUseCases } from './notices.use-cases';
 import { offerFileName, offerUrl } from './offer.links';
 import { OffersUseCases, type PdfFile } from './offers.use-cases';
+import { WeddingActorResolver } from './wedding-actor.resolver';
 
 const MINUTE = 60_000;
 const NOT_NOW = 'Este presupuesto ya no se puede firmar.';
@@ -84,6 +90,8 @@ export class CoupleOfferUseCases {
     @Inject(WEDDING_LEGAL_REPOSITORY)
     private readonly legal: WeddingLegalRepositoryPort,
     private readonly config: ConfigService,
+    private readonly actors: WeddingActorResolver,
+    private readonly magicLink: MagicLinkUseCase,
   ) {}
 
   async view(
@@ -123,6 +131,10 @@ export class CoupleOfferUseCases {
     const offer = await this.byToken(token);
     if (offer.status !== 'SENT' || isExpired(offer, localDate(now)))
       throw new WeddingOfferChangedError('Este presupuesto ha caducado.');
+    if (offer.acceptedAt || offer.declinedAt)
+      throw new WeddingOfferChangedError(
+        'Ya le habéis contestado desde vuestra cuenta. Podéis cambiarlo allí.',
+      );
     if (await this.offers.markFirst(offer.id, 'interestedAt', now))
       await this.tell(offer, 'INTERESTED', now);
   }
@@ -137,6 +149,49 @@ export class CoupleOfferUseCases {
       );
     await this.offers.event(offer.id, 'MESSAGE', body);
     await this.tell(offer, 'MESSAGE', now);
+  }
+
+  /**
+   * Un enlace a su correo para guardarlo en su cuenta, que se crea si no la
+   * tienen. No se guarda nada hasta que entran: así nadie mete un presupuesto
+   * en la cuenta de otro. Responde igual tengan cuenta o no.
+   */
+  async account(token: string, input: { email: string }): Promise<void> {
+    const offer = await this.byToken(token);
+    const email = input.email.trim().toLowerCase();
+    try {
+      const user = await this.actors.findOrCreateUser({
+        email,
+        userType: 'APP',
+        firstName: null,
+        lastName: null,
+      });
+      if (user.isDeactivated()) return;
+      await this.magicLink.send(
+        user,
+        {
+          subject: `Guardad el presupuesto de ${offer.venue.name}`,
+          title: 'Vuestro presupuesto, en vuestra cuenta',
+          intro: `Con este enlace entráis en vuestra cuenta de Unaly, sin contraseña, y guardáis el presupuesto de ${offer.venue.name} para compararlo con otros. La finca no ve vuestra cuenta. El enlace dura 30 minutos. Si no lo habéis pedido, no hagáis nada.`,
+          cta: 'Guardar el presupuesto',
+        },
+        MAGIC_LINK_TTL_MS,
+        { presupuesto: offer.token },
+      );
+    } catch (e) {
+      if (!(e instanceof WeddingUserTypeConflictError)) throw e;
+      await this.mailer.send({
+        to: email,
+        subject: 'Usad otro correo para guardar el presupuesto',
+        html: renderActionEmail({
+          title: 'Este correo ya se usa para trabajar en Unaly',
+          intro: `Es el de una cuenta de organización o de finca. Para guardar el presupuesto de ${offer.venue.name} hace falta otro correo.`,
+          cta: 'Volver al presupuesto',
+          url: offerUrl(this.config, offer.token),
+        }),
+        text: `Este correo ya se usa para trabajar en Unaly. Para guardar el presupuesto usad otro: ${offerUrl(this.config, offer.token)}`,
+      });
+    }
   }
 
   // ── Firma ──────────────────────────────────────────────────────────────

@@ -29,7 +29,7 @@ export function RolesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Roles"
-        description="Define roles y sus permisos sobre las secciones de la API."
+        description="Lo que puede ver y hacer cada tipo de cuenta."
         actions={<CreateRoleDialog />}
       />
       <DataTable

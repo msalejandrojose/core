@@ -209,7 +209,7 @@ export class CatererUseCases {
     });
     if (!user.isActive)
       throw new WeddingInvalidError(
-        'Esa cuenta está desactivada. Reactívala en Ajustes avanzados › Usuarios.',
+        'Esa cuenta está desactivada. Reactívala en Ajustes › Usuarios.',
       );
     const row = await this.team.findMember(user.id);
     if (row?.roleCodes.some(isTeamRole))

@@ -4,9 +4,8 @@ import { DangerZone } from '@/components/DangerZone';
 import { DetailHeader } from '@/components/DetailHeader';
 import { DetailTabs } from '@/components/DetailTabs';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RacingProfileCard } from '@/features/racing/user-profile/RacingProfileCard';
 import { DeactivateUserDialog } from './components/DeactivateUserDialog';
 import { EditUserForm } from './components/EditUserForm';
 import { ReactivateUserButton } from './components/ReactivateUserButton';
@@ -37,6 +36,7 @@ export function UserDetailPage() {
   return (
     <div className="flex flex-col gap-5">
       <DetailHeader
+        back="/users"
         title={
           <>
             {name || user.email}{' '}
@@ -73,23 +73,13 @@ export function UserDetailPage() {
             <CardContent className="flex flex-col gap-5">
               <p className="text-muted-foreground m-0 text-sm">
                 {user.userType === 'APP'
-                  ? 'Cuenta de la app'
+                  ? 'Cuenta de la app de los novios'
                   : 'Cuenta del backoffice'}{' '}
                 · Desde el {since}
               </p>
               <EditUserForm key={user.id} user={user} />
             </CardContent>
           </Card>
-          {user.userType === 'APP' && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Racing</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <RacingProfileCard userId={user.id} />
-              </CardContent>
-            </Card>
-          )}
           {user.isActive ? (
             <DangerZone
               title="Desactivar la cuenta"

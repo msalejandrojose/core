@@ -23,7 +23,7 @@ export function SendingAccountsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Cuentas de envío"
-        description="Configura las cuentas de cada canal (email, SMS, WhatsApp, push). Los secretos se guardan cifrados."
+        description="Desde dónde salen los correos, SMS, WhatsApp y avisos del móvil. Las claves se guardan cifradas."
         actions={
           <AccountFormDialog
             trigger={

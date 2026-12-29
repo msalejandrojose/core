@@ -50,7 +50,7 @@ export function FormsListPage() {
     <div className="space-y-6">
       <PageHeader
         title="Formularios"
-        description="Diseña formularios dinámicos, publícalos por enlace y revisa las respuestas."
+        description="Crea formularios, compártelos con un enlace y mira las respuestas."
         actions={
           <Button asChild>
             <Link to="/forms/nuevo">

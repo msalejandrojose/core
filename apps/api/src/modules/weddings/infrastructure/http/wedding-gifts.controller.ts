@@ -40,6 +40,7 @@ import {
   GuestGiftListDto,
   MarkContributionDto,
   NewGiftDto,
+  NoteGiftDto,
   SaveGiftDto,
   UpdateGiftListDto,
 } from './dto/gifts.dto';
@@ -56,6 +57,15 @@ const giftOf = (dto: SaveGiftDto) => ({
   note: dto.note ?? null,
   priceCents: dto.priceCents ?? null,
   shopUrl: dto.shopUrl ?? null,
+});
+
+const notedOf = (dto: NoteGiftDto) => ({
+  fromName: dto.fromName,
+  groupId: dto.groupId ?? null,
+  amountCents: dto.amountCents ?? null,
+  method: dto.method ?? null,
+  thing: dto.thing ?? null,
+  message: dto.message ?? null,
 });
 
 // Solo los novios: lo comprueban los casos de uso. La organización y la finca
@@ -175,6 +185,33 @@ export class WeddingGiftsController {
   ): Promise<GiftListDto> {
     const actor = await this.actors.resolve(user.sub);
     return GiftListDto.from(await this.gifts.setPhoto(actor, id, giftId, null));
+  }
+
+  @Post('contributions')
+  @ApiOperation({ summary: 'Apuntar uno que no es de la lista' })
+  @ApiCreatedResponse({ type: GiftListDto })
+  async note(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: NoteGiftDto,
+  ): Promise<GiftListDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return GiftListDto.from(await this.gifts.note(actor, id, notedOf(dto)));
+  }
+
+  @Put('contributions/:contributionId')
+  @ApiOperation({ summary: 'Cambiar uno de los que han apuntado' })
+  @ApiOkResponse({ type: GiftListDto })
+  async updateNoted(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('contributionId', ParseUUIDPipe) contributionId: string,
+    @Body() dto: NoteGiftDto,
+  ): Promise<GiftListDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return GiftListDto.from(
+      await this.gifts.updateNoted(actor, id, contributionId, notedOf(dto)),
+    );
   }
 
   @Patch('contributions/:contributionId')

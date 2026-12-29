@@ -24,7 +24,7 @@ import {
 } from '../types';
 
 function publicUrl(hash: string): string {
-  const base = import.meta.env.VITE_PUBLIC_FORMS_URL ?? window.location.origin;
+  const base = import.meta.env.VITE_PUBLIC_FORMS_URL || window.location.origin;
   return `${base.replace(/\/$/, '')}/forms?f=${encodeURIComponent(hash)}`;
 }
 
@@ -34,9 +34,9 @@ export function InstancesTab({ formId }: { formId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-sm">
-          Cada enlace es una instancia pública con su propia política y ventana.
+          Cada enlace tiene sus propias fechas y límite de respuestas.
         </p>
         <CreateInstanceDialog formId={formId} />
       </div>
@@ -44,15 +44,15 @@ export function InstancesTab({ formId }: { formId: string }) {
       {isLoading ? (
         <Skeleton className="h-48 w-full" />
       ) : instances.length === 0 ? (
-        <div className="text-muted-foreground rounded-md border border-dashed px-4 py-10 text-center text-sm">
+        <div className="text-muted-foreground rounded-[18px] border border-dashed px-4 py-10 text-center text-sm">
           Aún no hay enlaces. Crea el primero con «Nuevo enlace».
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="bg-card overflow-hidden rounded-[18px] border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Política</TableHead>
+                <TableHead>Respuestas</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Enlace</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
@@ -102,7 +102,7 @@ function InstanceRow({
     <TableRow>
       <TableCell>{RESPONSE_POLICY_LABELS[instance.responsePolicy]}</TableCell>
       <TableCell>
-        <Badge variant={isActive ? 'default' : 'secondary'}>
+        <Badge variant={isActive ? 'success' : 'secondary'}>
           {INSTANCE_STATUS_LABELS[instance.status]}
         </Badge>
       </TableCell>
@@ -150,8 +150,9 @@ function InstanceRow({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-destructive hover:text-destructive size-8"
+                className="text-destructive hover:text-destructive size-11 md:size-9"
                 title="Eliminar enlace"
+                aria-label="Eliminar enlace"
               >
                 <Trash2 size={14} />
               </Button>

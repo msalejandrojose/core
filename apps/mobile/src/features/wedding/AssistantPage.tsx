@@ -74,7 +74,7 @@ export function BudgetAgentPage() {
       failed={agents.error && !agents.data}
       title={agent?.name ?? 'Presupuesto'}
       placement="budget"
-      back="/tabs/pagos/presupuesto"
+      back="/tabs/pagos"
     />
   );
 }

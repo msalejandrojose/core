@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Stat } from '@/features/bodas/components/kit';
 import { EFFORT_LABELS, formatInt, formatUsd, useAiAgents, useAiUsage } from './hooks';
 
 const PERIODS = [
@@ -54,7 +55,7 @@ export function AiUsagePage() {
         title="Consumo"
         description="Cada petición a OpenAI con sus tokens de entrada y salida y su coste, calculado con el precio del modelo en ese momento."
         actions={
-          <div className="flex gap-2">
+          <div className="[&_[data-slot=select-trigger]]:bg-card flex flex-wrap gap-2 [&_[data-slot=select-trigger]]:h-11 [&_[data-slot=select-trigger]]:rounded-[10px]">
             <Select value={agentId} onValueChange={(v) => { setAgentId(v); setPage(1); }}>
               <SelectTrigger className="w-48">
                 <SelectValue />
@@ -84,15 +85,14 @@ export function AiUsagePage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {tiles.map((tile) => (
-          <Card key={tile.label}>
-            <CardHeader className="pb-2">
-              <CardDescription>{tile.label}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{tile.value}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-muted-foreground text-xs">{tile.note}</CardContent>
-          </Card>
+          <Stat
+            key={tile.label}
+            label={tile.label}
+            value={<span className="tabular-nums">{tile.value}</span>}
+            hint={tile.note}
+          />
         ))}
       </div>
 

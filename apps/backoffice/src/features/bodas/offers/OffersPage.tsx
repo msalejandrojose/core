@@ -25,8 +25,10 @@ import {
 const FILTERS: { label: string; states: OfferState[] | null }[] = [
   { label: 'Todos', states: null },
   { label: 'Les interesa', states: ['INTERESTED'] },
+  { label: 'Aceptados', states: ['ACCEPTED'] },
   { label: 'Esperando', states: ['SENT', 'VIEWED'] },
   { label: 'Firmados', states: ['SIGNED'] },
+  { label: 'No siguen', states: ['DECLINED'] },
   {
     label: 'Caducados y borradores',
     states: ['EXPIRED', 'DRAFT', 'CANCELLED'],

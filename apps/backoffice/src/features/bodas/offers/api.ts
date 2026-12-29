@@ -45,10 +45,21 @@ export const STATE: Record<OfferState, { label: string; tone: Tone }> = {
   SENT: { label: 'Enviado', tone: 'blue' },
   VIEWED: { label: 'Visto', tone: 'blue' },
   INTERESTED: { label: 'Les interesa', tone: 'amber' },
+  ACCEPTED: { label: 'Aceptado', tone: 'green' },
+  DECLINED: { label: 'No siguen', tone: 'neutral' },
   EXPIRED: { label: 'Caducado', tone: 'neutral' },
   SIGNED: { label: 'Firmado', tone: 'green' },
   CANCELLED: { label: 'Anulado', tone: 'neutral' },
 };
+
+/** Enviado y en pie: aún se puede cambiar, reenviar o pedir firma. */
+export const LIVE: OfferState[] = [
+  'SENT',
+  'VIEWED',
+  'INTERESTED',
+  'ACCEPTED',
+  'DECLINED',
+];
 
 const EVENT: Record<OfferEvent['kind'], string> = {
   CREATED: 'Guardado',
@@ -56,6 +67,8 @@ const EVENT: Record<OfferEvent['kind'], string> = {
   CHANGED: 'Cambiado',
   VIEWED: 'Lo han abierto',
   INTERESTED: 'Les interesa',
+  ACCEPTED: 'Lo han aceptado',
+  DECLINED: 'No siguen',
   MESSAGE: 'Han escrito',
   SIGNATURE_ASKED: 'Firma pedida',
   SIGNED: 'Firmado',

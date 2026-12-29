@@ -27,6 +27,7 @@ jobs:
     uses: ./.github/workflows/deploy-backoffice.yml
     with:
       api_url: https://unaly-dev-api.ajly.online
+      forms_url: https://unaly-dev.ajly.online
       pages_project: unaly-backoffice
       production_branch: bodas-dev
     secrets: inherit

@@ -31,7 +31,7 @@ export const webhookEventColumns: ColumnDef<WebhookEvent>[] = [
     accessorKey: 'signatureValid',
     header: 'Firma',
     cell: ({ row }) => (
-      <Badge variant={row.original.signatureValid ? 'outline' : 'destructive'}>
+      <Badge variant={row.original.signatureValid ? 'success' : 'destructive'}>
         {row.original.signatureValid ? 'Válida' : 'Inválida'}
       </Badge>
     ),

@@ -68,7 +68,7 @@ export function FieldEditorPanel({
   return (
     <div className="space-y-4">
       <div className="grid gap-2">
-        <Label htmlFor="field-key">Key</Label>
+        <Label htmlFor="field-key">Código</Label>
         <Input
           id="field-key"
           value={field.key}

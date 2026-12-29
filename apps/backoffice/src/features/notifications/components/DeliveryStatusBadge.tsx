@@ -3,14 +3,14 @@ import { DELIVERY_STATUS_LABELS, type DeliveryStatus } from '../types';
 
 const VARIANT: Record<
   DeliveryStatus,
-  'default' | 'secondary' | 'outline' | 'destructive'
+  'success' | 'info' | 'warning' | 'secondary' | 'destructive'
 > = {
   pending: 'secondary',
-  sent: 'outline',
-  deferred: 'outline',
-  delivered: 'default',
-  opened: 'default',
-  clicked: 'default',
+  sent: 'info',
+  deferred: 'warning',
+  delivered: 'success',
+  opened: 'success',
+  clicked: 'success',
   unsubscribed: 'secondary',
   spam: 'destructive',
   dropped: 'destructive',

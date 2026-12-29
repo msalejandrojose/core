@@ -33,7 +33,7 @@ type State =
   | { phase: 'missing' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; offer: Offer };
-type Step = 'offer' | 'who' | 'code' | 'done' | 'interested' | 'ask';
+type Step = 'offer' | 'who' | 'code' | 'done' | 'interested' | 'ask' | 'save';
 
 const main =
   'flex min-h-12 w-full items-center justify-center rounded-[12px] bg-[#2F5A8C] px-5 text-base font-extrabold text-white disabled:bg-[#E7E2DC] disabled:text-[#5C544F]';
@@ -206,6 +206,7 @@ function Open({
         {(step === 'interested' || step === 'ask') && (
           <Talk offer={o} interested={step === 'interested'} go={go} />
         )}
+        {step === 'save' && <Save offer={o} go={go} />}
       </main>
     </div>
   );
@@ -341,6 +342,8 @@ function Sheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const closed = o.state === 'EXPIRED' || o.state === 'CANCELLED';
+  // Solo se contesta así desde la cuenta: ya lo tienen guardado.
+  const answered = o.state === 'ACCEPTED' || o.state === 'DECLINED';
   const conditions = [o.cancellationText, o.paymentText].filter(Boolean);
 
   async function interested() {
@@ -449,6 +452,12 @@ function Sheet({
               Firmar y reservar
             </button>
           </>
+        ) : answered ? (
+          <div className="text-[15px] leading-[1.4] font-bold text-[#3D3734]">
+            {o.state === 'ACCEPTED'
+              ? 'Lo habéis aceptado. La finca os dirá cómo reservar la fecha.'
+              : 'Le habéis dicho a la finca que no seguís. Podéis cambiarlo en vuestra cuenta.'}
+          </div>
         ) : o.state === 'INTERESTED' ? (
           <div className="flex items-center gap-2 text-[15px] font-bold text-[#235340]">
             <Icon name="check" />
@@ -472,7 +481,17 @@ function Sheet({
         >
           Preguntar a la finca
         </button>
-        {!closed && !o.asksSignature && (
+        {!closed && !answered && (
+          <button
+            type="button"
+            disabled={o.preview}
+            onClick={() => go('save')}
+            className={second}
+          >
+            Guardarlo en nuestra cuenta
+          </button>
+        )}
+        {!closed && !answered && !o.asksSignature && (
           <div className="text-center text-[15px] text-[#3D3734]">
             Responder no os compromete a nada.
           </div>
@@ -883,6 +902,78 @@ function Talk({
         className={link}
       >
         {o.state === 'SIGNED' ? 'Volver' : 'Volver al presupuesto'}
+      </button>
+    </form>
+  );
+}
+
+// ── Guardarlo en su cuenta ───────────────────────────────────────────────
+
+function Save({ offer: o, go }: { offer: Offer; go: (s: Step) => void }) {
+  const [email, setEmail] = useState('');
+  const [phase, setPhase] = useState<'write' | 'busy' | 'sent'>('write');
+  const [error, setError] = useState('');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setPhase('busy');
+    setError('');
+    try {
+      await api.account(email.trim());
+      setPhase('sent');
+    } catch (err) {
+      setError(failure(err));
+      setPhase('write');
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-1 flex-col justify-center gap-4 px-6 py-8"
+    >
+      {phase === 'sent' && <Tick />}
+      <h1 tabIndex={-1} className={h1}>
+        {phase === 'sent' ? 'Mirad el correo' : 'Guardadlo y comparad fincas'}
+      </h1>
+      {phase === 'sent' ? (
+        <p role="status" className="m-0 text-[17px] break-words text-[#3D3734]">
+          Hemos mandado un enlace a {email.trim()}. Abridlo antes de 30 minutos
+          y el presupuesto quedará en vuestra cuenta. Si no lo veis, mirad en el
+          correo no deseado.
+        </p>
+      ) : (
+        <>
+          <p className="m-0 text-[17px] leading-normal text-[#3D3734]">
+            Tened en el mismo sitio lo que os manda cada finca, sumadle los
+            demás gastos y ved cuánto os cuesta la boda.
+          </p>
+          <TextField
+            label="Vuestro correo"
+            hint="Os llega un enlace para entrar, sin contraseña."
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={255}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {error && <Alert>{error}</Alert>}
+          <button
+            type="submit"
+            disabled={!email.trim() || phase === 'busy'}
+            className={main}
+          >
+            {phase === 'busy' ? 'Enviando…' : 'Enviarme el enlace'}
+          </button>
+          <p className="m-0 text-[15px] text-[#3D3734]">
+            {o.venueName} no ve vuestra cuenta ni los presupuestos de otras
+            fincas.
+          </p>
+        </>
+      )}
+      <button type="button" onClick={() => go('offer')} className={link}>
+        Volver al presupuesto
       </button>
     </form>
   );

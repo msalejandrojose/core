@@ -54,7 +54,9 @@ export function WorkflowCanvas({
   };
 
   return (
-    <div className={`bg-muted/20 w-full rounded-lg border ${className}`}>
+    <div
+      className={`bg-card w-full overflow-hidden rounded-[18px] border ${className}`}
+    >
       <ReactFlow
         nodes={displayNodes as Node[]}
         edges={edges as Edge[]}

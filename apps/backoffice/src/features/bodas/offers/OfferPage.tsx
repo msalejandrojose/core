@@ -25,6 +25,7 @@ import { Field } from '../pages/NewWeddingPage';
 import {
   eventLabel,
   lineMath,
+  LIVE,
   needsText,
   previewUrl,
   STATE,
@@ -157,13 +158,11 @@ export function OfferPage() {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {o.canManage &&
-            !o.weddingId &&
-            ['SENT', 'VIEWED', 'INTERESTED'].includes(o.state) && (
-              <Panel title="Mandar el enlace">
-                <ShareOffer offer={o} />
-              </Panel>
-            )}
+          {o.canManage && !o.weddingId && LIVE.includes(o.state) && (
+            <Panel title="Mandar el enlace">
+              <ShareOffer offer={o} />
+            </Panel>
+          )}
           {o.signature && <Signature offer={o} />}
           <Panel title="Movimientos">
             <ul className="flex flex-col">
@@ -217,6 +216,8 @@ const TITLE: Partial<Record<Offer['state'], string>> = {
   SENT: 'Aún no lo han abierto',
   VIEWED: 'Lo han abierto y no han contestado',
   INTERESTED: 'Les interesa',
+  ACCEPTED: 'Lo han aceptado',
+  DECLINED: 'Han dicho que no siguen',
   EXPIRED: 'Ha caducado',
 };
 
@@ -228,7 +229,8 @@ function Answer({ offer: o }: { offer: Offer }) {
   const ask = useAskSignature();
   const tell = useTellOrganization(o.id);
   const message = o.events.find((e) => e.kind === 'MESSAGE');
-  const live = ['SENT', 'VIEWED', 'INTERESTED'].includes(o.state);
+  const live = LIVE.includes(o.state) && o.state !== 'DECLINED';
+  const wanted = o.state === 'INTERESTED' || o.state === 'ACCEPTED';
   const value = deposit ?? centsToInput(pricing?.terms.depositCents);
   const cents = value.trim() ? parseEuros(value) : null;
   const needs = pricing?.needs ?? [];
@@ -247,7 +249,7 @@ function Answer({ offer: o }: { offer: Offer }) {
     );
   return (
     <Panel
-      className={cn(o.state === 'INTERESTED' && 'border-primary border-2')}
+      className={cn(wanted && 'border-primary border-2')}
       title={TITLE[o.state]}
     >
       {message && (
@@ -322,7 +324,7 @@ function Answer({ offer: o }: { offer: Offer }) {
               Pedir firma
             </Button>
           )}
-          {o.state === 'INTERESTED' &&
+          {wanted &&
             !o.asksSignature &&
             o.date &&
             !o.toldAt &&

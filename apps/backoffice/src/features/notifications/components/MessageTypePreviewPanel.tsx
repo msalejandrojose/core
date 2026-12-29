@@ -65,17 +65,17 @@ export function MessageTypePreviewPanel({
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between">
         <CardTitle className="flex items-center gap-2">
           <Eye size={16} />
-          Preview en vivo
+          Vista previa
         </CardTitle>
         <Button size="sm" disabled={preview.isPending} onClick={refresh}>
           <RefreshCw
             size={14}
             className={preview.isPending ? 'animate-spin' : undefined}
           />
-          {preview.isPending ? 'Generando…' : 'Actualizar preview'}
+          {preview.isPending ? 'Generando…' : 'Actualizar'}
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -109,11 +109,11 @@ export function MessageTypePreviewPanel({
         <div className="border-t pt-3">
           {!preview.data ? (
             <p className="text-muted-foreground text-sm">
-              Pulsa «Actualizar preview» para renderizar el contenido guardado.
+              Pulsa «Actualizar» para ver cómo queda.
             </p>
           ) : html ? (
             <iframe
-              title="Preview del mensaje"
+              title="Vista previa del mensaje"
               srcDoc={html}
               sandbox=""
               className="h-96 w-full rounded-md border bg-white"
@@ -132,7 +132,7 @@ export function MessageTypePreviewPanel({
         {channel === 'WHATSAPP' && (
           <p className="text-muted-foreground text-xs">
             Si el tipo de mensaje usa una plantilla de Meta (`type: "template"`),
-            el preview muestra el JSON enviado a la Cloud API en vez de un texto
+            la vista previa muestra el JSON enviado a la Cloud API en vez de un texto
             libre.
           </p>
         )}

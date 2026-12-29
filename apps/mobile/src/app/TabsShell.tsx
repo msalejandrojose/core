@@ -19,8 +19,14 @@ import {
 import CoupleHomePage from '@/features/wedding/CoupleHomePage';
 import GuestsPage from '@/features/wedding/GuestsPage';
 import TasksPage from '@/features/wedding/TasksPage';
-import PaymentsPage from '@/features/wedding/PaymentsPage';
-import BudgetPage from '@/features/wedding/BudgetPage';
+import MoneyPage from '@/features/wedding/MoneyPage';
+import ExpensePage from '@/features/wedding/ExpensePage';
+import VenueOfferPage from '@/features/wedding/VenueOfferPage';
+import SaveOfferPage from '@/features/wedding/SaveOfferPage';
+import {
+  CompareVersionsPage,
+  VersionPage,
+} from '@/features/wedding/MoneyVersions';
 import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
 import AlbumPage from '@/features/wedding/AlbumPage';
@@ -53,7 +59,7 @@ import { useUnreadStore } from '@/features/notifications/notifications.store';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
 
 /**
- * Shell de la app de los novios: pestañas Inicio / Tareas / Invitados / Pagos /
+ * Shell de la app de los novios: pestañas Inicio / Tareas / Invitados / Dinero /
  * Mensajes, cada una con su stack. Notificaciones y ajustes se abren desde la
  * cabecera de Inicio. La ruta base `/tabs/home` y un fallback cubren cualquier
  * ruta no reconocida (p. ej. venir de `/login` tras autenticarse).
@@ -117,8 +123,23 @@ export default function TabsShell() {
         <Route exact path="/tabs/home/invitados">
           <Redirect to="/tabs/invitados" />
         </Route>
-        <Route exact path="/tabs/pagos" component={PaymentsPage} />
-        <Route exact path="/tabs/pagos/presupuesto" component={BudgetPage} />
+        <Route exact path="/tabs/pagos" component={MoneyPage} />
+        <Route exact path="/tabs/pagos/gasto/:id" component={ExpensePage} />
+        <Route
+          exact
+          path="/tabs/pagos/finca/:quoteId"
+          component={VenueOfferPage}
+        />
+        <Route
+          exact
+          path="/tabs/pagos/comparar"
+          component={CompareVersionsPage}
+        />
+        <Route exact path="/tabs/pagos/version/:id" component={VersionPage} />
+        <Route exact path="/tabs/pagos/guardar" component={SaveOfferPage} />
+        <Route exact path="/tabs/pagos/presupuesto">
+          <Redirect to="/tabs/pagos" />
+        </Route>
         <Route
           exact
           path="/tabs/pagos/presupuesto/agente/:code"
@@ -161,7 +182,7 @@ export default function TabsShell() {
         </IonTabButton>
         <IonTabButton tab="pagos" href="/tabs/pagos">
           <IonIcon icon={walletOutline} aria-hidden="true" />
-          <IonLabel>Pagos</IonLabel>
+          <IonLabel>Dinero</IonLabel>
         </IonTabButton>
         <IonTabButton tab="mensajes" href="/tabs/mensajes">
           <IonIcon icon={chatbubblesOutline} aria-hidden="true" />

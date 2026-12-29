@@ -21,7 +21,7 @@ export function useRetryWorkflowRun(id: string) {
       toast.success('Run reencolado para reintento');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'Error al reintentar el run'));
+      toast.error(getApiErrorMessage(error, 'No se pudo reintentar la ejecución'));
     },
   });
 }

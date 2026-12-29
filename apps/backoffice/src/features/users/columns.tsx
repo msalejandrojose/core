@@ -37,13 +37,17 @@ export const columns: ColumnDef<UserRow>[] = [
   {
     accessorKey: 'userType',
     header: 'Tipo',
-    cell: ({ row }) => <Badge variant="outline">{row.original.userType}</Badge>,
+    cell: ({ row }) => (
+      <Badge variant="secondary">
+        {row.original.userType === 'APP' ? 'App de los novios' : 'Backoffice'}
+      </Badge>
+    ),
   },
   {
     accessorKey: 'isActive',
     header: 'Estado',
     cell: ({ row }) => (
-      <Badge variant={row.original.isActive ? 'default' : 'secondary'}>
+      <Badge variant={row.original.isActive ? 'success' : 'secondary'}>
         {row.original.isActive ? 'Activo' : 'Inactivo'}
       </Badge>
     ),
@@ -56,8 +60,6 @@ export const columns: ColumnDef<UserRow>[] = [
   },
   {
     id: 'actions',
-    cell: ({ row }) => (
-      <RowActions viewHref={`/users/${row.original.id}`} editHref={`/users/${row.original.id}`} />
-    ),
+    cell: ({ row }) => <RowActions viewHref={`/users/${row.original.id}`} />,
   },
 ];

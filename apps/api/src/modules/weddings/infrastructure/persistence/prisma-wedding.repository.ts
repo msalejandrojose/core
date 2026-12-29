@@ -200,10 +200,25 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       hold: { status: 'HOLD' | 'BOOKED'; holdUntil: Date | null } | null;
       coupleUserIds: string[];
       offerId?: string | null;
+      joinWeddingId?: string | null;
     },
   ): Promise<string> {
     return this.prisma.$transaction(async (tx) => {
-      const wedding = await tx.wedding.create({ data, select: { id: true } });
+      const wedding = extra.joinWeddingId
+        ? await tx.wedding.update({
+            where: { id: extra.joinWeddingId },
+            data: {
+              ...data,
+              // Lo que ya habían puesto ellos no se borra.
+              contactEmail: data.contactEmail ?? undefined,
+              contactPhone: data.contactPhone ?? undefined,
+              budgetTargetCents: data.budgetTargetCents ?? undefined,
+              estimatedGuests: data.estimatedGuests ?? undefined,
+              leadSource: data.leadSource ?? undefined,
+            },
+            select: { id: true },
+          })
+        : await tx.wedding.create({ data, select: { id: true } });
       if (extra.hold && data.venueId && data.date) {
         await tx.weddingVenueAvailability.create({
           data: {
@@ -226,7 +241,15 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
               {
                 status: 'SENT',
                 asksSignature: false,
-                interestedAt: { not: null },
+                declinedAt: null,
+                AND: [
+                  {
+                    OR: [
+                      { interestedAt: { not: null } },
+                      { acceptedAt: { not: null } },
+                    ],
+                  },
+                ],
               },
             ],
           },

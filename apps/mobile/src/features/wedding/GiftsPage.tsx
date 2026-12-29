@@ -21,6 +21,7 @@ import GiftModal from './GiftModal';
 import {
   giftNote,
   markContribution,
+  METHOD_LABEL,
   pendingOf,
   removeContribution,
   saveGiftList,
@@ -143,8 +144,6 @@ function Status({ data, onTab }: { data: GiftList; onTab: (t: Tab) => void }) {
 
 // ── Recibidos ────────────────────────────────────────────────────────────
 
-const METHOD = { TRANSFER: 'transferencia', BIZUM: 'Bizum' };
-
 function Received({ weddingId, data, setData }: TabProps) {
   const [busy, setBusy] = useState<string>();
   const [sheet] = useIonActionSheet();
@@ -196,8 +195,9 @@ function Received({ weddingId, data, setData }: TabProps) {
   const askRemove = (c: Contribution) =>
     void alert({
       header: `¿Quitar el regalo de ${c.fromName}?`,
-      message:
-        c.amountCents === null
+      message: !c.giftId
+        ? 'Lo apuntasteis vosotros.'
+        : c.amountCents === null
           ? 'El regalo volverá a estar libre para los demás.'
           : 'Dejará de contar en la lista. Si el dinero os llegó, sigue en vuestra cuenta.',
       buttons: [
@@ -222,7 +222,7 @@ function Received({ weddingId, data, setData }: TabProps) {
               },
             ]
           : []),
-        ...(c.amountCents === null
+        ...(c.amountCents === null || !c.giftId
           ? []
           : [
               {
@@ -252,7 +252,7 @@ function Received({ weddingId, data, setData }: TabProps) {
       <div className="bodas-card bodas-gift-totals">
         <div>
           <strong>{euros(data.receivedCents)}</strong>
-          <Muted>ya en vuestra cuenta</Muted>
+          <Muted>ya lo tenéis</Muted>
         </div>
         <div>
           <strong data-pending>{euros(data.pendingCents)}</strong>
@@ -277,7 +277,7 @@ function Received({ weddingId, data, setData }: TabProps) {
                 <strong>{euros(c.amountCents)}</strong>
               </div>
               <Muted>
-                {c.giftName} · {c.method && METHOD[c.method]},{' '}
+                {c.giftName} · {c.method && METHOD_LABEL[c.method]},{' '}
                 {dateTime(c.createdAt)}
               </Muted>
               {c.message && <Message text={c.message} />}

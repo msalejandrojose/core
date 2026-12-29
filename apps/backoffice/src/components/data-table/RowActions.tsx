@@ -35,15 +35,35 @@ export function RowActions({
     >
       {extra}
       {viewHref && (
-        <Button variant="ghost" size="icon" className="size-8" asChild>
-          <Link to={viewHref} state={undefined} title="Ver detalle">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 md:size-9"
+          asChild
+        >
+          <Link
+            to={viewHref}
+            state={undefined}
+            title="Ver detalle"
+            aria-label="Ver detalle"
+          >
             <Eye size={14} />
           </Link>
         </Button>
       )}
       {editHref ? (
-        <Button variant="ghost" size="icon" className="size-8" asChild>
-          <Link to={editHref} state={editState} title="Editar">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 md:size-9"
+          asChild
+        >
+          <Link
+            to={editHref}
+            state={editState}
+            title="Editar"
+            aria-label="Editar"
+          >
             <Pencil size={14} />
           </Link>
         </Button>
@@ -56,8 +76,9 @@ export function RowActions({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 text-destructive hover:text-destructive"
+              className="text-destructive size-11 md:size-9 hover:text-destructive"
               title="Eliminar"
+              aria-label="Eliminar"
             >
               <Trash2 size={14} />
             </Button>

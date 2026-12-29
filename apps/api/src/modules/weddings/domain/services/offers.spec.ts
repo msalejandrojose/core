@@ -91,6 +91,8 @@ describe('estado', () => {
     validUntil: '2027-01-10',
     viewedAt: null,
     interestedAt: null,
+    acceptedAt: null,
+    declinedAt: null,
     weddingId: null,
   };
   it('vale el último día entero', () => {
@@ -110,6 +112,16 @@ describe('estado', () => {
         '2027-01-01',
       ),
     ).toBe('INTERESTED'));
+  it('lo que contesta la pareja pesa más, y no caduca', () => {
+    const at = new Date();
+    const over = { ...base, interestedAt: at };
+    expect(offerState({ ...over, acceptedAt: at }, '2030-01-01')).toBe(
+      'ACCEPTED',
+    );
+    expect(offerState({ ...over, declinedAt: at }, '2027-01-01')).toBe(
+      'DECLINED',
+    );
+  });
 });
 
 describe('firma', () => {

@@ -41,6 +41,7 @@ import {
   CoupleOfferDto,
   CreateOfferDto,
   EmailOfferDto,
+  OfferAccountDto,
   OfferDateDto,
   OfferDateQueryDto,
   OfferDepositDto,
@@ -324,6 +325,20 @@ export class CoupleOfferController {
     @Headers(TOKEN) token = '',
   ): Promise<void> {
     return this.offers.message(token, text);
+  }
+
+  @Post('account')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Un enlace a su correo para guardarlo en su cuenta',
+  })
+  @ApiNoContentResponse()
+  account(
+    @Body() dto: OfferAccountDto,
+    @Headers(TOKEN) token = '',
+  ): Promise<void> {
+    return this.offers.account(token, dto);
   }
 
   @Post('sign/code')

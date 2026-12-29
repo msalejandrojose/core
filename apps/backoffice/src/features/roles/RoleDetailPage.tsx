@@ -27,7 +27,11 @@ export function RoleDetailPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <DetailHeader title={role.name} subtitle={role.description} />
+      <DetailHeader
+        back="/roles"
+        title={role.name}
+        subtitle={role.description}
+      />
       <DetailTabs<Tab>
         value={tab}
         onChange={setTab}

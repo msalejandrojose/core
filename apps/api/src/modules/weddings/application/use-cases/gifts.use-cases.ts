@@ -16,8 +16,9 @@ import {
   showIban,
   type GiftKind,
   type GiftListMissing,
-  type GiftMethod,
+  MAX_NOTED,
   type GiftProgress,
+  type ReceivedMethod,
 } from '../../domain/services/gifts';
 import { whatsappNumber, whatsappUrl } from '../../domain/services/guests';
 import {
@@ -30,6 +31,7 @@ import {
   type Gift,
   type GiftData,
   type GiftSettings,
+  type NotedGift,
   type WeddingGiftRepositoryPort,
 } from '../ports/wedding-gift-repository.port';
 import {
@@ -56,12 +58,14 @@ export interface GiftView extends GiftProgress {
 
 export interface ContributionView {
   id: string;
-  giftId: string;
+  /** `null` si lo apuntaron ellos: no es de la lista. */
+  giftId: string | null;
+  groupId: string | null;
   giftName: string;
   fromName: string;
   message: string | null;
   amountCents: number | null;
-  method: GiftMethod | null;
+  method: ReceivedMethod | null;
   /** Falta ver el dinero en el banco. */
   pending: boolean;
   asked: boolean;
@@ -83,6 +87,8 @@ export interface GiftListView extends GiftSettings {
   pendingCents: number;
   gifts: GiftView[];
   contributions: ContributionView[];
+  /** Grupos de invitados de los que no hay nada apuntado. */
+  without: { id: string; name: string }[];
 }
 
 export type GiftPatch = Partial<GiftData> & { first?: boolean };
@@ -238,6 +244,59 @@ export class GiftsUseCases {
     return this.build(actor, weddingId);
   }
 
+  // ── Lo que apuntan ellos ───────────────────────────────────────────────
+
+  async note(
+    actor: WeddingActor,
+    weddingId: string,
+    input: NotedGift,
+    now = new Date(),
+  ): Promise<GiftListView> {
+    await this.own(actor, weddingId);
+    const noted = (await this.repo.contributions(weddingId)).filter(
+      (c) => c.giftId === null,
+    );
+    if (noted.length >= MAX_NOTED)
+      throw new WeddingInvalidError('Ya tenéis demasiados regalos apuntados.');
+    await this.repo.note(weddingId, await this.noted(weddingId, input), now);
+    return this.build(actor, weddingId);
+  }
+
+  async updateNoted(
+    actor: WeddingActor,
+    weddingId: string,
+    id: string,
+    input: NotedGift,
+  ): Promise<GiftListView> {
+    await this.own(actor, weddingId);
+    const data = await this.noted(weddingId, input);
+    if (!(await this.repo.updateNoted(weddingId, id, data)))
+      throw new WeddingInvalidError(
+        'Solo podéis cambiar los que habéis apuntado vosotros.',
+      );
+    return this.build(actor, weddingId);
+  }
+
+  private async noted(weddingId: string, g: NotedGift): Promise<NotedGift> {
+    const fromName = text(g.fromName);
+    if (!fromName) throw new WeddingInvalidError('Poned de quién es.');
+    const thing = text(g.thing);
+    if (!g.amountCents && !thing)
+      throw new WeddingInvalidError('Poned cuánto dinero o qué regalo es.');
+    // El grupo solo sirve si es de esta boda.
+    const group =
+      g.groupId &&
+      (await this.repo.givers(weddingId)).find((x) => x.id === g.groupId);
+    return {
+      fromName,
+      thing,
+      groupId: group ? group.id : null,
+      message: text(g.message),
+      amountCents: g.amountCents || null,
+      method: g.amountCents ? (g.method ?? 'CASH') : null,
+    };
+  }
+
   // ── Lo que llega ───────────────────────────────────────────────────────
 
   async mark(
@@ -278,11 +337,12 @@ export class GiftsUseCases {
     actor: WeddingActor,
     weddingId: string,
   ): Promise<GiftListView> {
-    const [settings, gifts, given, site] = await Promise.all([
+    const [settings, gifts, given, site, givers] = await Promise.all([
       this.repo.settings(weddingId),
       this.repo.gifts(weddingId),
       this.repo.contributions(weddingId),
       this.site.view(actor, weddingId),
+      this.repo.givers(weddingId),
     ]);
     const missing = missingFor(settings, gifts);
     const names = new Map(gifts.map((g) => [g.id, g.name]));
@@ -317,7 +377,10 @@ export class GiftsUseCases {
           };
         }),
       ),
-      contributions: given.map((c) => toView(c, names.get(c.giftId) ?? '')),
+      contributions: given.map((c) =>
+        toView(c, c.giftId ? (names.get(c.giftId) ?? '') : (c.thing ?? '')),
+      ),
+      without: givers.filter((g) => !given.some((c) => c.groupId === g.id)),
     };
   }
 
@@ -398,6 +461,7 @@ function toView(c: Contribution, giftName: string): ContributionView {
   return {
     id: c.id,
     giftId: c.giftId,
+    groupId: c.groupId,
     giftName,
     fromName: c.fromName,
     message: c.message,

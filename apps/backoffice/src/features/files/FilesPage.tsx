@@ -27,7 +27,7 @@ export function FilesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Archivos"
-        description="Sube, descarga y elimina los ficheros del storage."
+        description="Los ficheros guardados en Unaly: contratos, adjuntos, fotos…"
         actions={<UploadFileButton />}
       />
       <DataTable
