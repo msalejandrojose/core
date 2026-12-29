@@ -1,24 +1,26 @@
--- AlterTable
-ALTER TABLE `wedding_budget_item` ADD COLUMN `by_couple` BOOLEAN NOT NULL DEFAULT false,
-    ADD COLUMN `is_venue` BOOLEAN NOT NULL DEFAULT false;
+-- Un cambio por sentencia: TiDB no admite varios en el mismo ALTER TABLE.
 
 -- AlterTable
-ALTER TABLE `wedding_gift_contribution` ADD COLUMN `thing` VARCHAR(160) NULL,
-    MODIFY `gift_id` CHAR(36) NULL,
-    MODIFY `method` ENUM('TRANSFER', 'BIZUM', 'CASH') NULL;
+ALTER TABLE `wedding_budget_item` ADD COLUMN `by_couple` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `wedding_budget_item` ADD COLUMN `is_venue` BOOLEAN NOT NULL DEFAULT false;
+
+-- AlterTable
+ALTER TABLE `wedding_gift_contribution` ADD COLUMN `thing` VARCHAR(160) NULL;
+ALTER TABLE `wedding_gift_contribution` MODIFY `gift_id` CHAR(36) NULL;
+ALTER TABLE `wedding_gift_contribution` MODIFY `method` ENUM('TRANSFER', 'BIZUM', 'CASH') NULL;
 
 -- AlterTable
 ALTER TABLE `wedding_payment` ADD COLUMN `by_couple` BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE `wedding_quote` ADD COLUMN `by_couple` BOOLEAN NOT NULL DEFAULT false,
-    ADD COLUMN `covers` JSON NULL,
-    ADD COLUMN `offer_id` CHAR(36) NULL,
-    ADD COLUMN `vat_bps` INTEGER NULL;
+ALTER TABLE `wedding_quote` ADD COLUMN `by_couple` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `wedding_quote` ADD COLUMN `covers` JSON NULL;
+ALTER TABLE `wedding_quote` ADD COLUMN `offer_id` CHAR(36) NULL;
+ALTER TABLE `wedding_quote` ADD COLUMN `vat_bps` INTEGER NULL;
 
 -- AlterTable
-ALTER TABLE `wedding_venue_offer` ADD COLUMN `accepted_at` DATETIME(3) NULL,
-    ADD COLUMN `declined_at` DATETIME(3) NULL;
+ALTER TABLE `wedding_venue_offer` ADD COLUMN `accepted_at` DATETIME(3) NULL;
+ALTER TABLE `wedding_venue_offer` ADD COLUMN `declined_at` DATETIME(3) NULL;
 
 -- AlterTable
 ALTER TABLE `wedding_venue_offer_event` MODIFY `kind` ENUM('CREATED', 'SENT', 'CHANGED', 'VIEWED', 'INTERESTED', 'ACCEPTED', 'DECLINED', 'MESSAGE', 'SIGNATURE_ASKED', 'SIGNED', 'DEPOSIT_PAID', 'ORGANIZATION_TOLD', 'WEDDING_CREATED', 'CANCELLED') NOT NULL;
