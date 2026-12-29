@@ -131,8 +131,9 @@ export function useWeddingPacks() {
   });
 }
 
-export function useWeddingPlanners() {
+export function useWeddingPlanners(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['weddings', 'planners'],
     staleTime: 5 * 60_000,
     queryFn: async () => {

@@ -1,7 +1,14 @@
-import { Check, Eye, Pencil, RotateCcw, Send } from 'lucide-react';
+import {
+  Check,
+  Eye,
+  MessageCircle,
+  Pencil,
+  RotateCcw,
+  Send,
+} from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +23,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { WeddingDetail } from '../api';
 import { EmptyState, fieldClass, Panel, Pill } from '../components/kit';
-import { formatDateTime, formatDay } from '../format';
+import { MessageDialog } from '../components/MessageDialog';
+import { openWhatsapp } from '../components/message';
+import { daysUntil, formatDateTime, formatDay } from '../format';
+import type { BodasOutletContext } from '../layout/BodasLayout';
 import { WeddingShell } from '../guests/WeddingShell';
 import { Field } from '../pages/NewWeddingPage';
 import { ChangeList } from './ChangeList';
@@ -29,6 +39,8 @@ import {
   statusMeta,
   useDeliveries,
   useDeliveryAction,
+  useDeliveryReminder,
+  useSendDeliveryReminder,
   type Deliveries,
   type Delivery,
   type DeliveryKind,
@@ -58,6 +70,7 @@ export function DeliveriesPage() {
 
 function DeliveriesView({ w }: { w: WeddingDetail }) {
   const { data, isLoading, isError, refetch } = useDeliveries(w.id);
+  const [asking, setAsking] = useState(false);
 
   if (isLoading) return <Skeleton className="h-96 w-full rounded-[18px]" />;
   if (isError || !data)
@@ -73,6 +86,8 @@ function DeliveriesView({ w }: { w: WeddingDetail }) {
         />
       </Panel>
     );
+  const missing = data.items.filter((i) => !i.deliveredAt).length;
+  const over = (daysUntil(data.weddingDate) ?? 0) < 0;
   return (
     <>
       <p className="text-muted-foreground max-w-3xl text-sm">
@@ -80,6 +95,14 @@ function DeliveriesView({ w }: { w: WeddingDetail }) {
         que cambie después sale aquí hasta que{' '}
         {data.canAcknowledge ? 'lo marquéis como visto' : 'la finca lo ve'}.
       </p>
+      {data.canSetDeadlines && missing > 0 && !over && (
+        <Button className="h-11 self-start" onClick={() => setAsking(true)}>
+          <MessageCircle /> Recordar a los novios lo que falta
+        </Button>
+      )}
+      {asking && (
+        <ReminderDialog weddingId={w.id} onClose={() => setAsking(false)} />
+      )}
       {data.dietsHidden && (
         <p className="bg-warning-soft max-w-3xl rounded-xl px-4 py-3 text-sm">
           Tu rol no permite ver las alergias: si cambian después de entregarlas,
@@ -92,6 +115,57 @@ function DeliveriesView({ w }: { w: WeddingDetail }) {
         ))}
       </div>
     </>
+  );
+}
+
+/** Lo que les falta, escrito para mandarlo por WhatsApp, por email o copiarlo. */
+function ReminderDialog({
+  weddingId,
+  onClose,
+}: {
+  weddingId: string;
+  onClose: () => void;
+}) {
+  const { ctx } = useOutletContext<BodasOutletContext>();
+  const { data, isError, refetch } = useDeliveryReminder(weddingId);
+  const send = useSendDeliveryReminder(weddingId);
+  const people = data?.people ?? [];
+  const emails = people.filter((p) => p.email);
+  const chats = people.flatMap((p) =>
+    p.whatsapp ? [{ name: p.name, phone: p.whatsapp }] : [],
+  );
+  const firstName = ctx.user.firstName?.trim();
+  return (
+    <MessageDialog
+      title="Recordar a los novios lo que falta"
+      text={data && [data.text, firstName].filter(Boolean).join('\n\n')}
+      isError={isError}
+      onRetry={() => void refetch()}
+      whatsapp={chats.map(({ name, phone }) => ({
+        label: `WhatsApp a ${name}`,
+        onClick: (text) => openWhatsapp(phone, text),
+      }))}
+      email={
+        emails.length
+          ? {
+              label:
+                emails.length === 2
+                  ? 'Email a los dos'
+                  : `Email a ${emails[0].name}`,
+              pending: send.isPending,
+              onClick: (text) => send.mutate(text, { onSuccess: onClose }),
+            }
+          : undefined
+      }
+      note={
+        data && !chats.length && !emails.length ? (
+          <p className="text-muted-foreground m-0 text-[13px]">
+            La ficha no tiene su móvil ni su email. Puedes copiar el mensaje.
+          </p>
+        ) : undefined
+      }
+      onClose={onClose}
+    />
   );
 }
 

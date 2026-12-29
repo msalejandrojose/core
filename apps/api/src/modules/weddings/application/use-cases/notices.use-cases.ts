@@ -520,10 +520,14 @@ export class NoticesUseCases {
     });
   }
 
-  /** Faltan canciones para algún momento: lo recuerda la organización. */
+  /**
+   * Faltan canciones para algún momento o hay peticiones sin mirar: lo
+   * recuerda la organización.
+   */
   async music(
     weddingId: string,
     moments: string[],
+    waiting: number,
     now = new Date(),
   ): Promise<void> {
     await this.safely('música', async () => {
@@ -535,8 +539,17 @@ export class NoticesUseCases {
           topic: 'MUSIC',
           weddingId,
           key: `music:${weddingId}`,
-          title: 'Faltan canciones por elegir',
-          body: `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+          title: moments.length
+            ? 'Faltan canciones por elegir'
+            : 'Tenéis canciones por mirar',
+          body: [
+            moments.length &&
+              `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+            waiting &&
+              `Los invitados han pedido ${waiting === 1 ? 'una canción que aún no habéis mirado' : `${waiting} canciones que aún no habéis mirado`}.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
           important: false,
           revision: null,
         },

@@ -31,6 +31,8 @@ import {
   Panel,
   Row,
 } from '../components/kit';
+import { PersonFields } from '../components/PersonFields';
+import { PERSON, type PersonKey } from '../components/person';
 import { parseEuros } from '../finance/api';
 import { useOffer, type Offer } from '../offers/api';
 import { formatDay, formatDayLong, formatEuros, personName } from '../format';
@@ -42,6 +44,10 @@ interface FormState {
   partnerBName: string;
   contactEmail: string;
   contactPhone: string;
+  partnerALastName: string;
+  partnerBLastName: string;
+  partnerBEmail: string;
+  partnerBPhone: string;
   leadSource: string;
   noDateYet: boolean;
   date: string;
@@ -59,6 +65,10 @@ const INITIAL: FormState = {
   partnerBName: '',
   contactEmail: '',
   contactPhone: '',
+  partnerALastName: '',
+  partnerBLastName: '',
+  partnerBEmail: '',
+  partnerBPhone: '',
   leadSource: '',
   noDateYet: false,
   date: '',
@@ -71,17 +81,7 @@ const INITIAL: FormState = {
   requestVenueHold: true,
 };
 
-type Errors = Partial<
-  Record<
-    | 'partnerAName'
-    | 'partnerBName'
-    | 'contactEmail'
-    | 'contactPhone'
-    | 'date'
-    | 'budget',
-    string
-  >
->;
+type Errors = Partial<Record<PersonKey | 'date' | 'budget', string>>;
 
 const today = () => {
   const d = new Date();
@@ -239,24 +239,22 @@ function NewWedding({ offer }: { offer: Offer | null }) {
       ? `${f.partnerAName.trim() || '…'} & ${f.partnerBName.trim() || '…'}`
       : 'Nueva pareja';
   const canHold = Boolean(venue && day);
-  const emailOk = /^\S+@\S+\.\S+$/.test(f.contactEmail.trim());
+  const isEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v.trim());
+  const emailOk = isEmail(f.contactEmail) || isEmail(f.partnerBEmail);
 
   function fieldErrors(): Errors {
     if (step === 1) {
-      const phone = f.contactPhone.replace(/\D/g, '');
-      return {
-        ...(!f.partnerAName.trim() && { partnerAName: 'Escribe el nombre.' }),
-        ...(!f.partnerBName.trim() && { partnerBName: 'Escribe el nombre.' }),
-        ...(f.contactEmail.trim() &&
-          !emailOk && {
-            contactEmail:
-              'Falta algo en el email. Por ejemplo: pareja@email.com',
-          }),
-        ...(f.contactPhone.trim() &&
-          phone.length < 9 && {
-            contactPhone: 'Faltan números: son al menos 9.',
-          }),
-      };
+      const wrong: Errors = {};
+      for (const n of [1, 2] as const) {
+        const { name, email, phone } = PERSON[n];
+        if (!f[name].trim()) wrong[name] = 'Escribe el nombre.';
+        if (f[email].trim() && !isEmail(f[email]))
+          wrong[email] =
+            'Falta algo en el email. Por ejemplo: nombre@email.com';
+        if (f[phone].trim() && f[phone].replace(/\D/g, '').length < 9)
+          wrong[phone] = 'Faltan números: son al menos 9.';
+      }
+      return wrong;
     }
     if (step === 2 && !f.noDateYet) {
       if (!f.date)
@@ -303,6 +301,10 @@ function NewWedding({ offer }: { offer: Offer | null }) {
         partnerBName: f.partnerBName.trim(),
         contactEmail: f.contactEmail.trim() || null,
         contactPhone: f.contactPhone.trim() || null,
+        partnerALastName: f.partnerALastName.trim() || null,
+        partnerBLastName: f.partnerBLastName.trim() || null,
+        partnerBEmail: f.partnerBEmail.trim() || null,
+        partnerBPhone: f.partnerBPhone.trim() || null,
         leadSource: f.leadSource.trim() || null,
         date: day,
         estimatedGuests: guests || null,
@@ -413,64 +415,21 @@ function NewWedding({ offer }: { offer: Offer | null }) {
               {step === 1 && (
                 <Step title="¿Quiénes se casan?">
                   <Grid>
-                    <Field
-                      label="Nombre de la primera persona"
-                      error={errors.partnerAName}
-                    >
-                      <Input
-                        name="partnerAName"
-                        aria-invalid={Boolean(errors.partnerAName)}
-                        autoFocus
-                        value={f.partnerAName}
-                        onChange={(e) => set('partnerAName', e.target.value)}
-                        placeholder="Por ejemplo, Irene"
-                        className={fieldClass}
+                    {([1, 2] as const).map((n) => (
+                      <PersonFields
+                        key={n}
+                        n={n}
+                        values={f}
+                        errors={errors}
+                        onChange={set}
+                        autoFocus={n === 1}
                       />
-                    </Field>
-                    <Field
-                      label="Nombre de la segunda persona"
-                      error={errors.partnerBName}
-                    >
-                      <Input
-                        name="partnerBName"
-                        aria-invalid={Boolean(errors.partnerBName)}
-                        value={f.partnerBName}
-                        onChange={(e) => set('partnerBName', e.target.value)}
-                        placeholder="Por ejemplo, Raúl"
-                        className={fieldClass}
-                      />
-                    </Field>
-                    <Field
-                      label="Email de contacto"
-                      hint="Opcional. Hace falta para invitarlos a su app."
-                      error={errors.contactEmail}
-                    >
-                      <Input
-                        name="contactEmail"
-                        aria-invalid={Boolean(errors.contactEmail)}
-                        type="email"
-                        value={f.contactEmail}
-                        onChange={(e) => set('contactEmail', e.target.value)}
-                        placeholder="pareja@email.com"
-                        className={fieldClass}
-                      />
-                    </Field>
-                    <Field
-                      label="Teléfono"
-                      hint="Opcional"
-                      error={errors.contactPhone}
-                    >
-                      <Input
-                        name="contactPhone"
-                        aria-invalid={Boolean(errors.contactPhone)}
-                        type="tel"
-                        value={f.contactPhone}
-                        onChange={(e) => set('contactPhone', e.target.value)}
-                        placeholder="600 000 000"
-                        className={fieldClass}
-                      />
-                    </Field>
+                    ))}
                   </Grid>
+                  <p className="text-muted-foreground m-0 text-[13px]">
+                    Solo hacen falta los nombres. Con el email de cada uno, cada
+                    uno entra en la app con el suyo.
+                  </p>
                   <Field label="¿Cómo nos conocieron?" hint="Opcional">
                     <Input
                       value={f.leadSource}
@@ -729,7 +688,7 @@ function NewWedding({ offer }: { offer: Offer | null }) {
                     text={
                       emailOk
                         ? 'Recibirán un email para entrar y empezar con su lista de invitados.'
-                        : 'Hace falta el email de la pareja (paso 1).'
+                        : 'Hace falta el email de alguno de los dos (paso 1).'
                     }
                     checked={f.inviteCouple && emailOk}
                     disabled={!emailOk}
@@ -840,7 +799,7 @@ function Done({
   wanted: FormState;
 }) {
   const missing = [
-    !wedding.contactEmail && 'el email de la pareja',
+    !wedding.contactEmail && !wedding.partnerBEmail && 'el email de la pareja',
     !wedding.date && 'la fecha',
     !wedding.venue && 'la finca',
     !wedding.coordinator && 'quién la coordina',
@@ -848,7 +807,7 @@ function Done({
   const parts = [
     wedding.couple.length
       ? 'La pareja recibirá su invitación a la app.'
-      : wanted.inviteCouple && !wedding.contactEmail
+      : wanted.inviteCouple && !wedding.contactEmail && !wedding.partnerBEmail
         ? 'No hemos invitado a la pareja a su app porque falta su email.'
         : '',
     wedding.venueHold && wedding.venue

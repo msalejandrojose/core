@@ -21,8 +21,12 @@ import {
   canSeeGuestContacts,
   canSeeGuests,
   canSendInvitations,
-  detailsText,
-  invitationText,
+  detailsTemplate,
+  fillMessage,
+  invitationTemplate,
+  LINK_TAG,
+  MAX_MESSAGE,
+  messageAroundLink,
   rsvpPublicUrl,
   whatsappNumber,
   whatsappUrl,
@@ -108,8 +112,12 @@ export interface SendInvitationsInput {
   reminder: boolean;
   /** Los detalles de la boda: solo a los grupos en los que viene alguien. */
   details?: boolean;
-  /** Solo los enlaces de WhatsApp: el envío se apunta al abrir cada uno. */
+  /** Solo los mensajes escritos, para verlos y cambiarlos: no sale ninguno. */
   prepare?: boolean;
+  /** El mensaje cambiado a mano, con `{nombres}` y `{enlace}` o ya rellenos. */
+  message?: string;
+  /** Lo ha copiado y mandado por su cuenta: solo se apunta. */
+  copied?: boolean;
 }
 
 export interface SendResult {
@@ -119,6 +127,10 @@ export interface SendResult {
   reason: string | null;
   /** WhatsApp: enlace wa.me con el mensaje escrito, para abrir y enviar. */
   whatsappUrl: string | null;
+  /** Al preparar: el mensaje de este grupo. */
+  text: string | null;
+  /** Al preparar: el mismo mensaje sin los nombres ni el enlace puestos. */
+  template: string | null;
 }
 
 export interface GuestListView {
@@ -418,11 +430,13 @@ export class GuestsUseCases {
         'La boda ya ha pasado: los detalles se han retirado del enlace.',
       );
     }
-    if (input.prepare && input.channel !== 'WHATSAPP') {
+    const message = input.message?.trim();
+    if (input.message !== undefined && !message)
+      throw new WeddingInvalidError('Escribe el mensaje antes de enviarlo.');
+    if (message && message.length > MAX_MESSAGE)
       throw new WeddingInvalidError(
-        'Solo se preparan los envíos por WhatsApp.',
+        `El mensaje es muy largo: como mucho, ${MAX_MESSAGE} caracteres.`,
       );
-    }
     const coupleNames = `${wedding.partnerAName} y ${wedding.partnerBName}`;
     const results: SendResult[] = [];
 
@@ -431,6 +445,8 @@ export class GuestsUseCases {
         groupId: group.id,
         groupName: group.name,
         whatsappUrl: null,
+        text: null as string | null,
+        template: null as string | null,
       };
       if (input.reminder && !input.details && group.respondedAt) {
         results.push({
@@ -475,17 +491,39 @@ export class GuestsUseCases {
       const guestNames = group.guests
         .filter((g) => !g.isPlusOne)
         .map((g) => g.firstName);
-      const text = input.details
-        ? detailsText({ guestNames, coupleNames, url })
-        : invitationText({
-            guestNames,
-            coupleNames,
-            date: wedding.date,
-            venueName: wedding.venue?.name ?? null,
-            deadline: wedding.rsvpDeadline,
-            url,
-            isReminder: input.reminder,
-          });
+      const alone = guestNames.length === 1;
+      const template =
+        message ??
+        (input.details
+          ? detailsTemplate({ alone, coupleNames })
+          : invitationTemplate({
+              alone,
+              coupleNames,
+              date: wedding.date,
+              venueName: wedding.venue?.name ?? null,
+              deadline: wedding.rsvpDeadline,
+              isReminder: input.reminder,
+            }));
+      const text = fillMessage(template, guestNames, url);
+      if (input.prepare) {
+        base.template = template;
+        // Quien no ve las alergias tampoco ve el enlace, que las enseña.
+        base.text =
+          sees.contacts && sees.diets
+            ? text
+            : fillMessage(template, guestNames, LINK_TAG);
+      }
+
+      if (input.copied) {
+        await record({
+          channel: 'WHATSAPP',
+          status: 'SENT',
+          recipient: group.contactPhone,
+          errorMessage: null,
+        });
+        results.push({ ...base, result: 'SENT', reason: null });
+        continue;
+      }
 
       if (input.channel === 'WHATSAPP') {
         const phone = whatsappNumber(group.contactPhone);
@@ -522,21 +560,27 @@ export class GuestsUseCases {
         });
         continue;
       }
+      if (input.prepare) {
+        results.push({ ...base, result: 'SENT', reason: null });
+        continue;
+      }
+      const parts = messageAroundLink(text, url);
       try {
         await this.mailer.send({
           to: group.contactEmail,
           subject: input.details
             ? `Los detalles de la boda de ${coupleNames}`
             : input.reminder
-              ? `Recordatorio: boda de ${coupleNames}`
+              ? `¿${alone ? 'Vienes' : 'Venís'} a la boda de ${coupleNames}?`
               : `Invitación a la boda de ${coupleNames}`,
           html: renderActionEmail({
             title: input.details
               ? `La boda de ${coupleNames}`
               : input.reminder
-                ? `Boda de ${coupleNames}`
+                ? `¿Contamos ${alone ? 'contigo' : 'con vosotros'}?`
                 : `${coupleNames} se casan`,
-            intro: text.replace(/ aquí: \S+$/, '.'),
+            intro: parts.before,
+            outro: parts.after,
             cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
             url,
           }),

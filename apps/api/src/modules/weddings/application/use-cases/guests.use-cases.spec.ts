@@ -280,7 +280,7 @@ describe('GuestsUseCases', () => {
     });
     expect(res.map((r) => r.result)).toEqual(['SENT', 'SKIPPED']);
     expect(decodeURIComponent(res[0].whatsappUrl!)).toMatch(
-      /detalles de la boda de Lucía y Marcos aquí: \S+t=tok$/,
+      /todo lo de nuestra boda:\n\S+t=tok\n/,
     );
     expect(repo.recordInvitation).not.toHaveBeenCalled();
     expect(repo.recordDetailsSent.mock.calls).toEqual([['g1']]);
@@ -295,13 +295,69 @@ describe('GuestsUseCases', () => {
     });
     expect(res[0].whatsappUrl).toMatch(/^https:\/\/wa\.me\//);
     expect(repo.recordInvitation).not.toHaveBeenCalled();
+  });
+
+  it('preparar los emails enseña el mensaje sin mandar nada', async () => {
+    const { guests, repo, mailer } = setup();
+    const [r] = await guests.sendInvitations(planner, WEDDING, {
+      channel: 'EMAIL',
+      reminder: true,
+      prepare: true,
+    });
+    expect(r.text).toContain('¡Hola, Ana y Pedro!');
+    expect(r.text).toContain('t=tok');
+    expect(r.template).toContain('{nombres}');
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(repo.recordInvitation).not.toHaveBeenCalled();
+  });
+
+  it('sin móvil también da el mensaje, para copiarlo', async () => {
+    const { guests } = setup(wedding(), [group({ contactPhone: null })]);
+    const [r] = await guests.sendInvitations(couple, WEDDING, {
+      channel: 'WHATSAPP',
+      reminder: true,
+      prepare: true,
+    });
+    expect(r).toMatchObject({ result: 'SKIPPED', whatsappUrl: null });
+    expect(r.text).toContain('t=tok');
+  });
+
+  it('manda el mensaje cambiado a mano, con el enlace siempre', async () => {
+    const { guests, mailer } = setup();
+    await guests.sendInvitations(couple, WEDDING, {
+      channel: 'EMAIL',
+      reminder: true,
+      message: '{nombres}, <b>¿venís?</b>\nUn beso',
+    });
+    const mail = mailer.send.mock.calls[0][0];
+    expect(mail.text).toBe(
+      'Ana y Pedro, <b>¿venís?</b>\nUn beso\n\nhttps://bodas.test/rsvp?t=tok',
+    );
+    expect(mail.html).toContain('&lt;b&gt;¿venís?&lt;/b&gt;<br />Un beso');
+  });
+
+  it('un mensaje vacío no sale', async () => {
+    const { guests } = setup();
     await expect(
-      guests.sendInvitations(planner, WEDDING, {
+      guests.sendInvitations(couple, WEDDING, {
         channel: 'EMAIL',
-        reminder: false,
-        prepare: true,
+        reminder: true,
+        message: '  ',
       }),
     ).rejects.toMatchObject({ code: 'WEDDING_INVALID' });
+  });
+
+  it('lo copiado y mandado a mano queda apuntado, aunque no haya móvil', async () => {
+    const { guests, repo } = setup(wedding(), [group({ contactPhone: null })]);
+    const [r] = await guests.sendInvitations(couple, WEDDING, {
+      channel: 'WHATSAPP',
+      reminder: true,
+      copied: true,
+    });
+    expect(r.result).toBe('SENT');
+    expect(repo.recordInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'WHATSAPP', isReminder: true }),
+    );
   });
 
   it('pasada la boda ya no hay detalles que mandar', async () => {

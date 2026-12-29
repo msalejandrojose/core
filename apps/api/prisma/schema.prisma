@@ -3096,9 +3096,13 @@ model Wedding {
   title             String        @db.VarChar(200)
   partnerAName      String        @map("partner_a_name") @db.VarChar(120)
   partnerBName      String        @map("partner_b_name") @db.VarChar(120)
-  /// Contacto de la pareja (antes de que tengan acceso a la app).
+  partnerALastName  String?       @map("partner_a_last_name") @db.VarChar(120)
+  partnerBLastName  String?       @map("partner_b_last_name") @db.VarChar(120)
+  /// Email y móvil de la persona 1 (`partnerA`), la de contacto.
   contactEmail      String?       @map("contact_email") @db.VarChar(255)
   contactPhone      String?       @map("contact_phone") @db.VarChar(30)
+  partnerBEmail     String?       @map("partner_b_email") @db.VarChar(255)
+  partnerBPhone     String?       @map("partner_b_phone") @db.VarChar(30)
   /// Cómo nos conocieron (recomendación, Instagram, feria…).
   leadSource        String?       @map("lead_source") @db.VarChar(120)
   date              DateTime?     @db.Date
@@ -3610,6 +3614,8 @@ model WeddingTask {
   dueDate         DateTime?         @map("due_date") @db.Date
   completedAt     DateTime?         @map("completed_at")
   visibleToCouple Boolean           @default(true) @map("visible_to_couple")
+  /// La ha añadido la finca: es suya para cambiarla o borrarla.
+  byVenue         Boolean           @default(false) @map("by_venue")
   sortOrder       Int               @default(0) @map("sort_order")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
@@ -3964,19 +3970,21 @@ model WeddingMusic {
 
 /// Una canción que piden los invitados.
 model WeddingSong {
-  id        String    @id @default(uuid()) @db.Char(36)
-  weddingId String    @map("wedding_id") @db.Char(36)
-  title     String    @db.VarChar(120)
-  artist    String?   @db.VarChar(120)
+  id         String    @id @default(uuid()) @db.Char(36)
+  weddingId  String    @map("wedding_id") @db.Char(36)
+  title      String    @db.VarChar(120)
+  artist     String?   @db.VarChar(120)
   /// Título y artista sin acentos ni signos: la misma no sale dos veces.
-  songKey   String    @map("song_key") @db.VarChar(255)
+  songKey    String    @map("song_key") @db.VarChar(255)
   /// Los novios la marcan como imprescindible.
-  mustPlay  Boolean   @default(false) @map("must_play")
+  mustPlay   Boolean   @default(false) @map("must_play")
+  /// Los novios la han dado por buena: hasta entonces no llega al DJ.
+  acceptedAt DateTime? @map("accepted_at")
   /// La han quitado los novios: no llega al DJ.
-  removedAt DateTime? @map("removed_at")
+  removedAt  DateTime? @map("removed_at")
   /// El DJ la ha marcado como que ya ha sonado.
-  playedAt  DateTime? @map("played_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  playedAt   DateTime? @map("played_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   votes   WeddingSongVote[]

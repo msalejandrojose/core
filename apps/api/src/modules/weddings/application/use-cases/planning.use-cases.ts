@@ -5,6 +5,8 @@ import {
   WeddingNotFoundError,
 } from '../../domain/errors/wedding.errors';
 import {
+  canAddVenueTasks,
+  canEditTask,
   canEditTimeline,
   canManageTasks,
   canSeeTask,
@@ -34,6 +36,7 @@ import {
   type TaskPhase,
   type TimelineItem,
   type TimelineItemData,
+  type VenueTask,
   type WeddingPlanningRepositoryPort,
 } from '../ports/wedding-planning-repository.port';
 import {
@@ -81,10 +84,13 @@ export interface TimelineInput {
 
 export interface TaskView extends Task {
   canUpdateStatus: boolean;
+  canEdit: boolean;
 }
 
 export interface TasksView {
   canManage: boolean;
+  /** Puede añadir tareas; el gerente de la finca, solo para la finca. */
+  canAdd: boolean;
   phases: TaskPhase[];
   tasks: TaskView[];
   progress: { total: number; done: number };
@@ -124,6 +130,12 @@ function parseInstant(s: string): Date {
   return d;
 }
 
+const taskView = (actor: WeddingActor, ref: WeddingRef, t: Task): TaskView => ({
+  ...t,
+  canUpdateStatus: canUpdateTaskStatus(actor, ref, t),
+  canEdit: canEditTask(actor, ref, t),
+});
+
 @Injectable()
 export class PlanningUseCases {
   constructor(
@@ -145,12 +157,10 @@ export class PlanningUseCases {
     ]);
     const mine = tasks
       .filter((t) => canSeeTask(actor, ref, t))
-      .map((t) => ({
-        ...t,
-        canUpdateStatus: canUpdateTaskStatus(actor, ref, t),
-      }));
+      .map((t) => taskView(actor, ref, t));
     return {
       canManage: canManageTasks(actor, ref),
+      canAdd: canAddVenueTasks(actor, ref),
       phases,
       tasks: mine,
       progress: {
@@ -193,6 +203,7 @@ export class PlanningUseCases {
           dueDate: plan.dueDate(t.monthsBefore),
           completedAt: null,
           visibleToCouple: t.visibleToCouple ?? true,
+          byVenue: false,
           sortOrder: j,
         })),
       })),
@@ -252,7 +263,12 @@ export class PlanningUseCases {
     input: TaskInput,
   ): Promise<TaskView> {
     const { ref } = await this.visible(actor, weddingId);
-    this.assertManage(actor, ref);
+    if (!canAddVenueTasks(actor, ref))
+      throw new WeddingForbiddenError('tasks.write');
+    // El gerente de la finca solo se pone tareas a sí misma.
+    const byVenue = !canManageTasks(actor, ref);
+    if (byVenue && (input.responsible !== 'VENUE' || input.assigneeId))
+      throw new WeddingForbiddenError('tasks.write');
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Escribe la tarea.');
     if (input.phaseId) await this.assertPhase(input.phaseId, weddingId);
@@ -268,10 +284,11 @@ export class PlanningUseCases {
       dueDate: parseDay(input.dueDate),
       completedAt: status === 'DONE' ? new Date() : null,
       visibleToCouple: input.visibleToCouple ?? true,
+      byVenue,
       sortOrder: input.sortOrder ?? 0,
     };
     const t = await this.planning.createTask(weddingId, data);
-    return { ...t, canUpdateStatus: canUpdateTaskStatus(actor, ref, t) };
+    return taskView(actor, ref, t);
   }
 
   async updateTask(
@@ -286,11 +303,13 @@ export class PlanningUseCases {
       throw new WeddingInvalidError('No existe esa tarea.');
 
     const onlyStatus = Object.keys(input).every((k) => k === 'status');
-    if (!canManageTasks(actor, ref)) {
-      if (!onlyStatus || !canUpdateTaskStatus(actor, ref, task)) {
-        throw new WeddingForbiddenError('tasks.write');
-      }
-    }
+    const allowed = onlyStatus
+      ? canUpdateTaskStatus(actor, ref, task)
+      : canEditTask(actor, ref, task) &&
+        // La finca no pasa sus tareas a otros.
+        (canManageTasks(actor, ref) ||
+          ((input.responsible ?? 'VENUE') === 'VENUE' && !input.assigneeId));
+    if (!allowed) throw new WeddingForbiddenError('tasks.write');
 
     const data: Partial<TaskData> = {};
     if (input.title !== undefined) {
@@ -318,15 +337,28 @@ export class PlanningUseCases {
       data.completedAt = input.status === 'DONE' ? new Date() : null;
     }
     const t = await this.planning.updateTask(taskId, data);
-    return { ...t, canUpdateStatus: canUpdateTaskStatus(actor, ref, t) };
+    return taskView(actor, ref, t);
   }
 
   async deleteTask(actor: WeddingActor, taskId: string) {
     const task = await this.planning.findTask(taskId);
     if (!task) throw new WeddingInvalidError('No existe esa tarea.');
     const { ref } = await this.visible(actor, task.weddingId);
-    this.assertManage(actor, ref);
+    if (!canEditTask(actor, ref, task))
+      throw new WeddingForbiddenError('tasks.write');
     await this.planning.deleteTask(taskId);
+  }
+
+  /** Lo que le queda por hacer a la finca, en todas sus bodas. */
+  async venueTasks(
+    actor: WeddingActor,
+    now = new Date(),
+  ): Promise<VenueTask[]> {
+    if (!actor.venues.length) return [];
+    return this.planning.venueTasks(
+      actor.venues.map((v) => v.venueId),
+      new Date(localDate(now)),
+    );
   }
 
   // ── Cronograma ─────────────────────────────────────────────────────────

@@ -45,6 +45,8 @@ export interface Task {
   dueDate: Date | null;
   completedAt: Date | null;
   visibleToCouple: boolean;
+  /** La añadió la finca. */
+  byVenue: boolean;
   sortOrder: number;
 }
 
@@ -58,6 +60,8 @@ export interface TaskData {
   dueDate: Date | null;
   completedAt: Date | null;
   visibleToCouple: boolean;
+  /** La añadió la finca. */
+  byVenue: boolean;
   sortOrder: number;
 }
 
@@ -145,6 +149,15 @@ export interface CalendarTask {
   wedding: { id: string; title: string; venueId: string | null };
 }
 
+/** Tarea sin hacer de una finca, con su boda. */
+export interface VenueTask {
+  id: string;
+  title: string;
+  dueDate: Date | null;
+  status: TaskStatus;
+  wedding: { id: string; title: string; date: Date | null };
+}
+
 export interface CalendarHold {
   venue: { id: string; name: string };
   date: Date;
@@ -165,6 +178,8 @@ export interface WeddingPlanningRepositoryPort {
   createTask(weddingId: string, data: TaskData): Promise<Task>;
   updateTask(id: string, data: Partial<TaskData>): Promise<Task>;
   deleteTask(id: string): Promise<void>;
+  /** Lo que les queda por hacer a estas fincas en las bodas por celebrar. */
+  venueTasks(venueIds: string[], today: Date): Promise<VenueTask[]>;
   /** Crea fases y tareas de una plantilla en una transacción. */
   createPlan(
     weddingId: string,

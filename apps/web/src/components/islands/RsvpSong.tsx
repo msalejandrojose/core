@@ -9,7 +9,7 @@ import {
 } from '../../lib/wedding-music';
 import { Section } from './GuestPortal';
 
-// Tras confirmar: una canción para el DJ, sin necesidad de cuenta. Para ver las
+// Tras confirmar: una canción para la fiesta, sin necesidad de cuenta. Para ver las
 // de los demás se pasa a la web de la boda, si está publicada.
 
 const input =
@@ -148,7 +148,7 @@ export default function RsvpSong({
             {problem}
           </p>
           <button type="submit" className={main} disabled={busy}>
-            {busy ? 'Pidiéndola…' : 'Pedírsela al DJ'}
+            {busy ? 'Pidiéndola…' : 'Pedir la canción'}
           </button>
           {own.length > 0 && (
             <button
@@ -173,7 +173,7 @@ export default function RsvpSong({
         title={
           own.length === 1
             ? `Pedida: «${own[0].title}»`
-            : `${solo ? 'Tus' : 'Vuestras'} canciones para el DJ`
+            : `${solo ? 'Tus' : 'Vuestras'} canciones para la fiesta`
         }
       >
         {own.length > 1 && (

@@ -74,6 +74,7 @@ const toTask = (r: TaskRow): Task => ({
   dueDate: r.dueDate,
   completedAt: r.completedAt,
   visibleToCouple: r.visibleToCouple,
+  byVenue: r.byVenue,
   sortOrder: r.sortOrder,
 });
 
@@ -199,6 +200,33 @@ export class PrismaWeddingPlanningRepository implements WeddingPlanningRepositor
 
   async deleteTask(id: string) {
     await this.prisma.weddingTask.delete({ where: { id } });
+  }
+
+  venueTasks(venueIds: string[], today: Date) {
+    return this.prisma.weddingTask.findMany({
+      where: {
+        responsible: 'VENUE',
+        status: { not: 'DONE' },
+        wedding: {
+          deletedAt: null,
+          venueId: { in: venueIds },
+          status: { in: ['INQUIRY', 'BOOKED'] },
+          OR: [{ date: null }, { date: { gte: today } }],
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        dueDate: true,
+        status: true,
+        wedding: { select: { id: true, title: true, date: true } },
+      },
+      orderBy: [
+        { dueDate: { sort: 'asc', nulls: 'last' } },
+        { createdAt: 'asc' },
+      ],
+      take: 200,
+    });
   }
 
   async createPlan(

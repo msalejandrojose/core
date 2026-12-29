@@ -22,6 +22,7 @@ import {
 import { AppointmentsSummary } from '../appointments/AppointmentsPage';
 import { AgentButtons } from '../assistant/AgentButton';
 import { DeliveriesOverviewPanel } from '../deliveries/OverviewPanel';
+import { VenueTasksPanel } from '../planning/VenueTasksPanel';
 import { StepsGuide } from '../onboarding/StepsGuide';
 import type { BodasOutletContext } from '../layout/BodasLayout';
 
@@ -88,6 +89,8 @@ export function VenuePanelPage() {
       </div>
 
       <DeliveriesOverviewPanel />
+
+      <VenueTasksPanel />
 
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
         <Panel title="Próximas bodas" padded={false}>

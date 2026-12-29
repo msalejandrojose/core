@@ -73,6 +73,21 @@ export function canManageTasks(actor: WeddingActor, w: WeddingRef): boolean {
   return plannerCan(actor, 'weddings', 'WRITE', w.id);
 }
 
+/** Añadir tareas para la finca: también su gerente. */
+export function canAddVenueTasks(actor: WeddingActor, w: WeddingRef): boolean {
+  return canManageTasks(actor, w) || isVenueManager(actor, w);
+}
+
+/** Cambiarla o borrarla: el organizador, o el gerente si la añadió la finca. */
+export function canEditTask(
+  actor: WeddingActor,
+  w: WeddingRef,
+  t: TaskRef & { byVenue: boolean },
+): boolean {
+  if (canManageTasks(actor, w)) return true;
+  return isVenueManager(actor, w) && t.responsible === 'VENUE' && t.byVenue;
+}
+
 /** Cambiar el estado: el organizador, o la parte responsable si la ve. */
 export function canUpdateTaskStatus(
   actor: WeddingActor,

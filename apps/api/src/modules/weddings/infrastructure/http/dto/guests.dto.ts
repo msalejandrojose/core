@@ -20,6 +20,7 @@ import {
   GUEST_DIETS,
   type GuestDiet,
 } from '../../../domain/services/diet';
+import { MAX_MESSAGE } from '../../../domain/services/guests';
 import type {
   AllergenRef,
   Guest,
@@ -257,6 +258,19 @@ export class SendResultDto {
     description: 'WhatsApp: enlace wa.me con el mensaje escrito.',
   })
   whatsappUrl!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Con `prepare`: el mensaje de este grupo.',
+  })
+  text!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Con `prepare`: el mensaje con `{nombres}` y `{enlace}` sin rellenar.',
+  })
+  template!: string | null;
 
   static from(r: SendResult): SendResultDto {
     return { ...r };
@@ -474,12 +488,29 @@ export class SendInvitationsDto {
   details?: boolean;
 
   @ApiPropertyOptional({
-    description:
-      'Solo WhatsApp: devuelve los enlaces sin apuntar ningún envío.',
+    description: 'Devuelve los mensajes escritos sin enviar ni apuntar nada.',
   })
   @IsOptional()
   @IsBoolean()
   prepare?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: MAX_MESSAGE,
+    description:
+      'Mensaje cambiado a mano. `{nombres}` y `{enlace}` se rellenan en cada grupo.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_MESSAGE)
+  message?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Ya lo ha mandado quien lo copió: solo se apunta como enviado por WhatsApp.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  copied?: boolean;
 }
 
 // ── RSVP público ─────────────────────────────────────────────────────────

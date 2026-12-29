@@ -153,13 +153,12 @@ export function formatWeddingDate(date: Date | null): string | null {
 }
 
 export interface InvitationText {
-  /** Nombres de pila del grupo. El nombre del grupo es interno: no se enseña. */
-  guestNames: string[];
+  /** Una persona sola: se le habla de tú. */
+  alone: boolean;
   coupleNames: string;
   date: Date | null;
   venueName: string | null;
   deadline: Date | null;
-  url: string;
   isReminder: boolean;
 }
 
@@ -172,25 +171,91 @@ export function greetingNames(names: string[]): string {
   );
 }
 
-/** Texto de la invitación o del recordatorio (WhatsApp y versión texto del email). */
-export function invitationText(t: InvitationText): string {
-  const when = formatWeddingDate(t.date);
+/** Lo que cambia de un grupo a otro dentro de un mismo mensaje. */
+export const NAMES_TAG = '{nombres}';
+export const LINK_TAG = '{enlace}';
+/** Tope de un mensaje editado a mano: más largo no cabe en un WhatsApp. */
+export const MAX_MESSAGE = 1500;
+
+/** Mensaje de invitación o recordatorio, con las marcas aún sin rellenar. */
+export function invitationTemplate(t: InvitationText): string {
+  const day = formatWeddingDate(t.date)?.replace(', ', ' ');
   const where = t.venueName ? ` en ${t.venueName}` : '';
   const deadline = t.deadline
-    ? ` hasta el ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
+    ? `, hasta el ${new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(t.deadline)}`
     : '';
-  const hello = t.guestNames.length
-    ? `¡Hola, ${greetingNames(t.guestNames)}!`
-    : '¡Hola!';
-  if (t.guestNames.length === 1) {
-    return t.isReminder
-      ? `${hello} Te recordamos que aún no nos has dicho si vienes a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Puedes confirmar${deadline} aquí: ${t.url}`
-      : `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañaras. Confirma${deadline} aquí: ${t.url}`;
-  }
+  // Quien va solo, de tú; los demás, de vosotros.
+  const say = (one: string, many: string) => (t.alone ? one : many);
   if (t.isReminder) {
-    return `${hello} Os recordamos que aún no nos habéis dicho si venís a la boda de ${t.coupleNames}${when ? ` el ${when}` : ''}. Podéis confirmar${deadline} aquí: ${t.url}`;
+    return `¡Hola, ${NAMES_TAG}! ¿Cómo ${say('estás', 'estáis')}?
+
+Estamos cerrando la lista de invitados y todavía no sabemos si ${say('podrás', 'podréis')} venir a nuestra boda${day ? `, el ${day}` : ''}. ¿Nos lo ${say('dices', 'decís')}? Es un minuto, en este enlace${deadline}:
+${LINK_TAG}
+
+¡Mil gracias!
+${t.coupleNames}`;
   }
-  return `${hello} ${t.coupleNames} nos casamos${when ? ` el ${when}` : ''}${where} y nos encantaría que nos acompañarais. Confirmad${deadline} aquí: ${t.url}`;
+  const plan = day
+    ? ` Será el ${day}${where}, y nos`
+    : t.venueName
+      ? ` Será${where}, y nos`
+      : ' Nos';
+  return `¡Hola, ${NAMES_TAG}!
+
+¡Nos casamos!${plan} encantaría que ${say('estuvieras', 'estuvierais')} con nosotros. ${say('Dinos si puedes', 'Decidnos si podéis')} venir en este enlace${deadline}:
+${LINK_TAG}
+
+Un abrazo,
+${t.coupleNames}`;
+}
+
+/** Mensaje para quien ya ha confirmado, con las marcas aún sin rellenar. */
+export function detailsTemplate(t: {
+  alone: boolean;
+  coupleNames: string;
+}): string {
+  return `¡Hola, ${NAMES_TAG}!
+
+¡Qué ganas de ${t.alone ? 'verte' : 'veros'}! Aquí ${t.alone ? 'tienes' : 'tenéis'} todo lo de nuestra boda:
+${LINK_TAG}
+
+Un abrazo,
+${t.coupleNames}`;
+}
+
+/**
+ * Pone los nombres y el enlace de cada grupo en el mensaje. Si al cambiarlo se
+ * ha borrado el enlace, va al final: sin él no se puede contestar. El nombre
+ * del grupo es interno y no se enseña: se saluda por los de pila.
+ */
+export function fillMessage(
+  message: string,
+  guestNames: string[],
+  url: string,
+): string {
+  const names = greetingNames(guestNames);
+  const text = message
+    .replace(/(,? ?)\{nombres\}/g, (_, before: string) =>
+      names ? `${before}${names}` : '',
+    )
+    .replaceAll(LINK_TAG, () => url)
+    .trim();
+  return text.includes(url) ? text : `${text}\n\n${url}`;
+}
+
+/** El mismo mensaje en un email: el enlace es el botón, en su sitio. */
+export function messageAroundLink(
+  text: string,
+  url: string,
+): { before: string; after: string } {
+  const [before, ...rest] = text.split(url);
+  return {
+    before: before.trim(),
+    after: rest
+      .join('')
+      .replace(/^[\s.,;)]+/, '')
+      .trim(),
+  };
 }
 
 /**
@@ -232,19 +297,6 @@ export function answersVersion(
     .update(JSON.stringify([facts, note]))
     .digest('base64url')
     .slice(0, 22);
-}
-
-/** Mensaje para quien ya ha confirmado, con el mismo enlace. */
-export function detailsText(t: {
-  guestNames: string[];
-  coupleNames: string;
-  url: string;
-}): string {
-  const hello = t.guestNames.length
-    ? `¡Hola, ${greetingNames(t.guestNames)}!`
-    : '¡Hola!';
-  const can = t.guestNames.length === 1 ? 'puedes' : 'podéis';
-  return `${hello} Ya ${can} ver todos los detalles de la boda de ${t.coupleNames} aquí: ${t.url}`;
 }
 
 /** Enlace público del grupo. */

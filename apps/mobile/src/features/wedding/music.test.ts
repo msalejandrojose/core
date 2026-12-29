@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { deadlines, djLine, musicHint, type Music } from './music';
 
 const music = (m: Partial<Music>) =>
-  ({ songs: [], moments: [], dj: null, ...m }) as Music;
+  ({ songs: [], waiting: [], moments: [], dj: null, ...m }) as Music;
 
 describe('música', () => {
   it('la portada cuenta las peticiones y, si no hay, lo que falta', () => {
     expect(musicHint(null).text).toBe('Lo que tiene que sonar');
     expect(musicHint(music({ songs: [{}, {}] as Music['songs'] })).text).toBe(
-      '2 peticiones',
+      '2 canciones para el DJ',
     );
+    expect(musicHint(music({ waiting: [{}] as Music['waiting'] }))).toEqual({
+      text: '1 canción por mirar',
+      hot: true,
+    });
     expect(
       musicHint(
         music({ moments: [{ song: null }, { song: 'x' }] as Music['moments'] }),

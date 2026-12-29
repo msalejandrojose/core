@@ -246,34 +246,45 @@ export function useSendInvitations(weddingId: string) {
   });
 }
 
-/** Los enlaces de WhatsApp ya escritos. No apunta ningún envío. */
-export function useWhatsappLinks(
+/**
+ * Los mensajes ya escritos, sin enviar ni apuntar nada. Cada tanda puede llevar
+ * su mensaje cambiado a mano.
+ */
+export function usePreparedMessages(
   weddingId: string,
   kind: 'invite' | 'remind' | 'details',
-  groupIds: string[],
+  channel: 'WHATSAPP' | 'EMAIL',
+  batches: { ids: string[]; message?: string }[],
+  enabled = true,
 ) {
   return useQuery({
-    queryKey: ['weddings', 'whatsapp-links', weddingId, kind, groupIds],
-    enabled: groupIds.length > 0,
+    queryKey: ['weddings', 'messages', weddingId, kind, channel, batches],
+    enabled: enabled && batches.some((b) => b.ids.length > 0),
     // Una foto del momento: al abrir cada uno no se vuelve a pedir.
     staleTime: Infinity,
     gcTime: 0,
     queryFn: async () => {
-      const { data, error } = await apiClient.POST(
-        '/weddings/{id}/invitations/send',
-        {
-          params: { path: { id: weddingId } },
-          body: {
-            channel: 'WHATSAPP',
-            groupIds,
-            reminder: kind === 'remind',
-            details: kind === 'details',
-            prepare: true,
-          },
-        },
+      const all = await Promise.all(
+        batches.map(async ({ ids, message }) => {
+          const { data, error } = await apiClient.POST(
+            '/weddings/{id}/invitations/send',
+            {
+              params: { path: { id: weddingId } },
+              body: {
+                channel,
+                groupIds: ids,
+                reminder: kind === 'remind',
+                details: kind === 'details',
+                prepare: true,
+                message,
+              },
+            },
+          );
+          if (error || !data) throw error;
+          return data;
+        }),
       );
-      if (error) throw error;
-      return data;
+      return all.flat();
     },
   });
 }

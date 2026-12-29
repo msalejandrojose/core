@@ -97,6 +97,7 @@ function setup(over: Partial<MusicSettings> = {}) {
         title: d.title,
         artist: d.artist,
         mustPlay: false,
+        acceptedAt: null,
         removedAt: null,
         playedAt: null,
         createdAt: BEFORE,
@@ -119,6 +120,13 @@ function setup(over: Partial<MusicSettings> = {}) {
       const s = songs.find((x) => x.id === id);
       if (s) Object.assign(s, d);
       return !!s;
+    },
+    acceptSongs: async (_w, ids, at) => {
+      const hit = songs.filter(
+        (s) => ids.includes(s.id) && !s.acceptedAt && !s.removedAt,
+      );
+      for (const s of hit) s.acceptedAt = at;
+      return hit.length;
     },
     moments: async () => [],
     saveUsualMoment,
@@ -283,6 +291,48 @@ describe('los novios', () => {
     ]);
   });
 
+  it('miran lo pedido antes de que le llegue al DJ', async () => {
+    const { uc, ask } = setup();
+    await ask('g1', 'Una');
+    await ask('g1', 'Dos');
+    await ask('g2', 'Tres');
+    const titles = (l: { title: string }[] | null) => l?.map((s) => s.title);
+    let v = await uc.view(couple, W);
+    expect(titles(v.waiting)).toEqual(['Una', 'Dos', 'Tres']);
+    expect(v.songs).toEqual([]);
+    expect((await uc.forSupplier(W, 'dj'))?.songs).toEqual([]);
+    expect(await uc.teamView(planner, W)).toMatchObject({
+      waiting: 3,
+      songs: [],
+    });
+
+    await uc.markSong(couple, W, 's1', { accepted: true });
+    await uc.markSong(couple, W, 's2', { removed: true });
+    // Aunque se quede sin la estrella, ya la han dado por buena.
+    await uc.markSong(couple, W, 's3', { mustPlay: true });
+    v = await uc.markSong(couple, W, 's3', { mustPlay: false });
+    expect(v.waiting).toEqual([]);
+    expect(titles(v.songs)).toEqual(['Una', 'Tres']);
+    expect(titles((await uc.forSupplier(W, 'dj'))!.songs)).toEqual([
+      'Una',
+      'Tres',
+    ]);
+  });
+
+  it('pasan varias de golpe, sin las que no han visto', async () => {
+    const { uc, ask, record } = setup();
+    await ask('g1', 'Una');
+    await ask('g2', 'Dos');
+    const v = await uc.acceptSongs(couple, W, ['s1']);
+    expect(v.waiting).toHaveLength(1);
+    expect(record).toHaveBeenLastCalledWith({ actor: couple }, W, [
+      { section: 'WEDDING', action: 'pasó 1 canción al DJ' },
+    ]);
+    await expect(uc.acceptSongs(planner, W, ['s2'])).rejects.toMatchObject(
+      FORBIDDEN,
+    );
+  });
+
   it('no ven la sorpresa ni a quien la toca', async () => {
     const { uc } = setup();
     const v = await uc.view(couple, W);
@@ -309,6 +359,7 @@ describe('la organización', () => {
   it('ve la lista y comparte el enlace; quien solo mira, no lo ve', async () => {
     const { uc, ask } = setup();
     await ask('g1', 'Una', { note: 'Secreto' });
+    await uc.acceptSongs(couple, W, ['s1']);
     const v = await uc.teamView(planner, W);
     expect(v.dj?.url).toBe('https://unaly.test/proveedor#tok');
     expect(v.songs).toHaveLength(1);
@@ -334,6 +385,8 @@ describe('el DJ', () => {
   it('recibe las peticiones; los demás proveedores, nada', async () => {
     const { uc, ask } = setup({ openAtParty: true, banned: ['Paquito'] });
     await ask('g1', 'Una');
+    await uc.acceptSongs(couple, W, ['s1']);
+    // En la fiesta van directas: es lo que dice ese ajuste.
     await ask('g2', 'Dos', { note: 'Va por ti' }, PARTY);
     const v = await uc.forSupplier(W, 'dj');
     expect(v).toMatchObject({ isDj: true, banned: ['Paquito'] });
@@ -351,6 +404,7 @@ describe('el DJ', () => {
   it('solo él marca lo que ha sonado', async () => {
     const { uc, ask } = setup();
     await ask('g1', 'Una');
+    await uc.acceptSongs(couple, W, ['s1']);
     await uc.played(W, 'dj', 's1', true, PARTY);
     expect((await uc.forSupplier(W, 'dj'))?.songs?.[0].played).toBe(true);
     await expect(

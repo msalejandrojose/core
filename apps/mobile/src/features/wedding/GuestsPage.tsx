@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import {
   IonButton,
@@ -33,6 +33,7 @@ import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
+import { GuestMessageModal, type MessageKind } from './GuestMessageModal';
 import { GuestModal } from './GuestModal';
 import { Muted } from './ui';
 import { useLoad } from './use-load';
@@ -59,13 +60,17 @@ const isPhone = (v: string) => {
 };
 const BAD_PHONE = 'Revisad el móvil: son 9 cifras, o el prefijo si es de fuera';
 
+/** Aún no han contestado y queda alguien por confirmar. */
+const awaitsReply = (g: GuestGroup) =>
+  !g.respondedAt && g.guests.some((x) => x.rsvpStatus === 'PENDING');
+
 const dietOf = (g: Guest) => g.dietSummary ?? '';
 
 /**
  * Lista de invitados de los novios: por familias, con su respuesta y sus
  * alergias. Al tocar a una persona se abre su ficha para corregirlas. Pueden
- * añadir grupos y mandar a cada uno su invitación por WhatsApp o copiar el
- * enlace para enviarlo por donde quieran.
+ * añadir grupos y mandar a cada uno su invitación, o pedirle que
+ * confirme, con el mensaje que ellos quieran.
  */
 export default function GuestsPage() {
   const wedding = useMyWedding();
@@ -105,25 +110,12 @@ export default function GuestsPage() {
   }, [pathname, search, history]);
   const [sheet] = useIonActionSheet();
   const [alert] = useIonAlert();
-
-  async function sendWhatsapp(group: GuestGroup, details = false) {
-    if (!weddingId) return;
-    const reminder = !!group.lastInvitation;
-    const { data: res, error: err } = await apiClient.POST(
-      '/weddings/{id}/invitations/send',
-      {
-        params: { path: { id: weddingId } },
-        body: { channel: 'WHATSAPP', groupIds: [group.id], reminder, details },
-      },
-    );
-    const r = res?.[0];
-    if (r?.whatsappUrl) window.open(r.whatsappUrl, '_blank');
-    else
-      toast.warning(
-        r?.reason ?? apiMessage(err, 'No se pudo preparar el mensaje'),
-      );
-    if (!err) void reload();
-  }
+  /** Lo que se abre al cerrarse el menú del grupo. */
+  const next = useRef<(() => void) | null>(null);
+  const [message, setMessage] = useState<{
+    group: GuestGroup;
+    kind: MessageKind;
+  } | null>(null);
 
   async function remove(group: GuestGroup) {
     const { error: err } = await apiClient.DELETE('/guest-groups/{groupId}', {
@@ -195,30 +187,39 @@ export default function GuestsPage() {
     void reload();
   }
 
+  /** Abre el mensaje escrito; por defecto, el que toca en ese grupo. */
+  const write = (
+    group: GuestGroup,
+    kind: MessageKind = group.lastInvitation ? 'remind' : 'invite',
+  ) => {
+    next.current = () => setMessage({ group, kind });
+  };
+
   function openGroup(group: GuestGroup) {
+    next.current = null;
     void sheet({
+      // Si se abre antes de que se cierre el menú, la pantalla queda oculta
+      // para los lectores.
+      onDidDismiss: () => next.current?.(),
       header: group.name,
       buttons: [
-        ...(group.contactPhone &&
-        !group.respondedAt &&
-        group.guests.some((g) => g.rsvpStatus === 'PENDING')
+        ...(awaitsReply(group)
           ? [
               {
                 text: group.lastInvitation
-                  ? 'Recordar por WhatsApp'
-                  : 'Enviar invitación por WhatsApp',
-                handler: () => void sendWhatsapp(group),
+                  ? 'Pedir confirmación'
+                  : 'Enviar invitación',
+                handler: () => write(group),
               },
             ]
           : []),
-        ...(group.contactPhone &&
-        group.guests.some((g) => g.rsvpStatus === 'ATTENDING')
+        ...(group.guests.some((g) => g.rsvpStatus === 'ATTENDING')
           ? [
               {
                 text: group.detailsSentAt
                   ? 'Volver a enviar los detalles'
-                  : 'Enviar los detalles por WhatsApp',
-                handler: () => void sendWhatsapp(group, true),
+                  : 'Enviar los detalles',
+                handler: () => write(group, 'details'),
               },
             ]
           : []),
@@ -240,14 +241,18 @@ export default function GuestsPage() {
                 text: group.contactPhone
                   ? `Cambiar el móvil (${group.contactPhone})`
                   : 'Añadir un móvil',
-                handler: () => editPhone(group),
+                handler: () => {
+                  next.current = () => editPhone(group);
+                },
               },
             ]
           : []),
         {
           text: 'Borrar grupo',
           role: 'destructive',
-          handler: () => confirmDelete(group),
+          handler: () => {
+            next.current = () => confirmDelete(group);
+          },
         },
         { text: 'Cancelar', role: 'cancel' },
       ],
@@ -392,6 +397,26 @@ export default function GuestsPage() {
                       />
                       <span className="sr-only">Opciones</span>
                     </IonItem>
+                    {filter === 'PENDING' && awaitsReply(g) && (
+                      <IonItem lines="full">
+                        <IonButton
+                          size="default"
+                          fill="clear"
+                          style={{ marginInlineStart: -16 }}
+                          onClick={() =>
+                            setMessage({
+                              group: g,
+                              kind: g.lastInvitation ? 'remind' : 'invite',
+                            })
+                          }
+                        >
+                          {g.lastInvitation
+                            ? 'Pedir confirmación'
+                            : 'Enviar invitación'}
+                          <span className="sr-only"> a {g.name}</span>
+                        </IonButton>
+                      </IonItem>
+                    )}
                     {guests.map((x) => (
                       <IonItem
                         key={x.id}
@@ -459,6 +484,14 @@ export default function GuestsPage() {
             weddingId={weddingId}
             onClose={() => setEditing(null)}
             onSaved={() => void reload()}
+          />
+        )}
+        {weddingId && (
+          <GuestMessageModal
+            open={message}
+            weddingId={weddingId}
+            onClose={() => setMessage(null)}
+            onSent={() => void reload()}
           />
         )}
         {weddingId && (

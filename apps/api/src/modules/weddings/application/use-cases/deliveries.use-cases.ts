@@ -31,7 +31,13 @@ import {
 } from '../../domain/services/deliveries';
 import { people } from '../../domain/services/history';
 import { DELIVERY_NAME } from '../../domain/services/notices';
-import { canSeeDiets, canSeeGuests } from '../../domain/services/guests';
+import {
+  canSeeDiets,
+  canSeeGuests,
+  MAX_MESSAGE,
+  messageAroundLink,
+  whatsappNumber,
+} from '../../domain/services/guests';
 import { actorForView, localDate } from '../../domain/services/reminders';
 import {
   canSeeWedding,
@@ -109,6 +115,19 @@ export interface DeliveriesOverviewItem {
   }[];
 }
 
+/** Mensaje para los novios con lo que les falta por entregar. */
+export interface DeliveryReminder {
+  /** Qué falta. Vacío si ya está todo entregado. */
+  pending: DeliveryKind[];
+  text: string;
+  people: {
+    name: string;
+    email: string | null;
+    /** Móvil listo para `wa.me`. */
+    whatsapp: string | null;
+  }[];
+}
+
 export const KIND_NAME: Record<DeliveryKind, string> = {
   GUESTS: 'invitados',
   MENUS: 'menús',
@@ -139,6 +158,14 @@ const shortDate = (date: string | null) =>
         timeZone: 'UTC',
       })
     : 'Sin plazo';
+
+/** "2026-12-05" → "5 de diciembre". */
+const dayMonth = (date: string) =>
+  new Date(date).toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
 
 /** Lo que los novios cierran para la finca, y qué cambia después. */
 @Injectable()
@@ -281,6 +308,98 @@ export class DeliveriesUseCases {
         },
       ]);
     return this.build(actor, wedding, now);
+  }
+
+  /** Lo que se les diría a los novios, para verlo y cambiarlo antes. */
+  async reminder(
+    actor: WeddingActor,
+    weddingId: string,
+    now = new Date(),
+  ): Promise<DeliveryReminder> {
+    const wedding = await this.remindable(actor, weddingId);
+    const { items } = await this.build(actor, wedding, now);
+    const pending = items.filter((i) => !i.deliveredAt);
+    const today = localDate(now);
+    const list = pending.map((i) => {
+      const when = i.dueDate && dayMonth(i.dueDate);
+      return `· ${KIND_WITH_ARTICLE[i.kind]}${
+        !when
+          ? ''
+          : i.dueDate! < today
+            ? ` (era para el ${when})`
+            : `, hasta el ${when}`
+      }`;
+    });
+    return {
+      pending: pending.map((i) => i.kind),
+      text: `¡Hola, ${wedding.partnerAName} y ${wedding.partnerBName}! ¿Cómo vais con los preparativos?
+
+Para tenerlo todo listo${wedding.venue ? ` en ${wedding.venue.name}` : ''} nos falta que nos paséis:
+${list.join('\n')}
+
+Lo podéis hacer desde vuestra app, en Entregas:
+${this.appUrl('/tabs/home/entregas')}
+
+Si os atascáis con algo, decídnoslo y lo vemos juntos.`,
+      people: [
+        {
+          name: wedding.partnerAName,
+          email: wedding.contactEmail,
+          whatsapp: whatsappNumber(wedding.contactPhone),
+        },
+        {
+          name: wedding.partnerBName,
+          email: wedding.partnerBEmail,
+          whatsapp: whatsappNumber(wedding.partnerBPhone),
+        },
+      ],
+    };
+  }
+
+  /** Les manda el mensaje por email, tal como lo han dejado. */
+  async remind(
+    actor: WeddingActor,
+    weddingId: string,
+    message: string,
+  ): Promise<void> {
+    const wedding = await this.remindable(actor, weddingId);
+    const text = message.trim();
+    if (!text)
+      throw new WeddingInvalidError('Escribe el mensaje antes de enviarlo.');
+    if (text.length > MAX_MESSAGE)
+      throw new WeddingInvalidError(
+        `El mensaje es muy largo: como mucho, ${MAX_MESSAGE} caracteres.`,
+      );
+    const to = new Set(
+      [wedding.contactEmail, wedding.partnerBEmail].flatMap((e) =>
+        e ? [e.toLowerCase()] : [],
+      ),
+    );
+    if (!to.size)
+      throw new WeddingInvalidError(
+        'La boda no tiene el email de ninguno de los dos.',
+      );
+    const url = this.appUrl('/tabs/home/entregas');
+    const { before, after } = messageAroundLink(text, url);
+    for (const email of to)
+      await this.mailer.send({
+        to: email,
+        subject: 'Lo que nos falta para vuestra boda',
+        html: renderActionEmail({
+          title: 'Lo que nos falta para vuestra boda',
+          intro: before,
+          outro: after,
+          cta: 'Abrir las entregas',
+          url,
+        }),
+        text,
+      });
+    await this.history.record({ actor }, weddingId, [
+      {
+        section: 'DELIVERIES',
+        action: 'recordó a los novios lo que falta por entregar',
+      },
+    ]);
   }
 
   /** Se puede entregar con cosas sin resolver: la finca verá cuántas faltan. */
@@ -602,6 +721,24 @@ export class DeliveriesUseCases {
       this.config.get<string>('APP_URL') ??
       'http://localhost:3000';
     return new URL(path, base).toString();
+  }
+
+  private appUrl(path: string): string {
+    const base =
+      this.config.get<string>('MAGIC_LINK_APP_URL') ??
+      this.config.get<string>('APP_URL') ??
+      'http://localhost:3000';
+    return new URL(path, base).toString();
+  }
+
+  /** La organización o la gerencia de la finca, las que ponen los plazos. */
+  private async remindable(actor: WeddingActor, weddingId: string) {
+    const wedding = await this.visible(actor, weddingId);
+    if (!canSetDeadlines(actor, this.ref(wedding)))
+      throw new WeddingForbiddenError('deliveries.remind');
+    if (wedding.status === 'CANCELLED')
+      throw new WeddingInvalidError('Esta boda está cancelada.');
+    return wedding;
   }
 
   private async deliverable(actor: WeddingActor, weddingId: string) {

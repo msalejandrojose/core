@@ -4,12 +4,14 @@ import {
   IsIn,
   IsString,
   Length,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import type {
   DeliveriesOverviewItem,
   DeliveriesView,
 } from '../../../application/use-cases/deliveries.use-cases';
+import { MAX_MESSAGE } from '../../../domain/services/guests';
 import {
   DELIVERY_KINDS,
   type DeliveryKind,
@@ -97,6 +99,32 @@ export class DeliveriesDto {
       })),
     };
   }
+}
+
+export class DeliveryReminderPersonDto {
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Para wa.me.' })
+  whatsapp!: string | null;
+}
+
+export class DeliveryReminderDto {
+  @ApiProperty({
+    enum: DELIVERY_KINDS,
+    isArray: true,
+    description: 'Lo que falta por entregar.',
+  })
+  pending!: DeliveryKind[];
+  @ApiProperty() text!: string;
+  @ApiProperty({ type: [DeliveryReminderPersonDto] })
+  people!: DeliveryReminderPersonDto[];
+}
+
+export class SendDeliveryReminderDto {
+  @ApiProperty({ maxLength: MAX_MESSAGE })
+  @IsString()
+  @MaxLength(MAX_MESSAGE)
+  message!: string;
 }
 
 export class DeliveryWeddingDto {
