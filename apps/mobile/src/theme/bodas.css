@@ -1655,8 +1655,7 @@ button[aria-expanded='true'] > .bodas-steps__title {
 .bodas-money-bars i {
   height: 10px;
 }
-.bodas-money-bars i:last-child,
-.bodas-money-bars i[data-paid]:has(+ i[style*='width: 0%']) {
+.bodas-money-bars i:last-child {
   border-radius: 0 4px 4px 0;
 }
 .bodas-money-cards {
@@ -1802,7 +1801,8 @@ button[aria-expanded='true'] > .bodas-steps__title {
 .bodas-compare th[scope='col'] {
   font-weight: 800;
 }
-.bodas-compare :is(td, th[scope='col']) > :not(.bodas-pill) {
+.bodas-compare :is(td, th[scope='col']) > :not(.bodas-pill),
+.bodas-compare .bodas-money-price > * {
   display: block;
 }
 .bodas-compare .bodas-big {
@@ -1819,6 +1819,17 @@ button[aria-expanded='true'] > .bodas-steps__title {
   .bodas-money-cols:not(:has(> div:empty)) {
     grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
     gap: 24px;
+  }
+  /* A todo el ancho, un botón parece una barra. */
+  .bodas-wide ion-button[expand='block'],
+  .bodas-wide ion-button.button-block {
+    width: 100%;
+    max-width: 340px;
+  }
+  .bodas-money-foot {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
   }
   .bodas-money-cards {
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

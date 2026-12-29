@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useIonViewWillEnter } from '@ionic/react';
 import type { components } from '@core/api-client';
+import { create } from 'zustand';
 import { apiClient } from '@/api/client';
 import type { BudgetItem, Quote } from './budget';
 import { daysUntil, euros, shortDay } from './format';
 import type { Tone } from './ui';
-import { useLoad } from './use-load';
 
 type S = components['schemas'];
 export type Money = S['CoupleBudgetDto'];
@@ -17,21 +17,51 @@ export type OptionBody = S['QuoteInputDto'];
 export type Picks = Record<string, string | null>;
 type Result<T> = Promise<{ data?: T; error?: unknown }>;
 
+interface MoneyStore {
+  weddingId?: string;
+  data?: Money;
+  error: boolean;
+}
+/** Una sola copia: lo que cambia en una pantalla lo ven todas. */
+const useStore = create<MoneyStore>(() => ({ error: false }));
+
 /** Todo el dinero de la pareja. Se recarga cada vez que se vuelve a verlo. */
 export function useMoney(weddingId: string | undefined) {
-  const load = useLoad<Money>(weddingId, () =>
-    apiClient.GET('/weddings/{id}/couple-budget', {
-      params: { path: { id: weddingId! } },
-    }),
+  const { data, error, weddingId: owner } = useStore();
+  const setData = useCallback(
+    (money: Money) =>
+      useStore.setState({ weddingId, data: money, error: false }),
+    [weddingId],
   );
-  // Ionic se queda con la primera función que se le da.
-  const latest = useRef(load.reload);
+  const reload = useCallback(async () => {
+    if (!weddingId) return;
+    try {
+      const res = await apiClient.GET('/weddings/{id}/couple-budget', {
+        params: { path: { id: weddingId } },
+      });
+      if (res.data) setData(res.data);
+      else useStore.setState({ error: true });
+    } catch {
+      useStore.setState({ error: true });
+    }
+  }, [weddingId, setData]);
   useEffect(() => {
-    latest.current = load.reload;
+    void reload();
+  }, [reload]);
+  // Ionic se queda con la primera función que se le da.
+  const latest = useRef(reload);
+  useEffect(() => {
+    latest.current = reload;
   });
   const enter = useCallback(() => void latest.current(), []);
   useIonViewWillEnter(enter);
-  return load;
+  // Lo de otra cuenta no se enseña mientras llega lo suyo.
+  return {
+    data: weddingId && owner === weddingId ? data : undefined,
+    setData,
+    error,
+    reload,
+  };
 }
 
 // ── Llamadas ─────────────────────────────────────────────────────────────
@@ -139,14 +169,13 @@ export function picksOf(lines: Line[]): Picks {
 export function difference(
   totalCents: number,
   targetCents: number | null | undefined,
-): { text: string; over: boolean } | null {
+): { text: string; long: string; over: boolean } | null {
   if (targetCents == null) return null;
   const d = totalCents - targetCents;
-  if (!d) return { text: 'Justo en el tope', over: false };
-  return {
-    text: `${euros(Math.abs(d))} por ${d > 0 ? 'encima' : 'debajo'}`,
-    over: d > 0,
-  };
+  const text = `${euros(Math.abs(d))} por ${d > 0 ? 'encima' : 'debajo'}`;
+  return d
+    ? { text, long: `${text} de vuestro tope`, over: d > 0 }
+    : { text: 'Justo en el tope', long: 'Justo en vuestro tope', over: false };
 }
 
 // ── Textos ───────────────────────────────────────────────────────────────

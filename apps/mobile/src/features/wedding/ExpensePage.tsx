@@ -230,7 +230,7 @@ function Compare(props: OptionProps) {
           <>
             {optionName(q)}
             <span className="bodas-big">{euros(q.totalCents)}</span>
-            <Muted>{perGuest(offerOf(money, q)) || vatText(q)}</Muted>
+            <Muted>{perGuest(offerOf(money, q))}</Muted>
             <State item={item} q={q} offer={offerOf(money, q)} />
           </>
         ),

@@ -174,7 +174,7 @@ function Total({ version, money }: { version: Version; money: Money }) {
   return (
     <div className="bodas-money-price">
       <span className="bodas-big">{euros(version.totalCents)}</span>
-      {d && <Difference {...d} />}
+      {d && <Difference text={d.text} over={d.over} />}
     </div>
   );
 }
@@ -220,7 +220,9 @@ export function CompareVersionsPage() {
                 const l = v.lines.find((x) => x.budgetItemId === i.id)!;
                 return (
                   <>
-                    <strong>{euros(l.amountCents)}</strong>
+                    {l.amountCents > 0 && (
+                      <strong>{euros(l.amountCents)}</strong>
+                    )}
                     <Muted>{lineText(l, data.budget.items)}</Muted>
                   </>
                 );
@@ -243,15 +245,15 @@ export function CompareVersionsPage() {
 export function VersionPage() {
   const { id } = useParams<{ id: string }>();
   const weddingId = useWeddingId();
-  const { data, error, reload } = useMoney(weddingId);
+  const { data, setData, error, reload } = useMoney(weddingId);
   const version = data?.versions.find((v) => v.id === id);
   if (data && weddingId && (version || id === 'nueva'))
     return (
       <VersionForm
-        // Al volver a «Nueva», empieza de cero.
-        key={version?.id ?? `nueva-${data.versions.length}`}
+        key={id}
         weddingId={weddingId}
         money={data}
+        setMoney={setData}
         version={version}
       />
     );
@@ -274,10 +276,12 @@ const OPEN = '?';
 function VersionForm({
   weddingId,
   money,
+  setMoney,
   version,
 }: {
   weddingId: string;
   money: Money;
+  setMoney: (m: Money) => void;
   version?: Version;
 }) {
   const { items } = money.budget;
@@ -300,8 +304,9 @@ function VersionForm({
   const diff = difference(total, money.budget.targetCents);
 
   async function run(
-    send: () => Promise<{ data?: unknown; error?: unknown }>,
+    send: () => Promise<{ data?: Money; error?: unknown }>,
     text: string,
+    done = setMoney,
   ) {
     setSaving(true);
     setProblem('');
@@ -309,6 +314,7 @@ function VersionForm({
       const res = await send();
       if (!res.data)
         return setProblem(apiMessage(res.error, 'No se pudo guardar'));
+      done(res.data);
       toast.success(text);
       router.push('/tabs/pagos?ver=versiones', 'back', 'pop');
     } catch {
@@ -326,7 +332,10 @@ function VersionForm({
       () =>
         version
           ? saveVersion(version.id, name, valid)
-          : createVersion(weddingId, name, valid),
+          : createVersion(weddingId, name, valid).then((r) => ({
+              data: r.data?.view,
+              error: r.error,
+            })),
       'Guardada',
     );
   }
@@ -340,7 +349,13 @@ function VersionForm({
         {
           text: 'Borrarla',
           role: 'destructive',
-          handler: () => void run(() => removeVersion(version!.id), 'Borrada'),
+          // La lista se recarga al volver; aquí aún se está viendo.
+          handler: () =>
+            void run(
+              () => removeVersion(version!.id),
+              'Borrada',
+              () => {},
+            ),
         },
       ],
     });
@@ -356,7 +371,7 @@ function VersionForm({
           </div>
           <div className="bodas-money-price" role="status">
             <span className="bodas-big">{euros(total)}</span>
-            {diff && <Difference {...diff} />}
+            {diff && <Difference text={diff.text} over={diff.over} />}
           </div>
           <IonButton expand="block" disabled={saving} onClick={save}>
             Guardar
@@ -451,7 +466,9 @@ function VersionForm({
           </section>
         );
       })}
-      {version && (
+      {version?.chosen && money.versions.length > 1 ? (
+        <Muted>Esta es la vuestra. Para borrarla, elegid antes otra.</Muted>
+      ) : version ? (
         <IonButton
           expand="block"
           fill="clear"
@@ -461,7 +478,7 @@ function VersionForm({
         >
           Borrar esta versión
         </IonButton>
-      )}
+      ) : null}
     </Screen>
   );
 }

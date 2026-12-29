@@ -49,7 +49,7 @@ export function MoneySummary({
           <Stat
             label="La boda ha costado"
             value={euros(s.costCents)}
-            note={target ? `${target.text} de vuestro tope` : undefined}
+            note={target?.long}
           />
           <Stat
             label="Por pagar"
@@ -68,7 +68,7 @@ export function MoneySummary({
           <section className="bodas-card bodas-money-total">
             <Muted>{chosen?.name ?? 'Lo que lleváis hasta ahora'}</Muted>
             <span className="bodas-big">{euros(s.costCents)}</span>
-            {target && <Difference {...target} />}
+            {target && <Difference text={target.long} over={target.over} />}
             <IonButton fill="outline" routerLink="/tabs/pagos?ver=versiones">
               {versions.length
                 ? 'Cambiar de versión'
@@ -100,7 +100,9 @@ export function MoneySummary({
                       <strong>{itemOf(l.budgetItemId).name}</strong>
                       <Muted>{lineText(l, budget.items)}</Muted>
                     </span>
-                    <strong>{euros(l.amountCents)}</strong>
+                    {l.amountCents > 0 && (
+                      <strong>{euros(l.amountCents)}</strong>
+                    )}
                   </RowLink>
                 ))}
               </div>
@@ -142,11 +144,15 @@ export function MoneySummary({
                           aria-label={`Pagado ${euros(paid)} de ${euros(l.amountCents)}`}
                           title={`Pagado ${euros(paid)} de ${euros(l.amountCents)}`}
                         >
-                          <i
-                            data-paid
-                            style={{ width: `${(paid / top) * 100}%` }}
-                          />
-                          <i style={{ width: `${(left / top) * 100}%` }} />
+                          {paid > 0 && (
+                            <i
+                              data-paid
+                              style={{ width: `${(paid / top) * 100}%` }}
+                            />
+                          )}
+                          {left > 0 && (
+                            <i style={{ width: `${(left / top) * 100}%` }} />
+                          )}
                         </span>
                       </div>
                     );
