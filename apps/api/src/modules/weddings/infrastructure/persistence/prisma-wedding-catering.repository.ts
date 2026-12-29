@@ -82,6 +82,7 @@ function toTable(r: Prisma.WeddingTableGetPayload<object>): Table {
     shape: r.shape,
     seats: r.seats,
     minSeats: r.minSeats,
+    freeSeating: r.freeSeating,
     isHeadTable: r.isHeadTable,
     posX: r.posX,
     posY: r.posY,

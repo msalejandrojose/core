@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { SeatGuest, Table } from './api';
 import {
+  chairs,
   clampPos,
   NEED_COLOR,
   needOf,
@@ -367,9 +368,9 @@ class Room {
       add(g, this.geo.petals, this.petals, TABLE_H + 0.22, null, x);
     }
 
-    const bySeat = new Map(guests.map((x) => [x.seatNumber, x]));
+    const seated = chairs(t, guests);
     seatPositions(t).forEach((s, i) => {
-      const guest = bySeat.get(i + 1);
+      const guest = seated[i];
       const id = guest?.id ?? null;
       const chair = new THREE.Group();
       chair.position.set(s.x, 0, s.y);
@@ -581,6 +582,9 @@ export default function Plan3D({
               >
                 {n}/{t.seats}
               </span>
+              {t.freeSeating && (
+                <span className="font-semibold"> · sitio libre</span>
+              )}
             </div>
           );
         })}

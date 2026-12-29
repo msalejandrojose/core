@@ -128,6 +128,7 @@ describe('SeatingUseCases.seat', () => {
     shape: 'ROUND',
     seats: 2,
     minSeats: null,
+    freeSeating: false,
     isHeadTable: false,
     posX: 0,
     posY: 0,
@@ -248,6 +249,54 @@ describe('SeatingUseCases.seat', () => {
       seats: 6,
       minSeats: null,
     });
+  });
+
+  it('en una mesa de sitio libre no se asigna silla, pero cuenta el aforo', async () => {
+    const libre = table({ freeSeating: true });
+    const { uc, catering } = setup([guest('ana'), guest('luis')], [libre]);
+    await uc.seat(planner, WEDDING, [
+      { guestId: 'ana', tableId: 't1', seatNumber: 2 },
+      { guestId: 'luis', tableId: 't1', seatNumber: null },
+    ]);
+    expect(catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: null },
+      { guestId: 'luis', tableId: 't1', seatNumber: null },
+    ]);
+    const llena = setup(
+      [
+        guest('ana', { tableId: 't1' }),
+        guest('eva', { tableId: 't1' }),
+        guest('luis'),
+      ],
+      [libre],
+    );
+    await expect(
+      llena.uc.seat(planner, WEDDING, [
+        { guestId: 'luis', tableId: 't1', seatNumber: null },
+      ]),
+    ).rejects.toThrow('no caben 3');
+  });
+
+  it('al cambiar entre sitio libre y asignado se quitan o se dan las sillas', async () => {
+    const a = setup(
+      [guest('ana', { tableId: 't1', seatNumber: 2 })],
+      [table()],
+    );
+    await a.uc.updateTable(planner, 't1', { freeSeating: true });
+    expect(a.catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: null },
+    ]);
+    const b = setup(
+      [guest('ana', { tableId: 't1' }), guest('eva', { tableId: 't1' })],
+      [table({ freeSeating: true })],
+    );
+    await b.uc.updateTable(planner, 't1', { freeSeating: false });
+    expect(b.catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: 1 },
+      { guestId: 'eva', tableId: 't1', seatNumber: 2 },
+    ]);
+    await b.uc.updateTable(planner, 't1', { posX: 4 });
+    expect(b.catering.applySeating).toHaveBeenCalledTimes(1);
   });
 
   it('la finca no puede sentar invitados', async () => {

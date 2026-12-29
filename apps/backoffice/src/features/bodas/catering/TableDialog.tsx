@@ -48,6 +48,7 @@ export function TableDialog({
     minSeats: String(like?.minSeats ?? ''),
     seats: String(like?.seats ?? 10),
     isHeadTable: table?.isHeadTable ?? false,
+    freeSeating: like?.freeSeating ?? false,
     spaceId: table ? (table.spaceId ?? '') : (data.spaces[0]?.id ?? ''),
     rotation: String(table?.rotation ?? 0),
   });
@@ -75,6 +76,7 @@ export function TableDialog({
       seats: Number(f.seats),
       minSeats: f.minSeats ? Number(f.minSeats) : null,
       isHeadTable: f.isHeadTable,
+      freeSeating: f.freeSeating,
       spaceId: f.spaceId || null,
       rotation: Number(f.rotation) || 0,
       ...(table ? {} : freeSpot(data.tables)),
@@ -209,6 +211,20 @@ export function TableDialog({
               onChange={(e) => setF({ ...f, isHeadTable: e.target.checked })}
             />
             Mesa presidencial
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={f.freeSeating}
+              onChange={(e) => setF({ ...f, freeSeating: e.target.checked })}
+            />
+            <span>
+              Sin sitio asignado
+              <span className="text-muted-foreground block text-xs">
+                Se elige la mesa de cada persona, y allí se sienta donde quiera.
+              </span>
+            </span>
           </label>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

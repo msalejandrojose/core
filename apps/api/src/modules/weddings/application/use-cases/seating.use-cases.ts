@@ -43,6 +43,7 @@ export interface TableInput {
   shape?: TableShape;
   seats: number;
   minSeats?: number | null;
+  freeSeating?: boolean;
   isHeadTable?: boolean;
   spaceId?: string | null;
   posX?: number;
@@ -142,6 +143,8 @@ export class SeatingUseCases {
     if (input.posX !== undefined) data.posX = input.posX;
     if (input.posY !== undefined) data.posY = input.posY;
     if (input.rotation !== undefined) data.rotation = input.rotation;
+    if (input.freeSeating !== undefined) data.freeSeating = input.freeSeating;
+    const free = data.freeSeating ?? table.freeSeating;
     if (input.spaceId !== undefined) {
       if (input.spaceId)
         await this.assertSpace(wedding.venue?.id ?? null, input.spaceId);
@@ -154,7 +157,7 @@ export class SeatingUseCases {
       ).filter((g) => g.tableId === tableId);
       if (
         seated.length > input.seats ||
-        seated.some((g) => (g.seatNumber ?? 0) > input.seats!)
+        (!free && seated.some((g) => (g.seatNumber ?? 0) > input.seats!))
       ) {
         throw new WeddingInvalidError(
           `Hay ${seated.length} personas sentadas: mueve a alguien antes de quitar sillas.`,
@@ -168,6 +171,20 @@ export class SeatingUseCases {
       data.seats ?? table.seats,
     );
     const updated = await this.catering.updateTable(tableId, data);
+    if (free !== table.freeSeating) {
+      // Al dejar los sitios libres se olvidan las sillas; al volver a
+      // asignarlos, cada uno recibe una por orden.
+      const seated = (
+        await this.catering.listSeatGuests(table.weddingId)
+      ).filter((g) => g.tableId === tableId);
+      await this.catering.applySeating(
+        seated.map((g, i) => ({
+          guestId: g.id,
+          tableId,
+          seatNumber: free ? null : i + 1,
+        })),
+      );
+    }
     // Mover una mesa por el plano no se apunta: son muchos cambios sin interés.
     const entries: ChangeEntry[] = [];
     if (table.name !== updated.name)
@@ -176,6 +193,13 @@ export class SeatingUseCases {
         action: `cambió el nombre de la mesa ${table.name}`,
         before: table.name,
         after: updated.name,
+      });
+    if (table.freeSeating !== updated.freeSeating)
+      entries.push({
+        section: 'SEATING',
+        action: `cambió cómo se sientan en la mesa ${updated.name}`,
+        before: table.freeSeating ? 'Sitio libre' : 'Sitio asignado',
+        after: updated.freeSeating ? 'Sitio libre' : 'Sitio asignado',
       });
     if (table.seats !== updated.seats)
       entries.push({
@@ -246,7 +270,11 @@ export class SeatingUseCases {
       }
       final.set(c.guestId, {
         tableId: c.tableId,
-        seatNumber: c.tableId ? c.seatNumber : null,
+        // En una mesa de sitio libre nadie tiene silla.
+        seatNumber:
+          c.tableId && !tableById.get(c.tableId)!.freeSeating
+            ? c.seatNumber
+            : null,
       });
     }
 
@@ -258,6 +286,7 @@ export class SeatingUseCases {
           `${t.name} tiene ${t.seats} sitios y no caben ${at.length}.`,
         );
       }
+      if (t.freeSeating) continue;
       const taken = new Set<number>();
       for (const [, s] of at) {
         if (s.seatNumber === null) continue;
@@ -327,6 +356,7 @@ export class SeatingUseCases {
       shape: input.shape ?? 'ROUND',
       seats: input.seats,
       minSeats: input.minSeats ?? null,
+      freeSeating: input.freeSeating ?? false,
       isHeadTable: input.isHeadTable ?? false,
       spaceId: input.spaceId ?? null,
       posX: input.posX ?? 0,

@@ -35,7 +35,7 @@ import {
   type SeatGuest,
   type Table,
 } from './api';
-import { NEED_COLOR, needOf, underMin, type PlanHandle } from './plan';
+import { chairs, NEED_COLOR, needOf, underMin, type PlanHandle } from './plan';
 import { Plan2D } from './Plan2D';
 import { TableDialog } from './TableDialog';
 import { sortTables } from './table-summary';
@@ -124,6 +124,7 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
     const onto = ontoId ? guests.get(ontoId) : undefined;
     const t = tables.find((x) => x.id === tableId);
     const full = !!t && (byTable.get(t.id)?.length ?? 0) >= t.seats;
+    if (t && t.freeSeating && g.tableId === t.id) return;
     // Cambio de sitio: en la misma mesa, o con alguien de una mesa llena.
     if (t && onto && g.tableId && (g.tableId === t.id || full)) {
       seat.mutate(
@@ -381,7 +382,10 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
                 ) : (
                   <Plan2D {...planProps} />
                 )}
-                <Legend canSeeDiets={data.canSeeDiets} />
+                <Legend
+                  canSeeDiets={data.canSeeDiets}
+                  free={tables.some((t) => t.freeSeating)}
+                />
               </>
             )}
           </Panel>
@@ -581,7 +585,13 @@ function NeedDot({ g }: { g: SeatGuest }) {
   );
 }
 
-function Legend({ canSeeDiets }: { canSeeDiets: boolean }) {
+function Legend({
+  canSeeDiets,
+  free,
+}: {
+  canSeeDiets: boolean;
+  free: boolean;
+}) {
   const dot = 'size-3 rounded-full';
   return (
     <ul className="text-body flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
@@ -603,8 +613,14 @@ function Legend({ canSeeDiets }: { canSeeDiets: boolean }) {
         <li>Tu cuenta no puede ver las alergias.</li>
       )}
       <li className="flex items-center gap-2">
-        <span className={cn(dot, 'bg-card border')} /> Sitio libre
+        <span className={cn(dot, 'bg-card border')} /> Silla vacía
       </li>
+      {free && (
+        <li className="flex items-center gap-2">
+          <span className="border-body h-3 w-5 rounded-sm border border-dashed" />
+          Mesa sin sitio asignado
+        </li>
+      )}
     </ul>
   );
 }
@@ -633,6 +649,7 @@ function TableBar({
         <b>{table.name}</b>
         <span className="text-muted-foreground">
           {SHAPE_LABEL[table.shape]} · {rangeText(table)}
+          {table.freeSeating && ' · sin sitio asignado'}
         </span>
         {underMin(table, seated) && (
           <Pill tone="amber">
@@ -690,21 +707,31 @@ function TablePanel({
   onDragGuest: (guestId: string, e: PointerEvent) => void;
 }) {
   const guests = byTable.get(table.id) ?? [];
-  const bySeat = new Map(guests.map((g) => [g.seatNumber, g]));
+  // Sin sitio asignado no hay sillas que enumerar: solo quién está.
+  const rows = table.freeSeating ? guests : chairs(table, guests);
   const others = sortTables(data.tables).filter((t) => t.id !== table.id);
   return (
     <Panel title={`${table.name} · ${guests.length}/${table.seats}`}>
+      {table.freeSeating && (
+        <p className="text-muted-foreground text-sm">
+          {guests.length
+            ? 'Cada uno se sienta donde quiera. Quedan '
+            : 'Nadie en esta mesa todavía. Hay '}
+          {table.seats - guests.length} libres de {table.seats}.
+        </p>
+      )}
       <ol className="grid gap-1.5 xl:grid-cols-2">
-        {Array.from({ length: table.seats }, (_, i) => {
-          const g = bySeat.get(i + 1);
+        {rows.map((g, i) => {
           return (
             <li
               key={i}
               className="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
             >
-              <span className="text-muted-foreground w-5 text-xs font-semibold">
-                {i + 1}
-              </span>
+              {!table.freeSeating && (
+                <span className="text-muted-foreground w-5 text-xs font-semibold">
+                  {i + 1}
+                </span>
+              )}
               {g ? (
                 <>
                   <span

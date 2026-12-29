@@ -100,6 +100,25 @@ export function freeSpot(tables: Pick<Table, 'posX' | 'posY'>[]) {
   return { posX: PLAN_W / 2, posY: PLAN_H / 2 };
 }
 
+/**
+ * Quién sale en cada silla. En una mesa de sitio libre la silla no significa
+ * nada: se van llenando por orden.
+ */
+export function chairs(t: Pick<Table, 'seats'>, guests: SeatGuest[]) {
+  const out: (SeatGuest | undefined)[] = Array.from({ length: t.seats });
+  const loose: SeatGuest[] = [];
+  for (const g of guests) {
+    if (g.seatNumber && g.seatNumber <= t.seats && !out[g.seatNumber - 1])
+      out[g.seatNumber - 1] = g;
+    else loose.push(g);
+  }
+  for (const g of loose) {
+    const i = out.indexOf(undefined);
+    if (i >= 0) out[i] = g;
+  }
+  return out;
+}
+
 /** Con alguien sentado, pero menos de los que pide la mesa. */
 export const underMin = (t: Pick<Table, 'minSeats'>, seated: number) =>
   t.minSeats !== null && seated > 0 && seated < t.minSeats;

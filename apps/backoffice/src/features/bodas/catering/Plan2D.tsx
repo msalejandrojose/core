@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { guestName } from '../guests/model';
 import type { SeatGuest, Table } from './api';
 import {
+  chairs,
   clampPos,
   NEED_COLOR,
   needOf,
@@ -208,13 +209,14 @@ function TableDrawing({
   over: boolean;
 }) {
   const { w, h } = tableSize(t);
-  const bySeat = new Map(guests.map((g) => [g.seatNumber, g]));
+  const seated = chairs(t, guests);
   // En una mesa larga puesta de pie el nombre no cabe a lo ancho.
   const upright =
     w > h &&
     Math.abs((t.rotation % 180) / 90) > 0.5 &&
     Math.abs((t.rotation % 180) / 90) < 1.5;
   const top = {
+    strokeDasharray: t.freeSeating ? '5 4' : undefined,
     className: cn(
       'stroke-2',
       over ? 'fill-primary-soft' : 'fill-card',
@@ -225,7 +227,7 @@ function TableDrawing({
     <>
       <g transform={`rotate(${t.rotation})`}>
         {seatPositions(t).map((s, i) => {
-          const g = bySeat.get(i + 1);
+          const g = seated[i];
           const need = g && needOf(g);
           return (
             <g

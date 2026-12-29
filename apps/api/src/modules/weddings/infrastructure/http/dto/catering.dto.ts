@@ -257,6 +257,11 @@ export class TableDto {
     description: 'Mínimo de personas; `null` si no hay.',
   })
   minSeats!: number | null;
+  @ApiProperty({
+    description:
+      'Solo se asigna la mesa: cada uno se sienta donde quiere y sus invitados no llevan número de silla.',
+  })
+  freeSeating!: boolean;
   @ApiProperty() isHeadTable!: boolean;
   @ApiProperty({ description: 'Posición en el plano, en metros.' })
   posX!: number;
@@ -272,6 +277,7 @@ export class TableDto {
       shape: t.shape,
       seats: t.seats,
       minSeats: t.minSeats,
+      freeSeating: t.freeSeating,
       isHeadTable: t.isHeadTable,
       posX: t.posX,
       posY: t.posY,
@@ -461,6 +467,14 @@ export class TableInputDto {
   @Min(1)
   @Max(40)
   minSeats?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Solo se asigna la mesa: cada uno se sienta donde quiere y sus invitados no llevan número de silla.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  freeSeating?: boolean;
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isHeadTable?: boolean;
 
