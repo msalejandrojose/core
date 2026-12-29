@@ -98,6 +98,7 @@ export class PrismaWeddingMusicRepository implements WeddingMusicRepositoryPort 
           title: r.title,
           artist: r.artist,
           mustPlay: r.mustPlay,
+          acceptedAt: r.acceptedAt,
           removedAt: r.removedAt,
           playedAt: r.playedAt,
           createdAt: r.createdAt,
@@ -223,13 +224,32 @@ export class PrismaWeddingMusicRepository implements WeddingMusicRepositoryPort 
   async updateSong(
     weddingId: string,
     songId: string,
-    data: Partial<Pick<Song, 'mustPlay' | 'removedAt' | 'playedAt'>>,
+    data: Partial<
+      Pick<Song, 'mustPlay' | 'acceptedAt' | 'removedAt' | 'playedAt'>
+    >,
   ): Promise<boolean> {
     const { count } = await this.prisma.weddingSong.updateMany({
       where: { id: songId, weddingId },
       data,
     });
     return count > 0;
+  }
+
+  async acceptSongs(
+    weddingId: string,
+    songIds: string[],
+    at: Date,
+  ): Promise<number> {
+    const { count } = await this.prisma.weddingSong.updateMany({
+      where: {
+        id: { in: songIds },
+        weddingId,
+        acceptedAt: null,
+        removedAt: null,
+      },
+      data: { acceptedAt: at },
+    });
+    return count;
   }
 
   moments(weddingId: string): Promise<SavedMoment[]> {

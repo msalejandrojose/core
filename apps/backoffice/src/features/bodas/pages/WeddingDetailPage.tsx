@@ -53,6 +53,8 @@ import type { BodasOutletContext } from '../layout/BodasLayout';
 import { canManageLegal } from '../legal/model';
 import { TrashButton } from '../legal/TrashButton';
 import { Field } from './NewWeddingPage';
+import { PersonFields } from '../components/PersonFields';
+import { PERSON } from '../components/person';
 import { WeddingTitle } from '../guests/WeddingTitle';
 
 export function WeddingDetailPage() {
@@ -310,41 +312,38 @@ function Detail({
         <Panel
           title="Pareja"
           action={
-            canManage && (w.contactEmail || w.couple.length > 0) ? (
+            canManage && (
               <Button
                 variant="outline"
                 size="sm"
-                disabled={invite.isPending}
-                onClick={() => invite.mutate(null)}
+                onClick={() => setEditing(true)}
               >
-                <Send />{' '}
-                {w.couple.length
-                  ? 'Reenviar acceso a la app'
-                  : 'Invitar a su app'}
+                <Pencil /> Cambiar datos
               </Button>
-            ) : undefined
+            )
           }
         >
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([1, 2] as const).map((n) => (
+              <PersonCard
+                key={n}
+                n={n}
+                w={w}
+                invite={canManage ? invite : null}
+              />
+            ))}
+          </div>
           <div className="flex flex-col">
-            <Row label="Nombres">
-              {w.partnerAName} y {w.partnerBName}
-            </Row>
-            <Row label="Email">{w.contactEmail ?? '—'}</Row>
-            <Row label="Teléfono">{w.contactPhone ?? '—'}</Row>
             {isPlanner && (
               <Row label="Cómo nos conocieron">{w.leadSource ?? '—'}</Row>
             )}
-            <Row label="Acceso a la app">
-              {w.couple.length === 0
-                ? 'Sin invitar'
-                : w.couple
-                    .map((c) =>
-                      c.lastLoginAt
-                        ? `${c.email} (entró ${formatDateTime(c.lastLoginAt)})`
-                        : `${c.email} (invitación enviada, aún no ha entrado)`,
-                    )
-                    .join(', ')}
-            </Row>
+            {others(w).length > 0 && (
+              <Row label="También entran en la app">
+                {others(w)
+                  .map((c) => c.email)
+                  .join(', ')}
+              </Row>
+            )}
             <Row label="Fecha límite RSVP">
               {w.rsvpDeadline ? formatDay(w.rsvpDeadline) : '—'}
             </Row>
@@ -404,6 +403,75 @@ function Detail({
   );
 }
 
+type Access = WeddingDetail['couple'][number];
+const same = (a: string | null, b: string | null) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** Cuentas de la app cuyo email no es el de ninguna de las dos personas. */
+const others = (w: WeddingDetail): Access[] =>
+  w.couple.filter(
+    (c) => !same(c.email, w.contactEmail) && !same(c.email, w.partnerBEmail),
+  );
+
+/** Los datos de una de las dos personas y si ya entra en la app. */
+function PersonCard({
+  n,
+  w,
+  invite,
+}: {
+  n: 1 | 2;
+  w: WeddingDetail;
+  /** `null` si solo mira. */
+  invite: ReturnType<typeof useInviteCouple> | null;
+}) {
+  const k = PERSON[n];
+  const email = w[k.email];
+  const access = w.couple.find((c) => same(c.email, email));
+  return (
+    <section
+      aria-label={`Persona ${n}`}
+      className="bg-background flex min-w-0 flex-col gap-1 rounded-xl px-4 py-3.5 text-sm"
+    >
+      <div className="text-muted-foreground text-[13px]">Persona {n}</div>
+      <h3 className="m-0 text-base font-extrabold break-words">
+        {[w[k.name], w[k.lastName]].filter(Boolean).join(' ')}
+      </h3>
+      {email ? (
+        <a href={`mailto:${email}`} className="break-all hover:underline">
+          {email}
+        </a>
+      ) : (
+        <span className="text-muted-foreground">Sin email</span>
+      )}
+      {w[k.phone] ? (
+        <a href={`tel:${w[k.phone]}`} className="hover:underline">
+          {w[k.phone]}
+        </a>
+      ) : (
+        <span className="text-muted-foreground">Sin móvil</span>
+      )}
+      <div className="text-muted-foreground mt-1 text-[13px]">
+        {access
+          ? access.lastLoginAt
+            ? `Entró en la app el ${formatDateTime(access.lastLoginAt)}`
+            : 'Tiene la invitación a la app, pero aún no ha entrado'
+          : 'Aún no tiene acceso a la app'}
+      </div>
+      {invite && email && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-1.5 self-start"
+          disabled={invite.isPending}
+          onClick={() => invite.mutate(email)}
+        >
+          <Send /> {access ? 'Reenviar acceso' : 'Invitar a la app'}
+        </Button>
+      )}
+    </section>
+  );
+}
+
 function EditWeddingDialog({
   w,
   onOpenChange,
@@ -431,6 +499,10 @@ function EditWeddingDialog({
     partnerBName: w.partnerBName,
     contactEmail: w.contactEmail ?? '',
     contactPhone: w.contactPhone ?? '',
+    partnerALastName: w.partnerALastName ?? '',
+    partnerBLastName: w.partnerBLastName ?? '',
+    partnerBEmail: w.partnerBEmail ?? '',
+    partnerBPhone: w.partnerBPhone ?? '',
     leadSource: w.leadSource ?? '',
     date: w.date ?? '',
     estimatedGuests: w.estimatedGuests?.toString() ?? '',
@@ -468,6 +540,10 @@ function EditWeddingDialog({
               partnerBName: f.partnerBName,
               contactEmail: f.contactEmail || null,
               contactPhone: f.contactPhone || null,
+              partnerALastName: f.partnerALastName || null,
+              partnerBLastName: f.partnerBLastName || null,
+              partnerBEmail: f.partnerBEmail || null,
+              partnerBPhone: f.partnerBPhone || null,
               leadSource: f.leadSource || null,
               date: f.date || null,
               estimatedGuests: f.estimatedGuests
@@ -483,40 +559,8 @@ function EditWeddingDialog({
             });
           }}
         >
-          <Field label="Primera persona">
-            <Input
-              value={f.partnerAName}
-              onChange={(e) => set('partnerAName', e.target.value)}
-              className={fieldClass}
-              required
-            />
-          </Field>
-          <Field label="Segunda persona">
-            <Input
-              value={f.partnerBName}
-              onChange={(e) => set('partnerBName', e.target.value)}
-              className={fieldClass}
-              required
-            />
-          </Field>
-          <Field label="Email de contacto">
-            <Input
-              type="email"
-              pattern="\S+@\S+\.\S+"
-              title="Escribe el email completo, por ejemplo pareja@email.com"
-              value={f.contactEmail}
-              onChange={(e) => set('contactEmail', e.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Teléfono">
-            <Input
-              type="tel"
-              value={f.contactPhone}
-              onChange={(e) => set('contactPhone', e.target.value)}
-              className={fieldClass}
-            />
-          </Field>
+          <PersonFields n={1} values={f} onChange={set} />
+          <PersonFields n={2} values={f} onChange={set} />
           <Field label="Fecha">
             <Input
               type="date"

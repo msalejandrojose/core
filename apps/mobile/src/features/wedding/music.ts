@@ -34,6 +34,13 @@ export const markSong = (
     body,
   });
 
+/** Pasa al DJ las que tienen delante. */
+export const acceptSongs = (weddingId: string, songIds: string[]) =>
+  apiClient.POST('/weddings/{id}/music/songs/accept', {
+    ...wedding(weddingId),
+    body: { songIds },
+  });
+
 export const addMoment = (weddingId: string, body: MomentBody) =>
   apiClient.POST('/weddings/{id}/music/moments', {
     ...wedding(weddingId),
@@ -57,10 +64,19 @@ export const removeMoment = (weddingId: string, key: string) =>
 /** Resumen para la portada. */
 export function musicHint(m: Music | null): { text: string; hot: boolean } {
   if (!m) return { text: 'Lo que tiene que sonar', hot: false };
+  const waiting = m.waiting.length;
+  if (waiting)
+    return {
+      text: `${waiting} ${waiting === 1 ? 'canción' : 'canciones'} por mirar`,
+      hot: true,
+    };
   const n = m.songs.length;
   const missing = m.moments.filter((x) => !x.song).length;
   if (n)
-    return { text: `${n} ${n === 1 ? 'petición' : 'peticiones'}`, hot: false };
+    return {
+      text: `${n} ${n === 1 ? 'canción' : 'canciones'} para el DJ`,
+      hot: false,
+    };
   return missing
     ? {
         text: `${missing} ${missing === 1 ? 'momento' : 'momentos'} sin canción`,

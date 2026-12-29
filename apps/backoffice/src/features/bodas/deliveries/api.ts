@@ -85,6 +85,39 @@ export function useDeliveries(weddingId: string, enabled = true) {
   });
 }
 
+/** El mensaje para los novios con lo que les falta. */
+export function useDeliveryReminder(weddingId: string) {
+  return useQuery({
+    queryKey: [...key(weddingId), 'reminder'],
+    // Cada vez que se abre, con lo que falte en ese momento.
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET(
+        '/weddings/{id}/deliveries/reminder',
+        { params: { path: { id: weddingId } } },
+      );
+      if (error || !data) throw error;
+      return data;
+    },
+  });
+}
+
+export function useSendDeliveryReminder(weddingId: string) {
+  return useMutation({
+    mutationFn: async (message: string) => {
+      const { error } = await apiClient.POST(
+        '/weddings/{id}/deliveries/reminder',
+        { params: { path: { id: weddingId } }, body: { message } },
+      );
+      if (error) throw error;
+    },
+    onSuccess: () => toast.success('Email enviado a los novios'),
+    onError: (e) =>
+      toast.error(getApiErrorMessage(e, 'No se pudo enviar el email')),
+  });
+}
+
 /** Próximas bodas, para la organización o la finca, con el estado de sus cuatro entregas. */
 export function useDeliveriesOverview(
   view: 'PLANNER' | 'VENUE',

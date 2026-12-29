@@ -3,13 +3,7 @@ import type { Guest, GuestGroup, GuestGroupInput, GuestList } from './api';
 
 // Estado de un grupo en el embudo de invitaciones, como en el prototipo.
 export type GroupState =
-  | 'draft'
-  | 'sent'
-  | 'reminded'
-  | 'opened'
-  | 'failed'
-  | 'yes'
-  | 'no';
+  'draft' | 'sent' | 'reminded' | 'opened' | 'failed' | 'yes' | 'no';
 
 export const GROUP_STATE: Record<GroupState, { label: string; tone: Tone }> = {
   draft: { label: 'Sin enviar', tone: 'neutral' },
@@ -35,6 +29,10 @@ export function groupState(g: GuestGroup): GroupState {
   if (last.status === 'OPENED' || last.openedAt) return 'opened';
   return last.isReminder ? 'reminded' : 'sent';
 }
+
+/** Tiene la invitación (o falló el envío) y aún no ha contestado. */
+export const AWAITING: GroupState[] = ['sent', 'reminded', 'opened', 'failed'];
+export const awaitsReply = (g: GuestGroup) => AWAITING.includes(groupState(g));
 
 export const RSVP_META: Record<
   Guest['rsvpStatus'],

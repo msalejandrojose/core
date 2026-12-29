@@ -44,6 +44,7 @@ import {
   UpdatePhaseDto,
   UpdateTaskDto,
   UpdateTimelineDto,
+  VenueTaskDto,
   ViewUrlDto,
   WeddingDocumentDto,
 } from './dto/planning.dto';
@@ -142,10 +143,22 @@ export class WeddingPlanningController {
     );
   }
 
+  @Get('wedding-tasks/venue')
+  @ApiOperation({
+    summary: 'Tareas sin hacer de la finca, en todas sus bodas',
+  })
+  @ApiOkResponse({ type: [VenueTaskDto] })
+  async venueTasks(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<VenueTaskDto[]> {
+    const tasks = await this.planning.venueTasks(await this.actor(user));
+    return tasks.map((t) => VenueTaskDto.from(t));
+  }
+
   @Patch('wedding-tasks/:taskId')
   @ApiOperation({
     summary:
-      'Editar una tarea (novios y finca solo pueden cambiar el estado de las suyas)',
+      'Editar una tarea (los novios, solo el estado; la finca, las que ella añadió)',
   })
   @ApiOkResponse({ type: TaskDto })
   async updateTask(

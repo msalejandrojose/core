@@ -113,6 +113,8 @@ export class WeddingGuestsController {
       reminder: dto.reminder ?? false,
       details: dto.details ?? false,
       prepare: dto.prepare ?? false,
+      message: dto.message,
+      copied: dto.copied ?? false,
     });
     return results.map((x) => SendResultDto.from(x));
   }

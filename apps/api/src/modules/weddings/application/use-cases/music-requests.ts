@@ -177,7 +177,7 @@ export class MusicRequests {
     const state = await this.state(wedding, now);
     if (state === 'OFF' || state === 'CLOSED')
       throw new WeddingInvalidError(
-        'Ya no se pueden cambiar las canciones: las tiene el DJ.',
+        'Ya no se pueden cambiar las canciones: la lista está cerrada.',
       );
     if (!isComing(group))
       throw new WeddingInvalidError(

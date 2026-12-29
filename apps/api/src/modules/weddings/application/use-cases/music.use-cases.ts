@@ -102,6 +102,9 @@ export interface CoupleMusicView extends MusicOptions {
   until: string | null;
   date: Date | null;
   dj: { name: string; from: Date } | null;
+  /** Las que han pedido y ellos aún no han mirado: el DJ no las tiene. */
+  waiting: CoupleSong[];
+  /** Las que tiene el DJ. */
   songs: CoupleSong[];
   removed: CoupleSong[];
   moments: Moment[];
@@ -114,7 +117,10 @@ export interface CoupleMusicView extends MusicOptions {
 export interface TeamMusicView {
   state: AskState;
   until: string | null;
+  /** Las que tiene el DJ. */
   songs: SongView[];
+  /** Cuántas les quedan por mirar a los novios. */
+  waiting: number;
   dj: {
     supplierId: string;
     name: string;
@@ -224,7 +230,7 @@ export class MusicUseCases {
     actor: WeddingActor,
     weddingId: string,
     songId: string,
-    input: { mustPlay?: boolean; removed?: boolean },
+    input: { mustPlay?: boolean; accepted?: boolean; removed?: boolean },
     now = new Date(),
   ): Promise<CoupleMusicView> {
     const wedding = await this.own(actor, weddingId);
@@ -233,9 +239,20 @@ export class MusicUseCases {
     );
     if (!song) throw new WeddingInvalidError(GONE);
     await this.repo.updateSong(weddingId, songId, {
-      ...(input.mustPlay !== undefined && { mustPlay: input.mustPlay }),
+      ...(input.accepted !== undefined && {
+        acceptedAt: input.accepted ? now : null,
+        // Vuelve a quedar por mirar: ya no es imprescindible.
+        ...(!input.accepted && { mustPlay: false }),
+      }),
+      ...(input.mustPlay !== undefined && {
+        mustPlay: input.mustPlay,
+        // Marcarla es darla por buena.
+        ...(input.mustPlay && { acceptedAt: song.acceptedAt ?? now }),
+      }),
       ...(input.removed !== undefined && {
         removedAt: input.removed ? now : null,
+        // Devolverla también es darla por buena.
+        acceptedAt: input.removed ? null : now,
         // Quitada, deja de ser imprescindible.
         ...(input.removed && { mustPlay: false }),
       }),
@@ -247,6 +264,25 @@ export class MusicUseCases {
           action: input.removed
             ? `quitó «${song.title}» de la música`
             : `devolvió «${song.title}» a la música`,
+        },
+      ]);
+    return this.build(wedding);
+  }
+
+  /** Pasa al DJ las que han visto, no las que lleguen mientras tanto. */
+  async acceptSongs(
+    actor: WeddingActor,
+    weddingId: string,
+    songIds: string[],
+    now = new Date(),
+  ): Promise<CoupleMusicView> {
+    const wedding = await this.own(actor, weddingId);
+    const n = await this.repo.acceptSongs(weddingId, songIds, now);
+    if (n)
+      await this.history.record({ actor }, weddingId, [
+        {
+          section: 'WEDDING',
+          action: `pasó ${n} ${n === 1 ? 'canción' : 'canciones'} al DJ`,
         },
       ]);
     return this.build(wedding);
@@ -346,6 +382,7 @@ export class MusicUseCases {
     return {
       ...this.asking(settings, wedding),
       songs: songs.filter((s) => reaches(s, settings)).map(songView),
+      waiting: songs.filter((s) => isWaiting(s, settings)).length,
       dj:
         dj && link
           ? {
@@ -372,7 +409,10 @@ export class MusicUseCases {
     };
   }
 
-  /** Avisa a los novios de los momentos sin canción, como mucho cada día. */
+  /**
+   * Avisa a los novios de los momentos sin canción y de las peticiones sin
+   * mirar, como mucho cada día.
+   */
   async remind(
     actor: WeddingActor,
     weddingId: string,
@@ -385,12 +425,13 @@ export class MusicUseCases {
         'Los novios aún no tienen cuenta en la app.',
       );
     const missing = view.moments.filter((m) => !m.song);
-    if (!missing.length)
-      throw new WeddingInvalidError('Ya tienen todas las canciones elegidas.');
+    if (!missing.length && !view.waiting)
+      throw new WeddingInvalidError('Ya lo tienen todo elegido.');
     if (view.reminded) return view;
     await this.notices.music(
       weddingId,
       missing.map((m) => m.name),
+      view.waiting,
       now,
     );
     await this.repo.saveSettings(weddingId, { remindedAt: now });
@@ -471,7 +512,8 @@ export class MusicUseCases {
       date: wedding.date,
       dj: dj && { name: dj.name, from: dj.from },
       songs: songs.filter((s) => reaches(s, settings)).map(couple),
-      removed: songs.filter((s) => !reaches(s, settings)).map(couple),
+      waiting: songs.filter((s) => isWaiting(s, settings)).map(couple),
+      removed: songs.filter((s) => !isWanted(s, settings)).map(couple),
       moments,
       program: program.map((i) => ({
         id: i.id,
@@ -533,9 +575,20 @@ const NO_NAME = 'Poned qué momento es.';
 const isUsual = (key: string): key is MomentCode =>
   (MOMENT_CODES as readonly string[]).includes(key);
 
-/** Le llega al DJ. */
-const reaches = (s: Song, settings: MusicSettings) =>
+/** Ni la han quitado ni está en «Que no suene». */
+const isWanted = (s: Song, settings: MusicSettings) =>
   !s.removedAt && !isBanned(s, settings.banned);
+
+/**
+ * Le llega al DJ: los novios la han dado por buena o la han pedido en la
+ * fiesta, si ellos dejaron que esas fueran directas.
+ */
+const reaches = (s: Song, settings: MusicSettings) =>
+  isWanted(s, settings) &&
+  (!!s.acceptedAt || s.mustPlay || (settings.openAtParty && !!lastLive(s)));
+
+const isWaiting = (s: Song, settings: MusicSettings) =>
+  isWanted(s, settings) && !reaches(s, settings);
 
 /** Sin vacíos ni repetidos. */
 function unique(values: string[]): string[] {

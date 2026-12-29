@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  MessageCircle,
   Pencil,
   Plus,
   Search,
@@ -22,7 +23,17 @@ import {
   type GuestList,
 } from './api';
 import { GroupDialog, GuestDialog, ImportDialog } from './dialogs';
-import { AGE_LABEL, guestName, hasDiet, RSVP_META, sideLabel } from './model';
+import { GroupMessageDialog } from './GroupMessageDialog';
+import {
+  AGE_LABEL,
+  awaitsReply,
+  groupState,
+  guestName,
+  hasDiet,
+  RSVP_META,
+  sideLabel,
+} from './model';
+import { SendDialog } from './SendDialog';
 import { WeddingShell } from './WeddingShell';
 
 type Filter = 'all' | 'ATTENDING' | 'PENDING' | 'DECLINED' | 'diet';
@@ -43,6 +54,8 @@ function Guests({ w }: { w: WeddingDetail }) {
     | { kind: 'group'; group: GuestGroup | null }
     | { kind: 'guest'; group: GuestGroup; guest: Guest | null }
     | { kind: 'import' }
+    | { kind: 'ask'; group: GuestGroup }
+    | { kind: 'askAll'; groups: GuestGroup[] }
     | null
   >(null);
 
@@ -98,6 +111,8 @@ function Guests({ w }: { w: WeddingDetail }) {
         onImport={() => setDialog({ kind: 'import' })}
         onEditGroup={(group) => setDialog({ kind: 'group', group })}
         onGuest={(group, guest) => setDialog({ kind: 'guest', group, guest })}
+        onAsk={(group) => setDialog({ kind: 'ask', group })}
+        onAskAll={(groups) => setDialog({ kind: 'askAll', groups })}
       />
 
       {dialog?.kind === 'group' && (
@@ -114,6 +129,27 @@ function Guests({ w }: { w: WeddingDetail }) {
           weddingId={w.id}
           group={dialog.group}
           guest={dialog.guest}
+          sees={data}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'ask' && (
+        <GroupMessageDialog
+          weddingId={w.id}
+          group={dialog.group}
+          kind={groupState(dialog.group) === 'draft' ? 'invite' : 'remind'}
+          sees={data}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'askAll' && (
+        <SendDialog
+          weddingId={w.id}
+          kind="remind"
+          groups={dialog.groups}
+          prefer={
+            data.canSeeContacts && data.canSeeDiets ? 'WHATSAPP' : 'EMAIL'
+          }
           sees={data}
           onClose={() => setDialog(null)}
         />
@@ -136,6 +172,8 @@ function GuestTable({
   onImport,
   onEditGroup,
   onGuest,
+  onAsk,
+  onAskAll,
 }: {
   data: GuestList;
   w: WeddingDetail;
@@ -147,6 +185,8 @@ function GuestTable({
   onImport: () => void;
   onEditGroup: (g: GuestGroup) => void;
   onGuest: (g: GuestGroup, guest: Guest | null) => void;
+  onAsk: (g: GuestGroup) => void;
+  onAskAll: (groups: GuestGroup[]) => void;
 }) {
   const removeGroup = useDeleteGroup(w.id);
   const removeGuest = useDeleteGuest(w.id);
@@ -179,6 +219,9 @@ function GuestTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.groups, filter, q]);
 
+  // Ya tienen la invitación y no han contestado.
+  const silent = data.canSend ? data.groups.filter(awaitsReply) : [];
+
   const count = (f: Filter) =>
     all.filter((x) =>
       f === 'all' ? true : f === 'diet' ? hasDiet(x) : x.rsvpStatus === f,
@@ -191,6 +234,16 @@ function GuestTable({
       action={
         data.canEdit ? (
           <div className="flex flex-wrap gap-2">
+            {silent.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onAskAll(silent)}
+              >
+                <MessageCircle /> Pedir confirmación a {silent.length}{' '}
+                {silent.length === 1 ? 'grupo' : 'grupos'}
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={onImport}>
               <ClipboardList /> Pegar una lista
             </Button>
@@ -297,7 +350,21 @@ function GuestTable({
                         </span>
                       )}
                       {data.canEdit && (
-                        <span className="ml-auto flex gap-1">
+                        <span className="ml-auto flex flex-wrap gap-1">
+                          {data.canSend &&
+                            (awaitsReply(g) || groupState(g) === 'draft') && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-primary"
+                                onClick={() => onAsk(g)}
+                              >
+                                <MessageCircle />{' '}
+                                {awaitsReply(g)
+                                  ? 'Pedir confirmación'
+                                  : 'Enviar invitación'}
+                              </Button>
+                            )}
                           <Button
                             variant="ghost"
                             size="sm"

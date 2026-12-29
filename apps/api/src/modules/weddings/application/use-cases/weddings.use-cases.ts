@@ -66,6 +66,10 @@ export interface CreateWeddingInput {
   partnerBName: string;
   contactEmail: string | null;
   contactPhone: string | null;
+  partnerALastName?: string | null;
+  partnerBLastName?: string | null;
+  partnerBEmail?: string | null;
+  partnerBPhone?: string | null;
   leadSource: string | null;
   date: Date | null;
   estimatedGuests: number | null;
@@ -88,6 +92,10 @@ export interface UpdateWeddingInput {
   partnerBName?: string;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  partnerALastName?: string | null;
+  partnerBLastName?: string | null;
+  partnerBEmail?: string | null;
+  partnerBPhone?: string | null;
   leadSource?: string | null;
   date?: Date | null;
   status?: WeddingStatus;
@@ -228,7 +236,16 @@ export class WeddingsUseCases {
     if (!partnerAName || !partnerBName) {
       throw new WeddingInvalidError('Escribe los nombres de los dos novios.');
     }
-    if (input.inviteCouple && !input.contactEmail?.trim()) {
+    const people = {
+      partnerAName,
+      partnerBName,
+      partnerALastName: input.partnerALastName?.trim() || null,
+      partnerBLastName: input.partnerBLastName?.trim() || null,
+      contactEmail: input.contactEmail?.trim() || null,
+      partnerBEmail: input.partnerBEmail?.trim() || null,
+    };
+    const invited = input.inviteCouple ? accessOf(people) : [];
+    if (input.inviteCouple && !invited.length) {
       throw new WeddingInvalidError(
         'Para invitar a la pareja a su app hace falta su email.',
       );
@@ -247,14 +264,16 @@ export class WeddingsUseCases {
 
     // La cuenta de los novios se resuelve antes de crear la boda: si el email
     // está cogido por un usuario del backoffice, no queda nada a medias.
-    const couple = input.inviteCouple
-      ? await this.actors.findOrCreateUser({
-          email: input.contactEmail!,
-          userType: 'APP',
-          firstName: partnerAName,
-          lastName: null,
-        })
-      : null;
+    const couple: { id: string; name: string | null }[] = [];
+    for (const { email, firstName, lastName } of invited) {
+      const { id } = await this.actors.findOrCreateUser({
+        email,
+        userType: 'APP',
+        firstName,
+        lastName,
+      });
+      couple.push({ id, name: invited.length > 1 ? firstName : null });
+    }
 
     // Si la pareja lo guardó en su cuenta, ya tiene boda: es la misma.
     const saved = input.offerId
@@ -266,10 +285,11 @@ export class WeddingsUseCases {
     const id = await this.weddings.create(
       {
         title: weddingTitle(partnerAName, partnerBName),
-        partnerAName,
-        partnerBName,
-        contactEmail: input.contactEmail?.trim().toLowerCase() || null,
+        ...people,
+        contactEmail: people.contactEmail?.toLowerCase() ?? null,
+        partnerBEmail: people.partnerBEmail?.toLowerCase() ?? null,
         contactPhone: input.contactPhone?.trim() || null,
+        partnerBPhone: input.partnerBPhone?.trim() || null,
         leadSource: input.leadSource?.trim() || null,
         date: input.date,
         status: 'INQUIRY',
@@ -287,17 +307,17 @@ export class WeddingsUseCases {
           input.requestVenueHold && !offer?.signed
             ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }
             : null,
-        coupleUserIds: couple ? [couple.id] : [],
+        coupleUserIds: [...new Set(couple.map((c) => c.id))],
       },
     );
 
     if (!plannerSeesAll(actor) && coordinatorId !== actor.userId)
       await this.team.addToWedding(id, actor.userId);
-    if (couple)
-      await this.sendCoupleInvite(couple.id, partnerAName, partnerBName);
+    for (const c of couple)
+      await this.sendCoupleInvite(c.id, partnerAName, partnerBName, c.name);
     await this.history.record({ actor }, id, [
       { section: 'WEDDING', action: 'dio de alta la boda' },
-      ...(couple ? [COUPLE_INVITED] : []),
+      ...(couple.length ? [COUPLE_INVITED] : []),
     ]);
     return (await this.weddings.findById(id))!;
   }
@@ -339,6 +359,11 @@ export class WeddingsUseCases {
     const email = text(input.contactEmail);
     patch.contactEmail = email ? email.toLowerCase() : email;
     patch.contactPhone = text(input.contactPhone);
+    patch.partnerALastName = text(input.partnerALastName);
+    patch.partnerBLastName = text(input.partnerBLastName);
+    const emailB = text(input.partnerBEmail);
+    patch.partnerBEmail = emailB ? emailB.toLowerCase() : emailB;
+    patch.partnerBPhone = text(input.partnerBPhone);
     patch.leadSource = text(input.leadSource);
     patch.notes = text(input.notes);
     if (input.date !== undefined) patch.date = input.date;
@@ -425,7 +450,10 @@ export class WeddingsUseCases {
     return updated;
   }
 
-  /** Crea (si hace falta) la cuenta de los novios y les reenvía el enlace a su app. */
+  /**
+   * Crea (si hace falta) la cuenta de los novios y les reenvía el enlace a su
+   * app. Sin email, a cada uno de los que lo tengan puesto.
+   */
   async inviteCouple(
     actor: WeddingActor,
     id: string,
@@ -435,27 +463,37 @@ export class WeddingsUseCases {
       throw new WeddingForbiddenError('wedding.invite');
     const wedding = await this.weddings.findById(id);
     if (!wedding) throw new WeddingNotFoundError(id);
-    const target = email?.trim() || wedding.contactEmail;
-    if (!target) {
+    const known = accessOf(wedding);
+    const wanted = email?.trim().toLowerCase();
+    const targets = wanted
+      ? [
+          known.find((p) => p.email.toLowerCase() === wanted) ?? {
+            email: wanted,
+            firstName: wedding.couple.length ? null : wedding.partnerAName,
+            lastName: null,
+          },
+        ]
+      : known;
+    if (!targets.length) {
       throw new WeddingInvalidError(
-        'La boda no tiene email de contacto de la pareja.',
+        'La boda no tiene el email de ninguno de los dos.',
       );
     }
-    const user = await this.actors.findOrCreateUser({
-      email: target,
-      userType: 'APP',
-      firstName: wedding.couple.length ? null : wedding.partnerAName,
-      lastName: null,
-    });
-    await this.weddings.addCouple(id, user.id);
-    if (!wedding.contactEmail) {
-      await this.weddings.update(id, { contactEmail: user.email });
+    for (const t of targets) {
+      const user = await this.actors.findOrCreateUser({
+        ...t,
+        userType: 'APP',
+      });
+      await this.weddings.addCouple(id, user.id);
+      if (!wedding.contactEmail && !known.length)
+        await this.weddings.update(id, { contactEmail: user.email });
+      await this.sendCoupleInvite(
+        user.id,
+        wedding.partnerAName,
+        wedding.partnerBName,
+        known.length > 1 ? t.firstName : null,
+      );
     }
-    await this.sendCoupleInvite(
-      user.id,
-      wedding.partnerAName,
-      wedding.partnerBName,
-    );
     await this.history.record({ actor }, id, [COUPLE_INVITED]);
     return (await this.weddings.findById(id))!;
   }
@@ -499,6 +537,11 @@ export class WeddingsUseCases {
     for (const c of others)
       if (c.id !== user.id) await this.weddings.removeCouple(id, c.id);
     await this.weddings.addCouple(id, user.id);
+    // Su email, en su ficha: si estaba vacío o era el que se ha corregido.
+    const slot =
+      partner === wedding.partnerBName ? 'partnerBEmail' : 'contactEmail';
+    if (!wedding[slot] || others.some((c) => c.email === wedding[slot]))
+      await this.weddings.update(id, { [slot]: target });
     await this.magicLink.send(user, {
       subject: `${me} te invita a preparar vuestra boda`,
       title: 'Vuestra boda, también en tu móvil',
@@ -525,13 +568,19 @@ export class WeddingsUseCases {
 
   // ── Ayudas ─────────────────────────────────────────────────────────────
 
-  private async sendCoupleInvite(userId: string, a: string, b: string) {
+  /** Con `name`, a cada uno el suyo; sin él, un correo para los dos. */
+  private async sendCoupleInvite(
+    userId: string,
+    a: string,
+    b: string,
+    name: string | null,
+  ) {
     const user = await this.actors.findUser(userId);
     if (!user) return;
     await this.magicLink.send(user, {
       subject: `${a} y ${b}: vuestra boda ya está en marcha`,
       title: 'Vuestra boda, en vuestro móvil',
-      intro: `Hola, ${a} y ${b}. Ya podéis entrar en la app de vuestra boda para preparar la lista de invitados y seguir cada paso con nosotros. No hace falta contraseña: entrad con este enlace y la app os recordará.`,
+      intro: `Hola, ${name ?? `${a} y ${b}`}. Ya podéis entrar en la app de vuestra boda para preparar la lista de invitados y seguir cada paso con nosotros. No hace falta contraseña: entrad con este enlace y la app os recordará.`,
       cta: 'Entrar en nuestra boda',
     });
   }
@@ -633,6 +682,34 @@ export class WeddingsUseCases {
   }
 }
 
+/** Con qué email entra cada uno, si lo han dado. El mismo para los dos, una vez. */
+function accessOf(w: {
+  partnerAName: string;
+  partnerBName: string;
+  partnerALastName: string | null;
+  partnerBLastName: string | null;
+  contactEmail: string | null;
+  partnerBEmail: string | null;
+}): { email: string; firstName: string | null; lastName: string | null }[] {
+  const out = [
+    {
+      email: w.contactEmail,
+      firstName: w.partnerAName,
+      lastName: w.partnerALastName,
+    },
+    {
+      email: w.partnerBEmail,
+      firstName: w.partnerBName,
+      lastName: w.partnerBLastName,
+    },
+  ].flatMap((p) => (p.email ? [{ ...p, email: p.email }] : []));
+  return out.filter(
+    (p, i) =>
+      out.findIndex((x) => x.email.toLowerCase() === p.email.toLowerCase()) ===
+      i,
+  );
+}
+
 function addDays(d: Date, days: number): Date {
   return new Date(d.getTime() + days * 24 * 60 * 60 * 1000);
 }
@@ -701,11 +778,15 @@ function weddingChanges(
     });
   if (
     before.contactEmail !== after.contactEmail ||
-    before.contactPhone !== after.contactPhone
+    before.contactPhone !== after.contactPhone ||
+    before.partnerALastName !== after.partnerALastName ||
+    before.partnerBLastName !== after.partnerBLastName ||
+    before.partnerBEmail !== after.partnerBEmail ||
+    before.partnerBPhone !== after.partnerBPhone
   )
     out.push({
       section: 'WEDDING',
-      action: 'cambió el contacto de la pareja',
+      action: 'cambió los datos de la pareja',
     });
   return out;
 }

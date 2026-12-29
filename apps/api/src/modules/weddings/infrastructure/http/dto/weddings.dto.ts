@@ -144,6 +144,14 @@ export class WeddingVenueHoldDto {
 export class WeddingDetailDto extends WeddingListItemDto {
   @ApiProperty({ type: String, nullable: true }) contactEmail!: string | null;
   @ApiProperty({ type: String, nullable: true }) contactPhone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) partnerALastName!:
+    | string
+    | null;
+  @ApiProperty({ type: String, nullable: true }) partnerBLastName!:
+    | string
+    | null;
+  @ApiProperty({ type: String, nullable: true }) partnerBEmail!: string | null;
+  @ApiProperty({ type: String, nullable: true }) partnerBPhone!: string | null;
   @ApiProperty({ type: String, nullable: true }) leadSource!: string | null;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) rsvpDeadline!:
@@ -176,6 +184,10 @@ export class WeddingDetailDto extends WeddingListItemDto {
       ...WeddingListItemDto.from(w),
       contactEmail: w.contactEmail,
       contactPhone: w.contactPhone,
+      partnerALastName: w.partnerALastName,
+      partnerBLastName: w.partnerBLastName,
+      partnerBEmail: w.partnerBEmail,
+      partnerBPhone: w.partnerBPhone,
       leadSource: w.leadSource,
       notes: w.notes,
       rsvpDeadline: dateOnly(w.rsvpDeadline),
@@ -402,6 +414,30 @@ export class CreateWeddingDto {
   @MaxLength(30)
   contactPhone?: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  partnerALastName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  partnerBLastName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  partnerBEmail?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  partnerBPhone?: string | null;
+
   @ApiPropertyOptional({ type: String, nullable: true, example: 'Instagram' })
   @IsOptional()
   @IsString()
@@ -526,6 +562,30 @@ export class UpdateWeddingDto {
   @IsString()
   @MaxLength(30)
   contactPhone?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  partnerALastName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  partnerBLastName?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsEmail({}, { message: 'Escribe un email válido.' })
+  partnerBEmail?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  partnerBPhone?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()

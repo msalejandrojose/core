@@ -13,6 +13,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -32,6 +33,8 @@ import {
   DeliveriesDto,
   DeliveriesOverviewDto,
   DeliveriesOverviewQueryDto,
+  DeliveryReminderDto,
+  SendDeliveryReminderDto,
   SetDeliveryDueDateDto,
 } from './dto/deliveries.dto';
 
@@ -76,6 +79,33 @@ export class WeddingDeliveriesController {
   ): Promise<DeliveriesDto> {
     const actor = await this.actors.resolve(user.sub);
     return DeliveriesDto.from(await this.deliveries.view(actor, id));
+  }
+
+  @Get('weddings/:id/deliveries/reminder')
+  @ApiOperation({
+    summary: 'Mensaje para los novios con lo que les falta por entregar',
+  })
+  @ApiOkResponse({ type: DeliveryReminderDto })
+  async reminder(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DeliveryReminderDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return this.deliveries.reminder(actor, id);
+  }
+
+  // Antes que `:kind`: si no, «reminder» se leería como una entrega.
+  @Post('weddings/:id/deliveries/reminder')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Mandárselo a los novios por email' })
+  @ApiNoContentResponse()
+  async remind(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendDeliveryReminderDto,
+  ): Promise<void> {
+    const actor = await this.actors.resolve(user.sub);
+    await this.deliveries.remind(actor, id, dto.message);
   }
 
   @Post('weddings/:id/deliveries/:kind')

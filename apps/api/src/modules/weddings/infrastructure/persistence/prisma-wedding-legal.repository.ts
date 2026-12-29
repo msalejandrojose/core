@@ -534,6 +534,10 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             data: {
               contactEmail: null,
               contactPhone: null,
+              partnerALastName: null,
+              partnerBLastName: null,
+              partnerBEmail: null,
+              partnerBPhone: null,
               leadSource: null,
               notes: null,
               publicSlug: null,
@@ -689,8 +693,24 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
           ['Boda', w.title],
           ['Fecha', day(w.date)],
           ['Finca', w.venue?.name ?? ''],
-          ['Email de contacto', w.contactEmail ?? ''],
-          ['Teléfono de contacto', w.contactPhone ?? ''],
+          [
+            'Persona 1',
+            fullName({
+              firstName: w.partnerAName,
+              lastName: w.partnerALastName,
+            }),
+          ],
+          ['Email de la persona 1', w.contactEmail ?? ''],
+          ['Teléfono de la persona 1', w.contactPhone ?? ''],
+          [
+            'Persona 2',
+            fullName({
+              firstName: w.partnerBName,
+              lastName: w.partnerBLastName,
+            }),
+          ],
+          ['Email de la persona 2', w.partnerBEmail ?? ''],
+          ['Teléfono de la persona 2', w.partnerBPhone ?? ''],
           ['Presupuesto (€)', euros(w.budgetTargetCents)],
           ['Notas', w.notes ?? ''],
         ],

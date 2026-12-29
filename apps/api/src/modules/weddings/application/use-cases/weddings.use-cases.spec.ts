@@ -69,6 +69,10 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
     createdAt: new Date(),
     contactEmail: d.contactEmail,
     contactPhone: d.contactPhone,
+    partnerALastName: d.partnerALastName,
+    partnerBLastName: d.partnerBLastName,
+    partnerBEmail: d.partnerBEmail,
+    partnerBPhone: d.partnerBPhone,
     leadSource: d.leadSource,
     notes: d.notes,
     rsvpDeadline: null,
@@ -336,6 +340,48 @@ describe('WeddingsUseCases', () => {
       expect.objectContaining({ coupleUserIds: ['u1'] }),
     );
     expect(magicLink.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('con el email de los dos, invita a cada uno con el suyo', async () => {
+    const { uc, actors, magicLink } = setup();
+    const w = await uc.create(planner, {
+      ...base,
+      partnerBLastName: ' Ruiz ',
+      partnerBEmail: 'Marcos@Correo.es',
+      inviteCouple: true,
+    });
+    expect(w).toMatchObject({
+      partnerBLastName: 'Ruiz',
+      partnerBEmail: 'marcos@correo.es',
+    });
+    expect(actors.findOrCreateUser).toHaveBeenCalledTimes(2);
+    expect(actors.findOrCreateUser).toHaveBeenLastCalledWith({
+      email: 'Marcos@Correo.es',
+      userType: 'APP',
+      firstName: base.partnerBName,
+      lastName: 'Ruiz',
+    });
+    expect(magicLink.send).toHaveBeenCalledTimes(2);
+    await uc.inviteCouple(planner, w.id, 'marcos@correo.es');
+    expect(magicLink.send).toHaveBeenCalledTimes(3);
+  });
+
+  it('borrar el email de la persona 2 lo deja vacío', async () => {
+    const { uc, weddings } = setup();
+    const w = await uc.create(planner, { ...base, partnerBEmail: 'm@x.es' });
+    await uc.update(planner, w.id, { partnerBPhone: '600' });
+    expect(weddings.update).toHaveBeenLastCalledWith(
+      w.id,
+      expect.objectContaining({
+        partnerBPhone: '600',
+        partnerBEmail: undefined,
+      }),
+    );
+    await uc.update(planner, w.id, { partnerBEmail: null });
+    expect(weddings.update).toHaveBeenLastCalledWith(
+      w.id,
+      expect.objectContaining({ partnerBEmail: null }),
+    );
   });
 
   describe('un novio invita a su pareja', () => {

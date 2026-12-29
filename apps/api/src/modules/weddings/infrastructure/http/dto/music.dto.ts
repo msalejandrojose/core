@@ -199,6 +199,11 @@ export class CoupleMusicDto {
   @ApiProperty({ type: String, format: 'date', nullable: true })
   date!: string | null;
   @ApiProperty({ type: CoupleDjDto, nullable: true }) dj!: CoupleDjDto | null;
+  @ApiProperty({
+    type: [CoupleSongDto],
+    description: 'Pedidas y sin mirar: el DJ aún no las tiene.',
+  })
+  waiting!: CoupleSongDto[];
   @ApiProperty({ type: [CoupleSongDto] }) songs!: CoupleSongDto[];
   @ApiProperty({ type: [CoupleSongDto] }) removed!: CoupleSongDto[];
   @ApiProperty({ type: [MusicMomentDto] }) moments!: MusicMomentDto[];
@@ -243,7 +248,19 @@ export class UpdateMusicDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() openAtParty?: boolean;
 }
 
+export class AcceptSongsDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsUUID('all', { each: true })
+  songIds!: string[];
+}
+
 export class MarkSongDto {
+  @ApiPropertyOptional({ description: 'Pasársela al DJ.' })
+  @IsOptional()
+  @IsBoolean()
+  accepted?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() mustPlay?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() removed?: boolean;
 }
@@ -294,6 +311,8 @@ export class TeamMusicDto {
   @ApiProperty({ enum: STATES }) state!: AskState;
   @ApiProperty(until) until!: string | null;
   @ApiProperty({ type: [SongDto] }) songs!: SongDto[];
+  @ApiProperty({ description: 'Las que los novios aún no han mirado.' })
+  waiting!: number;
   @ApiProperty({ type: TeamDjDto, nullable: true }) dj!: TeamDjDto | null;
   @ApiProperty({ type: [MusicMomentDto] }) moments!: MusicMomentDto[];
   @ApiProperty({ type: [String] }) banned!: string[];

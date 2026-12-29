@@ -1,4 +1,4 @@
-// Las canciones que piden los invitados para el DJ, en la web de la boda y al
+// Las canciones que piden los invitados para la fiesta, en la web de la boda y al
 // confirmar.
 import type { SiteStyle } from './wedding-site';
 
