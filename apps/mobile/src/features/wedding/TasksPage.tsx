@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { IonCheckbox, IonItem, IonLabel, IonList, IonNote } from '@ionic/react';
+import {
+  IonCheckbox,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+} from '@ionic/react';
+import { alarmOutline } from 'ionicons/icons';
 import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
@@ -107,6 +115,25 @@ export default function TasksPage() {
 
   return (
     <Screen title="Tareas" onRefresh={reload}>
+      <IonList inset style={{ margin: 0 }}>
+        <IonItem
+          button
+          detail
+          lines="none"
+          routerLink="/tabs/tareas/recordatorios"
+        >
+          <IonIcon
+            slot="start"
+            icon={alarmOutline}
+            color="primary"
+            aria-hidden="true"
+          />
+          <IonLabel className="ion-text-wrap">
+            <strong>Recordatorios</strong>
+            <p>Avisos con fecha, también los de pagos y firmas</p>
+          </IonLabel>
+        </IonItem>
+      </IonList>
       {error ? (
         <ErrorState onRetry={() => void reload()} />
       ) : loading || !data ? (

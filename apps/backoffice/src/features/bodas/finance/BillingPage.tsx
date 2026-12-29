@@ -59,11 +59,11 @@ export function BillingPage() {
   return (
     <>
       <PageTitle
-        title="Facturación"
+        title={planner ? 'Facturación' : 'Comisiones de Unaly'}
         subtitle={
           planner
             ? 'Packs a los novios y comisiones a las fincas'
-            : 'Comisiones facturadas a tu finca'
+            : 'Lo que Unaly factura a tu finca por cada boda'
         }
       />
       {planner && (

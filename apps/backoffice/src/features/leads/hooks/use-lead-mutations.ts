@@ -38,11 +38,11 @@ export function useCreateLead({
     },
     onSuccess(data) {
       invalidate();
-      toast.success('Contacto creado');
+      toast.success('Interesado añadido');
       if (data) onSuccess?.(data.id);
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'Error al crear el contacto'));
+      toast.error(getApiErrorMessage(error, 'Error al añadir el interesado'));
     },
   });
 }
@@ -69,10 +69,12 @@ export function useUpdateLead(id: string) {
     },
     onSuccess() {
       invalidate(id);
-      toast.success('Contacto actualizado');
+      toast.success('Interesado actualizado');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'Error al actualizar el contacto'));
+      toast.error(
+        getApiErrorMessage(error, 'Error al actualizar el interesado'),
+      );
     },
   });
 }
@@ -114,7 +116,9 @@ export function useAssignLead(id: string) {
       toast.success('Responsable asignado');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'No se pudo asignar el contacto'));
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo asignar el interesado'),
+      );
     },
   });
 }
@@ -153,10 +157,12 @@ export function useConvertLead(id: string) {
     },
     onSuccess() {
       invalidate(id);
-      toast.success('Contacto pasado a cliente');
+      toast.success('Interesado pasado a cliente');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'No se pudo pasar el contacto a cliente'));
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo pasar el interesado a cliente'),
+      );
     },
   });
 }
@@ -177,7 +183,9 @@ export function useSetLeadTags(id: string) {
       toast.success('Etiquetas actualizadas');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'No se pudieron actualizar las etiquetas'));
+      toast.error(
+        getApiErrorMessage(error, 'No se pudieron actualizar las etiquetas'),
+      );
     },
   });
 }

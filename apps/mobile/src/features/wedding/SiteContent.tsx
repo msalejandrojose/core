@@ -97,7 +97,7 @@ export default function SiteContent({
           title="El día, hora a hora"
           note={
             moments
-              ? `${plural(moments, 'momento', 'momentos')} de vuestro cronograma`
+              ? `${plural(moments, 'momento', 'momentos')} de vuestro horario del día`
               : 'Elegid antes qué momentos ven, en «Programa y textos»'
           }
           checked={site.showSchedule}

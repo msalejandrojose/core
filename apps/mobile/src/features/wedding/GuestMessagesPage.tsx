@@ -54,7 +54,7 @@ export default function GuestMessagesPage() {
   }
 
   const shell = (children: ReactNode) => (
-    <Screen title="Mensajes de la boda" back="/tabs/home" onRefresh={reloadAll}>
+    <Screen title="Dedicatorias" back="/tabs/home" onRefresh={reloadAll}>
       {children}
     </Screen>
   );
@@ -78,7 +78,7 @@ export default function GuestMessagesPage() {
       ))}
       {messages.length > FIRST && (
         <IonButton fill="outline" onClick={() => setAll(!all)}>
-          {all ? 'Ver menos' : 'Ver más mensajes'}
+          {all ? 'Ver menos' : 'Ver más dedicatorias'}
         </IonButton>
       )}
 

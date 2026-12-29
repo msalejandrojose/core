@@ -44,7 +44,7 @@ export default function StoryPage() {
   if (state.status === 'ok')
     return <StoryEditor key={state.wedding.id} wedding={state.wedding} />;
   return (
-    <Screen title="Vuestra historia" back="/tabs/home">
+    <Screen title="Vuestra historia" back="/tabs/home/web?ver=compartir">
       {state.status === 'loading' ? (
         <SkeletonList rows={4} />
       ) : state.status === 'error' ? (
@@ -260,7 +260,7 @@ function StoryEditor({ wedding }: { wedding: MyWedding }) {
   return (
     <Screen
       title="Vuestra historia"
-      back="/tabs/home"
+      back="/tabs/home/web?ver=compartir"
       footer={
         <>
           <div className="bodas-story__send">
