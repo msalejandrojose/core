@@ -42,7 +42,7 @@ export function EditLeadDialog({
   return (
     <CreateDialog
       trigger={trigger}
-      title="Editar datos del lead"
+      title="Editar contacto"
       open={open}
       onOpenChange={setOpen}
       onSubmit={submit}

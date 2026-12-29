@@ -27,13 +27,13 @@ export function ConvertLeadDialog({ leadId, trigger }: Props) {
   return (
     <CreateDialog
       trigger={trigger}
-      title="Convertir lead"
-      description="Marca el lead como ganado y lo vincula al usuario/cliente creado."
+      title="Pasar a cliente"
+      description="Lo marca como ganado y lo une a su cuenta de usuario, que ya tiene que existir."
       open={open}
       onOpenChange={close}
       onSubmit={submit}
       isPending={convert.isPending}
-      submitLabel="Convertir"
+      submitLabel="Pasar a cliente"
     >
       <div className="space-y-1.5">
         <Label>Usuario vinculado</Label>

@@ -190,11 +190,11 @@ export const RUN_STATUS_LABELS: Record<WorkflowRunStatus, string> = {
 /** Variante del `Badge` por estado de run. */
 export const RUN_STATUS_VARIANT: Record<
   WorkflowRunStatus,
-  'default' | 'secondary' | 'destructive' | 'outline'
+  'success' | 'info' | 'warning' | 'secondary' | 'destructive'
 > = {
-  RUNNING: 'default',
-  WAITING: 'outline',
-  COMPLETED: 'secondary',
+  RUNNING: 'info',
+  WAITING: 'warning',
+  COMPLETED: 'success',
   FAILED: 'destructive',
   CANCELED: 'secondary',
 };
@@ -202,20 +202,20 @@ export const RUN_STATUS_VARIANT: Record<
 export const STEP_STATUS_LABELS: Record<WorkflowStepStatus, string> = {
   PENDING: 'Pendiente',
   RUNNING: 'En curso',
-  SUCCEEDED: 'OK',
+  SUCCEEDED: 'Bien',
   FAILED: 'Fallido',
   SKIPPED: 'Omitido',
 };
 
 export const STEP_STATUS_VARIANT: Record<
   WorkflowStepStatus,
-  'default' | 'secondary' | 'destructive' | 'outline'
+  'success' | 'info' | 'warning' | 'secondary' | 'destructive'
 > = {
-  PENDING: 'outline',
-  RUNNING: 'default',
-  SUCCEEDED: 'secondary',
+  PENDING: 'warning',
+  RUNNING: 'info',
+  SUCCEEDED: 'success',
   FAILED: 'destructive',
-  SKIPPED: 'outline',
+  SKIPPED: 'secondary',
 };
 
 export function isRunActive(status: WorkflowRunStatus): boolean {

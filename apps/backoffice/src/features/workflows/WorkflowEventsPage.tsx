@@ -32,7 +32,7 @@ export function WorkflowEventsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Eventos"
-        description="Eventos registrados en el motor (auditoría y replay). Los triggers de tipo evento se disparan a partir de aquí."
+        description="Lo que ha ido pasando en Unaly y puede poner en marcha un workflow."
       />
       <DataTable
         data={data?.data ?? []}

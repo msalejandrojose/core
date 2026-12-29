@@ -54,12 +54,12 @@ export function ConversationList({
             type="button"
             onClick={() => onSelect(c)}
             className={cn(
-              'flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/60',
-              selectedId === c.id && 'bg-muted',
+              'flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-secondary/60',
+              selectedId === c.id && 'bg-secondary',
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate font-medium">{displayName(c)}</span>
+              <span className="truncate font-bold">{displayName(c)}</span>
               <span className="shrink-0 text-xs text-muted-foreground">
                 {formatTime(c.lastMessageAt)}
               </span>
@@ -70,7 +70,7 @@ export function ConversationList({
                 {c.lastMessagePreview ?? '—'}
               </span>
               {c.unreadCount > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-medium text-white">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-white">
                   {c.unreadCount}
                 </span>
               )}

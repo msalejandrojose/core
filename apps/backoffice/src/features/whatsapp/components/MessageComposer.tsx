@@ -40,9 +40,15 @@ export function MessageComposer({ disabled, sending, onSend }: Props) {
         disabled={disabled}
         rows={1}
         placeholder="Escribe un mensaje…"
-        className="max-h-32 min-h-10 resize-none"
+        aria-label="Mensaje"
+        className="max-h-32 min-h-11 resize-none rounded-[10px]"
       />
-      <Button type="submit" disabled={disabled || sending || !value.trim()}>
+      <Button
+        type="submit"
+        aria-label="Enviar"
+        className="size-11 rounded-[10px]"
+        disabled={disabled || sending || !value.trim()}
+      >
         <Send className="h-4 w-4" />
       </Button>
     </form>

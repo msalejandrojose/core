@@ -34,7 +34,7 @@ export function WorkflowsListPage() {
     <div className="space-y-6">
       <PageHeader
         title="Workflows"
-        description="Automatizaciones disparadas por eventos: cada workflow encadena acciones y condiciones. Abre uno para ver su lienzo."
+        description="Tareas que se hacen solas cuando pasa algo, como guardar un contacto que llega de la web."
         actions={
           <Button asChild>
             <Link to="/workflows/nuevo">
@@ -59,7 +59,7 @@ export function WorkflowsListPage() {
             setPage(1);
           },
         }}
-        emptyMessage="No hay workflows publicados todavía"
+        emptyMessage="Aún no hay workflows"
       />
     </div>
   );

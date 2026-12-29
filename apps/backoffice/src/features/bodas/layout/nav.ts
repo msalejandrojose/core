@@ -4,7 +4,7 @@ import { initials } from '../format';
 import { useWaiting } from '../instagram/api';
 import { canManageLegal } from '../legal/model';
 import { useUnreadThreads } from '../operations/api';
-import { viewsOf, type BodasView, type WorkView } from './views';
+import { mainView, viewsOf, type BodasView, type WorkView } from './views';
 
 /** Una sección: lo que se abre al tocar una entrada del menú. */
 export interface NavItem {
@@ -87,6 +87,7 @@ function plannerNav(
         label: 'Instagram',
         badge: waiting,
       },
+      canSettings(ctx) && { to: '/whatsapp', label: 'WhatsApp' },
     ),
     ...group(
       'Fincas y proveedores',
@@ -104,6 +105,7 @@ function plannerNav(
         to: '/facturacion',
         label: 'Facturación',
       },
+      canSettings(ctx) && { to: '/leads', label: 'Contactos' },
       { to: '/encuestas', label: 'Encuestas' },
       can('team') && { to: '/equipo', label: 'Equipo' },
       canManageLegal(ctx) && { to: '/legal', label: 'Legal' },
@@ -111,6 +113,50 @@ function plannerNav(
     ),
   ];
 }
+
+/** Quién entra en los ajustes: la administración. */
+export const canSettings = (ctx: WeddingContext) =>
+  mainView(ctx) === 'PLANNER' && ctx.permissions.areas.team === 'WRITE';
+
+/** Menú de los ajustes, que sustituye al general mientras están abiertos. */
+export const SETTINGS_NAV: NavGroup[] = [
+  ...group(
+    'Usuarios',
+    { to: '/users', label: 'Usuarios' },
+    { to: '/roles', label: 'Roles' },
+  ),
+  ...group(
+    'Envíos',
+    { to: '/notifications/deliveries', label: 'Enviados' },
+    { to: '/notifications/message-types', label: 'Plantillas' },
+    { to: '/notifications/accounts', label: 'Cuentas de envío' },
+    { to: '/notifications/account-types', label: 'Tipos de cuenta' },
+    { to: '/notifications/webhooks', label: 'Webhooks' },
+  ),
+  ...group(
+    'Workflows',
+    // La ficha y el editor de un workflow cuelgan de /workflows/:key.
+    {
+      to: '/workflows/definitions',
+      label: 'Workflows',
+      also: ['/workflows'],
+    },
+    { to: '/workflows/runs', label: 'Ejecuciones' },
+    { to: '/workflows/events', label: 'Eventos' },
+  ),
+  ...group(
+    'Contenido',
+    { to: '/forms', label: 'Formularios' },
+    { to: '/files', label: 'Archivos' },
+  ),
+  ...group(
+    'IA',
+    { to: '/ai/models', label: 'Modelos' },
+    { to: '/ai/usage', label: 'Consumo' },
+  ),
+];
+
+export const SETTINGS_HOME = '/users';
 
 function venueNav(ctx: WeddingContext, unread: number): NavGroup[] {
   const manager = ctx.venues.some((v) => v.role === 'MANAGER');
@@ -284,14 +330,16 @@ export function activeNav(
   pathname: string,
   search: string,
 ): { group: NavGroup; item: NavItem } | null {
-  for (const g of groups)
-    for (const item of g.items)
-      if (
-        matches(item.to, item.end, pathname, search) ||
-        item.also?.some((to) => matches(to, false, pathname, search))
-      )
-        return { group: g, item };
-  return null;
+  const find = (on: (item: NavItem) => boolean | undefined) => {
+    for (const g of groups)
+      for (const item of g.items) if (on(item)) return { group: g, item };
+    return null;
+  };
+  // Antes la sección de esa dirección que otra a la que también pertenezca.
+  return (
+    find((i) => matches(i.to, i.end, pathname, search)) ??
+    find((i) => i.also?.some((to) => matches(to, false, pathname, search)))
+  );
 }
 
 function matches(

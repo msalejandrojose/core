@@ -3,9 +3,11 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { NotFoundPage } from '@/components/NotFoundPage';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { AppLayout } from '@/layouts/AppLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
-import { BodasLayout } from '@/features/bodas/layout/BodasLayout';
+import {
+  BodasLayout,
+  SettingsGuard,
+} from '@/features/bodas/layout/BodasLayout';
 
 // Rutas lazy: cada página se carga en su propio chunk para reducir el bundle
 // inicial. El shell (layouts, ProtectedRoute, 404) se mantiene eager.
@@ -27,11 +29,6 @@ const VerifyEmailPage = lazy(() =>
     default: m.VerifyEmailPage,
   })),
 );
-const DashboardPage = lazy(() =>
-  import('@/features/dashboard/DashboardPage').then((m) => ({
-    default: m.DashboardPage,
-  })),
-);
 const UsersPage = lazy(() =>
   import('@/features/users/UsersPage').then((m) => ({ default: m.UsersPage })),
 );
@@ -48,39 +45,9 @@ const RoleDetailPage = lazy(() =>
     default: m.RoleDetailPage,
   })),
 );
-const ApiSectionsPage = lazy(() =>
-  import('@/features/api-sections/ApiSectionsPage').then((m) => ({
-    default: m.ApiSectionsPage,
-  })),
-);
-const ApiSectionDetailPage = lazy(() =>
-  import('@/features/api-sections/ApiSectionDetailPage').then((m) => ({
-    default: m.ApiSectionDetailPage,
-  })),
-);
 const ProfilePage = lazy(() =>
   import('@/features/profile/ProfilePage').then((m) => ({
     default: m.ProfilePage,
-  })),
-);
-const PostsPage = lazy(() =>
-  import('@/features/blog/posts/PostsPage').then((m) => ({
-    default: m.PostsPage,
-  })),
-);
-const PostEditorPage = lazy(() =>
-  import('@/features/blog/posts/PostEditorPage').then((m) => ({
-    default: m.PostEditorPage,
-  })),
-);
-const CategoriesPage = lazy(() =>
-  import('@/features/blog/categories/CategoriesPage').then((m) => ({
-    default: m.CategoriesPage,
-  })),
-);
-const TagsPage = lazy(() =>
-  import('@/features/blog/tags/TagsPage').then((m) => ({
-    default: m.TagsPage,
   })),
 );
 const FilesPage = lazy(() =>
@@ -131,122 +98,13 @@ const MessageTypeEditorPage = lazy(() =>
     default: m.MessageTypeEditorPage,
   })),
 );
-const CountriesPage = lazy(() =>
-  import('@/features/geo/countries/CountriesPage').then((m) => ({
-    default: m.CountriesPage,
-  })),
-);
-const TracksPage = lazy(() =>
-  import('@/features/racing/tracks/TracksPage').then((m) => ({
-    default: m.TracksPage,
-  })),
-);
-const CircuitsPage = lazy(() =>
-  import('@/features/racing/circuits/CircuitsPage').then((m) => ({
-    default: m.CircuitsPage,
-  })),
-);
-const CircuitEditorPage = lazy(() =>
-  import('@/features/racing/circuits/CircuitEditorPage').then((m) => ({
-    default: m.CircuitEditorPage,
-  })),
-);
-const CarsPage = lazy(() =>
-  import('@/features/racing/cars/CarsPage').then((m) => ({
-    default: m.CarsPage,
-  })),
-);
-const TerrainPage = lazy(() =>
-  import('@/features/racing/terrain/TerrainPage').then((m) => ({
-    default: m.TerrainPage,
-  })),
-);
-const AiAgentsPage = lazy(() =>
-  import('@/features/ai/AiAgentsPage').then((m) => ({
-    default: m.AiAgentsPage,
-  })),
-);
-const AiAgentEditorPage = lazy(() =>
-  import('@/features/ai/AiAgentEditorPage').then((m) => ({
-    default: m.AiAgentEditorPage,
-  })),
-);
-const AiSkillsPage = lazy(() =>
-  import('@/features/ai/AiSkillsPage').then((m) => ({
-    default: m.AiSkillsPage,
-  })),
-);
 const AiModelsPage = lazy(() =>
   import('@/features/ai/AiModelsPage').then((m) => ({
     default: m.AiModelsPage,
   })),
 );
-const OtaBundlesPage = lazy(() =>
-  import('@/features/ota/OtaBundlesPage').then((m) => ({
-    default: m.OtaBundlesPage,
-  })),
-);
-const MobileBuildsPage = lazy(() =>
-  import('@/features/mobile-builds/MobileBuildsPage').then((m) => ({
-    default: m.MobileBuildsPage,
-  })),
-);
 const AiUsagePage = lazy(() =>
   import('@/features/ai/AiUsagePage').then((m) => ({ default: m.AiUsagePage })),
-);
-const CoinRewardsPage = lazy(() =>
-  import('@/features/racing/coin-rewards/CoinRewardsPage').then((m) => ({
-    default: m.CoinRewardsPage,
-  })),
-);
-const MatchmakingConfigPage = lazy(() =>
-  import('@/features/racing/matchmaking-config/MatchmakingConfigPage').then(
-    (m) => ({
-      default: m.MatchmakingConfigPage,
-    }),
-  ),
-);
-const LapTimesPage = lazy(() =>
-  import('@/features/racing/lap-times/LapTimesPage').then((m) => ({
-    default: m.LapTimesPage,
-  })),
-);
-const TrackPopularityPage = lazy(() =>
-  import('@/features/racing/track-popularity/TrackPopularityPage').then(
-    (m) => ({
-      default: m.TrackPopularityPage,
-    }),
-  ),
-);
-const GrandPrixPage = lazy(() =>
-  import('@/features/racing/grand-prix/GrandPrixPage').then((m) => ({
-    default: m.GrandPrixPage,
-  })),
-);
-const GrandPrixEditorPage = lazy(() =>
-  import('@/features/racing/grand-prix/GrandPrixEditorPage').then((m) => ({
-    default: m.GrandPrixEditorPage,
-  })),
-);
-const RegionsPage = lazy(() =>
-  import('@/features/geo/regions/RegionsPage').then((m) => ({
-    default: m.RegionsPage,
-  })),
-);
-const ProvincesPage = lazy(() =>
-  import('@/features/geo/provinces/ProvincesPage').then((m) => ({
-    default: m.ProvincesPage,
-  })),
-);
-const MunicipalitiesPage = lazy(() =>
-  import('@/features/geo/municipalities/MunicipalitiesPage').then((m) => ({
-    default: m.MunicipalitiesPage,
-  })),
-);
-const PostalCodesPage = lazy(() =>
-  import('@/features/geo/postal-codes/PostalCodesPage').then((m) => ({
-    default: m.PostalCodesPage,
-  })),
 );
 const LeadsPage = lazy(() =>
   import('@/features/leads/LeadsPage').then((m) => ({ default: m.LeadsPage })),
@@ -641,137 +499,94 @@ export default function App() {
                 path="/catering/bodas/:id/historial"
                 element={<CatererHistoryPage />}
               />
-            </Route>
-            {/* Plataforma (usuarios, roles, notificaciones…) */}
-            <Route element={<AppLayout />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/users/:id" element={<UserDetailPage />} />
-              <Route path="/roles" element={<RolesPage />} />
-              <Route path="/roles/:id" element={<RoleDetailPage />} />
-              <Route path="/sections" element={<ApiSectionsPage />} />
-              <Route
-                path="/sections/nuevo"
-                element={<ApiSectionDetailPage />}
-              />
-              <Route path="/sections/:id" element={<ApiSectionDetailPage />} />
-              <Route path="/blog/posts" element={<PostsPage />} />
-              <Route path="/blog/posts/new" element={<PostEditorPage />} />
-              <Route path="/blog/posts/:id" element={<PostEditorPage />} />
-              <Route path="/blog/categories" element={<CategoriesPage />} />
-              <Route path="/blog/tags" element={<TagsPage />} />
-              <Route path="/leads" element={<LeadsPage />} />
-              <Route path="/leads/:id" element={<LeadDetailPage />} />
-              <Route path="/files" element={<FilesPage />} />
-              <Route path="/whatsapp" element={<WhatsappPage />} />
-              <Route
-                path="/notifications"
-                element={<Navigate to="/notifications/accounts" replace />}
-              />
-              <Route
-                path="/notifications/accounts"
-                element={<SendingAccountsPage />}
-              />
-              <Route
-                path="/notifications/message-types"
-                element={<MessageTypesPage />}
-              />
-              <Route
-                path="/notifications/account-types"
-                element={<AccountTypesPage />}
-              />
-              <Route
-                path="/notifications/deliveries"
-                element={<DeliveriesPage />}
-              />
-              <Route
-                path="/notifications/deliveries/:id"
-                element={<DeliveryDetailPage />}
-              />
-              <Route
-                path="/notifications/webhooks"
-                element={<WebhookEventsPage />}
-              />
-              <Route
-                path="/notifications/webhooks/:id"
-                element={<WebhookEventDetailPage />}
-              />
-              <Route
-                path="/notifications/message-types/:id/editor"
-                element={<MessageTypeEditorPage />}
-              />
-              <Route path="/ai/agents" element={<AiAgentsPage />} />
-              <Route path="/ai/agents/:id" element={<AiAgentEditorPage />} />
-              <Route path="/ai/skills" element={<AiSkillsPage />} />
-              <Route path="/ai/models" element={<AiModelsPage />} />
-              <Route path="/ai/usage" element={<AiUsagePage />} />
-              <Route path="/ota/bundles" element={<OtaBundlesPage />} />
-              <Route path="/ota/builds" element={<MobileBuildsPage />} />
-              <Route path="/racing/circuits" element={<CircuitsPage />} />
-              <Route
-                path="/racing/circuits/:id"
-                element={<CircuitEditorPage />}
-              />
-              <Route path="/racing/tracks" element={<TracksPage />} />
-              <Route path="/racing/cars" element={<CarsPage />} />
-              <Route path="/racing/terrain" element={<TerrainPage />} />
-              <Route
-                path="/racing/coin-rewards"
-                element={<CoinRewardsPage />}
-              />
-              <Route
-                path="/racing/matchmaking-config"
-                element={<MatchmakingConfigPage />}
-              />
-              <Route path="/racing/lap-times" element={<LapTimesPage />} />
-              <Route
-                path="/racing/track-popularity"
-                element={<TrackPopularityPage />}
-              />
-              <Route path="/racing/grand-prix" element={<GrandPrixPage />} />
-              <Route
-                path="/racing/grand-prix/new"
-                element={<GrandPrixEditorPage />}
-              />
-              <Route
-                path="/racing/grand-prix/:id"
-                element={<GrandPrixEditorPage />}
-              />
-              <Route path="/geo/countries" element={<CountriesPage />} />
-              <Route path="/geo/regions" element={<RegionsPage />} />
-              <Route path="/geo/provinces" element={<ProvincesPage />} />
-              <Route
-                path="/geo/municipalities"
-                element={<MunicipalitiesPage />}
-              />
-              <Route path="/geo/postal-codes" element={<PostalCodesPage />} />
-              <Route path="/forms" element={<FormsListPage />} />
-              <Route path="/forms/nuevo" element={<FormDetailPage />} />
-              <Route path="/forms/:id" element={<FormDetailPage />} />
-              <Route
-                path="/workflows"
-                element={<Navigate to="/workflows/definitions" replace />}
-              />
-              <Route
-                path="/workflows/definitions"
-                element={<WorkflowsListPage />}
-              />
-              <Route path="/workflows/nuevo" element={<WorkflowEditorPage />} />
-              <Route path="/workflows/runs" element={<WorkflowRunsPage />} />
-              <Route
-                path="/workflows/runs/:id"
-                element={<WorkflowRunDetailPage />}
-              />
-              <Route
-                path="/workflows/events"
-                element={<WorkflowEventsPage />}
-              />
-              <Route path="/workflows/:key" element={<WorkflowDetailPage />} />
-              <Route
-                path="/workflows/:key/editar"
-                element={<WorkflowEditorPage />}
-              />
               <Route path="/profile" element={<ProfilePage />} />
+              {/* Direcciones del backoffice antiguo que se quedan en enlaces */}
+              <Route path="/dashboard" element={<Navigate to="/" replace />} />
+              <Route
+                path="/ai/agents/*"
+                element={<Navigate to="/agentes" replace />}
+              />
+              {/* Ajustes: usuarios, correos, workflows… solo administración */}
+              <Route element={<SettingsGuard />}>
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/users/:id" element={<UserDetailPage />} />
+                <Route path="/roles" element={<RolesPage />} />
+                <Route path="/roles/:id" element={<RoleDetailPage />} />
+                <Route path="/leads" element={<LeadsPage />} />
+                <Route path="/leads/:id" element={<LeadDetailPage />} />
+                <Route path="/files" element={<FilesPage />} />
+                <Route path="/whatsapp" element={<WhatsappPage />} />
+                <Route
+                  path="/notifications"
+                  element={<Navigate to="/notifications/accounts" replace />}
+                />
+                <Route
+                  path="/notifications/accounts"
+                  element={<SendingAccountsPage />}
+                />
+                <Route
+                  path="/notifications/message-types"
+                  element={<MessageTypesPage />}
+                />
+                <Route
+                  path="/notifications/account-types"
+                  element={<AccountTypesPage />}
+                />
+                <Route
+                  path="/notifications/deliveries"
+                  element={<DeliveriesPage />}
+                />
+                <Route
+                  path="/notifications/deliveries/:id"
+                  element={<DeliveryDetailPage />}
+                />
+                <Route
+                  path="/notifications/webhooks"
+                  element={<WebhookEventsPage />}
+                />
+                <Route
+                  path="/notifications/webhooks/:id"
+                  element={<WebhookEventDetailPage />}
+                />
+                <Route
+                  path="/notifications/message-types/:id/editor"
+                  element={<MessageTypeEditorPage />}
+                />
+                <Route path="/ai/models" element={<AiModelsPage />} />
+                <Route path="/ai/usage" element={<AiUsagePage />} />
+                <Route path="/forms" element={<FormsListPage />} />
+                <Route path="/forms/nuevo" element={<FormDetailPage />} />
+                <Route path="/forms/:id" element={<FormDetailPage />} />
+                <Route
+                  path="/workflows"
+                  element={<Navigate to="/workflows/definitions" replace />}
+                />
+                <Route
+                  path="/workflows/definitions"
+                  element={<WorkflowsListPage />}
+                />
+                <Route
+                  path="/workflows/nuevo"
+                  element={<WorkflowEditorPage />}
+                />
+                <Route path="/workflows/runs" element={<WorkflowRunsPage />} />
+                <Route
+                  path="/workflows/runs/:id"
+                  element={<WorkflowRunDetailPage />}
+                />
+                <Route
+                  path="/workflows/events"
+                  element={<WorkflowEventsPage />}
+                />
+                <Route
+                  path="/workflows/:key"
+                  element={<WorkflowDetailPage />}
+                />
+                <Route
+                  path="/workflows/:key/editar"
+                  element={<WorkflowEditorPage />}
+                />
+              </Route>
             </Route>
           </Route>
 

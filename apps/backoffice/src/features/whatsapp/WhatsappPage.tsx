@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { PageTitle } from '@/features/bodas/components/kit';
+import { cn } from '@/lib/utils';
 import type { WhatsappConversation } from './api/types';
 import {
   useWhatsappAccounts,
@@ -27,31 +28,38 @@ export function WhatsappPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-          <MessageCircle className="h-6 w-6" />
-          WhatsApp
-        </h1>
-        <select
-          value={accountId}
-          onChange={(e) => {
-            setAccountId(e.target.value);
-            setSelected(null);
-          }}
-          className="h-9 rounded-md border border-border bg-background px-3 text-sm"
-        >
-          <option value="">Todas las cuentas</option>
-          {(accounts.data ?? []).map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <>
+      <PageTitle
+        title="WhatsApp"
+        subtitle="Las conversaciones con quien escribe al número de Unaly."
+        actions={
+          <select
+            aria-label="Cuenta de WhatsApp"
+            value={accountId}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              setSelected(null);
+            }}
+            className="bg-card h-11 rounded-[10px] border px-3.5 text-[15px]"
+          >
+            <option value="">Todas las cuentas</option>
+            {(accounts.data ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        }
+      />
 
-      <div className="grid flex-1 grid-cols-[320px_1fr] overflow-hidden rounded-xl border border-border">
-        <aside className="overflow-y-auto border-r border-border">
+      {/* En el móvil, o la lista o el chat. */}
+      <div className="bg-card grid h-[70vh] min-h-[420px] overflow-hidden rounded-[18px] border md:grid-cols-[320px_minmax(0,1fr)]">
+        <aside
+          className={cn(
+            'min-h-0 overflow-y-auto md:border-r',
+            selected && 'hidden md:block',
+          )}
+        >
           <ConversationList
             conversations={conversations.data ?? []}
             selectedId={selected?.id ?? null}
@@ -59,10 +67,15 @@ export function WhatsappPage() {
             onSelect={onSelect}
           />
         </aside>
-        <section className="overflow-hidden">
-          <ChatView conversation={selected} />
+        <section
+          className={cn(
+            'min-h-0 overflow-hidden',
+            !selected && 'hidden md:block',
+          )}
+        >
+          <ChatView conversation={selected} onBack={() => setSelected(null)} />
         </section>
       </div>
-    </div>
+    </>
   );
 }

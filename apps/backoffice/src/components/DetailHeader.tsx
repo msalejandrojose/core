@@ -7,10 +7,13 @@ import { Button } from '@/components/ui/button';
 export function DetailHeader({
   title,
   subtitle,
+  back,
   children,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
+  /** El listado del que cuelga. Sin él, vuelve a la pantalla anterior. */
+  back?: string;
   children?: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -22,7 +25,7 @@ export function DetailHeader({
           size="icon"
           aria-label="Volver"
           className="-ml-2 size-11 shrink-0"
-          onClick={() => navigate(-1)}
+          onClick={() => (back ? navigate(back) : navigate(-1))}
         >
           <ArrowLeft />
         </Button>
@@ -31,9 +34,9 @@ export function DetailHeader({
             {title}
           </h1>
           {subtitle && (
-            <p className="text-muted-foreground m-0 mt-0.5 text-[15px] break-words">
+            <div className="text-muted-foreground m-0 mt-0.5 text-[15px] break-words">
               {subtitle}
-            </p>
+            </div>
           )}
         </div>
       </div>

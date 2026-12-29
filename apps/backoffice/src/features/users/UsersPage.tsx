@@ -41,7 +41,7 @@ export function UsersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Usuarios"
-        description="Gestiona las cuentas, sus roles y permisos."
+        description="Todas las cuentas: quién entra, con qué rol y con qué permisos."
         actions={<CreateUserDialog />}
       />
       <DataTable
@@ -79,13 +79,13 @@ export function UsersPage() {
                 resetPaging();
               }}
             >
-              <SelectTrigger size="sm" className="w-36">
+              <SelectTrigger size="sm" className="w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos los tipos</SelectItem>
                 <SelectItem value="BACKOFFICE">Backoffice</SelectItem>
-                <SelectItem value="APP">App</SelectItem>
+                <SelectItem value="APP">App de los novios</SelectItem>
               </SelectContent>
             </Select>
             <Select

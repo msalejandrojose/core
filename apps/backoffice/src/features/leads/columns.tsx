@@ -52,7 +52,7 @@ export const columns: ColumnDef<LeadRow>[] = [
   },
   {
     accessorKey: 'score',
-    header: 'Score',
+    header: 'Puntos',
     cell: ({ row }) => (
       <span className="tabular-nums">{row.original.score}</span>
     ),
@@ -79,8 +79,9 @@ export const columns: ColumnDef<LeadRow>[] = [
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-8"
+                className="size-11 md:size-9"
                 title="Editar"
+                aria-label="Editar"
               >
                 <Pencil size={14} />
               </Button>

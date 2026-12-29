@@ -1,5 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { DetailHeader } from '@/components/DetailHeader';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -18,7 +18,7 @@ import { LeadStatusBadge } from './components/LeadStatusBadge';
 import { LeadTagsEditor } from './components/LeadTagsEditor';
 import { LeadTimeline } from './components/LeadTimeline';
 import { useLead } from './hooks/use-lead';
-import { leadDisplayName, type LeadRow } from './types';
+import { LEAD_SOURCE_LABELS, leadDisplayName, type LeadRow } from './types';
 
 function InfoRow({ label, value }: { label: string; value: string | null }) {
   return (
@@ -31,7 +31,6 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
 
 export function LeadDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { data, isLoading } = useLead(id);
 
   if (isLoading || !data) {
@@ -46,29 +45,17 @@ export function LeadDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate('/leads')}
-            aria-label="Volver"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">
-              {leadDisplayName(lead)}
-            </h1>
-            <div className="mt-1 flex items-center gap-2">
-              <LeadStatusBadge status={lead.status} />
-              <LeadSourceBadge source={lead.source} />
-              <span className="text-muted-foreground text-sm">
-                Score {lead.score}
-              </span>
-            </div>
-          </div>
-        </div>
+      <DetailHeader
+        back="/leads"
+        title={leadDisplayName(lead)}
+        subtitle={
+          <span className="mt-1 flex flex-wrap items-center gap-2">
+            <LeadStatusBadge status={lead.status} />
+            <LeadSourceBadge source={lead.source} />
+            {lead.score} puntos
+          </span>
+        }
+      >
         <div className="flex flex-wrap items-center gap-2">
           <ChangeStatusDialog
             leadId={lead.id}
@@ -82,10 +69,10 @@ export function LeadDetailPage() {
           />
           <ConvertLeadDialog
             leadId={lead.id}
-            trigger={<Button disabled={isWon}>Convertir</Button>}
+            trigger={<Button disabled={isWon}>Pasar a cliente</Button>}
           />
         </div>
-      </div>
+      </DetailHeader>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Actividad */}
@@ -111,7 +98,7 @@ export function LeadDetailPage() {
         {/* Datos y acciones */}
         <div className="space-y-6">
           <Card>
-            <CardHeader className="flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Contacto</CardTitle>
               <EditLeadDialog
                 lead={lead}
@@ -132,14 +119,14 @@ export function LeadDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Atribución</CardTitle>
+              <CardTitle>De dónde viene</CardTitle>
             </CardHeader>
             <CardContent className="divide-y divide-border">
-              <InfoRow label="Origen" value={lead.source} />
-              <InfoRow label="UTM source" value={lead.utmSource} />
-              <InfoRow label="UTM medium" value={lead.utmMedium} />
-              <InfoRow label="UTM campaign" value={lead.utmCampaign} />
-              <InfoRow label="Form response" value={lead.formResponseId} />
+              <InfoRow label="Origen" value={LEAD_SOURCE_LABELS[lead.source]} />
+              <InfoRow label="Fuente (utm_source)" value={lead.utmSource} />
+              <InfoRow label="Medio (utm_medium)" value={lead.utmMedium} />
+              <InfoRow label="Campaña (utm_campaign)" value={lead.utmCampaign} />
+              <InfoRow label="Respuesta del formulario" value={lead.formResponseId} />
             </CardContent>
           </Card>
 
