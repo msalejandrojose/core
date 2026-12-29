@@ -42,6 +42,7 @@ export interface TableInput {
   number?: number | null;
   shape?: TableShape;
   seats: number;
+  minSeats?: number | null;
   isHeadTable?: boolean;
   spaceId?: string | null;
   posX?: number;
@@ -161,6 +162,11 @@ export class SeatingUseCases {
       }
       data.seats = input.seats;
     }
+    if (input.minSeats !== undefined) data.minSeats = input.minSeats;
+    this.assertMinSeats(
+      data.minSeats === undefined ? table.minSeats : data.minSeats,
+      data.seats ?? table.seats,
+    );
     const updated = await this.catering.updateTable(tableId, data);
     // Mover una mesa por el plano no se apunta: son muchos cambios sin interés.
     const entries: ChangeEntry[] = [];
@@ -314,11 +320,13 @@ export class SeatingUseCases {
     const name = input.name.trim();
     if (!name) throw new WeddingInvalidError('Ponle nombre a la mesa.');
     this.assertSeats(input.seats);
+    this.assertMinSeats(input.minSeats ?? null, input.seats);
     return {
       name,
       number: input.number ?? null,
       shape: input.shape ?? 'ROUND',
       seats: input.seats,
+      minSeats: input.minSeats ?? null,
       isHeadTable: input.isHeadTable ?? false,
       spaceId: input.spaceId ?? null,
       posX: input.posX ?? 0,
@@ -331,6 +339,14 @@ export class SeatingUseCases {
     if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) {
       throw new WeddingInvalidError(
         `Una mesa tiene entre 1 y ${MAX_SEATS} sitios.`,
+      );
+    }
+  }
+
+  private assertMinSeats(min: number | null, max: number) {
+    if (min !== null && (!Number.isInteger(min) || min < 1 || min > max)) {
+      throw new WeddingInvalidError(
+        'El mínimo de personas no puede ser mayor que el máximo.',
       );
     }
   }

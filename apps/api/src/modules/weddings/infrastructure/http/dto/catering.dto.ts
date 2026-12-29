@@ -27,6 +27,7 @@ import type {
 } from '../../../application/use-cases/catering.use-cases';
 import type { SeatingView } from '../../../application/use-cases/seating.use-cases';
 import {
+  dietText,
   GUEST_DIETS,
   hasNeeds,
   type GuestDiet,
@@ -194,8 +195,7 @@ export class KitchenAdaptationDto {
   })
   unchecked!: string | null;
   @ApiProperty({ enum: ['PENDING', 'ATTENDING'] }) rsvpStatus!:
-    | 'PENDING'
-    | 'ATTENDING';
+    'PENDING' | 'ATTENDING';
 }
 
 export class KitchenNoteDto {
@@ -211,8 +211,7 @@ export class KitchenSheetDto {
   dietsHidden!: boolean;
   @ApiProperty() weddingTitle!: string;
   @ApiProperty({ type: String, format: 'date', nullable: true }) date!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) venueName!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sentToKitchenAt!: string | null;
@@ -251,7 +250,13 @@ export class TableDto {
   @ApiProperty({ example: 'Mesa 1' }) name!: string;
   @ApiProperty({ type: Number, nullable: true }) number!: number | null;
   @ApiProperty({ enum: SHAPES }) shape!: (typeof SHAPES)[number];
-  @ApiProperty() seats!: number;
+  @ApiProperty({ description: 'Máximo de personas.' }) seats!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Mínimo de personas; `null` si no hay.',
+  })
+  minSeats!: number | null;
   @ApiProperty() isHeadTable!: boolean;
   @ApiProperty({ description: 'Posición en el plano, en metros.' })
   posX!: number;
@@ -266,6 +271,7 @@ export class TableDto {
       number: t.number,
       shape: t.shape,
       seats: t.seats,
+      minSeats: t.minSeats,
       isHeadTable: t.isHeadTable,
       posX: t.posX,
       posY: t.posY,
@@ -281,9 +287,7 @@ export class SeatGuestDto {
   @ApiProperty() firstName!: string;
   @ApiProperty({ type: String, nullable: true }) lastName!: string | null;
   @ApiProperty({ enum: ['ADULT', 'CHILD', 'BABY'] }) ageGroup!:
-    | 'ADULT'
-    | 'CHILD'
-    | 'BABY';
+    'ADULT' | 'CHILD' | 'BABY';
   @ApiProperty({ enum: ['PENDING', 'ATTENDING', 'DECLINED'] })
   rsvpStatus!: 'PENDING' | 'ATTENDING' | 'DECLINED';
   @ApiProperty({ type: String, nullable: true }) menuId!: string | null;
@@ -291,6 +295,14 @@ export class SeatGuestDto {
   @ApiProperty({ type: Number, nullable: true }) seatNumber!: number | null;
   @ApiProperty({ description: 'Tiene alergias o dieta especial.' })
   hasDiet!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Sus alergias, dieta e indicaciones en una línea. `null` si no tiene o si quien pregunta no puede verlas.',
+  })
+  needs!: string | null;
+  @ApiProperty() severeAllergy!: boolean;
 
   static from(g: SeatGuest): SeatGuestDto {
     return {
@@ -305,6 +317,8 @@ export class SeatGuestDto {
       tableId: g.tableId,
       seatNumber: g.seatNumber,
       hasDiet: hasNeeds(g),
+      needs: dietText(g),
+      severeAllergy: g.severeAllergy,
     };
   }
 }
@@ -431,7 +445,22 @@ export class TableInputDto {
   @IsIn(SHAPES)
   shape?: (typeof SHAPES)[number];
 
-  @ApiProperty() @IsInt() @Min(1) @Max(40) seats!: number;
+  @ApiProperty({ description: 'Máximo de personas.' })
+  @IsInt()
+  @Min(1)
+  @Max(40)
+  seats!: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Mínimo de personas. Solo avisa: no impide sentar a menos.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(40)
+  minSeats?: number | null;
 
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isHeadTable?: boolean;
 

@@ -3354,7 +3354,10 @@ model WeddingTable {
   name        String            @db.VarChar(80)
   number      Int?
   shape       WeddingTableShape @default(ROUND)
+  /// Personas que caben como mucho (sillas del plano).
   seats       Int
+  /// Con menos personas la finca no la monta; null = sin mínimo.
+  minSeats    Int?              @map("min_seats")
   isHeadTable Boolean           @default(false) @map("is_head_table")
   posX        Float             @default(0) @map("pos_x")
   posY        Float             @default(0) @map("pos_y")

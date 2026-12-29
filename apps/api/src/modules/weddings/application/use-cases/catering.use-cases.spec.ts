@@ -127,6 +127,7 @@ describe('SeatingUseCases.seat', () => {
     number: 1,
     shape: 'ROUND',
     seats: 2,
+    minSeats: null,
     isHeadTable: false,
     posX: 0,
     posY: 0,
@@ -157,6 +158,11 @@ describe('SeatingUseCases.seat', () => {
       listTables: jest.fn(async () => tables),
       listSeatGuests: jest.fn(async () => guests),
       applySeating: jest.fn(async () => undefined),
+      findTable: jest.fn(async (id: string) => tables.find((t) => t.id === id)),
+      updateTable: jest.fn(async (id: string, data: Partial<Table>) => ({
+        ...tables.find((t) => t.id === id)!,
+        ...data,
+      })),
     } as unknown as WeddingCateringRepositoryPort;
     const weddings = {
       findById: jest.fn(
@@ -209,6 +215,39 @@ describe('SeatingUseCases.seat', () => {
         { guestId: 'luis', tableId: 't1', seatNumber: 1 },
       ]),
     ).rejects.toThrow('ya está ocupada');
+  });
+
+  it('cambia de sitio a dos personas de mesas llenas', async () => {
+    const { uc, catering } = setup(
+      [
+        guest('ana', { tableId: 't1', seatNumber: 1 }),
+        guest('luis', { tableId: 't2', seatNumber: 1 }),
+      ],
+      [table({ seats: 1 }), table({ id: 't2', name: 'Mesa 2', seats: 1 })],
+    );
+    await uc.seat(planner, WEDDING, [
+      { guestId: 'ana', tableId: 't2', seatNumber: 1 },
+      { guestId: 'luis', tableId: 't1', seatNumber: 1 },
+    ]);
+    expect(catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't2', seatNumber: 1 },
+      { guestId: 'luis', tableId: 't1', seatNumber: 1 },
+    ]);
+  });
+
+  it('el mínimo de una mesa no pasa del máximo, aunque se cambie solo uno', async () => {
+    const { uc, catering } = setup([], [table({ seats: 12, minSeats: 7 })]);
+    await expect(uc.updateTable(planner, 't1', { seats: 6 })).rejects.toThrow(
+      'El mínimo',
+    );
+    await expect(
+      uc.updateTable(planner, 't1', { minSeats: 13 }),
+    ).rejects.toThrow('El mínimo');
+    await uc.updateTable(planner, 't1', { seats: 6, minSeats: null });
+    expect(catering.updateTable).toHaveBeenCalledWith('t1', {
+      seats: 6,
+      minSeats: null,
+    });
   });
 
   it('la finca no puede sentar invitados', async () => {
