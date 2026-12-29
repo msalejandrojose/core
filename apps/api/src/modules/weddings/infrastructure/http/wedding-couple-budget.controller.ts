@@ -7,7 +7,6 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
-  Patch,
   Post,
   Put,
 } from '@nestjs/common';
@@ -28,14 +27,17 @@ import {
   AnswerOfferDto,
   BudgetTargetDto,
   CoupleBudgetDto,
-  CreateBudgetVersionDto,
   NewBudgetVersionDto,
-  PickQuoteDto,
-  RenameBudgetVersionDto,
+  SaveBudgetVersionDto,
   SavedOfferRefDto,
   SaveOfferDto,
 } from './dto/couple-budget.dto';
 import { CoupleMessageDto } from './dto/offers.dto';
+
+const versionOf = (dto: SaveBudgetVersionDto) => ({
+  name: dto.name,
+  picks: dto.picks.map((p) => ({ ...p, quoteId: p.quoteId ?? null })),
+});
 
 // Solo la pareja: lo comprueban los casos de uso. Ni la finca ni la
 // organización ven sus versiones ni los presupuestos de otras fincas.
@@ -82,45 +84,34 @@ export class WeddingCoupleBudgetController {
   }
 
   @Post('weddings/:id/budget-versions')
-  @ApiOperation({ summary: 'Otra versión, copiada de la elegida o de otra' })
+  @ApiOperation({ summary: 'Otra versión completa' })
   @ApiCreatedResponse({ type: NewBudgetVersionDto })
   async create(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CreateBudgetVersionDto,
+    @Body() dto: SaveBudgetVersionDto,
   ): Promise<NewBudgetVersionDto> {
-    const made = await this.money.create(await this.actor(user), id, dto);
+    const made = await this.money.create(
+      await this.actor(user),
+      id,
+      versionOf(dto),
+    );
     return { id: made.id, view: CoupleBudgetDto.from(made.view) };
   }
 
-  @Patch('wedding-budget-versions/:versionId')
-  @ApiOperation({ summary: 'Cambiarle el nombre' })
+  @Put('wedding-budget-versions/:versionId')
+  @ApiOperation({ summary: 'Cambiar el nombre y qué lleva' })
   @ApiOkResponse({ type: CoupleBudgetDto })
-  async rename(
+  async change(
     @CurrentUser() user: AccessTokenPayload,
     @Param('versionId', ParseUUIDPipe) versionId: string,
-    @Body() dto: RenameBudgetVersionDto,
+    @Body() dto: SaveBudgetVersionDto,
   ): Promise<CoupleBudgetDto> {
     return CoupleBudgetDto.from(
-      await this.money.rename(await this.actor(user), versionId, dto.name),
-    );
-  }
-
-  @Put('wedding-budget-versions/:versionId/picks/:itemId')
-  @ApiOperation({ summary: 'Qué opción lleva de una partida, o ninguna' })
-  @ApiOkResponse({ type: CoupleBudgetDto })
-  async pick(
-    @CurrentUser() user: AccessTokenPayload,
-    @Param('versionId', ParseUUIDPipe) versionId: string,
-    @Param('itemId', ParseUUIDPipe) itemId: string,
-    @Body() dto: PickQuoteDto,
-  ): Promise<CoupleBudgetDto> {
-    return CoupleBudgetDto.from(
-      await this.money.pick(
+      await this.money.change(
         await this.actor(user),
         versionId,
-        itemId,
-        dto.quoteId ?? null,
+        versionOf(dto),
       ),
     );
   }

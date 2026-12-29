@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsInt,
   IsOptional,
@@ -9,6 +12,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import type {
   CoupleBudgetView,
@@ -138,28 +142,30 @@ export class NewBudgetVersionDto {
   @ApiProperty({ type: CoupleBudgetDto }) view!: CoupleBudgetDto;
 }
 
-export class CreateBudgetVersionDto {
+export class VersionPickDto {
+  @ApiProperty() @IsUUID() budgetItemId!: string;
+  @ApiProperty({ ...text, description: '`null`: van sin esto.' })
+  @IsOptional()
+  @IsUUID()
+  quoteId!: string | null;
+}
+
+export class SaveBudgetVersionDto {
   @ApiProperty({ example: 'El barato con el DJ bueno' })
   @IsString()
   @MinLength(1)
   @MaxLength(80)
   name!: string;
 
-  @ApiPropertyOptional({ ...text, description: 'Si no, copia la elegida.' })
-  @IsOptional()
-  @IsUUID()
-  copyOf?: string | null;
-}
-
-export class RenameBudgetVersionDto {
-  @ApiProperty() @IsString() @MinLength(1) @MaxLength(80) name!: string;
-}
-
-export class PickQuoteDto {
-  @ApiPropertyOptional({ ...text, description: '`null`: sin esto.' })
-  @IsOptional()
-  @IsUUID()
-  quoteId?: string | null;
+  @ApiProperty({
+    type: [VersionPickDto],
+    description: 'Lo que no venga queda por decidir.',
+  })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => VersionPickDto)
+  picks!: VersionPickDto[];
 }
 
 export class BudgetTargetDto {

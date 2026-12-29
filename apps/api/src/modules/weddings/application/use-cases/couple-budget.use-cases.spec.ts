@@ -51,7 +51,7 @@ function setup(o: object | null = {}, userType = 'APP') {
     list: jest.fn().mockResolvedValue([]),
     find: jest.fn().mockResolvedValue({ id: 'b', weddingId: 'w' }),
     create: jest.fn().mockResolvedValue('b'),
-    pick: jest.fn(),
+    save: jest.fn(),
     choose: jest.fn(),
     remove: jest.fn(),
     saveOffer: jest.fn().mockResolvedValue('q'),
@@ -138,9 +138,12 @@ describe('versiones de la pareja', () => {
   });
 
   it('no admite opciones que no son de esa partida', () =>
-    expect(setup().uc.pick(couple, 'b', 'i', 'ajena')).rejects.toThrow(
-      /ya no existe/,
-    ));
+    expect(
+      setup().uc.change(couple, 'b', {
+        name: 'x',
+        picks: [{ budgetItemId: 'i', quoteId: 'ajena' }],
+      }),
+    ).rejects.toThrow(/ya no existe/));
 });
 
 describe('contestar a una finca', () => {

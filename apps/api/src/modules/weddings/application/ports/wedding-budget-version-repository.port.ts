@@ -25,8 +25,10 @@ export interface WeddingBudgetVersionRepositoryPort {
       chosenAt: Date | null;
     },
   ): Promise<string>;
-  rename(id: string, name: string): Promise<void>;
-  pick(id: string, budgetItemId: string, quoteId: string | null): Promise<void>;
+  save(
+    id: string,
+    data: { name: string; picks: Map<string, string | null> },
+  ): Promise<void>;
   /** La suya es esta; las demás dejan de serlo. */
   choose(weddingId: string, id: string, at: Date): Promise<void>;
   remove(id: string): Promise<void>;

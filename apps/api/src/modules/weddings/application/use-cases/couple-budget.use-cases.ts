@@ -33,6 +33,7 @@ import {
   type BudgetVersion,
   type WeddingBudgetVersionRepositoryPort,
 } from '../ports/wedding-budget-version-repository.port';
+import type { BudgetItem } from '../ports/wedding-finance-repository.port';
 import {
   WEDDING_GIFT_REPOSITORY,
   type WeddingGiftRepositoryPort,
@@ -76,6 +77,17 @@ export interface CoupleBudgetView {
   current: { versionId: string | null; lines: VersionLine[] };
   summary: MoneySummary & { giftsCents: number; giftsCount: number };
   offers: SavedOffer[];
+}
+
+interface Pick {
+  budgetItemId: string;
+  /** `null`: van sin esto. */
+  quoteId: string | null;
+}
+
+export interface VersionInput {
+  name: string;
+  picks: Pick[];
 }
 
 export interface SaveOfferInput {
@@ -166,11 +178,11 @@ export class CoupleBudgetUseCases {
 
   // ── Versiones ──────────────────────────────────────────────────────────
 
-  /** Empieza como la elegida, o como otra, y desde ahí se cambia. */
+  /** Si no dicen qué lleva, empieza como la elegida. */
   async create(
     actor: WeddingActor,
     weddingId: string,
-    input: { name: string; copyOf?: string | null },
+    input: { name: string; picks?: Pick[] },
     now = new Date(),
   ): Promise<{ id: string; view: CoupleBudgetView }> {
     this.own(actor, weddingId);
@@ -183,39 +195,25 @@ export class CoupleBudgetUseCases {
       throw new WeddingInvalidError(
         `Podéis tener hasta ${MAX_VERSIONS} versiones. Borrad alguna.`,
       );
-    const from = input.copyOf
-      ? all.find((v) => v.id === input.copyOf)
-      : all.find((v) => v.chosenAt);
-    if (input.copyOf && !from)
-      throw new WeddingInvalidError('Esa versión ya no existe.');
     const id = await this.versions.create(weddingId, {
       name,
-      picks: from?.picks ?? defaultPicks(items),
+      picks: input.picks
+        ? this.picks(items, input.picks)
+        : (all.find((v) => v.chosenAt)?.picks ?? defaultPicks(items)),
       // La primera es la suya mientras no elijan otra.
       chosenAt: all.length ? null : now,
     });
     return { id, view: await this.view(actor, weddingId, now) };
   }
 
-  async rename(actor: WeddingActor, id: string, name: string) {
-    const v = await this.version(actor, id);
-    await this.versions.rename(id, this.name(name));
-    return this.view(actor, v.weddingId);
-  }
-
-  async pick(
-    actor: WeddingActor,
-    id: string,
-    budgetItemId: string,
-    quoteId: string | null,
-  ) {
+  /** El nombre y qué lleva de cada partida; lo que no venga, por decidir. */
+  async change(actor: WeddingActor, id: string, input: VersionInput) {
     const v = await this.version(actor, id);
     const { items } = await this.budgets.budget(actor, v.weddingId);
-    const item = items.find((i) => i.id === budgetItemId);
-    if (!item) throw new WeddingInvalidError('Ese gasto ya no existe.');
-    if (quoteId && !item.quotes.some((q) => q.id === quoteId))
-      throw new WeddingInvalidError('Esa opción ya no existe.');
-    await this.versions.pick(id, budgetItemId, quoteId);
+    await this.versions.save(id, {
+      name: this.name(input.name),
+      picks: this.picks(items, input.picks),
+    });
     return this.view(actor, v.weddingId);
   }
 
@@ -382,6 +380,16 @@ export class CoupleBudgetUseCases {
         'La finca ha borrado este presupuesto: escribidle a ella.',
       );
     return { offer, weddingId: quote.weddingId };
+  }
+
+  private picks(items: BudgetItem[], picks: Pick[]) {
+    for (const p of picks) {
+      const item = items.find((i) => i.id === p.budgetItemId);
+      if (!item) throw new WeddingInvalidError('Ese gasto ya no existe.');
+      if (p.quoteId && !item.quotes.some((q) => q.id === p.quoteId))
+        throw new WeddingInvalidError('Esa opción ya no existe.');
+    }
+    return new Map(picks.map((p) => [p.budgetItemId, p.quoteId]));
   }
 
   private name(value: string): string {

@@ -22,6 +22,9 @@ const toVersion = (r: Row): BudgetVersion => ({
   picks: new Map(r.picks.map((p) => [p.budgetItemId, p.quoteId])),
 });
 
+const toPicks = (picks: Map<string, string | null>) =>
+  [...picks].map(([budgetItemId, quoteId]) => ({ budgetItemId, quoteId }));
+
 @Injectable()
 export class PrismaWeddingBudgetVersionRepository implements WeddingBudgetVersionRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -56,34 +59,23 @@ export class PrismaWeddingBudgetVersionRepository implements WeddingBudgetVersio
         weddingId,
         name: data.name,
         chosenAt: data.chosenAt,
-        picks: {
-          create: [...data.picks].map(([budgetItemId, quoteId]) => ({
-            budgetItemId,
-            quoteId,
-          })),
-        },
+        picks: { create: toPicks(data.picks) },
       },
       select: { id: true },
     });
     return id;
   }
 
-  async rename(id: string, name: string): Promise<void> {
+  async save(
+    id: string,
+    data: { name: string; picks: Map<string, string | null> },
+  ): Promise<void> {
     await this.prisma.weddingBudgetVersion.update({
       where: { id },
-      data: { name },
-    });
-  }
-
-  async pick(
-    versionId: string,
-    budgetItemId: string,
-    quoteId: string | null,
-  ): Promise<void> {
-    await this.prisma.weddingBudgetPick.upsert({
-      where: { versionId_budgetItemId: { versionId, budgetItemId } },
-      create: { versionId, budgetItemId, quoteId },
-      update: { quoteId },
+      data: {
+        name: data.name,
+        picks: { deleteMany: {}, create: toPicks(data.picks) },
+      },
     });
   }
 
