@@ -127,6 +127,7 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
     'APPOINTMENT',
     'GIFT',
     'MUSIC',
+    'OFFER',
   ],
   CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT'],
 };

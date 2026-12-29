@@ -4,6 +4,7 @@ import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
 import { getAuthToken } from '@/store/auth.store';
+import { formatEuros } from '../format';
 
 type S = components['schemas'];
 export type SupplierCategory = S['SupplierCategoryDto'];
@@ -528,3 +529,13 @@ export const centsToInput = (c: number | null | undefined) =>
         minimumFractionDigits: 0,
         maximumFractionDigits: 2,
       });
+
+/** El precio como lo dieron, cuando no llevaba el IVA. */
+export const vatText = (
+  q: Pick<Quote, 'amountCents' | 'includesVat' | 'vatBps'>,
+) =>
+  q.includesVat
+    ? 'IVA incl.'
+    : q.vatBps === 0
+      ? 'Sin IVA'
+      : `${formatEuros(q.amountCents)} + ${String((q.vatBps ?? 2100) / 100).replace('.', ',')} % de IVA`;

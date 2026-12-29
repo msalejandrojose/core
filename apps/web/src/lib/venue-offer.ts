@@ -19,6 +19,8 @@ export interface CoupleOffer {
     | 'SENT'
     | 'VIEWED'
     | 'INTERESTED'
+    | 'ACCEPTED'
+    | 'DECLINED'
     | 'EXPIRED'
     | 'SIGNED'
     | 'CANCELLED';
@@ -94,6 +96,8 @@ export function offerClient(token: string, preview: boolean) {
     view: () => json(request('')),
     interested: () => request('/interested', {}),
     message: (text: string) => request('/message', { text }),
+    /** Un enlace al correo para guardarlo en su cuenta. */
+    account: (email: string) => request('/account', { email }),
     code: (signer: Signer) => request('/sign/code', signer),
     sign: (revision: number, code: string) =>
       json(request('/sign', { revision, code })),

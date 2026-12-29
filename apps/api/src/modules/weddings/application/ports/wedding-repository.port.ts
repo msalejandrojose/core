@@ -121,6 +121,11 @@ export interface WeddingRepositoryPort {
       coupleUserIds: string[];
       /** El presupuesto firmado: la fecha que reservó pasa a la boda. */
       offerId?: string | null;
+      /**
+       * La boda que la pareja ya tenía en su cuenta, aún sin finca: se
+       * completa esa en vez de crear otra.
+       */
+      joinWeddingId?: string | null;
     },
   ): Promise<string>;
   update(id: string, data: WeddingUpdateData): Promise<void>;

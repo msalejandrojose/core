@@ -486,6 +486,9 @@ export class OffersUseCases {
         'No se puede guardar esa fecha: ya no está libre.',
       );
     if (result === 'STALE') throw new WeddingOfferChangedError();
+    if (status !== 'SENT' || keepsAnswer) return;
+    const saved = await this.offers.savedIn(offer.id);
+    if (saved) await this.notices.offerChanged(saved, offer.venue.name, now);
   }
 
   private async managed(actor: WeddingActor, venueId: string) {

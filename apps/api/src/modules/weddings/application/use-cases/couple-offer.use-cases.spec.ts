@@ -5,6 +5,7 @@ import type {
   OfferCode,
   OfferSaveResult,
 } from '../ports/wedding-offer-repository.port';
+import { WeddingUserTypeConflictError } from '../../domain/errors/wedding.errors';
 import { CoupleOfferUseCases } from './couple-offer.use-cases';
 
 // pdfkit trae módulos ESM que jest no carga; el PDF se mira en la app.
@@ -65,6 +66,8 @@ const offerOf = (over: Partial<Offer> = {}): Offer => ({
   sentAt: NOW,
   viewedAt: null,
   interestedAt: null,
+  acceptedAt: null,
+  declinedAt: null,
   signature: null,
   signedFile: null,
   signedHash: null,
@@ -106,6 +109,12 @@ function setup(over: Partial<Offer> = {}, result: OfferSaveResult = 'OK') {
   const notices = { offer: jest.fn(() => Promise.resolve()) };
   const files = { execute: jest.fn(() => Promise.resolve({ id: 'f1' })) };
   const legal = { queueFile: jest.fn(() => Promise.resolve()) };
+  const actors = {
+    findOrCreateUser: jest.fn(() =>
+      Promise.resolve({ id: 'u1', isDeactivated: () => false }),
+    ),
+  };
+  const magicLink = { send: jest.fn(() => Promise.resolve('url')) };
   const uc = new CoupleOfferUseCases(
     offers as never,
     { pdfOf: jest.fn() } as never,
@@ -122,10 +131,53 @@ function setup(over: Partial<Offer> = {}, result: OfferSaveResult = 'OK') {
       get: () => 'https://unaly.test',
       getOrThrow: () => 'secreto',
     } as unknown as ConfigService,
+    actors as never,
+    magicLink as never,
   );
   const lastCode = () => /\d{6}/.exec(mails.at(-1)!.subject)![0];
-  return { uc, offers, notices, files, legal, mails, lastCode };
+  return {
+    uc,
+    offers,
+    notices,
+    files,
+    legal,
+    mails,
+    lastCode,
+    actors,
+    magicLink,
+  };
 }
+
+describe('guardarlo en su cuenta', () => {
+  it('manda un enlace que lleva al presupuesto, sin guardar nada aún', async () => {
+    const t = setup();
+    await t.uc.account('t', { email: ' Berta@Ejemplo.com ' });
+    expect(t.actors.findOrCreateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'berta@ejemplo.com', userType: 'APP' }),
+    );
+    expect(t.magicLink.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'u1' }),
+      expect.anything(),
+      expect.any(Number),
+      { presupuesto: 't' },
+    );
+  });
+
+  it('con un correo de trabajo pide otro y no dice nada en pantalla', async () => {
+    const t = setup();
+    t.actors.findOrCreateUser.mockRejectedValue(
+      new WeddingUserTypeConflictError('jefa@finca.es'),
+    );
+    await t.uc.account('t', { email: 'jefa@finca.es' });
+    expect(t.magicLink.send).not.toHaveBeenCalled();
+    expect(t.mails).toHaveLength(1);
+  });
+
+  it('si ya han contestado, «Nos interesa» no lo cambia', () =>
+    expect(setup({ acceptedAt: NOW }).uc.interested('t', NOW)).rejects.toThrow(
+      /Ya le habéis contestado/,
+    ));
+});
 
 describe('la pareja y su presupuesto', () => {
   it('firma con el código, guarda la prueba y manda la copia', async () => {

@@ -16,9 +16,11 @@ import type {
 } from '../../application/ports/wedding-offer-repository.port';
 import {
   DEFAULT_VALIDITY_DAYS,
+  type OfferAnswer,
   type OfferEventKind,
   type OfferLine,
 } from '../../domain/services/offers';
+import { offerFacts } from '../../domain/services/couple-budget';
 
 type Tx = Prisma.TransactionClient;
 
@@ -243,6 +245,8 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
         validUntil: true,
         viewedAt: true,
         interestedAt: true,
+        acceptedAt: true,
+        declinedAt: true,
         weddingId: true,
         events: { ...event, take: 1 },
       },
@@ -322,12 +326,23 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
           revision: { increment: 1 },
           status: opts.status,
           ...(opts.status === 'SENT' ? { sentAt: opts.now } : {}),
-          ...(opts.keepsAnswer ? {} : { viewedAt: null, interestedAt: null }),
+          ...(opts.keepsAnswer
+            ? {}
+            : {
+                viewedAt: null,
+                interestedAt: null,
+                acceptedAt: null,
+                declinedAt: null,
+              }),
           // Lo que se le pasó a la organización era lo de antes.
           toldAt: null,
         },
       });
       if (!count) return 'STALE';
+      await tx.weddingQuote.updateMany({
+        where: { offerId: id },
+        data: savedQuote(content),
+      });
       await tx.weddingVenueOfferCode.deleteMany({ where: { offerId: id } });
       await tx.weddingVenueAvailability.deleteMany({ where: { offerId: id } });
       if (opts.holdUntil && content.date)
@@ -404,6 +419,42 @@ export class PrismaWeddingOfferRepository implements WeddingOfferRepositoryPort 
         });
       return count > 0;
     });
+  }
+
+  answer(
+    offer: Pick<Offer, 'id' | 'revision'>,
+    answer: OfferAnswer,
+    at: Date,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.weddingVenueOffer.updateMany({
+        where: {
+          id: offer.id,
+          revision: offer.revision,
+          status: 'SENT',
+          weddingId: null,
+        },
+        data: {
+          acceptedAt: answer === 'ACCEPTED' ? at : null,
+          declinedAt: answer === 'DECLINED' ? at : null,
+          // Lo que se le pasó a la organización ya no vale.
+          ...(answer === 'DECLINED' ? { toldAt: null } : {}),
+        },
+      });
+      if (count)
+        await tx.weddingVenueOfferEvent.create({
+          data: { offerId: offer.id, kind: answer, createdAt: at },
+        });
+      return count > 0;
+    });
+  }
+
+  async savedIn(id: string) {
+    const q = await this.prisma.weddingQuote.findUnique({
+      where: { offerId: id },
+      select: { id: true, budgetItem: { select: { weddingId: true } } },
+    });
+    return q && { quoteId: q.id, weddingId: q.budgetItem.weddingId };
   }
 
   async setDepositPaid(id: string, at: Date | null): Promise<void> {
@@ -570,6 +621,21 @@ export async function eraseOffers(
   });
 }
 
+/** Lo que la pareja ve del presupuesto entre sus opciones. */
+export const savedQuote = (
+  o: Pick<
+    OfferContent,
+    'totalCents' | 'validUntil' | 'guests' | 'lines' | 'depositCents'
+  >,
+) => ({
+  amountCents: o.totalCents,
+  // Las fincas presupuestan con el IVA dentro.
+  includesVat: true,
+  vatBps: null,
+  validUntil: new Date(o.validUntil),
+  highlights: offerFacts(o) as unknown as Prisma.InputJsonValue,
+});
+
 function toData(c: OfferContent) {
   return {
     ...c,
@@ -603,6 +669,8 @@ function toOffer(r: Row): Offer {
     sentAt: r.sentAt,
     viewedAt: r.viewedAt,
     interestedAt: r.interestedAt,
+    acceptedAt: r.acceptedAt,
+    declinedAt: r.declinedAt,
     signature: r.signedAt && {
       at: r.signedAt,
       name: r.signerName ?? '',

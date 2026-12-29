@@ -8,11 +8,16 @@ export const GIFT_KINDS = ['MONEY', 'THING'] as const;
 export type GiftKind = (typeof GIFT_KINDS)[number];
 export const GIFT_METHODS = ['TRANSFER', 'BIZUM'] as const;
 export type GiftMethod = (typeof GIFT_METHODS)[number];
+/** Además, lo que solo apuntan los novios: en mano o en un sobre. */
+export const RECEIVED_METHODS = ['CASH', 'BIZUM', 'TRANSFER'] as const;
+export type ReceivedMethod = (typeof RECEIVED_METHODS)[number];
 
 export const MAX_GIFTS = 60;
 export const MIN_GIFT_CENTS = 100;
 export const MAX_GIFT_CENTS = 2_000_000;
 export const MAX_PRICE_CENTS = 10_000_000;
+/** Los que apuntan ellos, que no son de la lista. */
+export const MAX_NOTED = 1000;
 
 /** Solo los novios: ni la organización ni la finca ven quién regala ni cuánto. */
 export const canManageGifts = (actor: WeddingActor, weddingId: string) =>

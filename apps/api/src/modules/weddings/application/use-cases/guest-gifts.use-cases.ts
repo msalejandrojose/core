@@ -129,10 +129,11 @@ export class GuestGiftsUseCases {
               gifts.map((g) => this.gift(g, settings, given, group)),
             ),
             mine: given
-              .filter((c) => c.groupId === group?.id)
+              // Lo que apuntan los novios por su cuenta no se le enseña.
+              .filter((c) => c.groupId === group?.id && c.giftId !== null)
               .map((c) => ({
                 id: c.id,
-                giftId: c.giftId,
+                giftId: c.giftId!,
                 giftName: gifts.find((g) => g.id === c.giftId)?.name ?? '',
                 amountCents: c.amountCents,
                 received: !!c.receivedAt,
@@ -238,7 +239,8 @@ export class GuestGiftsUseCases {
     const { wedding, group } = await this.site.visit(slug, { session });
     if (!group) throw new WeddingGuestSessionError();
     const own = (await this.repo.contributions(wedding.id)).find(
-      (c) => c.id === contributionId && c.groupId === group.id,
+      (c) =>
+        c.id === contributionId && c.groupId === group.id && c.giftId !== null,
     );
     if (own && !(await this.repo.deleteContribution(own.id, true)))
       throw new WeddingInvalidError(

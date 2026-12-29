@@ -6,13 +6,25 @@ import { useVerifyMagicLink } from './use-magic-link';
 
 /**
  * Destino del enlace de acceso del email (`/acceso?token=…`). Los novios
- * entran así, sin contraseña. Con el token canjeado, va al inicio.
+ * entran así, sin contraseña. Con el token canjeado, va al inicio o a guardar
+ * el presupuesto de la finca del que vienen.
  */
 export default function MagicLinkPage() {
-  const token = new URLSearchParams(useLocation().search).get('token') ?? '';
+  const query = new URLSearchParams(useLocation().search);
+  const token = query.get('token') ?? '';
+  const offer = query.get('presupuesto');
   const status = useVerifyMagicLink(token);
 
-  if (status === 'ok') return <RedirectPage to="/tabs/home" />;
+  if (status === 'ok')
+    return (
+      <RedirectPage
+        to={
+          offer
+            ? `/tabs/pagos/guardar?presupuesto=${encodeURIComponent(offer)}`
+            : '/tabs/home'
+        }
+      />
+    );
 
   if (status === 'verifying') {
     return (

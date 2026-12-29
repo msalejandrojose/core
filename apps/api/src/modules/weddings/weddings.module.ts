@@ -14,6 +14,10 @@ import {
 } from './infrastructure/http/wedding-appointments.controller';
 import { PrismaWeddingAppointmentRepository } from './infrastructure/persistence/prisma-wedding-appointment.repository';
 import { WEDDING_OFFER_REPOSITORY } from './application/ports/wedding-offer-repository.port';
+import { WEDDING_BUDGET_VERSION_REPOSITORY } from './application/ports/wedding-budget-version-repository.port';
+import { CoupleBudgetUseCases } from './application/use-cases/couple-budget.use-cases';
+import { WeddingCoupleBudgetController } from './infrastructure/http/wedding-couple-budget.controller';
+import { PrismaWeddingBudgetVersionRepository } from './infrastructure/persistence/prisma-wedding-budget-version.repository';
 import { CoupleOfferUseCases } from './application/use-cases/couple-offer.use-cases';
 import { OffersUseCases } from './application/use-cases/offers.use-cases';
 import {
@@ -217,6 +221,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingCateringController,
     WeddingPlanningController,
     WeddingFinanceController,
+    WeddingCoupleBudgetController,
     WeddingOperationsController,
     WeddingAssistantController,
     WeddingAppointmentsController,
@@ -248,6 +253,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     OffersUseCases,
     CoupleOfferUseCases,
+    CoupleBudgetUseCases,
+    {
+      provide: WEDDING_BUDGET_VERSION_REPOSITORY,
+      useClass: PrismaWeddingBudgetVersionRepository,
+    },
     OfferPrivacyScheduler,
     {
       provide: WEDDING_VENUE_REPOSITORY,

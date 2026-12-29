@@ -77,6 +77,8 @@ export class MagicLinkUseCase {
     user: User,
     email: MagicLinkEmail,
     ttlMs = INVITE_LINK_TTL_MS,
+    /** Lo que la app necesita saber al entrar. */
+    params: Record<string, string> = {},
   ): Promise<string> {
     const token = newSecret();
     await this.users.setMagicLink(
@@ -84,7 +86,8 @@ export class MagicLinkUseCase {
       sha256Hex(token),
       new Date(Date.now() + ttlMs),
     );
-    const url = `${this.baseUrl(user)}?token=${encodeURIComponent(token)}`;
+    const query = new URLSearchParams({ ...params, token });
+    const url = `${this.baseUrl(user)}?${query.toString()}`;
     const html = renderActionEmail({
       title: email.title,
       intro: email.intro,

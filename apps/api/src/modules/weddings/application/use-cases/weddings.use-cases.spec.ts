@@ -161,6 +161,7 @@ function setup(opts: { taken?: Map<string, DayAvailability> } = {}) {
   };
   const offers = {
     find: jest.fn(),
+    savedIn: jest.fn().mockResolvedValue(null),
     dateStatus: jest.fn().mockResolvedValue('FREE'),
   };
   const uc = new WeddingsUseCases(
@@ -231,6 +232,8 @@ describe('WeddingsUseCases', () => {
       status: 'SIGNED',
       asksSignature: true,
       interestedAt: null,
+      acceptedAt: null,
+      declinedAt: null,
       toldAt: new Date(),
       weddingId: null,
     };
@@ -268,7 +271,8 @@ describe('WeddingsUseCases', () => {
       it('vale si les interesa, y pide la fecha a la finca', async () => {
         const t = create(interested);
         await t.done;
-        const [, extra] = t.weddings.create.mock.calls[0] as unknown as [
+        const [, extra] = jest.mocked(t.weddings.create).mock
+          .calls[0] as unknown as [
           unknown,
           { offerId: string; hold: { status: string } },
         ];
@@ -278,6 +282,24 @@ describe('WeddingsUseCases', () => {
 
       it('no vale si aún no han contestado', () =>
         expect(create(unsigned).done).rejects.toThrow(/le interesa/));
+
+      it('si ya lo guardaron en su cuenta, completa esa boda', async () => {
+        const t = setup();
+        t.offers.find.mockResolvedValue({
+          ...offer,
+          ...unsigned,
+          acceptedAt: new Date(),
+        });
+        t.offers.savedIn.mockResolvedValue({ weddingId: 'suya', quoteId: 'q' });
+        jest
+          .mocked(t.weddings.findById)
+          .mockResolvedValueOnce({ id: 'suya', venue: null } as never);
+        await t.uc.create(planner, { ...base, offerId: 'o1' });
+        expect(t.weddings.create).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ joinWeddingId: 'suya' }),
+        );
+      });
 
       it('no pisa una fecha que ya se ha ocupado', async () => {
         const t = setup();

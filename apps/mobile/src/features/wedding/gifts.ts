@@ -75,6 +75,23 @@ export const markContribution = (
     body,
   });
 
+/** Los que apuntan ellos: un sobre, una vajilla… */
+export const noteGift = (weddingId: string, body: S['NoteGiftDto']) =>
+  apiClient.POST('/weddings/{id}/gifts/contributions', {
+    ...wedding(weddingId),
+    body,
+  });
+
+export const updateNoted = (
+  weddingId: string,
+  contributionId: string,
+  body: S['NoteGiftDto'],
+) =>
+  apiClient.PUT('/weddings/{id}/gifts/contributions/{contributionId}', {
+    ...given(weddingId, contributionId),
+    body,
+  });
+
 export const removeContribution = (weddingId: string, contributionId: string) =>
   apiClient.DELETE(
     '/weddings/{id}/gifts/contributions/{contributionId}',
@@ -82,6 +99,12 @@ export const removeContribution = (weddingId: string, contributionId: string) =>
   );
 
 // ── Textos ───────────────────────────────────────────────────────────────
+
+export const METHOD_LABEL = {
+  CASH: 'Sobre',
+  BIZUM: 'Bizum',
+  TRANSFER: 'Transferencia',
+};
 
 export const pendingOf = (l: GiftList) =>
   l.contributions.filter((c) => c.pending);

@@ -20,9 +20,11 @@ import {
   GIFT_KINDS,
   GIFT_METHODS,
   MAX_PRICE_CENTS,
+  RECEIVED_METHODS,
   type GiftKind,
   type GiftListMissing,
   type GiftMethod,
+  type ReceivedMethod,
 } from '../../../domain/services/gifts';
 import { SITE_STYLES, type SiteStyle } from '../../../domain/services/site';
 
@@ -51,14 +53,19 @@ export class GiftDto {
 
 export class GiftContributionDto {
   @ApiProperty() id!: string;
-  @ApiProperty() giftId!: string;
-  @ApiProperty() giftName!: string;
+  @ApiProperty({ ...text, description: '`null` si lo apuntaron ellos.' })
+  giftId!: string | null;
+  @ApiProperty(text) groupId!: string | null;
+  @ApiProperty({
+    description: 'El de la lista o lo que sea; vacío si es dinero.',
+  })
+  giftName!: string;
   @ApiProperty() fromName!: string;
   @ApiProperty(text) message!: string | null;
   @ApiProperty({ ...cents, description: '`null` en los objetos.' })
   amountCents!: number | null;
-  @ApiProperty({ enum: GIFT_METHODS, nullable: true })
-  method!: GiftMethod | null;
+  @ApiProperty({ enum: RECEIVED_METHODS, nullable: true })
+  method!: ReceivedMethod | null;
   @ApiProperty({ description: 'Falta verlo en el banco.' }) pending!: boolean;
   @ApiProperty() asked!: boolean;
   @ApiProperty() thanked!: boolean;
@@ -70,6 +77,11 @@ export class GiftContributionDto {
   static from(v: ContributionView): GiftContributionDto {
     return { ...v, createdAt: v.createdAt.toISOString() };
   }
+}
+
+export class GiftGiverDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
 }
 
 export class GiftListDto {
@@ -90,6 +102,11 @@ export class GiftListDto {
   @ApiProperty({ type: [GiftDto] }) gifts!: GiftDto[];
   @ApiProperty({ type: [GiftContributionDto] })
   contributions!: GiftContributionDto[];
+  @ApiProperty({
+    type: [GiftGiverDto],
+    description: 'Grupos de invitados sin nada apuntado.',
+  })
+  without!: GiftGiverDto[];
 
   static from(v: GiftListView): GiftListDto {
     return {
@@ -158,6 +175,44 @@ export class SaveGiftDto {
   @IsString()
   @MaxLength(900)
   shopUrl?: string | null;
+}
+
+/** Lo que apuntan los novios: dinero, un regalo o las dos cosas. */
+export class NoteGiftDto {
+  @ApiProperty({ example: 'Tíos de Valencia' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  fromName!: string;
+
+  @ApiPropertyOptional({ ...text, description: 'Su grupo de invitados.' })
+  @IsOptional()
+  @IsUUID()
+  groupId?: string | null;
+
+  @ApiPropertyOptional(cents)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_PRICE_CENTS)
+  amountCents?: number | null;
+
+  @ApiPropertyOptional({ enum: RECEIVED_METHODS, nullable: true })
+  @IsOptional()
+  @IsIn(RECEIVED_METHODS)
+  method?: ReceivedMethod | null;
+
+  @ApiPropertyOptional({ ...text, example: 'Vajilla' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  thing?: string | null;
+
+  @ApiPropertyOptional({ ...text, description: 'Una nota para ellos.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  message?: string | null;
 }
 
 export class MarkContributionDto {

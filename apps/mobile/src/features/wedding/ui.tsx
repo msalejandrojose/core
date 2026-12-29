@@ -14,8 +14,9 @@ import {
   IonTitle,
   IonToggle,
   IonToolbar,
+  useIonRouter,
 } from '@ionic/react';
-import { arrowBackOutline } from 'ionicons/icons';
+import { arrowBackOutline, chevronForward } from 'ionicons/icons';
 
 export type Tone = 'plum' | 'green' | 'amber' | 'blue' | 'neutral';
 
@@ -43,6 +44,7 @@ export function Screen({
   end,
   footer,
   onRefresh,
+  wide,
   children,
 }: {
   title: string;
@@ -54,10 +56,12 @@ export function Screen({
   /** Botones fijos abajo. */
   footer?: ReactNode;
   onRefresh?: () => Promise<unknown>;
+  /** En el ordenador, más ancha: para tablas. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <IonPage>
+    <IonPage className={wide ? 'bodas-wide' : undefined}>
       <IonHeader>
         <IonToolbar>
           {back && (
@@ -114,6 +118,24 @@ export function Card({
     >
       {children}
     </div>
+  );
+}
+
+/** Fila que lleva a otra pantalla. */
+export function RowLink({ to, children }: { to: string; children: ReactNode }) {
+  const router = useIonRouter();
+  return (
+    <a
+      href={to}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        router.push(to);
+      }}
+    >
+      {children}
+      <IonIcon icon={chevronForward} aria-hidden="true" />
+    </a>
   );
 }
 

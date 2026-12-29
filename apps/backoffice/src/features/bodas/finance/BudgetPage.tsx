@@ -48,6 +48,7 @@ import {
   useSupplierCategories,
   useSuppliers,
   useVote,
+  vatText,
   type Budget,
   type BudgetItem,
   type Payment,
@@ -220,6 +221,7 @@ function ItemRow({
                 item.category?.name,
                 `${item.quotes.length} presupuestos`,
                 chosen?.supplier?.name,
+                item.byCouple && 'añadida por los novios',
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -324,8 +326,8 @@ function ItemRow({
                   quote={q}
                   canEdit={data.canEdit}
                   cheapest={
-                    Math.min(...item.quotes.map((x) => x.amountCents)) ===
-                      q.amountCents && item.quotes.length > 1
+                    Math.min(...item.quotes.map((x) => x.totalCents)) ===
+                      q.totalCents && item.quotes.length > 1
                   }
                   onEdit={() => onQuote(q)}
                 />
@@ -379,13 +381,21 @@ function QuoteCard({
       </div>
       <div className="flex items-baseline gap-2">
         <span className="text-2xl font-extrabold">
-          {formatEuros(q.amountCents)}
+          {formatEuros(q.totalCents)}
         </span>
-        <span className="text-muted-foreground text-xs">
-          {q.includesVat ? 'IVA incl.' : '+ IVA'}
-        </span>
+        <span className="text-muted-foreground text-xs">{vatText(q)}</span>
         {cheapest && <Pill tone="green">Más barato</Pill>}
       </div>
+      {(q.coupleChoice || q.byCouple) && (
+        <div className="flex flex-wrap gap-1.5">
+          {q.coupleChoice && <Pill tone="plum">La que quieren los novios</Pill>}
+          {q.byCouple && (
+            <Pill tone="neutral">
+              {q.fromVenue ? 'Se lo mandó la finca' : 'Añadida por los novios'}
+            </Pill>
+          )}
+        </div>
+      )}
       {q.highlights.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
           {q.highlights.map((h, i) => (
@@ -444,7 +454,7 @@ function QuoteCard({
             <Check /> Elegir
           </Button>
         )}
-        {canEdit && (
+        {canEdit && !q.fromVenue && (
           <>
             <Button
               size="sm"
@@ -532,6 +542,11 @@ function Payments({
                       {p.payer && (
                         <div className="text-muted-foreground text-xs">
                           Paga: {p.payer}
+                        </div>
+                      )}
+                      {p.byCouple && (
+                        <div className="text-muted-foreground text-xs">
+                          Apuntado por los novios
                         </div>
                       )}
                     </td>
@@ -754,7 +769,8 @@ function QuoteDialog({
     supplierId: quote?.supplier?.id ?? '',
     title: quote?.title ?? '',
     amount: centsToInput(quote?.amountCents),
-    includesVat: quote?.includesVat ?? true,
+    vat:
+      quote && !quote.includesVat ? String((quote.vatBps ?? 2100) / 100) : '',
     status: (quote?.status ?? 'RECEIVED') as QuoteStatus,
     validUntil: quote?.validUntil ?? '',
     highlights: quote?.highlights.length
@@ -782,7 +798,8 @@ function QuoteDialog({
           supplierId: f.supplierId || null,
           title: f.title.trim() || supplier?.name || item.name,
           amountCents: parseEuros(f.amount) ?? 0,
-          includesVat: f.includesVat,
+          includesVat: !f.vat,
+          vatBps: f.vat ? Math.round(Number(f.vat) * 100) : null,
           status: f.status,
           validUntil: f.validUntil || null,
           highlights: f.highlights.filter(
@@ -867,14 +884,24 @@ function QuoteDialog({
               />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={f.includesVat}
-              onChange={(e) => setF({ ...f, includesVat: e.target.checked })}
-            />
-            El importe incluye IVA
-          </label>
+          <Field label="IVA">
+            <select
+              className={selectClass}
+              value={f.vat}
+              onChange={(e) => setF({ ...f, vat: e.target.value })}
+            >
+              <option value="">Incluido en el importe</option>
+              {[
+                ...new Set(['21', '10', '4', ...(f.vat ? [f.vat] : []), '0']),
+              ].map((v) => (
+                <option key={v} value={v}>
+                  {v === '0'
+                    ? 'Sin IVA'
+                    : `Se suma el ${v.replace('.', ',')} %`}
+                </option>
+              ))}
+            </select>
+          </Field>
           <div className="flex flex-col gap-2 text-sm font-semibold">
             Puntos clave
             {f.highlights.map((h, i) => (

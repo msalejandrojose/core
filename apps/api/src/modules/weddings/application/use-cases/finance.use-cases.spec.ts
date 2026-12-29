@@ -124,6 +124,11 @@ describe('BudgetUseCases', () => {
     validUntil: null,
     file: null,
     votes: [],
+    vatBps: null,
+    covers: [],
+    byCouple: false,
+    offerId: null,
+    coupleChoice: false,
   });
   const item: BudgetItem = {
     id: 'i1',
@@ -135,6 +140,8 @@ describe('BudgetUseCases', () => {
     votingOpen: true,
     sortOrder: 0,
     notes: null,
+    isVenue: false,
+    byCouple: false,
     quotes: [
       quote('q1', 180_000),
       {
@@ -155,6 +162,7 @@ describe('BudgetUseCases', () => {
       paidAt: new Date(),
       status: 'PAID',
       payer: null,
+      byCouple: false,
     },
     {
       id: 'p2',
@@ -167,6 +175,7 @@ describe('BudgetUseCases', () => {
       paidAt: null,
       status: 'PENDING',
       payer: null,
+      byCouple: false,
     },
   ];
 
@@ -180,6 +189,9 @@ describe('BudgetUseCases', () => {
       })),
       findBudgetItem: jest.fn(async () => item),
       vote: jest.fn(async () => undefined),
+      createQuote: jest.fn(async () => quote('nueva', 1)),
+      deleteQuote: jest.fn(),
+      deleteBudgetItem: jest.fn(),
       findPayment: jest.fn(async () => payments[1]),
       updatePayment: jest.fn(async (_id: string, d: Partial<Payment>) => ({
         ...payments[1],
@@ -254,5 +266,48 @@ describe('BudgetUseCases', () => {
     await expect(
       uc.updatePayment(couple, 'p2', { amountCents: 1 }),
     ).rejects.toThrow('permiso');
+  });
+
+  it('la pareja añade opciones, siempre con el IVA claro', async () => {
+    const { uc, finance } = setup();
+    await uc.createQuote(couple, 'i1', {
+      title: 'DJ Nacho',
+      amountCents: 50_000,
+      includesVat: false,
+    });
+    expect(finance.createQuote).toHaveBeenCalledWith(
+      'i1',
+      expect.objectContaining({ vatBps: 2100, byCouple: true }),
+    );
+    await expect(
+      uc.createQuote(couple, 'i1', {
+        title: 'x',
+        amountCents: 1,
+        status: 'ACCEPTED',
+      }),
+    ).rejects.toThrow('permiso');
+  });
+
+  it('la pareja no cambia ni borra lo de la organización', async () => {
+    const { uc } = setup();
+    await expect(
+      uc.updateQuote(couple, 'q1', { amountCents: 1 }),
+    ).rejects.toThrow('permiso');
+    await expect(uc.deleteQuote(couple, 'q1')).rejects.toThrow('permiso');
+    await expect(uc.deleteItem(couple, 'i1')).rejects.toThrow('permiso');
+    await expect(uc.deletePayment(couple, 'p1')).rejects.toThrow('permiso');
+  });
+
+  it('ni la pareja cambia el precio que mandó la finca', async () => {
+    const { uc, finance } = setup();
+    jest.mocked(finance.findQuote).mockResolvedValue({
+      ...quote('q1', 180_000),
+      weddingId: 'w1',
+      byCouple: true,
+      offerId: 'o1',
+    });
+    await expect(
+      uc.updateQuote(couple, 'q1', { amountCents: 1 }),
+    ).rejects.toThrow(/es de la finca/);
   });
 });
