@@ -65,11 +65,20 @@ export interface Quote {
   title: string;
   amountCents: number;
   includesVat: boolean;
+  /** Lo que se suma si no va incluido; 0 es sin IVA. */
+  vatBps: number | null;
   status: QuoteStatus;
   highlights: { label: string; value: string }[];
   validUntil: Date | null;
   file: { id: string; originalName: string } | null;
   votes: QuoteVote[];
+  /** Otras partidas que ya trae esta opción. */
+  covers: string[];
+  byCouple: boolean;
+  /** El presupuesto que mandó la finca. */
+  offerId: string | null;
+  /** Está en la versión que ha elegido la pareja. */
+  coupleChoice: boolean;
 }
 
 export interface QuoteData {
@@ -77,10 +86,14 @@ export interface QuoteData {
   title: string;
   amountCents: number;
   includesVat: boolean;
+  /** Lo que se suma si no va incluido; 0 es sin IVA. */
+  vatBps: number | null;
   status: QuoteStatus;
   highlights: { label: string; value: string }[];
   validUntil: Date | null;
   fileId: string | null;
+  covers: string[];
+  byCouple: boolean;
 }
 
 export interface BudgetItem {
@@ -93,6 +106,8 @@ export interface BudgetItem {
   votingOpen: boolean;
   sortOrder: number;
   notes: string | null;
+  isVenue: boolean;
+  byCouple: boolean;
   quotes: Quote[];
 }
 
@@ -104,6 +119,8 @@ export interface BudgetItemData {
   votingOpen: boolean;
   sortOrder: number;
   notes: string | null;
+  isVenue: boolean;
+  byCouple: boolean;
 }
 
 export interface Payment {
@@ -117,6 +134,7 @@ export interface Payment {
   paidAt: Date | null;
   status: PaymentStatus;
   payer: string | null;
+  byCouple: boolean;
 }
 
 export interface PaymentData {
@@ -128,6 +146,7 @@ export interface PaymentData {
   paidAt: Date | null;
   status: PaymentStatus;
   payer: string | null;
+  byCouple: boolean;
 }
 
 export interface Pack {

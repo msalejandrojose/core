@@ -256,6 +256,13 @@ export class WeddingsUseCases {
         })
       : null;
 
+    // Si la pareja lo guardó en su cuenta, ya tiene boda: es la misma.
+    const saved = input.offerId
+      ? await this.offers.savedIn(input.offerId)
+      : null;
+    const own = saved && (await this.weddings.findById(saved.weddingId));
+    const joinWeddingId = own && !own.venue ? own.id : null;
+
     const id = await this.weddings.create(
       {
         title: weddingTitle(partnerAName, partnerBName),
@@ -275,6 +282,7 @@ export class WeddingsUseCases {
       },
       {
         offerId: input.offerId ?? null,
+        joinWeddingId,
         hold:
           input.requestVenueHold && !offer?.signed
             ? { status: 'HOLD', holdUntil: addDays(new Date(), HOLD_DAYS) }

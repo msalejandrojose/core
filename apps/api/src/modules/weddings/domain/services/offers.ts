@@ -13,6 +13,8 @@ export const OFFER_STATES = [
   'SENT',
   'VIEWED',
   'INTERESTED',
+  'ACCEPTED',
+  'DECLINED',
   'EXPIRED',
   'SIGNED',
   'CANCELLED',
@@ -25,6 +27,8 @@ export const OFFER_EVENTS = [
   'CHANGED',
   'VIEWED',
   'INTERESTED',
+  'ACCEPTED',
+  'DECLINED',
   'MESSAGE',
   'SIGNATURE_ASKED',
   'SIGNED',
@@ -181,6 +185,8 @@ export interface OfferMarks {
   validUntil: string;
   viewedAt: Date | null;
   interestedAt: Date | null;
+  acceptedAt: Date | null;
+  declinedAt: Date | null;
   weddingId: string | null;
 }
 
@@ -191,6 +197,9 @@ export const isExpired = (
 
 export function offerState(o: OfferMarks, today: string): OfferState {
   if (o.status !== 'SENT') return o.status;
+  if (o.declinedAt) return 'DECLINED';
+  // Se acepta antes de caducar: después ya está hecho.
+  if (o.acceptedAt) return 'ACCEPTED';
   // Con la boda dada de alta ya no caduca.
   if (!o.weddingId && isExpired(o, today)) return 'EXPIRED';
   if (o.interestedAt) return 'INTERESTED';
@@ -199,15 +208,44 @@ export function offerState(o: OfferMarks, today: string): OfferState {
 
 /**
  * De aquí puede salir una boda: lo han firmado o, si no se les pidió firma,
- * les interesa.
+ * les interesa o lo han aceptado.
  */
 export const leadsToWedding = (o: {
   status: OfferStatus;
   asksSignature: boolean;
   interestedAt: Date | null;
+  acceptedAt: Date | null;
+  declinedAt: Date | null;
 }) =>
   o.status === 'SIGNED' ||
-  (o.status === 'SENT' && !o.asksSignature && o.interestedAt !== null);
+  (o.status === 'SENT' &&
+    !o.asksSignature &&
+    o.declinedAt === null &&
+    (o.interestedAt ?? o.acceptedAt) !== null);
+
+export const OFFER_ANSWERS = ['ACCEPTED', 'DECLINED'] as const;
+export type OfferAnswer = (typeof OFFER_ANSWERS)[number];
+
+/** Por qué no se puede contestar así a un presupuesto; `null` si se puede. */
+export function answerProblem(
+  o: Pick<OfferMarks, 'status' | 'validUntil' | 'weddingId'> & {
+    asksSignature: boolean;
+  },
+  answer: OfferAnswer,
+  today: string,
+): string | null {
+  if (o.weddingId)
+    return 'La boda ya está en marcha con esta finca: habladlo con ella.';
+  if (o.status === 'SIGNED')
+    return 'Este presupuesto ya está firmado: habladlo con la finca.';
+  if (o.status !== 'SENT') return 'Este presupuesto ya no está en pie.';
+  if (answer === 'DECLINED') return null;
+  if (isExpired(o, today))
+    return 'Este presupuesto ha caducado. Pedidle a la finca que lo renueve.';
+  return o.asksSignature
+    ? 'La finca pide que lo firméis: hacedlo desde su enlace.'
+    : null;
+}
 
 // ── Permisos ─────────────────────────────────────────────────────────────
 

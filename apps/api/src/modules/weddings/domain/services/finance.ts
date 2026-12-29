@@ -93,6 +93,24 @@ export function canDeletePayments(
     canSeePayments(actor, weddingId)
   );
 }
+/** Añadir a su presupuesto: también la pareja, que solo cambia lo suyo. */
+export function canAddToBudget(actor: WeddingActor, weddingId: string) {
+  return (
+    canEditBudget(actor, weddingId) ||
+    actor.coupleWeddingIds.includes(weddingId)
+  );
+}
+/** Cambiar o quitar algo del presupuesto: la pareja, lo que añadió ella. */
+export function canChangeInBudget(
+  actor: WeddingActor,
+  weddingId: string,
+  byCouple: boolean,
+): boolean {
+  return (
+    canEditBudget(actor, weddingId) ||
+    (byCouple && actor.coupleWeddingIds.includes(weddingId))
+  );
+}
 export function canEditBudget(actor: WeddingActor, weddingId: string): boolean {
   return plannerCan(actor, 'finance', 'WRITE', weddingId);
 }

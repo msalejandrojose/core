@@ -17,6 +17,7 @@ import {
 } from '../../domain/services/appointments';
 import { euros, longDay } from '../../domain/services/assistant';
 import { DIET_LABEL } from '../../domain/services/diet';
+import { totalWithVat } from '../../domain/services/couple-budget';
 import { canEditBudget } from '../../domain/services/finance';
 import { zonedToUtc } from '../../domain/services/reminders';
 import { personName } from '../../domain/services/team';
@@ -138,7 +139,9 @@ export class AgentConnectorsUseCases {
     const id = str(call.args.partidaId, 'partidaId');
     const item = items.find((i) => i.id === id);
     if (!item) throw new WeddingInvalidError('No existe esa partida.');
-    const quotes = priced(item).sort((a, b) => a.amountCents - b.amountCents);
+    const quotes = priced(item).sort(
+      (a, b) => totalWithVat(a) - totalWithVat(b),
+    );
     if (!quotes.length)
       return { partida: item.name, nota: 'Aún no hay presupuestos.' };
     return {
@@ -146,13 +149,10 @@ export class AgentConnectorsUseCases {
       previsto: euros(item.estimatedCents),
       delMasBaratoAlMasCaro: quotes.map((q) => ({
         ...priceOf(item, q),
-        masQueElMasBarato: euros(q.amountCents - quotes[0].amountCents),
-        frenteALoPrevisto: euros(q.amountCents - item.estimatedCents),
+        masQueElMasBarato: euros(totalWithVat(q) - totalWithVat(quotes[0])),
+        frenteALoPrevisto: euros(totalWithVat(q) - item.estimatedCents),
         incluye: q.highlights.map((h) => `${h.label}: ${h.value}`),
       })),
-      ...(new Set(quotes.map((q) => q.includesVat)).size > 1
-        ? { ojo: 'Unos llevan el IVA incluido y otros no.' }
-        : {}),
     };
   }
 
@@ -586,8 +586,8 @@ const quoteName = (q: Quote) => `${q.title} ${q.supplier?.name ?? ''}`;
 const priceOf = (i: BudgetItemView, q: Quote) => ({
   proveedor: q.supplier?.name ?? q.title,
   concepto: q.title,
-  precio: euros(q.amountCents),
-  iva: q.includesVat ? 'incluido' : 'aparte',
+  precio: euros(totalWithVat(q)),
+  iva: 'incluido',
   validoHasta: longDay(q.validUntil),
   elegido: q.id === i.acceptedQuoteId,
 });

@@ -591,7 +591,13 @@ export class NoticesUseCases {
    */
   async offer(
     offer: { id: string; coupleNames: string; venueName: string },
-    what: 'INTERESTED' | 'MESSAGE' | 'SIGNED' | 'TOLD',
+    what:
+      | 'INTERESTED'
+      | 'ACCEPTED'
+      | 'DECLINED'
+      | 'MESSAGE'
+      | 'SIGNED'
+      | 'TOLD',
     managers: string[],
     now = new Date(),
   ): Promise<void> {
@@ -601,6 +607,8 @@ export class NoticesUseCases {
       const ids = venue.length ? venue : await this.notices.admins();
       const title = {
         INTERESTED: `A ${offer.coupleNames} les interesa el presupuesto`,
+        ACCEPTED: `${offer.coupleNames} han aceptado el presupuesto`,
+        DECLINED: `${offer.coupleNames} no siguen con el presupuesto`,
         MESSAGE: `Mensaje de ${offer.coupleNames}`,
         SIGNED: `${offer.coupleNames} han firmado`,
         TOLD: 'Hay una boda por dar de alta',
@@ -618,10 +626,36 @@ export class NoticesUseCases {
           body: told
             ? `${offer.coupleNames} · ${offer.venueName}`
             : `Presupuesto de ${offer.venueName}`,
-          important: what === 'SIGNED' || told,
+          important: what === 'SIGNED' || what === 'ACCEPTED' || told,
           revision: null,
         },
         () => `/presupuestos/${offer.id}`,
+        now,
+      );
+    });
+  }
+
+  /** La finca ha cambiado un presupuesto que la pareja tiene guardado. */
+  async offerChanged(
+    saved: { weddingId: string; quoteId: string },
+    venueName: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('presupuesto cambiado', async () => {
+      const w = await this.notices.parties(saved.weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'OFFER', { audiences: ['COUPLE'] }),
+        {
+          topic: 'OFFER',
+          weddingId: saved.weddingId,
+          key: `offer-changed:${saved.quoteId}`,
+          title: `${venueName} ha cambiado su presupuesto`,
+          body: 'Lo tenéis al día en Dinero. Si ya habíais contestado, hacedlo otra vez.',
+          important: true,
+          revision: null,
+        },
+        () => `/tabs/pagos/finca/${saved.quoteId}`,
         now,
       );
     });

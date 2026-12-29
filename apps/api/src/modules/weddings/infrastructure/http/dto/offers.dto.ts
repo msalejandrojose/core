@@ -494,6 +494,13 @@ export class CoupleOfferDto {
   }
 }
 
+export class OfferAccountDto {
+  @ApiProperty()
+  @IsEmail({}, { message: 'Revisad el correo: no parece correcto.' })
+  @MaxLength(255)
+  email!: string;
+}
+
 export class CoupleMessageDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(2000) text!: string;
 }

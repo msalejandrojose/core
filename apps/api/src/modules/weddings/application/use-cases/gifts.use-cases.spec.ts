@@ -6,6 +6,7 @@ import type {
   GiftData,
   GiftSettings,
   NewContribution,
+  NotedGift,
 } from '../ports/wedding-gift-repository.port';
 import type { WeddingRepositoryPort } from '../ports/wedding-repository.port';
 import { GiftsUseCases } from './gifts.use-cases';
@@ -88,6 +89,7 @@ class FakeGifts {
         ...data,
         id,
         giftId,
+        thing: null,
         phone: '600 111 222',
         receivedAt: null,
         askedAt: null,
@@ -96,6 +98,31 @@ class FakeGifts {
       });
       return id;
     });
+  note = (_: string, data: NotedGift, at: Date) => {
+    const id = randomUUID();
+    this.given.push({
+      ...data,
+      id,
+      giftId: null,
+      phone: null,
+      receivedAt: at,
+      askedAt: null,
+      thankedAt: null,
+      createdAt: at,
+    });
+    return Promise.resolve(id);
+  };
+  updateNoted = (_: string, id: string, data: NotedGift) => {
+    const mine = this.given.some((c) => c.id === id && c.giftId === null);
+    if (mine)
+      this.given = this.given.map((c) => (c.id === id ? { ...c, ...data } : c));
+    return Promise.resolve(mine);
+  };
+  givers = () =>
+    Promise.resolve([
+      { id: 'ruiz', name: 'Familia Ruiz' },
+      { id: 'campos', name: 'Alberto' },
+    ]);
   updateContribution = (id: string, data: Partial<Contribution>) => {
     this.given = this.given.map((c) => (c.id === id ? { ...c, ...data } : c));
     return Promise.resolve();
@@ -391,5 +418,45 @@ describe('lista de regalos', () => {
     const list = await gifts.setPhoto(couple, 'w', mug, null);
     expect(files.remove).toHaveBeenLastCalledWith(['grande', 'mini']);
     expect(list.gifts[1].photoUrl).toBeNull();
+  });
+});
+
+describe('lo que apuntan los novios', () => {
+  const sobre: NotedGift = {
+    groupId: 'ruiz',
+    fromName: ' Familia Ruiz ',
+    message: null,
+    amountCents: 20000,
+    method: null,
+    thing: null,
+  };
+
+  it('un sobre cuenta como recibido y quita al grupo de los que faltan', async () => {
+    const { gifts } = setup();
+    const list = await gifts.note(couple, 'w', sobre);
+    expect(list.contributions).toMatchObject([
+      {
+        giftId: null,
+        fromName: 'Familia Ruiz',
+        method: 'CASH',
+        pending: false,
+      },
+    ]);
+    expect(list.without).toEqual([{ id: 'campos', name: 'Alberto' }]);
+  });
+
+  it('pide dinero o regalo, y no guarda un grupo de otra boda', async () => {
+    const { gifts, repo } = setup();
+    await expect(
+      gifts.note(couple, 'w', { ...sobre, amountCents: null }),
+    ).rejects.toThrow(/cuánto dinero o qué regalo/);
+    await gifts.note(couple, 'w', { ...sobre, groupId: 'otra' });
+    expect(repo.given[0].groupId).toBeNull();
+  });
+
+  it('ni la finca ni la organización pueden apuntar ni verlo', async () => {
+    const { gifts } = setup();
+    for (const who of [planner, venue])
+      await expect(gifts.note(who, 'w', sobre)).rejects.toThrow();
   });
 });

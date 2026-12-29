@@ -3140,6 +3140,7 @@ model Wedding {
   tables          WeddingTable[]
   budgetItems     WeddingBudgetItem[]
   payments        WeddingPayment[]
+  budgetVersions  WeddingBudgetVersion[]
   taskPhases      WeddingTaskPhase[]
   tasks           WeddingTask[]
   timelineItems   WeddingTimelineItem[]
@@ -3433,6 +3434,10 @@ model WeddingBudgetItem {
   /// Los novios pueden votar entre presupuestos de esta partida.
   votingOpen      Boolean  @default(false) @map("voting_open")
   sortOrder       Int      @default(0) @map("sort_order")
+  /// El lugar: aquí van los presupuestos que mandan las fincas.
+  isVenue         Boolean  @default(false) @map("is_venue")
+  /// Lo añadió la pareja, que puede cambiarlo y quitarlo.
+  byCouple        Boolean  @default(false) @map("by_couple")
   notes           String?  @db.Text
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -3442,6 +3447,7 @@ model WeddingBudgetItem {
   acceptedQuote WeddingQuote?            @relation("WeddingBudgetItemAcceptedQuote", fields: [acceptedQuoteId], references: [id], onDelete: SetNull)
   quotes        WeddingQuote[]           @relation("WeddingBudgetItemQuotes")
   payments      WeddingPayment[]
+  picks         WeddingBudgetPick[]
 
   @@index([weddingId])
   @@map("wedding_budget_item")
@@ -3456,11 +3462,18 @@ model WeddingQuote {
   amountCents  Int                @map("amount_cents")
   /// IVA incluido en `amountCents`.
   includesVat  Boolean            @default(true) @map("includes_vat")
+  /// Si no va incluido, cuánto se suma, en puntos básicos; 0 es sin IVA.
+  vatBps       Int?               @map("vat_bps")
   status       WeddingQuoteStatus @default(RECEIVED)
   /// Puntos clave para el comparador (lista en JSON: [{label, value}]).
   highlights   Json?
   validUntil   DateTime?          @map("valid_until") @db.Date
   fileId       String?            @map("file_id") @db.Char(36)
+  /// Otras partidas que ya van con esta opción (lista de ids en JSON).
+  covers       Json?
+  byCouple     Boolean            @default(false) @map("by_couple")
+  /// El presupuesto que mandó la finca. Al cambiarlo ella, cambia este.
+  offerId      String?            @unique @map("offer_id") @db.Char(36)
   createdAt    DateTime           @default(now()) @map("created_at")
   updatedAt    DateTime           @updatedAt @map("updated_at")
 
@@ -3471,6 +3484,8 @@ model WeddingQuote {
   votes           WeddingQuoteVote[]
   payments        WeddingPayment[]
   timelineItems   WeddingTimelineItem[]
+  offer           WeddingVenueOffer?    @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  picks           WeddingBudgetPick[]
 
   @@index([budgetItemId])
   @@index([supplierId])
@@ -3494,6 +3509,39 @@ model WeddingQuoteVote {
 }
 
 /// Pago (o plazo) de una partida a un proveedor.
+/// Un presupuesto completo de la pareja: qué opción de cada partida.
+model WeddingBudgetVersion {
+  id        String    @id @default(uuid()) @db.Char(36)
+  weddingId String    @map("wedding_id") @db.Char(36)
+  name      String    @db.VarChar(80)
+  /// La que han elegido; solo una por boda. No avisa a nadie.
+  chosenAt  DateTime? @map("chosen_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  wedding Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  picks   WeddingBudgetPick[]
+
+  @@index([weddingId])
+  @@map("wedding_budget_version")
+}
+
+model WeddingBudgetPick {
+  versionId    String  @map("version_id") @db.Char(36)
+  budgetItemId String  @map("budget_item_id") @db.Char(36)
+  /// `null`: sin esto. Si no hay fila, está por decidir.
+  quoteId      String? @map("quote_id") @db.Char(36)
+
+  version    WeddingBudgetVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  budgetItem WeddingBudgetItem    @relation(fields: [budgetItemId], references: [id], onDelete: Cascade)
+  quote      WeddingQuote?        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@id([versionId, budgetItemId])
+  @@index([budgetItemId])
+  @@index([quoteId])
+  @@map("wedding_budget_pick")
+}
+
 model WeddingPayment {
   id            String               @id @default(uuid()) @db.Char(36)
   weddingId     String               @map("wedding_id") @db.Char(36)
@@ -3506,6 +3554,7 @@ model WeddingPayment {
   status        WeddingPaymentStatus @default(PENDING)
   /// Quién paga: los novios u otro (texto libre: "padres de Lucía").
   payer         String?              @db.VarChar(120)
+  byCouple      Boolean              @default(false) @map("by_couple")
   receiptFileId String?              @map("receipt_file_id") @db.Char(36)
   createdAt     DateTime             @default(now()) @map("created_at")
   updatedAt     DateTime             @updatedAt @map("updated_at")
@@ -3801,6 +3850,8 @@ enum WeddingGiftKind {
 enum WeddingGiftMethod {
   TRANSFER
   BIZUM
+  /// En mano o en un sobre: solo lo apuntan los novios.
+  CASH
 }
 
 /// Cómo reciben los novios los regalos. El dinero va de banco a banco: aquí
@@ -3852,7 +3903,10 @@ model WeddingGift {
 model WeddingGiftContribution {
   id          String             @id @default(uuid()) @db.Char(36)
   weddingId   String             @map("wedding_id") @db.Char(36)
-  giftId      String             @map("gift_id") @db.Char(36)
+  /// `null` si lo han apuntado los novios y no es de su lista.
+  giftId      String?            @map("gift_id") @db.Char(36)
+  /// Qué es, si no es de la lista ni dinero ("Vajilla").
+  thing       String?            @db.VarChar(160)
   /// `null` si el grupo ya no está en la lista de invitados.
   groupId     String?            @map("group_id") @db.Char(36)
   /// Quién lo apuntó. Sin relación: solo sirve para borrar sus datos.
@@ -3869,7 +3923,7 @@ model WeddingGiftContribution {
   createdAt   DateTime           @default(now()) @map("created_at")
 
   wedding Wedding            @relation(fields: [weddingId], references: [id], onDelete: Cascade)
-  gift    WeddingGift        @relation(fields: [giftId], references: [id], onDelete: Cascade)
+  gift    WeddingGift?       @relation(fields: [giftId], references: [id], onDelete: Cascade)
   group   WeddingGuestGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
   @@index([weddingId, createdAt])
@@ -4972,6 +5026,8 @@ enum WeddingVenueOfferEventKind {
   CHANGED
   VIEWED
   INTERESTED
+  ACCEPTED
+  DECLINED
   /// Mensaje de la pareja.
   MESSAGE
   /// La finca pide la firma de uno que ya estaba enviado.
@@ -5043,6 +5099,9 @@ model WeddingVenueOffer {
   sentAt       DateTime? @map("sent_at")
   viewedAt     DateTime? @map("viewed_at")
   interestedAt DateTime? @map("interested_at")
+  /// La respuesta de la pareja desde su cuenta: una u otra, y puede cambiar.
+  acceptedAt   DateTime? @map("accepted_at")
+  declinedAt   DateTime? @map("declined_at")
 
   signedAt        DateTime? @map("signed_at")
   signerName      String?   @map("signer_name") @db.VarChar(160)
@@ -5069,6 +5128,8 @@ model WeddingVenueOffer {
   events       WeddingVenueOfferEvent[]
   code         WeddingVenueOfferCode?
   availability WeddingVenueAvailability[]
+  /// Guardado por la pareja en su presupuesto. La finca no lo ve.
+  quote        WeddingQuote?
 
   @@index([venueId, updatedAt])
   @@index([weddingId])

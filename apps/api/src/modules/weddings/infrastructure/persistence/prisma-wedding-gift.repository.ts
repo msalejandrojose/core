@@ -8,6 +8,7 @@ import type {
   GiftData,
   GiftSettings,
   NewContribution,
+  NotedGift,
   WeddingGiftRepositoryPort,
 } from '../../application/ports/wedding-gift-repository.port';
 
@@ -134,6 +135,7 @@ export class PrismaWeddingGiftRepository implements WeddingGiftRepositoryPort {
     return rows.map(({ group, ...r }) => ({
       id: r.id,
       giftId: r.giftId,
+      thing: r.thing,
       groupId: r.groupId,
       phone: group?.contactPhone ?? group?.guests[0]?.phone ?? null,
       fromName: r.fromName,
@@ -178,6 +180,40 @@ export class PrismaWeddingGiftRepository implements WeddingGiftRepositoryPort {
       // Tras la espera hay que leer lo último, no la foto del principio.
       { isolationLevel: 'ReadCommitted' },
     );
+  }
+
+  async note(weddingId: string, data: NotedGift, at: Date): Promise<string> {
+    const { id } = await this.prisma.weddingGiftContribution.create({
+      data: { ...data, weddingId, receivedAt: at },
+      select: { id: true },
+    });
+    return id;
+  }
+
+  async updateNoted(
+    weddingId: string,
+    id: string,
+    data: NotedGift,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.weddingGiftContribution.updateMany({
+      where: { id, weddingId, giftId: null },
+      data,
+    });
+    return count > 0;
+  }
+
+  async givers(weddingId: string): Promise<{ id: string; name: string }[]> {
+    return this.prisma.weddingGuestGroup.findMany({
+      where: {
+        weddingId,
+        OR: [
+          { guests: { none: {} } },
+          { guests: { some: { rsvpStatus: { not: 'DECLINED' } } } },
+        ],
+      },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
   }
 
   async updateContribution(

@@ -35,6 +35,10 @@ const quoteInclude = {
     },
     orderBy: { createdAt: 'asc' },
   },
+  picks: {
+    where: { version: { chosenAt: { not: null } } },
+    select: { versionId: true },
+  },
 } satisfies Prisma.WeddingQuoteInclude;
 
 const itemInclude = {
@@ -98,6 +102,7 @@ const toQuote = (r: QuoteRow): Quote => ({
   title: r.title,
   amountCents: r.amountCents,
   includesVat: r.includesVat,
+  vatBps: r.vatBps,
   status: r.status,
   highlights: highlightsOf(r.highlights),
   validUntil: r.validUntil,
@@ -109,6 +114,12 @@ const toQuote = (r: QuoteRow): Quote => ({
       v.user.email,
     comment: v.comment,
   })),
+  covers: Array.isArray(r.covers)
+    ? r.covers.filter((c): c is string => typeof c === 'string')
+    : [],
+  byCouple: r.byCouple,
+  offerId: r.offerId,
+  coupleChoice: r.picks.length > 0,
 });
 
 const toItem = (r: ItemRow): BudgetItem => ({
@@ -121,6 +132,8 @@ const toItem = (r: ItemRow): BudgetItem => ({
   votingOpen: r.votingOpen,
   sortOrder: r.sortOrder,
   notes: r.notes,
+  isVenue: r.isVenue,
+  byCouple: r.byCouple,
   quotes: r.quotes.map(toQuote),
 });
 
@@ -135,6 +148,7 @@ const toPayment = (r: PaymentRow): Payment => ({
   paidAt: r.paidAt,
   status: r.status,
   payer: r.payer,
+  byCouple: r.byCouple,
 });
 
 const toPack = (r: PackRow): Pack => ({
