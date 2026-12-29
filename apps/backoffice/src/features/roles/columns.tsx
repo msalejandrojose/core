@@ -6,40 +6,43 @@ import { Badge } from '@/components/ui/badge';
 import { useDeleteRole } from './hooks/use-delete-role';
 import type { RoleRow, RoleScope } from './types';
 
-const SCOPE_VARIANT: Record<RoleScope, 'default' | 'secondary' | 'outline'> = {
-  BACKOFFICE: 'default',
-  APP: 'secondary',
-  SHARED: 'outline',
+const SCOPE_LABEL: Record<RoleScope, string> = {
+  BACKOFFICE: 'Backoffice',
+  APP: 'App de los novios',
+  SHARED: 'Los dos',
 };
 
 export const columns: ColumnDef<RoleRow>[] = [
+  {
+    accessorKey: 'name',
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Nombre" />
+    ),
+    cell: ({ row }) => (
+      <Link
+        to={`/roles/${row.original.id}`}
+        className="font-medium hover:underline"
+      >
+        {row.original.name}
+      </Link>
+    ),
+  },
   {
     accessorKey: 'code',
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Código" />
     ),
     cell: ({ row }) => (
-      <Link
-        to={`/roles/${row.original.id}`}
-        className="font-mono text-sm font-medium hover:underline"
-      >
-        {row.original.code}
-      </Link>
-    ),
-  },
-  {
-    accessorKey: 'name',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Nombre" />
+      <span className="font-mono text-sm">{row.original.code}</span>
     ),
   },
   {
     accessorKey: 'scope',
-    header: 'Scope',
+    header: 'Para',
     enableSorting: false,
     cell: ({ row }) => (
-      <Badge variant={SCOPE_VARIANT[row.original.scope] ?? 'outline'}>
-        {row.original.scope}
+      <Badge variant="secondary">
+        {SCOPE_LABEL[row.original.scope] ?? row.original.scope}
       </Badge>
     ),
   },
@@ -48,7 +51,7 @@ export const columns: ColumnDef<RoleRow>[] = [
     header: 'Descripción',
     enableSorting: false,
     cell: ({ row }) => (
-      <span className="text-muted-foreground">
+      <span className="text-muted-foreground block max-w-md whitespace-normal">
         {row.original.description ?? '—'}
       </span>
     ),
@@ -66,7 +69,6 @@ function RoleRowActions({ id }: { id: string }) {
   return (
     <RowActions
       viewHref={`/roles/${id}`}
-      editHref={`/roles/${id}`}
       onDelete={() => deleteRole(id)}
       deleteTitle="¿Eliminar rol?"
       deleteDescription="Los usuarios con este rol perderán sus permisos asociados."

@@ -48,13 +48,13 @@ export function StepEditor({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-1">
-        <h3 className="text-sm font-semibold">Step</h3>
+        <h3 className="text-sm font-semibold">Paso</h3>
         <div className="ml-auto flex items-center gap-1">
           <Button
             size="icon"
             variant="ghost"
             onClick={() => onMove(step.key, -1)}
-            aria-label="Subir step"
+            aria-label="Subir paso"
           >
             <ArrowUp size={14} />
           </Button>
@@ -62,7 +62,7 @@ export function StepEditor({
             size="icon"
             variant="ghost"
             onClick={() => onMove(step.key, 1)}
-            aria-label="Bajar step"
+            aria-label="Bajar paso"
           >
             <ArrowDown size={14} />
           </Button>
@@ -70,7 +70,7 @@ export function StepEditor({
             size="icon"
             variant="ghost"
             onClick={() => onRemove(step.key)}
-            aria-label="Eliminar step"
+            aria-label="Eliminar paso"
           >
             <Trash2 size={14} />
           </Button>
@@ -78,7 +78,7 @@ export function StepEditor({
       </div>
 
       <div className="space-y-1.5">
-        <Label>Key</Label>
+        <Label>Código</Label>
         <Input
           value={step.key}
           onChange={(e) => onUpdate(step.key, { key: e.target.value })}
@@ -111,7 +111,7 @@ export function StepEditor({
       />
 
       <div className="space-y-1.5">
-        <Label>Siguiente step</Label>
+        <Label>Siguiente paso</Label>
         <Select value={nextValue} onValueChange={setNext}>
           <SelectTrigger className="w-full">
             <SelectValue />

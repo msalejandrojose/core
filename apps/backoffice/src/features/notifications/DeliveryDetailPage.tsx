@@ -1,7 +1,6 @@
-import { ArrowLeft } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { DetailHeader } from '@/components/DetailHeader';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -27,7 +26,6 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
 
 export function DeliveryDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { data: delivery, isLoading } = useDelivery(id);
 
   if (isLoading || !delivery) {
@@ -36,32 +34,23 @@ export function DeliveryDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => navigate('/notifications/deliveries')}
-          aria-label="Volver"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">{delivery.to}</h1>
-          <div className="mt-1 flex items-center gap-2">
+      <DetailHeader
+        back="/notifications/deliveries"
+        title={delivery.to}
+        subtitle={
+          <span className="mt-1 flex flex-wrap items-center gap-2">
             <DeliveryStatusBadge status={delivery.status} />
             <Badge variant="secondary">{CHANNEL_LABELS[delivery.channel]}</Badge>
-            <span className="text-muted-foreground text-sm font-mono">
-              {delivery.messageTypeKey}
-            </span>
-          </div>
-        </div>
-      </div>
+            <span className="font-mono text-sm">{delivery.messageTypeKey}</span>
+          </span>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Timeline de eventos</CardTitle>
+              <CardTitle>Qué ha pasado</CardTitle>
             </CardHeader>
             <CardContent>
               {delivery.events.length === 0 ? (

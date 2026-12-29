@@ -168,7 +168,7 @@ export function MessageTypeFormDialog({
   return (
     <CreateDialog
       trigger={trigger}
-      title={isEdit ? 'Editar tipo de mensaje' : 'Nuevo tipo de mensaje'}
+      title={isEdit ? 'Editar plantilla' : 'Nueva plantilla'}
       description="El contenido admite variables con la sintaxis {{ variable }}."
       open={open}
       onOpenChange={handleOpenChange}
@@ -180,7 +180,7 @@ export function MessageTypeFormDialog({
         <div className="space-y-4">
           {!isEdit && (
             <div className="space-y-1.5">
-              <Label htmlFor="key">Key</Label>
+              <Label htmlFor="key">Código</Label>
               <Input
                 id="key"
                 placeholder="welcome_email"

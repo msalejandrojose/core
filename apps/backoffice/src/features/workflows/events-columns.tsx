@@ -22,7 +22,7 @@ export const eventsColumns: ColumnDef<WorkflowEventDto>[] = [
   },
   {
     accessorKey: 'payload',
-    header: 'Payload',
+    header: 'Contenido',
     cell: ({ row }) => (
       <code className="text-muted-foreground text-xs">{preview(row.original.payload)}</code>
     ),

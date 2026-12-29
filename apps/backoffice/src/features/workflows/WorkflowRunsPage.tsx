@@ -32,7 +32,7 @@ export function WorkflowRunsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Ejecuciones"
-        description="Historial de runs de los workflows: estado, step actual y resultado."
+        description="Cada vez que ha corrido un workflow y cómo ha acabado."
       />
       <DataTable
         data={data?.data ?? []}

@@ -99,7 +99,7 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
             : 'Compón el workflow y publícalo como versión 1.'
         }
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label className="flex cursor-pointer items-center gap-2 text-sm">
               <Checkbox
                 checked={activateAfter}
@@ -122,26 +122,26 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-3">
           <WorkflowCanvas
             dsl={dsl}
-            className="h-[68vh]"
+            className="h-[45vh] lg:h-[68vh]"
             selectedStepKey={state.selectedStepKey}
             onSelectStep={editor.selectStep}
           />
           <p className="text-muted-foreground text-xs">
-            Clica un step del lienzo para editarlo en el panel.
+            Toca un paso del dibujo para editarlo en el panel.
           </p>
           <ValidationPanel issues={issues} />
         </div>
 
-        <div className="max-h-[72vh] space-y-6 overflow-y-auto rounded-lg border p-4">
+        <div className="space-y-6 lg:max-h-[72vh] lg:overflow-y-auto bg-card rounded-[18px] border p-5">
           {/* Meta */}
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold">Definición</h3>
+            <h3 className="text-sm font-semibold">Datos</h3>
             <div className="space-y-1.5">
-              <Label>Key</Label>
+              <Label>Código</Label>
               <Input
                 value={state.key}
                 onChange={(e) => editor.setMeta({ key: e.target.value })}
@@ -150,7 +150,7 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
               />
               {isEdit && (
                 <p className="text-muted-foreground text-xs">
-                  La key identifica el workflow entre versiones y no se puede cambiar.
+                  Identifica el workflow entre versiones y no se puede cambiar.
                 </p>
               )}
             </div>
@@ -171,7 +171,7 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Máx. runs concurrentes (opcional)</Label>
+              <Label>Máximo de ejecuciones a la vez (opcional)</Label>
               <Input
                 type="number"
                 min={1}
@@ -191,14 +191,14 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
           {/* Steps */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Steps</h3>
+              <h3 className="text-sm font-semibold">Pasos</h3>
               <Button size="sm" variant="outline" onClick={editor.addStep}>
                 <Plus size={14} />
                 Añadir
               </Button>
             </div>
             {state.steps.length === 0 ? (
-              <p className="text-muted-foreground text-xs">Aún no hay steps.</p>
+              <p className="text-muted-foreground text-xs">Aún no hay pasos.</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {state.steps.map((s) => (
@@ -211,7 +211,7 @@ function WorkflowEditor({ initial, isEdit }: { initial?: EditorState; isEdit: bo
                       variant={s.key === state.selectedStepKey ? 'default' : 'secondary'}
                       className="cursor-pointer"
                     >
-                      {s.key || '(sin key)'}
+                      {s.key || '(sin código)'}
                     </Badge>
                   </button>
                 ))}

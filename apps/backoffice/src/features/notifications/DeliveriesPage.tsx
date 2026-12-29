@@ -47,8 +47,8 @@ export function DeliveriesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Envíos"
-        description="Log de entregabilidad: estado de cada envío por canal y su histórico de eventos."
+        title="Enviados"
+        description="Cada correo o mensaje que ha salido de Unaly y si ha llegado."
       />
       <DataTable
         data={rows}
@@ -123,7 +123,7 @@ export function DeliveriesPage() {
               <Input
                 id="date-from"
                 type="date"
-                className="h-8 w-36"
+                className="w-40"
                 value={dateFrom}
                 onChange={(e) => {
                   setDateFrom(e.target.value);
@@ -138,7 +138,7 @@ export function DeliveriesPage() {
               <Input
                 id="date-to"
                 type="date"
-                className="h-8 w-36"
+                className="w-40"
                 value={dateTo}
                 onChange={(e) => {
                   setDateTo(e.target.value);

@@ -8,7 +8,7 @@ import type { PermissionLevel } from '@core/shared-types';
 import { apiClient } from '@/api/client';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { toast } from '@/lib/toast';
-import { GROUP_ORDER, maxFor, SECTION_COPY } from './copy';
+import { GROUP_ORDER, isUnused, maxFor, SECTION_COPY } from './copy';
 import {
   needsRank,
   type Catalog,
@@ -40,6 +40,7 @@ function toCatalog(rows: SectionRow[]): Catalog {
   const sections = new Map<string, Section>();
   const specials: Special[] = [];
   for (const r of rows) {
+    if (isUnused(r.code)) continue;
     if (r.requiredLevel && r.parentSectionId) {
       specials.push({
         id: r.id,

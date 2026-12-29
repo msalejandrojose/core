@@ -44,7 +44,7 @@ function PageSizeSelect({
         value={String(limit)}
         onValueChange={(v) => onLimitChange(Number(v))}
       >
-        <SelectTrigger size="sm" className="w-16">
+        <SelectTrigger size="sm" className="w-20">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -68,11 +68,11 @@ function OffsetPagination({
   const { page, limit, total, totalPages } = pagination;
 
   return (
-    <div className="text-muted-foreground flex items-center justify-between text-sm">
+    <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 text-sm">
       <span>
         {total} resultado{total !== 1 ? 's' : ''}
       </span>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {onLimitChange && (
           <PageSizeSelect
             limit={limit}
@@ -87,7 +87,8 @@ function OffsetPagination({
           <Button
             variant="outline"
             size="icon"
-            className="size-8"
+            aria-label="Primera página"
+            className="hidden sm:inline-flex bg-card size-11 rounded-[10px] md:size-9"
             onClick={() => onPageChange(1)}
             disabled={page <= 1}
           >
@@ -96,7 +97,8 @@ function OffsetPagination({
           <Button
             variant="outline"
             size="icon"
-            className="size-8"
+            aria-label="Página anterior"
+            className="bg-card size-11 rounded-[10px] md:size-9"
             onClick={() => onPageChange(page - 1)}
             disabled={page <= 1}
           >
@@ -105,7 +107,8 @@ function OffsetPagination({
           <Button
             variant="outline"
             size="icon"
-            className="size-8"
+            aria-label="Página siguiente"
+            className="bg-card size-11 rounded-[10px] md:size-9"
             onClick={() => onPageChange(page + 1)}
             disabled={page >= totalPages}
           >
@@ -114,7 +117,8 @@ function OffsetPagination({
           <Button
             variant="outline"
             size="icon"
-            className="size-8"
+            aria-label="Última página"
+            className="hidden sm:inline-flex bg-card size-11 rounded-[10px] md:size-9"
             onClick={() => onPageChange(totalPages)}
             disabled={page >= totalPages}
           >
@@ -136,7 +140,7 @@ function CursorPagination({
   pageSizeOptions,
 }: CursorPaginationProps) {
   return (
-    <div className="text-muted-foreground flex items-center justify-end gap-4 text-sm">
+    <div className="text-muted-foreground flex flex-wrap items-center justify-end gap-4 text-sm">
       {onLimitChange && (
         <PageSizeSelect
           limit={limit}
@@ -148,7 +152,8 @@ function CursorPagination({
         <Button
           variant="outline"
           size="icon"
-          className="size-8"
+          aria-label="Página anterior"
+          className="bg-card size-11 rounded-[10px] md:size-9"
           onClick={onPrevious}
           disabled={!hasPrevious}
         >
@@ -157,7 +162,8 @@ function CursorPagination({
         <Button
           variant="outline"
           size="icon"
-          className="size-8"
+          aria-label="Página siguiente"
+          className="bg-card size-11 rounded-[10px] md:size-9"
           onClick={onNext}
           disabled={!hasMore}
         >

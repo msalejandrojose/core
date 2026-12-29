@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { PageTitle } from '@/features/bodas/components/kit';
 
 interface PageHeaderProps {
   title: string;
@@ -7,19 +8,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-/** Cabecera de página reutilizable: título + descripción + acción primaria. */
+/** Cabecera de página de los ajustes: la misma que en el resto de Unaly. */
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-balance">
-          {title}
-        </h1>
-        {description && (
-          <p className="text-muted-foreground text-sm">{description}</p>
-        )}
-      </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </div>
-  );
+  return <PageTitle title={title} subtitle={description} actions={actions} />;
 }

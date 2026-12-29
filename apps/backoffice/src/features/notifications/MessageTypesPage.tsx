@@ -19,14 +19,14 @@ export function MessageTypesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tipos de mensaje"
-        description="Plantillas de mensaje por cuenta y canal. Admiten variables {{ var }}."
+        title="Plantillas"
+        description="El texto de los correos y mensajes, y desde qué cuenta sale cada uno."
         actions={
           <MessageTypeFormDialog
             trigger={
               <Button>
                 <Plus size={16} />
-                Nuevo tipo de mensaje
+                Nueva plantilla
               </Button>
             }
           />
@@ -52,7 +52,7 @@ export function MessageTypesPage() {
             resetPaging();
           },
         }}
-        emptyMessage="No hay tipos de mensaje"
+        emptyMessage="No hay plantillas"
       />
     </div>
   );

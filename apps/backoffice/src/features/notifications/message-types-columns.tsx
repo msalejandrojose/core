@@ -10,7 +10,7 @@ import { CHANNEL_LABELS, type MessageType } from './types';
 export const messageTypeColumns: ColumnDef<MessageType>[] = [
   {
     accessorKey: 'key',
-    header: 'Key',
+    header: 'Código',
     cell: ({ row }) => (
       <span className="font-mono text-sm">{row.original.key}</span>
     ),
@@ -42,7 +42,7 @@ export const messageTypeColumns: ColumnDef<MessageType>[] = [
     accessorKey: 'isActive',
     header: 'Estado',
     cell: ({ row }) => (
-      <Badge variant={row.original.isActive ? 'outline' : 'secondary'}>
+      <Badge variant={row.original.isActive ? 'success' : 'secondary'}>
         {row.original.isActive ? 'Activo' : 'Inactivo'}
       </Badge>
     ),
@@ -65,8 +65,9 @@ function MessageTypeRowActions({ messageType }: { messageType: MessageType }) {
             <Button
               variant="ghost"
               size="icon"
-              className="size-8"
+              className="size-11 md:size-9"
               title="Editar"
+              aria-label="Editar"
             >
               <Pencil size={14} />
             </Button>
@@ -74,7 +75,7 @@ function MessageTypeRowActions({ messageType }: { messageType: MessageType }) {
         />
       }
       onDelete={() => remove(messageType.id)}
-      deleteTitle="¿Eliminar tipo de mensaje?"
+      deleteTitle="¿Eliminar plantilla?"
       deleteDescription="Esta acción no se puede deshacer."
       isDeleting={isPending}
     />

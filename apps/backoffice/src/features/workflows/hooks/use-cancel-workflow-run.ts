@@ -21,7 +21,7 @@ export function useCancelWorkflowRun(id: string) {
       toast.success('Run cancelado');
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'Error al cancelar el run'));
+      toast.error(getApiErrorMessage(error, 'No se pudo cancelar la ejecución'));
     },
   });
 }

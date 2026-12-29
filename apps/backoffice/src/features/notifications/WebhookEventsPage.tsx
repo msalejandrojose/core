@@ -44,7 +44,7 @@ export function WebhookEventsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Webhooks"
-        description="Eventos entrantes por webhook (SendGrid…): payload crudo, resultado del procesamiento y reintento manual."
+        description="Lo que nos avisan los servicios de envío (entregado, rebotado…). Si algo falla, se puede reintentar."
       />
       <DataTable
         data={rows}
@@ -100,7 +100,7 @@ export function WebhookEventsPage() {
               <Input
                 id="wh-date-from"
                 type="date"
-                className="h-8 w-36"
+                className="w-40"
                 value={dateFrom}
                 onChange={(e) => {
                   setDateFrom(e.target.value);
@@ -115,7 +115,7 @@ export function WebhookEventsPage() {
               <Input
                 id="wh-date-to"
                 type="date"
-                className="h-8 w-36"
+                className="w-40"
                 value={dateTo}
                 onChange={(e) => {
                   setDateTo(e.target.value);

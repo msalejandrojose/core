@@ -23,10 +23,6 @@ export const SECTION_COPY: Record<string, { name: string; help?: string }> = {
   'iam.roles': { name: 'Roles' },
   'iam.permissions': { name: 'Permisos' },
   'iam.api_sections': { name: 'Catálogo de secciones' },
-  blog: { name: 'Blog', help: 'Artículos de la web.' },
-  'blog.posts': { name: 'Artículos' },
-  'blog.categories': { name: 'Categorías' },
-  'blog.tags': { name: 'Etiquetas' },
   ai: { name: 'Agentes de IA', help: 'Asistentes, modelos y consumo.' },
   'ai.agents': { name: 'Agentes' },
   'ai.skills': { name: 'Habilidades' },
@@ -42,25 +38,21 @@ export const SECTION_COPY: Record<string, { name: string; help?: string }> = {
     name: 'Notificaciones',
     help: 'Correos, WhatsApp y avisos que se envían.',
   },
-  workflows: { name: 'Automatizaciones' },
-  geo: { name: 'Localización', help: 'Países, provincias y municipios.' },
-  'geo.countries': { name: 'Países' },
-  'geo.regions': { name: 'Comunidades autónomas' },
-  'geo.provinces': { name: 'Provincias' },
-  'geo.municipalities': { name: 'Municipios' },
-  'geo.postal_codes': { name: 'Códigos postales' },
-  ota: { name: 'Versiones de la app' },
-  'ota.builds': { name: 'Compilaciones' },
-  'ota.bundles': { name: 'Actualizaciones' },
-  racing: { name: 'Racing' },
+  workflows: { name: 'Workflows' },
 };
+
+/**
+ * Partes de la plataforma que Unaly no usa: no se enseñan. Lo que un rol ya
+ * tuviera puesto en ellas no cambia, porque solo se guarda lo que se toca.
+ */
+const UNUSED = new Set(['dashboard', 'blog', 'geo', 'ota', 'racing']);
+export const isUnused = (code: string) => UNUSED.has(code.split('.')[0]);
 
 /** Orden de los grupos; los que falten, detrás y por nombre. */
 export const GROUP_ORDER = [
   'root',
   'weddings',
   'iam',
-  'blog',
   'ai',
   'forms',
   'files',
@@ -78,9 +70,6 @@ const MAX: Record<string, Rank> = {
   ai: 2,
   'ai.usage': 1,
   leads: 2,
-  ota: 2,
-  racing: 2,
-  'racing.track_popularity': 1,
   workflows: 2,
 };
 

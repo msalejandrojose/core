@@ -18,6 +18,11 @@ on:
         description: URL pública de la API, sin /v1 (se fija al compilar)
         type: string
         required: true
+      forms_url:
+        description: Web pública donde se abren los enlaces de los formularios
+        type: string
+        required: false
+        default: ''
       pages_project:
         description: Proyecto de Cloudflare Pages, p. ej. miapp-backoffice
         type: string
@@ -74,6 +79,7 @@ jobs:
         env:
           # Las variables del proceso pisan las de apps/backoffice/.env (localhost).
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_PUBLIC_FORMS_URL: ${{ inputs.forms_url }}
 
       - name: Create Cloudflare Pages project (si no existe)
         env:

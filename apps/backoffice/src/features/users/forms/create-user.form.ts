@@ -33,8 +33,8 @@ export const createUserForm = defineForm({
       defaultValue: 'BACKOFFICE',
       validations: [{ kind: 'required' }],
       options: [
-        { value: 'BACKOFFICE', label: 'BACKOFFICE' },
-        { value: 'APP', label: 'APP' },
+        { value: 'BACKOFFICE', label: 'Backoffice' },
+        { value: 'APP', label: 'App de los novios' },
       ],
     },
     {

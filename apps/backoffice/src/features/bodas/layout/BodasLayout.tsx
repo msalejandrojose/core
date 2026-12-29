@@ -1,13 +1,25 @@
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import {
+  Navigate,
+  Outlet,
+  useLocation,
+  useOutletContext,
+} from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useWedding, useWeddingContext, type WeddingContext } from '../api';
 import { AcceptLegal } from '../legal/AcceptLegal';
 import { StepBanner } from '../onboarding/StepBanner';
 import { Logo } from './Logo';
-import { activeNav, useNav, weddingIdOf, weddingNav } from './nav';
+import {
+  activeNav,
+  canSettings,
+  SETTINGS_NAV,
+  useNav,
+  weddingIdOf,
+  weddingNav,
+} from './nav';
 import { NavGroupContext } from './nav-group';
 import { TopNav } from './TopNav';
 import { useSignOut } from './use-sign-out';
@@ -109,7 +121,14 @@ function Shell({
   const weddingId = view === 'CATERER' ? undefined : weddingIdOf(pathname);
   const { data: wedding, isError: missing } = useWedding(weddingId);
   const inWedding = weddingId && view !== 'CATERER' && (wedding || !missing);
-  const groups = inWedding ? weddingNav(ctx, view, weddingId) : general;
+  // Los ajustes hacen lo mismo con las suyas.
+  const inSettings =
+    canSettings(ctx) && activeNav(SETTINGS_NAV, pathname, search) !== null;
+  const groups = inWedding
+    ? weddingNav(ctx, view, weddingId)
+    : inSettings
+      ? SETTINGS_NAV
+      : general;
   const active = activeNav(groups, pathname, search);
   // El asistente ocupa todo el ancho en el móvil, como un chat.
   const chat = pathname === '/asistente';
@@ -123,6 +142,7 @@ function Shell({
         groups={groups}
         active={active}
         wedding={inWedding ? (wedding ?? 'loading') : null}
+        inSettings={inSettings}
         open={openAt === pathname}
         onOpen={() => setOpenAt(pathname)}
         onClose={() => setOpenAt(null)}
@@ -145,6 +165,13 @@ function Shell({
       </main>
     </div>
   );
+}
+
+/** Los ajustes son de administración: a los demás la API no les daría nada. */
+export function SettingsGuard() {
+  const context = useOutletContext<BodasOutletContext>();
+  if (!canSettings(context.ctx)) return <Navigate to="/" replace />;
+  return <Outlet context={context} />;
 }
 
 /** Tiñe el panel con el color del rol (ver `data-role` en index.css). */
