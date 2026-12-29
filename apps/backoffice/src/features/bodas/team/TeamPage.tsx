@@ -262,7 +262,7 @@ function MemberCard({
           <p className="text-muted-foreground mt-1.5 text-xs">
             Los permisos vienen del rol. Para un caso especial, ajústalos en{' '}
             <Link to="/roles" className="text-primary hover:underline">
-              Ajustes avanzados › Roles
+              Ajustes › Roles
             </Link>
             .
           </p>

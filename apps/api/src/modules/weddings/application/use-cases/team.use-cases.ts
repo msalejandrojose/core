@@ -135,7 +135,7 @@ export class TeamUseCases {
     });
     if (!user.isActive)
       throw new WeddingInvalidError(
-        'Esa cuenta está desactivada. Reactívala en Ajustes avanzados › Usuarios.',
+        'Esa cuenta está desactivada. Reactívala en Ajustes › Usuarios.',
       );
     // Invitar a quien ya está cambia su rol: mismas reglas que `changeRole`.
     const current = await this.team.findMember(user.id);
@@ -272,7 +272,7 @@ export class TeamUseCases {
     const row = await this.member(userId);
     if (teamRoleOf(row) === PLATFORM_ADMIN_ROLE)
       throw new WeddingInvalidError(
-        'Su acceso viene de la plataforma: se cambia en Ajustes avanzados › Usuarios.',
+        'Su acceso viene de la plataforma: se cambia en Ajustes › Usuarios.',
       );
     return row;
   }

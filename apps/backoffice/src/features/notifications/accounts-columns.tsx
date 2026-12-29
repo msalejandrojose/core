@@ -37,7 +37,7 @@ export const accountColumns: ColumnDef<SendingAccount>[] = [
     accessorKey: 'isActive',
     header: 'Estado',
     cell: ({ row }) => (
-      <Badge variant={row.original.isActive ? 'outline' : 'secondary'}>
+      <Badge variant={row.original.isActive ? 'success' : 'secondary'}>
         {row.original.isActive ? 'Activa' : 'Inactiva'}
       </Badge>
     ),
@@ -59,8 +59,9 @@ function AccountRowActions({ account }: { account: SendingAccount }) {
             <Button
               variant="ghost"
               size="icon"
-              className="size-8"
+              className="size-11 md:size-9"
               title="Editar"
+              aria-label="Editar"
             >
               <Pencil size={14} />
             </Button>
@@ -69,7 +70,7 @@ function AccountRowActions({ account }: { account: SendingAccount }) {
       }
       onDelete={() => remove(account.id)}
       deleteTitle="¿Eliminar cuenta de envío?"
-      deleteDescription="Solo se puede borrar si no tiene tipos de mensaje asociados."
+      deleteDescription="Solo se puede borrar si no la usa ninguna plantilla."
       isDeleting={isPending}
     />
   );

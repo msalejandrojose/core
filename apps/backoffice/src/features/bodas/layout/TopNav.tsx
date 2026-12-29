@@ -23,7 +23,13 @@ import { formatDay, initials, personName } from '../format';
 import { useUnreadNotices } from '../notices/api';
 import { StepsPill } from '../onboarding/StepBanner';
 import { Logo } from './Logo';
-import { companyInitials, type NavGroup, type NavItem } from './nav';
+import {
+  canSettings,
+  companyInitials,
+  SETTINGS_HOME,
+  type NavGroup,
+  type NavItem,
+} from './nav';
 import { useSignOut } from './use-sign-out';
 import { BRAND, HOME, plannerRole, type BodasView } from './views';
 
@@ -43,6 +49,7 @@ export function TopNav({
   groups,
   active,
   wedding,
+  inSettings,
   open,
   onOpen,
   onClose,
@@ -54,6 +61,8 @@ export function TopNav({
   active: Active | null;
   /** La boda abierta, cuyas secciones sustituyen a las generales. */
   wedding: WeddingDetail | 'loading' | null;
+  /** Están abiertos los ajustes, que también sustituyen a las generales. */
+  inSettings: boolean;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
@@ -68,9 +77,21 @@ export function TopNav({
               .filter(Boolean)
               .join(' · '),
           }
-        : accountOf(ctx, main);
-  const settings = main === 'PLANNER' && ctx.permissions.areas.team === 'WRITE';
-  const label = wedding ? 'Secciones de la boda' : 'Principal';
+        : inSettings
+          ? { title: 'Ajustes', subtitle: BRAND }
+          : accountOf(ctx, main);
+  const settings = canSettings(ctx);
+  // De dónde se sale con la flecha: de una boda o de los ajustes.
+  const back = wedding
+    ? 'Todas las bodas'
+    : inSettings
+      ? `Volver a ${BRAND}`
+      : null;
+  const label = wedding
+    ? 'Secciones de la boda'
+    : inSettings
+      ? 'Secciones de los ajustes'
+      : 'Principal';
   const names = (
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-lg leading-tight font-extrabold tracking-[-0.015em]">
@@ -92,12 +113,12 @@ export function TopNav({
         >
           <Menu size={20} />
         </button>
-        {wedding ? (
+        {back ? (
           <>
             <Link
               to="/bodas"
-              aria-label="Todas las bodas"
-              title="Todas las bodas"
+              aria-label={back}
+              title={back}
               className="hidden size-11 flex-none items-center justify-center rounded-[10px] border border-white/40 hover:bg-white/15 lg:flex"
             >
               <ChevronLeft size={20} />
@@ -168,10 +189,10 @@ export function TopNav({
 
       {open && (
         <Drawer
-          label={wedding ? label : 'Menú'}
+          label={back ? label : 'Menú'}
           title={title}
           subtitle={subtitle}
-          inWedding={Boolean(wedding)}
+          back={back}
           groups={groups}
           active={active}
           settings={settings}
@@ -319,7 +340,7 @@ function Drawer({
   label,
   title,
   subtitle,
-  inWedding,
+  back,
   groups,
   active,
   settings,
@@ -328,7 +349,8 @@ function Drawer({
   label: string;
   title: string;
   subtitle: string;
-  inWedding: boolean;
+  /** Texto para salir de una boda o de los ajustes. */
+  back: string | null;
   groups: NavGroup[];
   active: Active | null;
   settings: boolean;
@@ -365,13 +387,13 @@ function Drawer({
             <X size={16} />
           </button>
         </div>
-        {inWedding && (
+        {back && (
           <Link
             to="/bodas"
             onClick={onClose}
             className="text-primary flex min-h-12 flex-none items-center gap-2 px-6 text-[15px] font-bold"
           >
-            <ChevronLeft size={16} /> Todas las bodas
+            <ChevronLeft size={16} /> {back}
           </Link>
         )}
         {groups.map((g) => (
@@ -392,8 +414,8 @@ function Drawer({
           Mi perfil
         </Link>
         {settings && (
-          <Link to="/dashboard" onClick={onClose} className={minor}>
-            Ajustes avanzados
+          <Link to={SETTINGS_HOME} onClick={onClose} className={minor}>
+            Ajustes
           </Link>
         )}
         <button type="button" onClick={signOut} className={minor}>
@@ -535,8 +557,8 @@ function AccountMenu({
         </DropdownMenuItem>
         {settings && (
           <DropdownMenuItem asChild className={item}>
-            <Link to="/dashboard">
-              <Settings /> Ajustes avanzados
+            <Link to={SETTINGS_HOME}>
+              <Settings /> Ajustes
             </Link>
           </DropdownMenuItem>
         )}

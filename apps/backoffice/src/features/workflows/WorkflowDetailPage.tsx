@@ -60,7 +60,7 @@ export function WorkflowDetailPage() {
         title={current.name}
         description={dsl.meta?.description ?? undefined}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {versions && versions.length > 1 && (
               <Select
                 value={String(current.version)}
@@ -103,9 +103,9 @@ export function WorkflowDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <code className="text-muted-foreground text-xs">{current.key}</code>
         {current.isActive ? (
-          <Badge>Activa</Badge>
+          <Badge variant="success">Activo</Badge>
         ) : (
-          <Badge variant="secondary">Inactiva</Badge>
+          <Badge variant="secondary">Inactivo</Badge>
         )}
         {dsl.triggers.map((t, i) => (
           <Badge key={i} variant="outline">
@@ -114,7 +114,7 @@ export function WorkflowDetailPage() {
           </Badge>
         ))}
         <span className="text-muted-foreground text-xs">
-          {dsl.steps.length} step{dsl.steps.length === 1 ? '' : 's'}
+          {dsl.steps.length} {dsl.steps.length === 1 ? 'paso' : 'pasos'}
         </span>
       </div>
 

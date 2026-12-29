@@ -45,7 +45,7 @@ export function WorkflowRunDetailPage() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <p className="text-muted-foreground">No se pudo cargar el run «{id}».</p>
+        <p className="text-muted-foreground">No se pudo cargar la ejecución «{id}».</p>
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function WorkflowRunDetailPage() {
       <BackLink />
       <PageHeader
         title="Ejecución"
-        description={`Run ${run.id}`}
+        description={`Número ${run.id}`}
         actions={
           isRunActive(run.status) ? (
             <Button
@@ -86,13 +86,13 @@ export function WorkflowRunDetailPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <RunStatusBadge status={run.status} />
-        {run.isDryRun && <Badge variant="outline">simulación</Badge>}
+        {run.isDryRun && <Badge variant="outline">Simulación</Badge>}
         <span className="text-muted-foreground text-xs">
           Inicio {fmt(run.startedAt)} · Fin {fmt(run.finishedAt)}
         </span>
         {run.currentStepKey && (
           <span className="text-muted-foreground text-xs">
-            Step actual: <code>{run.currentStepKey}</code>
+            Paso actual: <code>{run.currentStepKey}</code>
           </span>
         )}
       </div>
@@ -100,7 +100,7 @@ export function WorkflowRunDetailPage() {
       {run.lastError && (
         <Card className="border-destructive/50">
           <CardHeader>
-            <CardTitle className="text-destructive text-sm">Último error</CardTitle>
+            <CardTitle className="text-destructive">Último error</CardTitle>
           </CardHeader>
           <CardContent>
             <pre className="text-destructive overflow-x-auto text-xs">{run.lastError}</pre>
@@ -108,15 +108,15 @@ export function WorkflowRunDetailPage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Steps ejecutados</CardTitle>
+            <CardTitle>Pasos hechos</CardTitle>
             <CardDescription>{orderedSteps.length} en total</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {orderedSteps.length === 0 ? (
-              <p className="text-muted-foreground text-sm">Este run aún no ejecutó steps.</p>
+              <p className="text-muted-foreground text-sm">Aún no ha hecho ningún paso.</p>
             ) : (
               orderedSteps.map((s) => <StepRow key={s.id} step={s} />)
             )}
@@ -126,8 +126,8 @@ export function WorkflowRunDetailPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Trabajo pendiente</CardTitle>
-              <CardDescription>Esperas, delays y reintentos abiertos.</CardDescription>
+              <CardTitle>Trabajo pendiente</CardTitle>
+              <CardDescription>Esperas y reintentos abiertos.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {pendingActions.length === 0 ? (
@@ -140,7 +140,7 @@ export function WorkflowRunDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-sm">Contexto</CardTitle>
+              <CardTitle>Datos</CardTitle>
             </CardHeader>
             <CardContent>
               <pre className="bg-muted/40 max-h-72 overflow-auto rounded-md p-3 text-xs">
@@ -176,7 +176,7 @@ function StepRow({ step }: { step: WorkflowStepExecutionDto }) {
       )}
       {step.output != null && (
         <details className="text-xs">
-          <summary className="text-muted-foreground cursor-pointer">Output</summary>
+          <summary className="text-muted-foreground cursor-pointer">Resultado</summary>
           <pre className="bg-muted/40 mt-1 overflow-auto rounded-md p-2">
             {JSON.stringify(step.output, null, 2)}
           </pre>

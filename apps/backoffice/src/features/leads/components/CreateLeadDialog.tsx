@@ -70,7 +70,7 @@ export function CreateLeadDialog({ trigger }: { trigger: ReactNode }) {
   return (
     <CreateDialog
       trigger={trigger}
-      title="Nuevo lead"
+      title="Nuevo contacto"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

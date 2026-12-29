@@ -64,7 +64,7 @@ describe('Tres roles: administrador, finca y novios', () => {
     expect(await profiles(['bodas-finanzas'], { venue: true })).toEqual([
       'VENUE',
     ]);
-    // Un rol a medida, creado en Ajustes avanzados, no es de los retirados.
+    // Un rol a medida, creado en Ajustes, no es de los retirados.
     expect(onlyRetiredRole(['a-medida'])).toBe(false);
   });
 

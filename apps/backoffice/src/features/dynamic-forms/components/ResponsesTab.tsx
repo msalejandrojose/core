@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,7 +65,7 @@ export function ResponsesTab({ formId }: { formId: string }) {
 
   if (instances.length === 0) {
     return (
-      <div className="text-muted-foreground rounded-md border border-dashed px-4 py-10 text-center text-sm">
+      <div className="text-muted-foreground rounded-[18px] border border-dashed px-4 py-10 text-center text-sm">
         Crea un enlace en la pestaña «Enlaces» para empezar a recibir
         respuestas.
       </div>
@@ -83,7 +82,7 @@ export function ResponsesTab({ formId }: { formId: string }) {
             resetPaging();
           }}
         >
-          <SelectTrigger className="w-72">
+          <SelectTrigger className="w-full max-w-sm">
             <SelectValue placeholder="Selecciona un enlace" />
           </SelectTrigger>
           <SelectContent>
@@ -96,20 +95,16 @@ export function ResponsesTab({ formId }: { formId: string }) {
           </SelectContent>
         </Select>
 
-        <Button variant="outline" size="sm" disabled title="Próximamente">
-          <Download size={14} />
-          Exportar CSV
-        </Button>
       </div>
 
       {isLoading ? (
         <Skeleton className="h-48 w-full" />
       ) : responses.length === 0 ? (
-        <div className="text-muted-foreground rounded-md border border-dashed px-4 py-10 text-center text-sm">
+        <div className="text-muted-foreground rounded-[18px] border border-dashed px-4 py-10 text-center text-sm">
           Este enlace todavía no tiene respuestas.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div className="bg-card overflow-hidden rounded-[18px] border">
           <Table>
             <TableHeader>
               <TableRow>

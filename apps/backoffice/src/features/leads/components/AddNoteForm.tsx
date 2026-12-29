@@ -19,7 +19,7 @@ export function AddNoteForm({ leadId }: { leadId: string }) {
         rows={3}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        placeholder="Añade una nota al timeline…"
+        placeholder="Añade una nota…"
       />
       <div className="flex justify-end">
         <Button

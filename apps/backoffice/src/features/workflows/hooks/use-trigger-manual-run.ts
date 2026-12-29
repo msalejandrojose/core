@@ -26,7 +26,7 @@ export function useTriggerManualRun(key: string, { onSuccess }: { onSuccess?: (r
       onSuccess?.(run);
     },
     onError(error) {
-      toast.error(getApiErrorMessage(error, 'Error al iniciar el run'));
+      toast.error(getApiErrorMessage(error, 'No se pudo iniciar la ejecución'));
     },
   });
 }

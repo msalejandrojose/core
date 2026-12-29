@@ -22,7 +22,7 @@ export const columns: ColumnDef<WorkflowDefinitionRow>[] = [
   },
   {
     accessorKey: 'key',
-    header: 'Key',
+    header: 'Código',
     cell: ({ row }) => (
       <code className="text-muted-foreground text-xs">{row.original.key}</code>
     ),
@@ -39,14 +39,14 @@ export const columns: ColumnDef<WorkflowDefinitionRow>[] = [
     header: 'Estado',
     cell: ({ row }) =>
       row.original.isActive ? (
-        <Badge>Activa</Badge>
+        <Badge variant="success">Activo</Badge>
       ) : (
-        <Badge variant="secondary">Inactiva</Badge>
+        <Badge variant="secondary">Inactivo</Badge>
       ),
   },
   {
     accessorKey: 'triggerCount',
-    header: 'Triggers',
+    header: 'Disparadores',
     cell: ({ row }) => (
       <span className="text-muted-foreground tabular-nums">
         {row.original.triggerCount}
@@ -55,7 +55,7 @@ export const columns: ColumnDef<WorkflowDefinitionRow>[] = [
   },
   {
     accessorKey: 'stepCount',
-    header: 'Steps',
+    header: 'Pasos',
     cell: ({ row }) => (
       <span className="text-muted-foreground tabular-nums">
         {row.original.stepCount}
@@ -64,7 +64,7 @@ export const columns: ColumnDef<WorkflowDefinitionRow>[] = [
   },
   {
     accessorKey: 'createdAt',
-    header: 'Creada',
+    header: 'Creado',
     cell: ({ row }) => (
       <span className="text-muted-foreground">
         {formatDate(row.original.createdAt)}

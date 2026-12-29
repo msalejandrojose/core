@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowLeft, Pencil, X } from 'lucide-react';
+import { AlertTriangle, Pencil, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from '@/lib/toast';
+import { DetailHeader } from '@/components/DetailHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -44,12 +45,12 @@ function validateDraft(title: string, fields: FormFieldSchema[]): string | null 
   if (!title.trim()) return 'El título es obligatorio.';
   for (const field of fields) {
     if (!isValidKey(field.key))
-      return `La key «${field.key || '(vacía)'}» no es válida (sin espacios).`;
+      return `El código «${field.key || '(vacío)'}» no es válido: no puede llevar espacios.`;
     if (typeHasOptions(field.type) && (field.options ?? []).length === 0)
       return `El campo «${field.label || field.key}» necesita al menos una opción.`;
   }
   if (duplicateKeys(fields).size > 0)
-    return 'Hay campos con la misma key; deben ser únicas.';
+    return 'Hay campos con el mismo código; cada uno necesita el suyo.';
   return null;
 }
 
@@ -161,15 +162,19 @@ export function FormDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/forms')}>
-            <ArrowLeft size={16} />
-          </Button>
-          <h1 className="text-2xl font-extrabold">{heading}</h1>
-          {mode === 'view' && form && <FormStatusBadge status={form.status} />}
-        </div>
-
+      <DetailHeader
+        back="/forms"
+        title={
+          <>
+            {heading}{' '}
+            {mode === 'view' && form && (
+              <span className="inline-block align-middle">
+                <FormStatusBadge status={form.status} />
+              </span>
+            )}
+          </>
+        }
+      >
         <div className="flex gap-2">
           {mode === 'view' && !form?.managedBy && (
             <Button variant="outline" onClick={enterEdit}>
@@ -197,10 +202,10 @@ export function FormDetailPage() {
             </>
           )}
         </div>
-      </div>
+      </DetailHeader>
 
       {form?.managedBy && (
-        <p className="border-border bg-muted/40 text-muted-foreground rounded-md border px-4 py-3 text-sm">
+        <p className="border-border bg-muted/40 text-muted-foreground rounded-xl border px-4 py-3 text-sm">
           Estas preguntas se cambian en{' '}
           <Link
             to="/encuestas/preguntas"
@@ -214,7 +219,7 @@ export function FormDetailPage() {
 
       <Tabs defaultValue="definicion">
         <TabsList>
-          <TabsTrigger value="definicion">Definición</TabsTrigger>
+          <TabsTrigger value="definicion">Preguntas</TabsTrigger>
           <TabsTrigger value="enlaces" disabled={isCreate}>
             Enlaces
           </TabsTrigger>
@@ -291,13 +296,12 @@ export function FormDetailPage() {
           </Card>
 
           {mode === 'edit' && form?.status === 'PUBLISHED' && (
-            <div className="border-border bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-md border px-4 py-3 text-sm">
+            <div className="border-border bg-muted/40 text-muted-foreground flex items-start gap-2 rounded-xl border px-4 py-3 text-sm">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <span>
-                Este formulario está publicado. Puedes editar el schema, pero las
-                respuestas ya recibidas conservan su propia copia (schemaSnapshot).
-                Evita borrar campos o cambiar su tipo si quieres poder leerlas con
-                la misma clave.
+                Este formulario está publicado. Las respuestas que ya han
+                llegado se quedan como están, pero si borras un campo o cambias su
+                tipo dejarán de poder compararse con las nuevas.
               </span>
             </div>
           )}

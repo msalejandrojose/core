@@ -161,7 +161,7 @@ export const PLATFORM_ADMIN_ROLE: Pick<
   'name' | 'description' | 'areas' | 'allWeddings'
 > = {
   name: 'Administrador de la plataforma',
-  description: 'Acceso total. Se gestiona en Ajustes avanzados › Usuarios.',
+  description: 'Acceso total. Se gestiona en Ajustes › Usuarios.',
   allWeddings: true,
   areas: {
     weddings: 'WRITE',

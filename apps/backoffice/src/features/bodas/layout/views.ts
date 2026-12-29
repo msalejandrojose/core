@@ -9,7 +9,13 @@ export type WorkView = 'PLANNER' | 'VENUE';
 export type BodasView = WorkView | 'CATERER';
 
 /** Direcciones que valen para cualquier vista. */
-export const SHARED = new Set(['/', '/mensajes', '/avisos', '/citas']);
+export const SHARED = new Set([
+  '/',
+  '/mensajes',
+  '/avisos',
+  '/citas',
+  '/profile',
+]);
 
 export const HOME: Record<BodasView, string> = {
   PLANNER: '/bodas',

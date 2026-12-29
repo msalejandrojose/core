@@ -3,15 +3,15 @@ import { LEAD_STATUS_LABELS, type LeadStatus } from '../types';
 
 const VARIANT: Record<
   LeadStatus,
-  'default' | 'secondary' | 'outline' | 'destructive'
+  'info' | 'warning' | 'success' | 'secondary' | 'destructive'
 > = {
-  NEW: 'secondary',
-  CONTACTED: 'outline',
-  QUALIFIED: 'default',
-  PROPOSAL: 'default',
-  WON: 'default',
+  NEW: 'info',
+  CONTACTED: 'warning',
+  QUALIFIED: 'warning',
+  PROPOSAL: 'warning',
+  WON: 'success',
   LOST: 'destructive',
-  UNQUALIFIED: 'outline',
+  UNQUALIFIED: 'secondary',
 };
 
 export function LeadStatusBadge({ status }: { status: LeadStatus }) {

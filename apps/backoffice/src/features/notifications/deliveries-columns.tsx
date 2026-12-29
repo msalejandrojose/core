@@ -7,6 +7,18 @@ import { CHANNEL_LABELS, type Delivery } from './types';
 
 export const deliveryColumns: ColumnDef<Delivery>[] = [
     {
+        accessorKey: 'to',
+        header: 'Destinatario',
+        cell: ({ row }) => (
+            <Link
+                to={`/notifications/deliveries/${row.original.id}`}
+                className="font-medium hover:underline"
+            >
+                {row.original.to}
+            </Link>
+        ),
+    },
+    {
         accessorKey: 'channel',
         header: 'Canal',
         cell: ({ row }) => (
@@ -23,20 +35,8 @@ export const deliveryColumns: ColumnDef<Delivery>[] = [
         ),
     },
     {
-        accessorKey: 'to',
-        header: 'Destinatario',
-        cell: ({ row }) => (
-            <Link
-                to={`/notifications/deliveries/${row.original.id}`}
-                className="font-medium hover:underline"
-            >
-                {row.original.to}
-            </Link>
-        ),
-    },
-    {
         accessorKey: 'messageTypeKey',
-        header: 'Tipo de mensaje',
+        header: 'Plantilla',
         cell: ({ row }) => (
             <span className="font-mono text-xs">{row.original.messageTypeKey}</span>
         ),

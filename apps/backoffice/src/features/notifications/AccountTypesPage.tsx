@@ -14,7 +14,7 @@ export function AccountTypesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tipos de cuenta"
-        description="Catálogo de tipos por canal. Cada tipo define los campos de configuración y de mensaje."
+        description="Los servicios de envío disponibles y qué datos pide cada uno."
         actions={
           <AccountTypeFormDialog
             trigger={

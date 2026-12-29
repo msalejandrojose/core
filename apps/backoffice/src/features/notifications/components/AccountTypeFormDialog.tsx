@@ -73,7 +73,7 @@ export function AccountTypeFormDialog({ trigger }: { trigger: ReactNode }) {
       <Form {...form}>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="at-key">Key</Label>
+            <Label htmlFor="at-key">Código</Label>
             <Input
               id="at-key"
               placeholder="email_marketing"

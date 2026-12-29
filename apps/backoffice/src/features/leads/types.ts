@@ -84,7 +84,7 @@ export const LEAD_ACTIVITY_LABELS: Record<LeadActivityType, string> = {
   NOTE: 'Nota',
   STATUS_CHANGE: 'Cambio de estado',
   ASSIGNMENT: 'Asignación',
-  SCORE_CHANGE: 'Cambio de score',
+  SCORE_CHANGE: 'Cambio de puntuación',
   FORM_SUBMISSION: 'Envío de formulario',
   EMAIL: 'Email',
   CALL: 'Llamada',
@@ -100,5 +100,5 @@ export function leadDisplayName(lead: {
   company: string | null;
 }): string {
   const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ').trim();
-  return name || lead.email || lead.company || 'Lead sin nombre';
+  return name || lead.email || lead.company || 'Contacto sin nombre';
 }

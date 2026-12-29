@@ -10,7 +10,7 @@ const formatDateTime = (iso: string | null) =>
 export const runsColumns: ColumnDef<WorkflowRunDto>[] = [
   {
     accessorKey: 'id',
-    header: 'Run',
+    header: 'Ejecución',
     cell: ({ row }) => (
       <Link
         to={`/workflows/runs/${row.original.id}`}
@@ -27,7 +27,7 @@ export const runsColumns: ColumnDef<WorkflowRunDto>[] = [
   },
   {
     accessorKey: 'currentStepKey',
-    header: 'Step actual',
+    header: 'Paso actual',
     cell: ({ row }) => (
       <span className="text-muted-foreground text-xs">
         {row.original.currentStepKey ?? '—'}
@@ -38,7 +38,7 @@ export const runsColumns: ColumnDef<WorkflowRunDto>[] = [
     accessorKey: 'isDryRun',
     header: 'Modo',
     cell: ({ row }) =>
-      row.original.isDryRun ? <Badge variant="outline">simulación</Badge> : null,
+      row.original.isDryRun ? <Badge variant="outline">Simulación</Badge> : null,
   },
   {
     accessorKey: 'startedAt',

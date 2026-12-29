@@ -1,5 +1,6 @@
-import { ArrowLeft, RefreshCw } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { DetailHeader } from '@/components/DetailHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,7 +28,6 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
 
 export function WebhookEventDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { data: event, isLoading } = useWebhookEvent(id);
   const reprocess = useReprocessWebhookEvent(id ?? '');
 
@@ -37,29 +37,18 @@ export function WebhookEventDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate('/notifications/webhooks')}
-            aria-label="Volver"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">
-              {event.source}
-              {event.type ? ` · ${event.type}` : ''}
-            </h1>
-            <div className="mt-1 flex items-center gap-2">
-              <WebhookEventStatusBadge status={event.status} />
-              <Badge variant={event.signatureValid ? 'outline' : 'destructive'}>
-                {event.signatureValid ? 'Firma válida' : 'Firma inválida'}
-              </Badge>
-            </div>
-          </div>
-        </div>
+      <DetailHeader
+        back="/notifications/webhooks"
+        title={`${event.source}${event.type ? ` · ${event.type}` : ''}`}
+        subtitle={
+          <span className="mt-1 flex flex-wrap items-center gap-2">
+            <WebhookEventStatusBadge status={event.status} />
+            <Badge variant={event.signatureValid ? 'success' : 'destructive'}>
+              {event.signatureValid ? 'Firma válida' : 'Firma inválida'}
+            </Badge>
+          </span>
+        }
+      >
         <Button
           variant="outline"
           disabled={reprocess.isPending}
@@ -71,13 +60,13 @@ export function WebhookEventDetailPage() {
           />
           {reprocess.isPending ? 'Reprocesando…' : 'Reprocesar'}
         </Button>
-      </div>
+      </DetailHeader>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Payload</CardTitle>
+              <CardTitle>Contenido recibido</CardTitle>
             </CardHeader>
             <CardContent>
               <pre className="bg-muted max-h-[32rem] overflow-auto rounded-md p-4 text-xs">

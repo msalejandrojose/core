@@ -12,7 +12,7 @@ export const accountTypeColumns: ColumnDef<SendingAccountType>[] = [
   },
   {
     accessorKey: 'key',
-    header: 'Key',
+    header: 'Código',
     cell: ({ row }) => (
       <span className="font-mono text-sm">{row.original.key}</span>
     ),
@@ -28,7 +28,7 @@ export const accountTypeColumns: ColumnDef<SendingAccountType>[] = [
     accessorKey: 'isActive',
     header: 'Estado',
     cell: ({ row }) => (
-      <Badge variant={row.original.isActive ? 'outline' : 'secondary'}>
+      <Badge variant={row.original.isActive ? 'success' : 'secondary'}>
         {row.original.isActive ? 'Activo' : 'Inactivo'}
       </Badge>
     ),

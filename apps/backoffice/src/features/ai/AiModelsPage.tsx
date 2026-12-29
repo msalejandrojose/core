@@ -25,7 +25,7 @@ function EditModelDialog({ model }: { model: AiModel }) {
   return (
     <CreateDialog
       trigger={
-        <Button variant="ghost" size="icon" className="size-8" title="Editar">
+        <Button variant="ghost" size="icon" className="size-11 md:size-9" title="Editar" aria-label="Editar">
           <Pencil size={14} />
         </Button>
       }
@@ -84,11 +84,12 @@ export function AiModelsPage() {
         title="Modelos"
         description="Modelos de OpenAI que pueden usar los agentes y su precio por millón de tokens. El coste de cada petición se calcula con estos precios."
       />
+      <div className="bg-card overflow-hidden rounded-[18px] border">
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Modelo</TableHead>
-            <TableHead>Id en la API</TableHead>
+            <TableHead>Nombre técnico</TableHead>
             <TableHead className="text-right">Entrada</TableHead>
             <TableHead className="text-right">En caché</TableHead>
             <TableHead className="text-right">Salida</TableHead>
@@ -114,7 +115,7 @@ export function AiModelsPage() {
                   {m.efforts.map((e) => EFFORT_LABELS[e] ?? e).join(' · ')}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={m.enabled ? 'default' : 'secondary'}>{m.enabled ? 'Activo' : 'Apagado'}</Badge>
+                  <Badge variant={m.enabled ? 'success' : 'secondary'}>{m.enabled ? 'Activo' : 'Apagado'}</Badge>
                 </TableCell>
                 <TableCell>
                   <EditModelDialog model={m} />
@@ -124,6 +125,7 @@ export function AiModelsPage() {
           )}
         </TableBody>
       </Table>
+      </div>
     </div>
   );
 }
