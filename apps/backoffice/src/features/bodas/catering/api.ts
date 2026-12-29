@@ -341,7 +341,21 @@ export function useSaveTable(weddingId: string) {
       if (res.error) throw res.error;
       return res.data;
     },
-    onSuccess: () => invalidateWedding(qc, weddingId),
+    onSuccess(saved) {
+      // Ya en su sitio: si se espera a recargar, la mesa salta a donde estaba.
+      if (saved)
+        qc.setQueryData<Seating>(
+          [...weddingKey(weddingId), 'seating'],
+          (old) =>
+            old && {
+              ...old,
+              tables: old.tables.some((t) => t.id === saved.id)
+                ? old.tables.map((t) => (t.id === saved.id ? saved : t))
+                : [...old.tables, saved],
+            },
+        );
+      invalidateWedding(qc, weddingId);
+    },
     onError: fail('No se pudo guardar la mesa'),
   });
 }
@@ -406,9 +420,9 @@ export const KIND_LABEL: Record<MenuKind, string> = {
 
 export const SHAPE_LABEL: Record<TableShape, string> = {
   ROUND: 'Redonda',
-  RECTANGULAR: 'Rectangular',
-  IMPERIAL: 'Imperial',
   SQUARE: 'Cuadrada',
+  RECTANGULAR: 'Larga',
+  IMPERIAL: 'Imperial',
 };
 
 export const euros = (cents: number | null | undefined) =>

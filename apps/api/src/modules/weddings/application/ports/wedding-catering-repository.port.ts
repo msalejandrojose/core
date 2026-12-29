@@ -90,6 +90,10 @@ export interface Table {
   number: number | null;
   shape: TableShape;
   seats: number;
+  /** Personas a partir de las que se monta; null = sin mínimo. */
+  minSeats: number | null;
+  /** Sin sitios asignados: sus invitados no llevan número de silla. */
+  freeSeating: boolean;
   isHeadTable: boolean;
   posX: number;
   posY: number;
@@ -102,6 +106,10 @@ export interface TableData {
   number: number | null;
   shape: TableShape;
   seats: number;
+  /** Personas a partir de las que se monta; null = sin mínimo. */
+  minSeats: number | null;
+  /** Sin sitios asignados: sus invitados no llevan número de silla. */
+  freeSeating: boolean;
   isHeadTable: boolean;
   posX: number;
   posY: number;
