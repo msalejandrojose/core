@@ -88,7 +88,7 @@ function plannerNav(
         label: 'Instagram',
         badge: waiting,
       },
-      canSettings(ctx) && { to: '/leads', label: 'Contactos' },
+      canSettings(ctx) && { to: '/leads', label: 'Interesados' },
     ),
     ...group(
       'Fincas y proveedores',
@@ -110,8 +110,7 @@ function plannerNav(
       ctx.canManageAgents && { to: '/agentes', label: 'Agentes' },
       canManageLegal(ctx) && { to: '/legal', label: 'Legal' },
       // Quien entra en los ajustes lo tiene allí, junto a los usuarios.
-      can('team') &&
-        !canSettings(ctx) && { to: '/equipo', label: 'Equipo' },
+      can('team') && !canSettings(ctx) && { to: '/equipo', label: 'Equipo' },
     ),
   ];
 }
@@ -144,7 +143,13 @@ export const SETTINGS_NAV: NavGroup[] = [
     },
   ),
   ...group(
-    'Workflows',
+    'Contenido',
+    { to: '/forms', label: 'Formularios' },
+    { to: '/files', label: 'Archivos' },
+  ),
+  // Lo que solo se toca de vez en cuando y pide saber del tema.
+  ...group(
+    'Técnico',
     // La ficha y el editor de un workflow cuelgan de /workflows/:key.
     {
       to: '/workflows/definitions',
@@ -153,20 +158,16 @@ export const SETTINGS_NAV: NavGroup[] = [
     },
     { to: '/workflows/runs', label: 'Ejecuciones' },
     { to: '/workflows/events', label: 'Eventos' },
-  ),
-  ...group(
-    'Contenido',
-    { to: '/forms', label: 'Formularios' },
-    { to: '/files', label: 'Archivos' },
-  ),
-  ...group(
-    'IA',
     { to: '/ai/models', label: 'Modelos' },
     { to: '/ai/usage', label: 'Consumo' },
   ),
 ];
 
 export const SETTINGS_HOME = '/users';
+
+/** Lleva la gerencia de una sola finca: sus precios caben en el menú. */
+export const managesOne = (ctx: WeddingContext) =>
+  ctx.venues.filter((v) => v.role === 'MANAGER').length === 1;
 
 function venueNav(ctx: WeddingContext, unread: number): NavGroup[] {
   const manager = ctx.venues.some((v) => v.role === 'MANAGER');
@@ -189,8 +190,14 @@ function venueNav(ctx: WeddingContext, unread: number): NavGroup[] {
     ...group(
       'Ventas',
       manager && { to: '/presupuestos', label: 'Presupuestos' },
-      manager && { to: '/facturacion', label: 'Facturación' },
+      // Con varias fincas hay que saber de cuál: se abre desde Presupuestos.
+      managesOne(ctx) && {
+        to: '/presupuestos/precios',
+        label: 'Precios y condiciones',
+      },
+      manager && { to: '/facturacion', label: 'Comisiones de Unaly' },
     ),
+    ...group('Mensajes', { to: '/mensajes', label: 'Mensajes', badge: unread }),
     ...(one
       ? group(
           'Mi finca',
@@ -198,14 +205,13 @@ function venueNav(ctx: WeddingContext, unread: number): NavGroup[] {
           { to: tab('espacios'), label: 'Espacios' },
           { to: tab('carta'), label: 'Carta' },
           { to: tab('personal'), label: 'Personal' },
-          manager && { to: tab('equipo'), label: 'Equipo' },
+          manager && { to: tab('equipo'), label: 'Accesos' },
           { to: tab('resenas'), label: 'Reseñas' },
         )
       : group(
           'Mis fincas',
           ...ctx.venues.map((v) => ({ to: `/fincas/${v.id}`, label: v.name })),
         )),
-    ...group('Mensajes', { to: '/mensajes', label: 'Mensajes', badge: unread }),
   ];
 }
 
@@ -276,6 +282,24 @@ export function weddingNav(
   return [
     ...group('Resumen', { to: `/bodas/${id}`, label: 'Resumen', end: true }),
     ...group(
+      'Preparativos',
+      { to: to('tareas'), label: 'Tareas' },
+      { to: to('documentos'), label: 'Documentos' },
+      (!planner || specials.history) && {
+        to: to('historial'),
+        label: 'Historial',
+      },
+    ),
+    // La finca no ve importes de la pareja.
+    ...group(
+      'Presupuesto',
+      planner &&
+        areas.finance !== 'NONE' && {
+          to: to('presupuesto'),
+          label: 'Presupuesto',
+        },
+    ),
+    ...group(
       'Invitados',
       guests && { to: to('invitados'), label: 'Lista' },
       guests && { to: to('invitaciones'), label: 'Invitaciones' },
@@ -287,24 +311,9 @@ export function weddingNav(
       guests && { to: to('entregas'), label: 'Entregas' },
     ),
     ...group(
-      'Preparativos',
-      { to: to('tareas'), label: 'Tareas' },
-      // La finca no ve importes de la pareja.
-      planner &&
-        areas.finance !== 'NONE' && {
-          to: to('presupuesto'),
-          label: 'Presupuesto',
-        },
-      { to: to('documentos'), label: 'Documentos' },
-      (!planner || specials.history) && {
-        to: to('historial'),
-        label: 'Historial',
-      },
-    ),
-    ...group(
       'El día',
       { to: to('cronograma'), label: 'Cronograma' },
-      { to: to('operativa'), label: 'Operativa' },
+      { to: to('operativa'), label: 'Espacios y personal' },
       // La finca y el catering no entran en el álbum ni en la música.
       planner && guests && { to: to('musica'), label: 'Música' },
       { to: to('directo'), label: 'En directo' },
@@ -341,9 +350,13 @@ export function activeNav(
   search: string,
 ): { group: NavGroup; item: NavItem } | null {
   const find = (on: (item: NavItem) => boolean | undefined) => {
+    let best: { group: NavGroup; item: NavItem } | null = null;
     for (const g of groups)
-      for (const item of g.items) if (on(item)) return { group: g, item };
-    return null;
+      for (const item of g.items)
+        // Si una sección cuelga de otra, la más concreta.
+        if (on(item) && (!best || item.to.length > best.item.to.length))
+          best = { group: g, item };
+    return best;
   };
   // Antes la sección de esa dirección que otra a la que también pertenezca.
   return (

@@ -45,10 +45,8 @@ export function CreateLeadDialog({ trigger }: { trigger: ReactNode }) {
     },
   });
 
-  const set =
-    (k: keyof State) =>
-    (e: { target: { value: string } }) =>
-      setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof State) => (e: { target: { value: string } }) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = () => {
     if (form.email.trim() === '' && form.phone.trim() === '') {
@@ -70,7 +68,7 @@ export function CreateLeadDialog({ trigger }: { trigger: ReactNode }) {
   return (
     <CreateDialog
       trigger={trigger}
-      title="Nuevo contacto"
+      title="Añadir interesado"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -135,7 +133,7 @@ export function CreateLeadDialog({ trigger }: { trigger: ReactNode }) {
               setForm((f) => ({ ...f, consentGiven: c === true }))
             }
           />
-          El contacto ha dado su consentimiento
+          La persona ha dado su consentimiento
         </label>
         {error && <p className="text-destructive text-sm">{error}</p>}
       </div>

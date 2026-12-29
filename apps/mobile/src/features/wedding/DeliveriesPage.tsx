@@ -150,7 +150,7 @@ export default function DeliveriesPage() {
 
   return (
     <Screen
-      title="Entregas a la finca"
+      title="Enviar a la finca"
       back="/tabs/home"
       onRefresh={weddingId ? reload : undefined}
     >

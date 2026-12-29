@@ -51,6 +51,12 @@ const HOUR_FORMAT = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'Europe/Madrid',
 });
 
+export const hourLabel = (value: string) => HOUR_FORMAT.format(new Date(value));
+
+/** El día de la cita, "2027-01-16", en hora de España. */
+export const slotDay = (value: string) =>
+  new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+
 /** Los huecos libres por día, para elegir primero el día y luego la hora. */
 export function slotsByDay(
   slots: string[],

@@ -114,9 +114,12 @@ export default function TabsShell() {
         <Route exact path="/tabs/home/asistente" component={AssistantPage} />
         <Route
           exact
-          path="/tabs/home/recordatorios"
+          path="/tabs/tareas/recordatorios"
           component={RemindersPage}
         />
+        <Route exact path="/tabs/home/recordatorios">
+          <Redirect to="/tabs/tareas/recordatorios" />
+        </Route>
         <Route exact path="/tabs/home/avisos" component={WeddingNoticesPage} />
         <Route exact path="/tabs/tareas" component={TasksPage} />
         <Route exact path="/tabs/invitados" component={GuestsPage} />

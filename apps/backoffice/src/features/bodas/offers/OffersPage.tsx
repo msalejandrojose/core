@@ -13,6 +13,7 @@ import {
 } from '../components/kit';
 import { formatDateTime, formatDay, formatEuros } from '../format';
 import type { BodasOutletContext } from '../layout/BodasLayout';
+import { managesOne } from '../layout/nav';
 import {
   eventLabel,
   STATE,
@@ -39,7 +40,7 @@ const matches = (states: OfferState[] | null) => (o: OfferListItem) =>
 
 /** Los presupuestos de la finca a parejas que aún no tienen boda aquí. */
 export function OffersPage() {
-  const { ctx } = useOutletContext<BodasOutletContext>();
+  const { ctx, main } = useOutletContext<BodasOutletContext>();
   const { venueId, managed, canManage } = useOfferVenue(ctx);
   const [, setParams] = useSearchParams();
   const { data, isLoading, isError, refetch } = useOffers(venueId);
@@ -65,11 +66,13 @@ export function OffersPage() {
         actions={
           canManage && (
             <>
-              <Button asChild variant="outline" className="h-11 rounded-xl">
-                <Link to={`/presupuestos/precios${q}`}>
-                  Precios y condiciones
-                </Link>
-              </Button>
+              {!(main === 'VENUE' && managesOne(ctx)) && (
+                <Button asChild variant="outline" className="h-11 rounded-xl">
+                  <Link to={`/presupuestos/precios${q}`}>
+                    Precios y condiciones
+                  </Link>
+                </Button>
+              )}
               <Button asChild className="h-11 rounded-xl">
                 <Link to={`/presupuestos/nuevo${q}`}>Nuevo presupuesto</Link>
               </Button>
