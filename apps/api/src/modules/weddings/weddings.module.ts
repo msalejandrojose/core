@@ -13,17 +13,24 @@ import {
   WeddingAppointmentsController,
 } from './infrastructure/http/wedding-appointments.controller';
 import { PrismaWeddingAppointmentRepository } from './infrastructure/persistence/prisma-wedding-appointment.repository';
+import { WEDDING_AGREEMENT_REPOSITORY } from './application/ports/wedding-agreement-repository.port';
 import { WEDDING_OFFER_REPOSITORY } from './application/ports/wedding-offer-repository.port';
 import { WEDDING_BUDGET_VERSION_REPOSITORY } from './application/ports/wedding-budget-version-repository.port';
 import { CoupleBudgetUseCases } from './application/use-cases/couple-budget.use-cases';
 import { WeddingCoupleBudgetController } from './infrastructure/http/wedding-couple-budget.controller';
 import { PrismaWeddingBudgetVersionRepository } from './infrastructure/persistence/prisma-wedding-budget-version.repository';
+import { AgreementsUseCases } from './application/use-cases/agreements.use-cases';
 import { CoupleOfferUseCases } from './application/use-cases/couple-offer.use-cases';
 import { OffersUseCases } from './application/use-cases/offers.use-cases';
 import {
   CoupleOfferController,
   WeddingOffersController,
 } from './infrastructure/http/wedding-offers.controller';
+import {
+  SupplierAgreementController,
+  WeddingAgreementsController,
+} from './infrastructure/http/wedding-agreements.controller';
+import { PrismaWeddingAgreementRepository } from './infrastructure/persistence/prisma-wedding-agreement.repository';
 import { PrismaWeddingOfferRepository } from './infrastructure/persistence/prisma-wedding-offer.repository';
 import { OfferPrivacyScheduler } from './infrastructure/scheduler/offer-privacy.scheduler';
 import { AppointmentPrivacyScheduler } from './infrastructure/scheduler/appointment-privacy.scheduler';
@@ -245,6 +252,8 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingCatererController,
     WeddingOffersController,
     CoupleOfferController,
+    WeddingAgreementsController,
+    SupplierAgreementController,
   ],
   providers: [
     {
@@ -253,6 +262,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     OffersUseCases,
     CoupleOfferUseCases,
+    {
+      provide: WEDDING_AGREEMENT_REPOSITORY,
+      useClass: PrismaWeddingAgreementRepository,
+    },
+    AgreementsUseCases,
     CoupleBudgetUseCases,
     {
       provide: WEDDING_BUDGET_VERSION_REPOSITORY,

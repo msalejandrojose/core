@@ -27,7 +27,10 @@ export default defineConfig({
     react(),
     // Las páginas de cada boda van por enlace privado: fuera del sitemap.
     sitemap({
-      filter: (page) => !/\/(rsvp|proveedor|album|web-boda|encuesta|resenas-finca|presupuesto)/.test(page),
+      filter: (page) =>
+        !/\/(rsvp|proveedor|album|web-boda|encuesta|resenas-finca|presupuesto|acuerdo)/.test(
+          page,
+        ),
     }),
   ],
   vite: {

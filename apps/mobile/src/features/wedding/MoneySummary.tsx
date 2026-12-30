@@ -85,6 +85,17 @@ export function MoneySummary({
         </>
       )}
 
+      <div className="bodas-card bodas-money-rows">
+        <RowLink to="/tabs/pagos/acuerdos">
+          <span>
+            <strong>Acuerdos</strong>
+            <Muted>
+              Lo hablado con cada proveedor, por escrito y con su sí
+            </Muted>
+          </span>
+        </RowLink>
+      </div>
+
       <div className="bodas-money-cols">
         <div>
           {!over && open.length > 0 && (

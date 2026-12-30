@@ -465,6 +465,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         await tx.weddingNotice.deleteMany({ where });
         await tx.weddingVenueNote.deleteMany({ where });
         await tx.weddingAppointment.deleteMany({ where });
+        await tx.weddingAgreement.deleteMany({ where });
         await eraseOffers(tx, where);
         // La reseña de la finca se queda: es pública y la quita la pareja.
         await tx.weddingSurveyResponse.deleteMany({ where });
