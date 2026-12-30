@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -9,8 +10,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiConsumes,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -29,6 +34,7 @@ import {
   GuestGroupInputDto,
   GuestInputDto,
   GuestListDto,
+  GuestSheetDto,
   ImportGuestsDto,
   ImportResultDto,
   SendInvitationsDto,
@@ -36,6 +42,8 @@ import {
   UpdateGuestDto,
   UpdateGuestGroupDto,
 } from './dto/guests.dto';
+
+const MAX_SHEET_BYTES = 5 * 1024 * 1024;
 
 // Invitados de una boda, agrupados por familia. Editan el organizador y los
 // novios (también desde su app, por eso no lleva @RequiresPermission: el
@@ -82,6 +90,27 @@ export class WeddingGuestsController {
     return GuestGroupDto.from(await this.guests.createGroup(actor, id, dto));
   }
 
+  @Post('weddings/:id/guest-groups/read-file')
+  @HttpCode(HttpStatus.OK)
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Leer un Excel o CSV de invitados sin guardar nada',
+  })
+  @ApiOkResponse({ type: GuestSheetDto })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_SHEET_BYTES } }),
+  )
+  async readFile(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<GuestSheetDto> {
+    if (!file)
+      throw new BadRequestException('Falta el archivo en el campo "file".');
+    const actor = await this.actors.resolve(user.sub);
+    return this.guests.readFile(actor, id, file.buffer);
+  }
+
   @Post('weddings/:id/guest-groups/import')
   @ApiOperation({ summary: 'Alta masiva de grupos (lista pegada o importada)' })
   @ApiCreatedResponse({ type: ImportResultDto })
@@ -113,6 +142,8 @@ export class WeddingGuestsController {
       reminder: dto.reminder ?? false,
       details: dto.details ?? false,
       prepare: dto.prepare ?? false,
+      message: dto.message,
+      copied: dto.copied ?? false,
     });
     return results.map((x) => SendResultDto.from(x));
   }

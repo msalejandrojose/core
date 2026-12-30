@@ -29,12 +29,9 @@ import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
 import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { CoupleOfferUseCases } from '../../application/use-cases/couple-offer.use-cases';
-import {
-  OffersUseCases,
-  type PdfFile,
-} from '../../application/use-cases/offers.use-cases';
+import { OffersUseCases } from '../../application/use-cases/offers.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
-import { attachment } from './attachment';
+import { sendPdf } from './send-pdf';
 import {
   AskSignatureDto,
   CoupleMessageDto,
@@ -58,15 +55,6 @@ import {
 
 const PDF = 'application/pdf';
 const pdfResponse = { schema: { type: 'string', format: 'binary' } } as const;
-
-function sendPdf(res: Response, file: PdfFile): void {
-  res.set({
-    'Content-Type': PDF,
-    'Content-Disposition': attachment(file.name),
-    'Cache-Control': 'private, no-store',
-  });
-  res.send(file.body);
-}
 
 // Los presupuestos de una finca. Los hace su gerencia; la organización solo ve
 // los firmados que la finca le ha pasado para dar de alta la boda.

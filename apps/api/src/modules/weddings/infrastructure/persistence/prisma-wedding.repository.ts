@@ -94,6 +94,10 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
             { partnerBName: { contains: q } },
             { contactEmail: { contains: q } },
             { contactPhone: { contains: q } },
+            { partnerALastName: { contains: q } },
+            { partnerBLastName: { contains: q } },
+            { partnerBEmail: { contains: q } },
+            { partnerBPhone: { contains: q } },
             { venue: { name: { contains: q } } },
           ],
         })),
@@ -166,6 +170,10 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
       ...this.toListItem(row, stats),
       contactEmail: row.contactEmail,
       contactPhone: row.contactPhone,
+      partnerALastName: row.partnerALastName,
+      partnerBLastName: row.partnerBLastName,
+      partnerBEmail: row.partnerBEmail,
+      partnerBPhone: row.partnerBPhone,
       leadSource: row.leadSource,
       notes: row.notes,
       rsvpDeadline: row.rsvpDeadline,
@@ -212,6 +220,10 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
               // Lo que ya habían puesto ellos no se borra.
               contactEmail: data.contactEmail ?? undefined,
               contactPhone: data.contactPhone ?? undefined,
+              partnerALastName: data.partnerALastName ?? undefined,
+              partnerBLastName: data.partnerBLastName ?? undefined,
+              partnerBEmail: data.partnerBEmail ?? undefined,
+              partnerBPhone: data.partnerBPhone ?? undefined,
               budgetTargetCents: data.budgetTargetCents ?? undefined,
               estimatedGuests: data.estimatedGuests ?? undefined,
               leadSource: data.leadSource ?? undefined,
@@ -319,9 +331,14 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   }
 
   async removeCouple(weddingId: string, userId: string): Promise<void> {
-    await this.prisma.weddingCouple.deleteMany({
-      where: { weddingId, userId },
-    });
+    await this.prisma.$transaction([
+      this.prisma.weddingCouple.deleteMany({ where: { weddingId, userId } }),
+      // Las tareas que tenía vuelven a estar sin repartir.
+      this.prisma.weddingTask.updateMany({
+        where: { weddingId, assigneeId: userId, responsible: 'COUPLE' },
+        data: { assigneeId: null },
+      }),
+    ]);
   }
 
   async coupleWeddingIdsOf(userId: string): Promise<string[]> {

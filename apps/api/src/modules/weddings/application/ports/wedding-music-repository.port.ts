@@ -31,6 +31,8 @@ export interface Song {
   title: string;
   artist: string | null;
   mustPlay: boolean;
+  /** Los novios la han dado por buena. */
+  acceptedAt: Date | null;
   removedAt: Date | null;
   playedAt: Date | null;
   createdAt: Date;
@@ -89,8 +91,12 @@ export interface WeddingMusicRepositoryPort {
   updateSong(
     weddingId: string,
     songId: string,
-    data: Partial<Pick<Song, 'mustPlay' | 'removedAt' | 'playedAt'>>,
+    data: Partial<
+      Pick<Song, 'mustPlay' | 'acceptedAt' | 'removedAt' | 'playedAt'>
+    >,
   ): Promise<boolean>;
+  /** Da por buenas varias a la vez, menos las quitadas. */
+  acceptSongs(weddingId: string, songIds: string[], at: Date): Promise<number>;
 
   moments(weddingId: string): Promise<SavedMoment[]>;
   /** Uno de los de siempre: crea su fila si no la tenía. */

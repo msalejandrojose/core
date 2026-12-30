@@ -19,6 +19,7 @@ import type {
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
+import type { NoticesUseCases } from './notices.use-cases';
 import { PlanningUseCases } from './planning.use-cases';
 
 const W = { id: 'w1', venueId: 'v1' };
@@ -134,46 +135,63 @@ describe('reglas de tareas, cronograma y documentos', () => {
   });
 });
 
-describe('PlanningUseCases.updateTask', () => {
-  const task: Task = {
-    id: 't1',
-    weddingId: 'w1',
-    phaseId: null,
-    title: 'Elegir fotógrafo',
-    description: null,
-    responsible: 'COUPLE',
-    assignee: null,
-    status: 'TODO',
-    dueDate: null,
-    completedAt: null,
-    visibleToCouple: true,
-    sortOrder: 0,
+const task: Task = {
+  id: 't1',
+  weddingId: 'w1',
+  phaseId: null,
+  title: 'Elegir fotógrafo',
+  description: null,
+  responsible: 'COUPLE',
+  assignee: null,
+  status: 'TODO',
+  dueDate: null,
+  completedAt: null,
+  visibleToCouple: true,
+  byVenue: false,
+  sortOrder: 0,
+};
+
+function setup(over: Partial<Task> = {}) {
+  const planning = {
+    findTask: jest.fn(async () => ({ ...task, ...over })),
+    createTask: jest.fn(async (_w: string, data: Partial<Task>) => ({
+      ...task,
+      ...data,
+    })),
+    deleteTask: jest.fn(async () => undefined),
+    updateTask: jest.fn(async (_id: string, data: Partial<Task>) => ({
+      ...task,
+      ...data,
+    })),
+  } as unknown as WeddingPlanningRepositoryPort;
+  const weddings = {
+    findById: jest.fn(
+      async () =>
+        ({
+          id: 'w1',
+          venue: { id: 'v1' },
+          couple: [{ id: 'novia' }, { id: 'novio' }],
+        }) as unknown as WeddingDetail,
+    ),
+    isPlanner: jest.fn(async (id: string) => id === 'admin'),
+  } as unknown as WeddingRepositoryPort;
+  const notices = {
+    taskAssigned: jest.fn(async () => undefined),
+    taskSettled: jest.fn(async () => undefined),
   };
-
-  function setup() {
-    const planning = {
-      findTask: jest.fn(async () => task),
-      updateTask: jest.fn(async (_id: string, data: Partial<Task>) => ({
-        ...task,
-        ...data,
-      })),
-    } as unknown as WeddingPlanningRepositoryPort;
-    const weddings = {
-      findById: jest.fn(
-        async () =>
-          ({ id: 'w1', venue: { id: 'v1' } }) as unknown as WeddingDetail,
-      ),
-    } as unknown as WeddingRepositoryPort;
-    return {
-      uc: new PlanningUseCases(
-        planning,
-        weddings,
-        {} as WeddingVenueRepositoryPort,
-      ),
+  return {
+    uc: new PlanningUseCases(
       planning,
-    };
-  }
+      weddings,
+      {} as WeddingVenueRepositoryPort,
+      notices as unknown as NoticesUseCases,
+    ),
+    planning,
+    notices,
+  };
+}
 
+describe('PlanningUseCases.updateTask', () => {
   it('los novios marcan como hecha una tarea suya', async () => {
     const { uc, planning } = setup();
     const res = await uc.updateTask(couple, 't1', { status: 'DONE' });
@@ -200,6 +218,120 @@ describe('PlanningUseCases.updateTask', () => {
     await expect(
       uc.updateTask(staff, 't1', { status: 'DONE' }),
     ).rejects.toThrow();
+  });
+});
+
+describe('repartirse las tareas', () => {
+  const person = (id: string) => ({ id }) as Task['assignee'];
+
+  it('cualquiera de los dos la pasa al otro, y se le avisa', async () => {
+    const { uc, planning, notices } = setup();
+    (planning.updateTask as jest.Mock).mockResolvedValue({
+      ...task,
+      assignee: person('novio'),
+    });
+    const res = await uc.updateTask(couple, 't1', { assigneeId: 'novio' });
+    expect(res.canAssign).toBe(true);
+    expect(planning.updateTask).toHaveBeenCalledWith('t1', {
+      assigneeId: 'novio',
+    });
+    expect(notices.taskAssigned).toHaveBeenCalledWith(
+      'novia',
+      'w1',
+      expect.objectContaining({ id: 't1' }),
+      'novio',
+    );
+  });
+
+  it('solo a uno de los dos, y sin cambiar nada más', async () => {
+    const { uc } = setup();
+    await expect(
+      uc.updateTask(couple, 't1', { assigneeId: 'admin' }),
+    ).rejects.toThrow('uno de los dos');
+    await expect(
+      uc.updateTask(couple, 't1', { assigneeId: 'novio', title: 'Otra' }),
+    ).rejects.toThrow('permiso');
+  });
+
+  it('no reparten las de la organización ni las que no ven; la finca, tampoco', async () => {
+    const team = setup({ responsible: 'PLANNER' });
+    await expect(
+      team.uc.updateTask(couple, 't1', { assigneeId: 'novio' }),
+    ).rejects.toThrow('permiso');
+    const hidden = setup({ visibleToCouple: false });
+    await expect(
+      hidden.uc.updateTask(couple, 't1', { assigneeId: 'novio' }),
+    ).rejects.toThrow();
+    await expect(
+      setup().uc.updateTask(manager, 't1', { assigneeId: 'novio' }),
+    ).rejects.toThrow();
+  });
+
+  it('al hacerla se retira el aviso de quien la tenía', async () => {
+    const { uc, planning, notices } = setup({ assignee: person('novio') });
+    (planning.updateTask as jest.Mock).mockResolvedValue({
+      ...task,
+      status: 'DONE',
+      assignee: person('novio'),
+    });
+    await uc.updateTask(couple, 't1', { status: 'DONE' });
+    expect(notices.taskSettled).toHaveBeenCalledWith('t1', 'novio');
+    expect(notices.taskAssigned).not.toHaveBeenCalled();
+  });
+
+  it('si pasa a la organización, los novios dejan de tenerla', async () => {
+    const { uc, planning } = setup({ assignee: person('novio') });
+    await uc.updateTask(planner, 't1', { responsible: 'PLANNER' });
+    expect(planning.updateTask).toHaveBeenCalledWith('t1', {
+      responsible: 'PLANNER',
+      assigneeId: null,
+    });
+  });
+});
+
+describe('tareas de la finca', () => {
+  const own = { responsible: 'VENUE' as const, byVenue: true };
+
+  it('el gerente se pone tareas, pero no a los demás', async () => {
+    const { uc, planning } = setup();
+    const body = { title: 'Revisar la carpa', responsible: 'VENUE' as const };
+    expect(await uc.createTask(manager, 'w1', body)).toMatchObject({
+      byVenue: true,
+      canEdit: true,
+    });
+    for (const [a, b] of [
+      [manager, { ...body, responsible: 'COUPLE' as const }],
+      [manager, { ...body, assigneeId: 'admin' }],
+      [staff, body],
+      [couple, body],
+    ] as const)
+      await expect(uc.createTask(a, 'w1', b)).rejects.toThrow('permiso');
+    expect(planning.createTask).toHaveBeenCalledTimes(1);
+    await uc.createTask(planner, 'w1', body);
+    expect(planning.createTask).toHaveBeenLastCalledWith(
+      'w1',
+      expect.objectContaining({ byVenue: false }),
+    );
+  });
+
+  it('cambia y borra las suyas; las que le pone la organización, no', async () => {
+    const mine = setup(own);
+    await mine.uc.updateTask(manager, 't1', { title: 'Otra' });
+    await expect(
+      mine.uc.updateTask(manager, 't1', { responsible: 'COUPLE' }),
+    ).rejects.toThrow('permiso');
+    await expect(
+      mine.uc.updateTask(staff, 't1', { title: 'Otra' }),
+    ).rejects.toThrow('permiso');
+    await mine.uc.deleteTask(manager, 't1');
+    const theirs = setup({ ...own, byVenue: false });
+    await theirs.uc.updateTask(manager, 't1', { status: 'DONE' });
+    await expect(
+      theirs.uc.updateTask(manager, 't1', { title: 'Otra' }),
+    ).rejects.toThrow('permiso');
+    await expect(theirs.uc.deleteTask(manager, 't1')).rejects.toThrow(
+      'permiso',
+    );
   });
 });
 
@@ -231,6 +363,7 @@ describe('PlanningUseCases.updateTimelineItem', () => {
       planning,
       weddings,
       {} as WeddingVenueRepositoryPort,
+      {} as NoticesUseCases,
     );
     return { uc, planning };
   }

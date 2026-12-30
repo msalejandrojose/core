@@ -170,7 +170,7 @@ export default function WeddingSiteMine({
                 className="wb-button wb-mine__gifts"
                 onClick={() => onOpen('canciones')}
               >
-                Canciones para el DJ
+                Canciones para la fiesta
               </button>
             )}
             {mine.hasGiftList && (

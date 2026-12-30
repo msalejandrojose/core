@@ -186,7 +186,7 @@ export function submitRsvp(
   return call(token, { method: 'POST', body: JSON.stringify(body) });
 }
 
-/** Una canción para el DJ. */
+/** Una canción para la fiesta. */
 export const askSong = (token: string, body: AskSong) =>
   call(token, { method: 'POST', body: JSON.stringify(body) }, '/songs');
 

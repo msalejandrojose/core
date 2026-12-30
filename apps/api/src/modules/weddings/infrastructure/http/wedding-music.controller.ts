@@ -27,6 +27,7 @@ import { GuestMusicUseCases } from '../../application/use-cases/guest-music.use-
 import { MusicUseCases } from '../../application/use-cases/music.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
 import {
+  AcceptSongsDto,
   AskSongDto,
   CoupleMusicDto,
   GuestMusicDto,
@@ -94,8 +95,25 @@ export class WeddingMusicController {
     return TeamMusicDto.from(await this.music.remind(actor, id));
   }
 
+  @Post('songs/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Pasar al DJ varias de las pedidas' })
+  @ApiOkResponse({ type: CoupleMusicDto })
+  async acceptSongs(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AcceptSongsDto,
+  ): Promise<CoupleMusicDto> {
+    const actor = await this.actors.resolve(user.sub);
+    return CoupleMusicDto.from(
+      await this.music.acceptSongs(actor, id, dto.songIds),
+    );
+  }
+
   @Patch('songs/:songId')
-  @ApiOperation({ summary: 'Que no falte, quitarla o devolverla' })
+  @ApiOperation({
+    summary: 'Pasarla al DJ, que no falte, quitarla o devolverla',
+  })
   @ApiOkResponse({ type: CoupleMusicDto })
   async markSong(
     @CurrentUser() user: AccessTokenPayload,

@@ -37,6 +37,7 @@ import {
   leadFor,
   noticeEmail,
   rsvpKey,
+  taskKey,
   TOPIC_AREA,
   topicsFor,
   withDefaults,
@@ -492,6 +493,49 @@ export class NoticesUseCases {
     });
   }
 
+  /** Le han pasado una tarea a uno de los novios: solo a esa persona. */
+  async taskAssigned(
+    actorId: string,
+    weddingId: string,
+    task: { id: string; title: string; dueDate: Date | null },
+    assigneeId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('tarea asignada', async () => {
+      if (assigneeId === actorId) return;
+      const w = await this.notices.parties(weddingId);
+      if (!w?.couple.includes(assigneeId)) return;
+      const due = task.dueDate
+        ? ` Antes del ${task.dueDate.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.`
+        : '';
+      await this.send(
+        [{ userId: assigneeId, audience: 'COUPLE' }],
+        {
+          topic: 'TASK',
+          weddingId,
+          key: taskKey(task.id),
+          title: `${await this.nameOf(actorId)} te ha pasado una tarea`,
+          body: `${task.title}.${due}`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/tareas',
+        now,
+      );
+    });
+  }
+
+  /** Ya está hecha o la lleva otra persona: su aviso sobra. */
+  async taskSettled(
+    taskId: string,
+    userId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('tarea resuelta', () =>
+      this.notices.markKeyRead(taskKey(taskId), { userId }, now),
+    );
+  }
+
   /** Un invitado ha hecho un regalo: solo a los novios, y sin la cantidad. */
   async gift(
     weddingId: string,
@@ -520,10 +564,14 @@ export class NoticesUseCases {
     });
   }
 
-  /** Faltan canciones para algún momento: lo recuerda la organización. */
+  /**
+   * Faltan canciones para algún momento o hay peticiones sin mirar: lo
+   * recuerda la organización.
+   */
   async music(
     weddingId: string,
     moments: string[],
+    waiting: number,
     now = new Date(),
   ): Promise<void> {
     await this.safely('música', async () => {
@@ -535,8 +583,17 @@ export class NoticesUseCases {
           topic: 'MUSIC',
           weddingId,
           key: `music:${weddingId}`,
-          title: 'Faltan canciones por elegir',
-          body: `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+          title: moments.length
+            ? 'Faltan canciones por elegir'
+            : 'Tenéis canciones por mirar',
+          body: [
+            moments.length &&
+              `${capital(joinNames(moments.map((m) => m.toLowerCase())))}. Elegidlas y le llegan al DJ.`,
+            waiting &&
+              `Los invitados han pedido ${waiting === 1 ? 'una canción que aún no habéis mirado' : `${waiting} canciones que aún no habéis mirado`}.`,
+          ]
+            .filter(Boolean)
+            .join(' '),
           important: false,
           revision: null,
         },
@@ -592,12 +649,7 @@ export class NoticesUseCases {
   async offer(
     offer: { id: string; coupleNames: string; venueName: string },
     what:
-      | 'INTERESTED'
-      | 'ACCEPTED'
-      | 'DECLINED'
-      | 'MESSAGE'
-      | 'SIGNED'
-      | 'TOLD',
+      'INTERESTED' | 'ACCEPTED' | 'DECLINED' | 'MESSAGE' | 'SIGNED' | 'TOLD',
     managers: string[],
     now = new Date(),
   ): Promise<void> {
@@ -656,6 +708,36 @@ export class NoticesUseCases {
           revision: null,
         },
         () => `/tabs/pagos/finca/${saved.quoteId}`,
+        now,
+      );
+    });
+  }
+
+  /** La finca o un proveedor ha contestado a lo acordado: solo a los novios. */
+  async agreementAnswered(
+    agreement: { id: string; weddingId: string; name: string },
+    confirmed: boolean,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('acuerdo contestado', async () => {
+      const w = await this.notices.parties(agreement.weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'OFFER', { audiences: ['COUPLE'] }),
+        {
+          topic: 'OFFER',
+          weddingId: agreement.weddingId,
+          key: `agreement:${agreement.id}`,
+          title: confirmed
+            ? `${agreement.name} ha confirmado lo acordado`
+            : `${agreement.name} pide cambiar algo de lo acordado`,
+          body: confirmed
+            ? 'Tenéis por escrito lo que incluye, con su nombre y la fecha.'
+            : 'Miradlo y mandádselo otra vez cuando os parezca bien.',
+          important: true,
+          revision: null,
+        },
+        () => `/tabs/pagos/acuerdos/${agreement.id}`,
         now,
       );
     });

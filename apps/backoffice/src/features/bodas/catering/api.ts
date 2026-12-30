@@ -341,7 +341,21 @@ export function useSaveTable(weddingId: string) {
       if (res.error) throw res.error;
       return res.data;
     },
-    onSuccess: () => invalidateWedding(qc, weddingId),
+    onSuccess(saved) {
+      // Ya en su sitio: si se espera a recargar, la mesa salta a donde estaba.
+      if (saved)
+        qc.setQueryData<Seating>(
+          [...weddingKey(weddingId), 'seating'],
+          (old) =>
+            old && {
+              ...old,
+              tables: old.tables.some((t) => t.id === saved.id)
+                ? old.tables.map((t) => (t.id === saved.id ? saved : t))
+                : [...old.tables, saved],
+            },
+        );
+      invalidateWedding(qc, weddingId);
+    },
     onError: fail('No se pudo guardar la mesa'),
   });
 }
@@ -406,9 +420,9 @@ export const KIND_LABEL: Record<MenuKind, string> = {
 
 export const SHAPE_LABEL: Record<TableShape, string> = {
   ROUND: 'Redonda',
-  RECTANGULAR: 'Rectangular',
-  IMPERIAL: 'Imperial',
   SQUARE: 'Cuadrada',
+  RECTANGULAR: 'Larga',
+  IMPERIAL: 'Imperial',
 };
 
 export const euros = (cents: number | null | undefined) =>
@@ -418,3 +432,33 @@ export const euros = (cents: number | null | undefined) =>
         style: 'currency',
         currency: 'EUR',
       });
+
+/** El plano y quién va en cada mesa, en PDF para imprimir. */
+export function useSeatingPdf(w: { id: string; title: string }) {
+  return useMutation({
+    mutationFn: async (needs: boolean) => {
+      const { data, error } = await apiClient.GET(
+        '/weddings/{id}/seating/pdf',
+        {
+          params: {
+            path: { id: w.id },
+            query: { needs: needs ? 'true' : 'false' },
+          },
+          parseAs: 'blob',
+        },
+      );
+      if (error || !data) throw error;
+      return data as unknown as Blob;
+    },
+    onSuccess(blob, needs) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Mesas ${w.title}${needs ? '' : ' (sin alergias)'}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('PDF descargado: ábrelo para imprimirlo');
+    },
+    onError: fail('No se pudo preparar el PDF'),
+  });
+}

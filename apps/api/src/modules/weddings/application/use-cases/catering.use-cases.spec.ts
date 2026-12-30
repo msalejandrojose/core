@@ -1,4 +1,9 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+// pdfkit trae módulos ESM que jest no carga; el PDF se mira en la app.
+jest.mock('../../infrastructure/pdf/seating-pdf', () => ({
+  renderSeatingPdf: jest.fn(() => Promise.resolve(Buffer.from('%PDF'))),
+}));
+
 import {
   allergenConflicts,
   autoAssignMenus,
@@ -16,6 +21,7 @@ import type {
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
+import { renderSeatingPdf } from '../../infrastructure/pdf/seating-pdf';
 import { SeatingUseCases } from './seating.use-cases';
 import type { HistoryUseCases } from './history.use-cases';
 
@@ -127,6 +133,8 @@ describe('SeatingUseCases.seat', () => {
     number: 1,
     shape: 'ROUND',
     seats: 2,
+    minSeats: null,
+    freeSeating: false,
     isHeadTable: false,
     posX: 0,
     posY: 0,
@@ -157,6 +165,11 @@ describe('SeatingUseCases.seat', () => {
       listTables: jest.fn(async () => tables),
       listSeatGuests: jest.fn(async () => guests),
       applySeating: jest.fn(async () => undefined),
+      findTable: jest.fn(async (id: string) => tables.find((t) => t.id === id)),
+      updateTable: jest.fn(async (id: string, data: Partial<Table>) => ({
+        ...tables.find((t) => t.id === id)!,
+        ...data,
+      })),
     } as unknown as WeddingCateringRepositoryPort;
     const weddings = {
       findById: jest.fn(
@@ -209,6 +222,109 @@ describe('SeatingUseCases.seat', () => {
         { guestId: 'luis', tableId: 't1', seatNumber: 1 },
       ]),
     ).rejects.toThrow('ya está ocupada');
+  });
+
+  it('cambia de sitio a dos personas de mesas llenas', async () => {
+    const { uc, catering } = setup(
+      [
+        guest('ana', { tableId: 't1', seatNumber: 1 }),
+        guest('luis', { tableId: 't2', seatNumber: 1 }),
+      ],
+      [table({ seats: 1 }), table({ id: 't2', name: 'Mesa 2', seats: 1 })],
+    );
+    await uc.seat(planner, WEDDING, [
+      { guestId: 'ana', tableId: 't2', seatNumber: 1 },
+      { guestId: 'luis', tableId: 't1', seatNumber: 1 },
+    ]);
+    expect(catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't2', seatNumber: 1 },
+      { guestId: 'luis', tableId: 't1', seatNumber: 1 },
+    ]);
+  });
+
+  it('el mínimo de una mesa no pasa del máximo, aunque se cambie solo uno', async () => {
+    const { uc, catering } = setup([], [table({ seats: 12, minSeats: 7 })]);
+    await expect(uc.updateTable(planner, 't1', { seats: 6 })).rejects.toThrow(
+      'El mínimo',
+    );
+    await expect(
+      uc.updateTable(planner, 't1', { minSeats: 13 }),
+    ).rejects.toThrow('El mínimo');
+    await uc.updateTable(planner, 't1', { seats: 6, minSeats: null });
+    expect(catering.updateTable).toHaveBeenCalledWith('t1', {
+      seats: 6,
+      minSeats: null,
+    });
+  });
+
+  it('en una mesa de sitio libre no se asigna silla, pero cuenta el aforo', async () => {
+    const libre = table({ freeSeating: true });
+    const { uc, catering } = setup([guest('ana'), guest('luis')], [libre]);
+    await uc.seat(planner, WEDDING, [
+      { guestId: 'ana', tableId: 't1', seatNumber: 2 },
+      { guestId: 'luis', tableId: 't1', seatNumber: null },
+    ]);
+    expect(catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: null },
+      { guestId: 'luis', tableId: 't1', seatNumber: null },
+    ]);
+    const llena = setup(
+      [
+        guest('ana', { tableId: 't1' }),
+        guest('eva', { tableId: 't1' }),
+        guest('luis'),
+      ],
+      [libre],
+    );
+    await expect(
+      llena.uc.seat(planner, WEDDING, [
+        { guestId: 'luis', tableId: 't1', seatNumber: null },
+      ]),
+    ).rejects.toThrow('no caben 3');
+  });
+
+  it('al cambiar entre sitio libre y asignado se quitan o se dan las sillas', async () => {
+    const a = setup(
+      [guest('ana', { tableId: 't1', seatNumber: 2 })],
+      [table()],
+    );
+    await a.uc.updateTable(planner, 't1', { freeSeating: true });
+    expect(a.catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: null },
+    ]);
+    const b = setup(
+      [guest('ana', { tableId: 't1' }), guest('eva', { tableId: 't1' })],
+      [table({ freeSeating: true })],
+    );
+    await b.uc.updateTable(planner, 't1', { freeSeating: false });
+    expect(b.catering.applySeating).toHaveBeenCalledWith([
+      { guestId: 'ana', tableId: 't1', seatNumber: 1 },
+      { guestId: 'eva', tableId: 't1', seatNumber: 2 },
+    ]);
+    await b.uc.updateTable(planner, 't1', { posX: 4 });
+    expect(b.catering.applySeating).toHaveBeenCalledTimes(1);
+  });
+
+  it('imprime sin quien ha dicho que no, y las alergias solo a quien las ve', async () => {
+    const { uc } = setup([
+      guest('ana', { tableId: 't1' }),
+      guest('eva', { rsvpStatus: 'DECLINED' }),
+    ]);
+    const { name } = await uc.pdf(planner, WEDDING, true);
+    expect(name).toMatch(/^Mesas .*\.pdf$/);
+    const printed = jest.mocked(renderSeatingPdf).mock.lastCall![0];
+    expect(printed.guests.map((g) => g.id)).toEqual(['ana']);
+    expect(printed.needs).toBe(true);
+
+    const blind: WeddingActor = {
+      ...planner,
+      planner: { ...planner.planner, blocked: ['diets'] },
+    };
+    await expect(uc.pdf(blind, WEDDING, true)).rejects.toThrow();
+    await expect(uc.pdf(planner, WEDDING, false)).resolves.toBeDefined();
+    await expect(setup([], []).uc.pdf(planner, WEDDING, true)).rejects.toThrow(
+      'no hay mesas',
+    );
   });
 
   it('la finca no puede sentar invitados', async () => {

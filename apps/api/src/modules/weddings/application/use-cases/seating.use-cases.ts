@@ -35,13 +35,17 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { renderSeatingPdf } from '../../infrastructure/pdf/seating-pdf';
 import { HistoryUseCases } from './history.use-cases';
+import type { PdfFile } from './offers.use-cases';
 
 export interface TableInput {
   name: string;
   number?: number | null;
   shape?: TableShape;
   seats: number;
+  minSeats?: number | null;
+  freeSeating?: boolean;
   isHeadTable?: boolean;
   spaceId?: string | null;
   posX?: number;
@@ -99,6 +103,33 @@ export class SeatingUseCases {
     };
   }
 
+  /** El plano y quién va en cada mesa, para imprimir. */
+  async pdf(
+    actor: WeddingActor,
+    weddingId: string,
+    needs: boolean,
+  ): Promise<PdfFile> {
+    const view = await this.view(actor, weddingId);
+    // Sin poder verlas, un papel «con alergias» y ninguna escrita engañaría.
+    if (needs && !view.canSeeDiets)
+      throw new WeddingForbiddenError('guests.diets');
+    if (!view.tables.length)
+      throw new WeddingInvalidError('Todavía no hay mesas que imprimir.');
+    const wedding = (await this.weddings.findById(weddingId))!;
+    return {
+      name: `Mesas ${wedding.title}${needs ? '' : ' (sin alergias)'}.pdf`,
+      body: await renderSeatingPdf({
+        title: wedding.title,
+        date: wedding.date,
+        venueName: wedding.venue?.name ?? null,
+        tables: view.tables,
+        guests: view.guests,
+        needs,
+        printedAt: new Date(),
+      }),
+    };
+  }
+
   async createTable(actor: WeddingActor, weddingId: string, input: TableInput) {
     const wedding = await this.editableWedding(actor, weddingId);
     const data = this.tableData(input);
@@ -141,6 +172,8 @@ export class SeatingUseCases {
     if (input.posX !== undefined) data.posX = input.posX;
     if (input.posY !== undefined) data.posY = input.posY;
     if (input.rotation !== undefined) data.rotation = input.rotation;
+    if (input.freeSeating !== undefined) data.freeSeating = input.freeSeating;
+    const free = data.freeSeating ?? table.freeSeating;
     if (input.spaceId !== undefined) {
       if (input.spaceId)
         await this.assertSpace(wedding.venue?.id ?? null, input.spaceId);
@@ -153,7 +186,7 @@ export class SeatingUseCases {
       ).filter((g) => g.tableId === tableId);
       if (
         seated.length > input.seats ||
-        seated.some((g) => (g.seatNumber ?? 0) > input.seats!)
+        (!free && seated.some((g) => (g.seatNumber ?? 0) > input.seats!))
       ) {
         throw new WeddingInvalidError(
           `Hay ${seated.length} personas sentadas: mueve a alguien antes de quitar sillas.`,
@@ -161,7 +194,26 @@ export class SeatingUseCases {
       }
       data.seats = input.seats;
     }
+    if (input.minSeats !== undefined) data.minSeats = input.minSeats;
+    this.assertMinSeats(
+      data.minSeats === undefined ? table.minSeats : data.minSeats,
+      data.seats ?? table.seats,
+    );
     const updated = await this.catering.updateTable(tableId, data);
+    if (free !== table.freeSeating) {
+      // Al dejar los sitios libres se olvidan las sillas; al volver a
+      // asignarlos, cada uno recibe una por orden.
+      const seated = (
+        await this.catering.listSeatGuests(table.weddingId)
+      ).filter((g) => g.tableId === tableId);
+      await this.catering.applySeating(
+        seated.map((g, i) => ({
+          guestId: g.id,
+          tableId,
+          seatNumber: free ? null : i + 1,
+        })),
+      );
+    }
     // Mover una mesa por el plano no se apunta: son muchos cambios sin interés.
     const entries: ChangeEntry[] = [];
     if (table.name !== updated.name)
@@ -170,6 +222,13 @@ export class SeatingUseCases {
         action: `cambió el nombre de la mesa ${table.name}`,
         before: table.name,
         after: updated.name,
+      });
+    if (table.freeSeating !== updated.freeSeating)
+      entries.push({
+        section: 'SEATING',
+        action: `cambió cómo se sientan en la mesa ${updated.name}`,
+        before: table.freeSeating ? 'Sitio libre' : 'Sitio asignado',
+        after: updated.freeSeating ? 'Sitio libre' : 'Sitio asignado',
       });
     if (table.seats !== updated.seats)
       entries.push({
@@ -240,7 +299,11 @@ export class SeatingUseCases {
       }
       final.set(c.guestId, {
         tableId: c.tableId,
-        seatNumber: c.tableId ? c.seatNumber : null,
+        // En una mesa de sitio libre nadie tiene silla.
+        seatNumber:
+          c.tableId && !tableById.get(c.tableId)!.freeSeating
+            ? c.seatNumber
+            : null,
       });
     }
 
@@ -252,6 +315,7 @@ export class SeatingUseCases {
           `${t.name} tiene ${t.seats} sitios y no caben ${at.length}.`,
         );
       }
+      if (t.freeSeating) continue;
       const taken = new Set<number>();
       for (const [, s] of at) {
         if (s.seatNumber === null) continue;
@@ -314,11 +378,14 @@ export class SeatingUseCases {
     const name = input.name.trim();
     if (!name) throw new WeddingInvalidError('Ponle nombre a la mesa.');
     this.assertSeats(input.seats);
+    this.assertMinSeats(input.minSeats ?? null, input.seats);
     return {
       name,
       number: input.number ?? null,
       shape: input.shape ?? 'ROUND',
       seats: input.seats,
+      minSeats: input.minSeats ?? null,
+      freeSeating: input.freeSeating ?? false,
       isHeadTable: input.isHeadTable ?? false,
       spaceId: input.spaceId ?? null,
       posX: input.posX ?? 0,
@@ -331,6 +398,14 @@ export class SeatingUseCases {
     if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) {
       throw new WeddingInvalidError(
         `Una mesa tiene entre 1 y ${MAX_SEATS} sitios.`,
+      );
+    }
+  }
+
+  private assertMinSeats(min: number | null, max: number) {
+    if (min !== null && (!Number.isInteger(min) || min < 1 || min > max)) {
+      throw new WeddingInvalidError(
+        'El mínimo de personas no puede ser mayor que el máximo.',
       );
     }
   }

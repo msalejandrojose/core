@@ -73,16 +73,22 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
         <EmptyState
           title="Aún no hay plan de tareas"
           action={
-            data.canManage && (
+            data.canAdd && (
               <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={() => plan.mutate()} disabled={plan.isPending}>
-                  <Sparkles /> Crear plan por defecto
-                </Button>
+                {data.canManage && (
+                  <Button
+                    onClick={() => plan.mutate()}
+                    disabled={plan.isPending}
+                  >
+                    <Sparkles /> Crear plan por defecto
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => setDialog({ task: null, phaseId: null })}
                 >
-                  <Plus /> Tarea suelta
+                  <Plus />{' '}
+                  {data.canManage ? 'Tarea suelta' : 'Añadir una tarea'}
                 </Button>
               </div>
             )
@@ -125,19 +131,22 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          label="Responsable"
-          value={who}
-          onChange={setWho}
-          options={[
-            { value: 'all', label: 'Todas', count: data.tasks.length },
-            ...(['COUPLE', 'PLANNER', 'VENUE'] as const).map((r) => ({
-              value: r,
-              label: PARTY_LABEL[r],
-              count: data.tasks.filter((t) => t.responsible === r).length,
-            })),
-          ]}
-        />
+        {/* La finca solo ve las suyas: no hay nada que filtrar. */}
+        {data.tasks.some((t) => t.responsible !== 'VENUE') && (
+          <Segmented
+            label="Responsable"
+            value={who}
+            onChange={setWho}
+            options={[
+              { value: 'all', label: 'Todas', count: data.tasks.length },
+              ...(['COUPLE', 'PLANNER', 'VENUE'] as const).map((r) => ({
+                value: r,
+                label: PARTY_LABEL[r],
+                count: data.tasks.filter((t) => t.responsible === r).length,
+              })),
+            ]}
+          />
+        )}
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -155,22 +164,22 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
           </span>
           <Progress value={pct} />
           {data.canManage && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={savePhase.isPending}
-                onClick={() => setPhaseOpen(true)}
-              >
-                <Plus /> Fase
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setDialog({ task: null, phaseId: null })}
-              >
-                <Plus /> Tarea
-              </Button>
-            </>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={savePhase.isPending}
+              onClick={() => setPhaseOpen(true)}
+            >
+              <Plus /> Fase
+            </Button>
+          )}
+          {data.canAdd && (
+            <Button
+              size="sm"
+              onClick={() => setDialog({ task: null, phaseId: null })}
+            >
+              <Plus /> Tarea
+            </Button>
           )}
         </div>
       </div>
@@ -185,17 +194,22 @@ function TaskBoard({ w }: { w: WeddingDetail }) {
         />
       )}
 
-      {groups.map((g) => (
-        <PhasePanel
-          key={g.phase?.id ?? 'none'}
-          w={w}
-          phase={g.phase}
-          tasks={g.tasks}
-          canManage={data.canManage}
-          onAdd={() => setDialog({ task: null, phaseId: g.phase?.id ?? null })}
-          onEdit={(t) => setDialog({ task: t, phaseId: t.phaseId })}
-        />
-      ))}
+      {/* A quien no organiza, las fases vacías no le dicen nada. */}
+      {groups
+        .filter((g) => data.canManage || g.tasks.length > 0)
+        .map((g) => (
+          <PhasePanel
+            key={g.phase?.id ?? 'none'}
+            w={w}
+            phase={g.phase}
+            tasks={g.tasks}
+            canManage={data.canManage}
+            onAdd={() =>
+              setDialog({ task: null, phaseId: g.phase?.id ?? null })
+            }
+            onEdit={(t) => setDialog({ task: t, phaseId: t.phaseId })}
+          />
+        ))}
 
       {dialog && (
         <TaskDialog
@@ -278,13 +292,7 @@ function PhasePanel({
       ) : (
         <ul className="pb-2">
           {tasks.map((t) => (
-            <TaskRow
-              key={t.id}
-              w={w}
-              t={t}
-              canManage={canManage}
-              onEdit={() => onEdit(t)}
-            />
+            <TaskRow key={t.id} w={w} t={t} onEdit={() => onEdit(t)} />
           ))}
         </ul>
       )}
@@ -295,12 +303,10 @@ function PhasePanel({
 function TaskRow({
   w,
   t,
-  canManage,
   onEdit,
 }: {
   w: WeddingDetail;
   t: Task;
-  canManage: boolean;
   onEdit: () => void;
 }) {
   const save = useSaveTask(w.id);
@@ -358,7 +364,7 @@ function TaskRow({
       >
         {t.dueDate ? formatDay(t.dueDate) : 'Sin fecha'}
       </span>
-      {canManage && (
+      {t.canEdit && (
         <span className="flex">
           <Button
             variant="ghost"
@@ -404,16 +410,21 @@ function TaskDialog({
   onClose: () => void;
 }) {
   const save = useSaveTask(w.id);
-  const { data: planners = [] } = useWeddingPlanners();
+  const { data: planners = [] } = useWeddingPlanners(data.canManage);
+  // El gerente de la finca solo pone tareas a su finca.
+  const parties = data.canManage
+    ? (['COUPLE', 'PLANNER', 'VENUE'] as const)
+    : (['VENUE'] as const);
   const [f, setF] = useState({
     title: task?.title ?? '',
     description: task?.description ?? '',
     phaseId: task?.phaseId ?? phaseId ?? '',
-    responsible: (task?.responsible ?? 'PLANNER') as PartyRole,
+    responsible: (task?.responsible ??
+      (data.canManage ? 'PLANNER' : 'VENUE')) as PartyRole,
     assigneeId: task?.assignee?.id ?? '',
     status: (task?.status ?? 'TODO') as TaskStatus,
     dueDate: task?.dueDate ?? '',
-    visibleToCouple: task?.visibleToCouple ?? true,
+    visibleToCouple: task?.visibleToCouple ?? data.canManage,
   });
 
   function submit(e: FormEvent) {
@@ -427,7 +438,7 @@ function TaskDialog({
           phaseId: f.phaseId || null,
           responsible: f.responsible,
           assigneeId:
-            f.responsible === 'PLANNER' && f.assigneeId ? f.assigneeId : null,
+            f.responsible !== 'VENUE' && f.assigneeId ? f.assigneeId : null,
           status: f.status,
           dueDate: f.dueDate || null,
           visibleToCouple: f.visibleToCouple,
@@ -444,8 +455,9 @@ function TaskDialog({
           <DialogHeader>
             <DialogTitle>{task ? 'Editar tarea' : 'Nueva tarea'}</DialogTitle>
             <DialogDescription>
-              Los novios y la finca solo pueden marcar como hechas las tareas de
-              las que son responsables.
+              {data.canManage
+                ? 'Los novios y la finca solo pueden marcar como hechas las tareas de las que son responsables.'
+                : 'La ven vuestro equipo y la organización. A los novios les sale solo si lo marcas.'}
             </DialogDescription>
           </DialogHeader>
           <Field label="Tarea">
@@ -464,29 +476,46 @@ function TaskDialog({
                 className={selectClass}
                 value={f.responsible}
                 onChange={(e) =>
-                  setF({ ...f, responsible: e.target.value as PartyRole })
+                  setF({
+                    ...f,
+                    responsible: e.target.value as PartyRole,
+                    // Quien la tenía no es de la otra parte.
+                    assigneeId: '',
+                  })
                 }
               >
-                {(['COUPLE', 'PLANNER', 'VENUE'] as const).map((r) => (
+                {parties.map((r) => (
                   <option key={r} value={r}>
                     {PARTY_LABEL[r]}
                   </option>
                 ))}
               </select>
             </Field>
-            {f.responsible === 'PLANNER' ? (
-              <Field label="Quién del equipo">
+            {f.responsible !== 'VENUE' ? (
+              <Field
+                label={
+                  f.responsible === 'COUPLE'
+                    ? 'Quién de los dos'
+                    : 'Quién del equipo'
+                }
+              >
                 <select
                   className={selectClass}
                   value={f.assigneeId}
                   onChange={(e) => setF({ ...f, assigneeId: e.target.value })}
                 >
-                  <option value="">Sin asignar</option>
-                  {planners.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {personName(p)}
-                    </option>
-                  ))}
+                  <option value="">
+                    {f.responsible === 'COUPLE'
+                      ? 'Que se la repartan ellos'
+                      : 'Sin asignar'}
+                  </option>
+                  {(f.responsible === 'COUPLE' ? w.couple : planners).map(
+                    (p) => (
+                      <option key={p.id} value={p.id}>
+                        {personName(p)}
+                      </option>
+                    ),
+                  )}
                 </select>
               </Field>
             ) : (

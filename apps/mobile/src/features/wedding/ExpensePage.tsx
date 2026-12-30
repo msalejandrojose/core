@@ -3,6 +3,7 @@ import { IonButton, IonIcon, useIonAlert, useIonRouter } from '@ionic/react';
 import { documentTextOutline, heart, heartOutline } from 'ionicons/icons';
 import { useParams } from 'react-router-dom';
 import { apiClient } from '@/api/client';
+import { createAgreement } from './agreements';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import type { BudgetItem, Quote } from './budget';
@@ -349,6 +350,20 @@ function Actions({
   const offer = offerOf(money, q);
   const mine = item.myVoteQuoteId === q.id;
   const name = optionName(q);
+  const weddingId = useWeddingId();
+  const router = useIonRouter();
+
+  /** Si ya hay uno de esta opción, es ese. */
+  async function agree() {
+    if (!weddingId) return;
+    setBusy(true);
+    const { data, error } = await createAgreement(weddingId, {
+      quoteId: q.id,
+    }).catch(() => ({ data: undefined, error: {} }));
+    setBusy(false);
+    if (data) router.push(`/tabs/pagos/acuerdos/${data.id}`);
+    else toast.warning(apiMessage(error, 'No se pudo abrir el acuerdo'));
+  }
 
   async function vote(on: boolean, comment?: string) {
     const path = { params: { path: { quoteId: q.id } } };
@@ -419,6 +434,15 @@ function Actions({
           {offer ? 'Qué trae ya' : 'Cambiar'}
         </IonButton>
       )}
+      <IonButton
+        size="small"
+        fill="clear"
+        disabled={busy}
+        aria-label={`Lo acordado con ${name}`}
+        onClick={() => void agree()}
+      >
+        Lo acordado
+      </IonButton>
       {q.file && (
         <IonButton
           size="small"

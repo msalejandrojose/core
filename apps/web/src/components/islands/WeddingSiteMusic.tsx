@@ -16,7 +16,7 @@ import {
 } from '../../lib/wedding-music';
 import { SiteError, type SiteApi } from '../../lib/wedding-site';
 
-// Las canciones para el DJ: /boda/<slug>/canciones. Cada grupo pide hasta tres
+// Las canciones para la fiesta: /boda/<slug>/canciones. Cada grupo pide hasta tres
 // y se suma a las de los demás, sin ver de quién son.
 
 const errorText = (e: unknown) =>
@@ -164,7 +164,7 @@ export default function WeddingSiteMusic({
             () => api.askSong(song),
             data.state === 'PARTY'
               ? `Pedida. «${song.title}» ya le sale al DJ.`
-              : `Pedida. El DJ tendrá «${song.title}» en su lista.`,
+              : `Pedida. Los novios ya tienen «${song.title}» en su lista.`,
           );
           if (ok) history.back();
         }}
@@ -244,7 +244,7 @@ function List({
             <p className="wb-text">
               {solo ? 'Pide tus' : 'Pedid vuestras'} canciones para la fiesta
               {songs && ` y ${solo ? 'súmate' : 'sumaos'} a las de los demás`}.
-              Se las pasamos al DJ.
+              Les llegan a los novios.
             </p>
           </div>
           <Note message={message} />
@@ -300,7 +300,7 @@ function List({
             {state === 'PARTY'
               ? `Lo que ${solo ? 'pidas' : 'pidáis'} ahora le llega al DJ al momento.`
               : !open
-                ? 'Ya no se pueden pedir más: las tiene el DJ.'
+                ? 'Ya no se pueden pedir más: la lista está cerrada.'
                 : data.until
                   ? `${solo ? 'Puedes' : 'Podéis'} pedir hasta el ${untilDay(data.until)}.`
                   : ''}

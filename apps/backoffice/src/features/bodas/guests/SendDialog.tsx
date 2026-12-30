@@ -1,4 +1,4 @@
-import { Check, ExternalLink, Mail } from 'lucide-react';
+import { Check, ExternalLink, Mail, Pencil } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -10,10 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { MAX_MESSAGE } from '../components/message';
 import {
+  usePreparedMessages,
   useSendInvitations,
-  useWhatsappLinks,
   type GuestGroup,
   type GuestList,
   type SendResult,
@@ -22,7 +25,7 @@ import { channelFor, type Channel, type SendKind } from './model';
 
 const COPY: Record<SendKind, { title: string; left: string }> = {
   invite: { title: 'Enviar invitaciones', left: 'siguen sin enviar' },
-  remind: { title: 'Enviar recordatorios', left: 'se quedan sin recordatorio' },
+  remind: { title: 'Pedir confirmación', left: 'se quedan sin recordatorio' },
   details: { title: 'Enviar los detalles', left: 'se quedan sin recibirlos' },
 };
 
@@ -54,11 +57,35 @@ export function SendDialog({
   const whatsapp = by('WHATSAPP');
   const email = by('EMAIL');
   const none = by(null);
-  const links = useWhatsappLinks(
+  const via = sees.canSeeContacts && sees.canSeeDiets ? 'WHATSAPP' : 'EMAIL';
+  // A quien va solo se le habla de tú; a los demás, de vosotros.
+  const base = usePreparedMessages(weddingId, kind, via, [
+    { ids: [...whatsapp, ...email].map((g) => g.id) },
+  ]);
+  /** El mensaje cambiado a mano, por cada uno de los originales. */
+  const [changed, setChanged] = useState<Record<string, string>>({});
+  const drafts = [
+    ...new Set((base.data ?? []).flatMap((m) => m.template ?? [])),
+  ].map((template) => {
+    const own = base.data!.filter((m) => m.template === template);
+    const first = groups.find((g) => g.id === own[0].groupId);
+    return {
+      template,
+      ids: own.map((m) => m.groupId),
+      message: changed[template],
+      example: own[0].text ?? '',
+      alone: first?.guests.filter((x) => !x.isPlusOne).length === 1,
+    };
+  });
+  const isChanged = Object.keys(changed).length > 0;
+  const rewritten = usePreparedMessages(
     weddingId,
     kind,
-    whatsapp.map((g) => g.id),
+    via,
+    drafts.map(({ ids, message }) => ({ ids, message })),
+    isChanged,
   );
+  const messages = isChanged ? rewritten : base;
   const send = useSendInvitations(weddingId);
   const [opened, setOpened] = useState<string[]>([]);
   const [emails, setEmails] = useState<SendResult[] | null>(null);
@@ -74,8 +101,23 @@ export function SendDialog({
   async function sendEmails() {
     setSendingEmails(true);
     try {
-      const ids = email.map((g) => g.id);
-      setEmails((await send.mutateAsync(body('EMAIL', ids))) ?? []);
+      const byEmail = new Set(email.map((g) => g.id));
+      const done: SendResult[] = [];
+      for (const { ids, message } of drafts) {
+        const to = ids.filter((id) => byEmail.has(id));
+        if (!to.length) continue;
+        const sent = await send.mutateAsync({ ...body('EMAIL', to), message });
+        done.push(...(sent ?? []));
+        // Si falla la segunda tanda, lo que ya ha salido no se repite.
+        setEmails([...done]);
+      }
+      // Los que ya habían contestado no llevan mensaje.
+      setEmails([
+        ...done,
+        ...(base.data ?? []).filter(
+          (m) => !m.template && byEmail.has(m.groupId),
+        ),
+      ]);
     } catch {
       // El aviso lo da `useSendInvitations`; el botón sigue ahí.
     } finally {
@@ -91,8 +133,11 @@ export function SendDialog({
       .catch(() => setOpened((o) => o.filter((x) => x !== id)));
   }
 
-  const ready = (links.data ?? []).filter((l) => l.whatsappUrl);
-  const wrong = (links.data ?? []).filter((l) => !l.whatsappUrl);
+  const byWhatsapp = new Set(whatsapp.map((g) => g.id));
+  const chats = messages.data?.filter((m) => byWhatsapp.has(m.groupId));
+  const ready = (chats ?? []).filter((l) => l.whatsappUrl);
+  const wrong = (chats ?? []).filter((l) => !l.whatsappUrl);
+  const started = opened.length > 0 || !!emails;
   const left =
     whatsapp.length -
     wrong.length -
@@ -121,6 +166,50 @@ export function SendDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {(whatsapp.length > 0 || email.length > 0) && (
+          <Block
+            title="El mensaje"
+            text={
+              started
+                ? 'Así lo has mandado.'
+                : 'Léelo antes de mandarlo. El nombre y el enlace cambian en cada uno.'
+            }
+          >
+            {base.isError ? null : !base.data ? (
+              <Skeleton className="h-32 w-full rounded-[10px]" />
+            ) : (
+              drafts.map((d) => (
+                <Draft
+                  key={d.template}
+                  label={
+                    drafts.length > 1
+                      ? d.alone
+                        ? 'Para quien va solo'
+                        : 'Para parejas y familias'
+                      : null
+                  }
+                  example={
+                    (isChanged &&
+                      rewritten.data?.find((m) => m.groupId === d.ids[0])
+                        ?.text) ||
+                    d.example
+                  }
+                  value={d.message ?? d.template}
+                  canEdit={!started}
+                  onSave={(v) =>
+                    setChanged((c) => {
+                      const next = { ...c };
+                      if (v === d.template) delete next[d.template];
+                      else next[d.template] = v;
+                      return next;
+                    })
+                  }
+                />
+              ))
+            )}
+          </Block>
+        )}
+
         {email.length > 0 && (
           <Block title="Por email" text="Salen desde la plataforma.">
             <ul className="m-0 list-none p-0">
@@ -136,7 +225,7 @@ export function SendDialog({
             {!emails && (
               <Button
                 className="h-11 self-start max-md:w-full"
-                disabled={sendingEmails}
+                disabled={sendingEmails || !messages.data}
                 onClick={() => void sendEmails()}
               >
                 <Mail />{' '}
@@ -155,18 +244,18 @@ export function SendDialog({
             title="Por WhatsApp"
             text="Abre cada conversación y pulsa enviar: el mensaje ya va escrito."
           >
-            {links.isError ? (
+            {messages.isError ? (
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span role="alert">No hemos podido preparar los mensajes.</span>
                 <Button
                   variant="outline"
                   className="h-11"
-                  onClick={() => void links.refetch()}
+                  onClick={() => void messages.refetch()}
                 >
                   Reintentar
                 </Button>
               </div>
-            ) : !links.data ? (
+            ) : !messages.data ? (
               <p role="status" className="text-muted-foreground m-0 text-sm">
                 Preparando los mensajes…
               </p>
@@ -246,6 +335,78 @@ export function SendDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Uno de los mensajes: un ejemplo ya relleno y, si se quiere, cambiarlo. */
+function Draft({
+  label,
+  example,
+  value,
+  canEdit,
+  onSave,
+}: {
+  label: string | null;
+  example: string;
+  /** Con las marcas `{nombres}` y `{enlace}`. */
+  value: string;
+  canEdit: boolean;
+  onSave: (message: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      {label && <h4 className="m-0 text-[13px] font-bold">{label}</h4>}
+      {draft !== null && canEdit ? (
+        <>
+          <Textarea
+            aria-label={label ? `Mensaje. ${label}` : 'Mensaje'}
+            autoFocus
+            value={draft}
+            maxLength={MAX_MESSAGE}
+            className="bg-card min-h-48 rounded-[10px] text-[15px] leading-relaxed md:text-[15px]"
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <p className="text-muted-foreground m-0 text-[13px]">
+            Deja {'{nombres}'} y {'{enlace}'} donde quieras que salgan.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              className="h-11"
+              disabled={!draft.trim()}
+              onClick={() => {
+                onSave(draft.trim());
+                setDraft(null);
+              }}
+            >
+              Usar este mensaje
+            </Button>
+            <Button
+              variant="ghost"
+              className="h-11"
+              onClick={() => setDraft(null)}
+            >
+              Cancelar
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="bg-background m-0 max-h-60 overflow-y-auto rounded-xl px-4 py-3 text-sm leading-relaxed break-words whitespace-pre-line">
+            {example}
+          </p>
+          {canEdit && (
+            <Button
+              variant="outline"
+              className="h-11 self-start max-md:w-full"
+              onClick={() => setDraft(value)}
+            >
+              <Pencil /> Cambiar el mensaje
+            </Button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

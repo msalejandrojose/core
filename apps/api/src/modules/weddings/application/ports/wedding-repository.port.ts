@@ -35,8 +35,13 @@ export interface WeddingListItem {
 }
 
 export interface WeddingDetail extends WeddingListItem {
+  /** Email y móvil de la persona 1, la de contacto. */
   contactEmail: string | null;
   contactPhone: string | null;
+  partnerALastName: string | null;
+  partnerBLastName: string | null;
+  partnerBEmail: string | null;
+  partnerBPhone: string | null;
   leadSource: string | null;
   notes: string | null;
   rsvpDeadline: Date | null;
@@ -76,8 +81,13 @@ export interface WeddingCreateData {
   title: string;
   partnerAName: string;
   partnerBName: string;
+  /** Email y móvil de la persona 1, la de contacto. */
   contactEmail: string | null;
   contactPhone: string | null;
+  partnerALastName: string | null;
+  partnerBLastName: string | null;
+  partnerBEmail: string | null;
+  partnerBPhone: string | null;
   leadSource: string | null;
   date: Date | null;
   status: WeddingStatus;

@@ -66,8 +66,16 @@ function Content({ weddingId, title }: { weddingId: string; title: string }) {
               : 'Canciones para el DJ'}
           </h2>
           <p className="text-muted-foreground m-0 text-[15px]">
-            Las eligen los invitados y los novios. {asking(data)}
+            Las piden los invitados y los novios deciden cuáles pasan.{' '}
+            {asking(data)}
           </p>
+          {data.waiting > 0 && (
+            <p className="mt-1 mb-0 text-[15px] font-bold">
+              {data.waiting === 1
+                ? 'Los novios tienen 1 canción por mirar.'
+                : `Los novios tienen ${data.waiting} canciones por mirar.`}
+            </p>
+          )}
         </div>
         {n ? (
           <Songs songs={data.songs} />
@@ -75,7 +83,7 @@ function Content({ weddingId, title }: { weddingId: string; title: string }) {
           <Panel>
             <EmptyState title="Todavía no hay ninguna">
               Los invitados las piden al confirmar que vienen o en la web de la
-              boda.
+              boda, y los novios las repasan en su app antes de pasarlas al DJ.
             </EmptyState>
           </Panel>
         )}
@@ -246,15 +254,17 @@ function Dj({
 function Moments({ weddingId, data }: { weddingId: string; data: Music }) {
   const remind = useRemindMusic(weddingId);
   const { moments, reminded } = data;
-  const missing = moments.some((m) => !m.song);
-  if (!moments.length) return null;
+  const missing = data.waiting > 0 || moments.some((m) => !m.song);
+  if (!moments.length && !missing) return null;
   return (
-    <Panel title="Momentos">
-      <ul className="m-0 list-none p-0">
-        {moments.map((m) => (
-          <MomentRow key={m.key} m={m} />
-        ))}
-      </ul>
+    <Panel title={moments.length ? 'Momentos' : 'Lo que falta'}>
+      {moments.length > 0 && (
+        <ul className="m-0 list-none p-0">
+          {moments.map((m) => (
+            <MomentRow key={m.key} m={m} />
+          ))}
+        </ul>
+      )}
       {missing && data.canRemind && (
         <Button
           variant="outline"

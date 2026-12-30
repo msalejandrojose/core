@@ -25,6 +25,7 @@ import type {
 import type {
   TaskPhase,
   TimelineItem,
+  VenueTask,
 } from '../../../application/ports/wedding-planning-repository.port';
 import {
   DOCUMENT_KINDS,
@@ -69,14 +70,17 @@ export class TaskDto {
   assignee!: WeddingPersonDto | null;
   @ApiProperty({ enum: TASK_STATUSES }) status!: Status;
   @ApiProperty({ type: String, format: 'date', nullable: true }) dueDate!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   completedAt!: string | null;
   @ApiProperty() visibleToCouple!: boolean;
   @ApiProperty() sortOrder!: number;
   @ApiProperty({ description: 'Quien consulta puede marcarla como hecha.' })
   canUpdateStatus!: boolean;
+  @ApiProperty({ description: 'Quien consulta puede cambiarla o borrarla.' })
+  canEdit!: boolean;
+  @ApiProperty({ description: 'Quien consulta puede decir quién la hace.' })
+  canAssign!: boolean;
 
   static from(t: TaskView): TaskDto {
     return {
@@ -93,6 +97,8 @@ export class TaskDto {
       visibleToCouple: t.visibleToCouple,
       sortOrder: t.sortOrder,
       canUpdateStatus: t.canUpdateStatus,
+      canEdit: t.canEdit,
+      canAssign: t.canAssign,
     };
   }
 }
@@ -107,6 +113,11 @@ export class TasksDto {
     description: 'Puede crear, editar y borrar tareas (organizador).',
   })
   canManage!: boolean;
+  @ApiProperty({
+    description:
+      'Puede añadir tareas. Sin `canManage`, solo para la finca (su gerente).',
+  })
+  canAdd!: boolean;
   @ApiProperty({ type: [TaskPhaseDto] }) phases!: TaskPhaseDto[];
   @ApiProperty({ type: [TaskDto] }) tasks!: TaskDto[];
   @ApiProperty({ type: TaskProgressDto }) progress!: TaskProgressDto;
@@ -114,9 +125,36 @@ export class TasksDto {
   static from(v: TasksView): TasksDto {
     return {
       canManage: v.canManage,
+      canAdd: v.canAdd,
       phases: v.phases.map((p) => TaskPhaseDto.from(p)),
       tasks: v.tasks.map((t) => TaskDto.from(t)),
       progress: v.progress,
+    };
+  }
+}
+
+export class VenueTaskWeddingDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  date!: string | null;
+}
+
+export class VenueTaskDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  dueDate!: string | null;
+  @ApiProperty({ enum: TASK_STATUSES }) status!: Status;
+  @ApiProperty({ type: VenueTaskWeddingDto }) wedding!: VenueTaskWeddingDto;
+
+  static from(t: VenueTask): VenueTaskDto {
+    return {
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      dueDate: day(t.dueDate),
+      wedding: { ...t.wedding, date: day(t.wedding.date) },
     };
   }
 }
@@ -149,7 +187,8 @@ export class TaskInputDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Persona del equipo organizador.',
+    description:
+      'Quién la hace: uno de los novios si es suya; si no, alguien del equipo organizador.',
   })
   @IsOptional()
   @IsUUID()
@@ -186,8 +225,7 @@ export class TimelineItemDto {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) endsAt!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: TimelineSpaceDto, nullable: true })
   space!: TimelineSpaceDto | null;
   @ApiProperty({ type: TimelineSupplierDto, nullable: true })

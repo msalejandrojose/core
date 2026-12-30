@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage, hour } from './format';
 import {
+  acceptSongs,
   addMoment,
   deadlines,
   djLine,
@@ -143,7 +144,8 @@ function Asked({
   run,
   onRules,
 }: TabProps & { onRules: () => void }) {
-  if (!data.songs.length && !data.removed.length)
+  const [passing, setPassing] = useState(false);
+  if (!data.songs.length && !data.waiting.length && !data.removed.length)
     return data.state === 'OFF' ? (
       <EmptyState
         title="Los invitados no pueden pedir"
@@ -162,25 +164,62 @@ function Asked({
   return (
     <>
       <Text>
-        Le llegan todas al DJ menos las que quitéis. Marcad las que no pueden
-        faltar.
+        Lo que piden los invitados os llega aquí. Al DJ solo le llega lo que le
+        paséis vosotros.
       </Text>
+      {data.waiting.length > 0 && (
+        <>
+          <SectionTitle>Por mirar</SectionTitle>
+          <ul className="bodas-card bodas-music__rows">
+            {data.waiting.map((s) => (
+              <li key={s.id}>
+                <SongText song={s} />
+                <div className="bodas-music__buttons">
+                  <button
+                    type="button"
+                    aria-label={`Pasar ${s.title} al DJ`}
+                    onClick={() => void mark(s, { accepted: true })}
+                  >
+                    Pasar al DJ
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Quitar ${s.title}`}
+                    onClick={() => void mark(s, { removed: true })}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {data.waiting.length > 1 && (
+            <IonButton
+              expand="block"
+              fill="outline"
+              disabled={passing}
+              onClick={async () => {
+                setPassing(true);
+                await run(() =>
+                  acceptSongs(
+                    weddingId,
+                    data.waiting.map((s) => s.id),
+                  ),
+                );
+                setPassing(false);
+              }}
+            >
+              Pasar las {data.waiting.length} al DJ
+            </IonButton>
+          )}
+        </>
+      )}
+      {data.songs.length > 0 && <SectionTitle>Para el DJ</SectionTitle>}
       {data.songs.length > 0 && (
         <ul className="bodas-card bodas-music__rows">
           {data.songs.map((s) => (
             <li key={s.id}>
-              <div className="bodas-gift-head">
-                <strong>{s.title}</strong>
-                <span className="bodas-music__votes">{wanted(s.votes)}</span>
-              </div>
-              <Muted>
-                {[s.artist, s.by && `de ${s.by}`].filter(Boolean).join(', ')}
-              </Muted>
-              {s.notes.map((n, i) => (
-                <p key={i} className="bodas-gift-message">
-                  «{n.text}»{s.notes.length > 1 && `, de ${n.who}`}
-                </p>
-              ))}
+              <SongText song={s} />
               <div className="bodas-music__buttons">
                 <button
                   type="button"
@@ -253,6 +292,22 @@ function Asked({
     </>
   );
 }
+
+/** La canción, de quién es y lo que le han escrito. */
+const SongText = ({ song: s }: { song: Song }) => (
+  <>
+    <div className="bodas-gift-head">
+      <strong>{s.title}</strong>
+      <span className="bodas-music__votes">{wanted(s.votes)}</span>
+    </div>
+    <Muted>{[s.artist, s.by && `de ${s.by}`].filter(Boolean).join(', ')}</Muted>
+    {s.notes.map((n, i) => (
+      <p key={i} className="bodas-gift-message">
+        «{n.text}»{s.notes.length > 1 && `, de ${n.who}`}
+      </p>
+    ))}
+  </>
+);
 
 // ── Momentos ─────────────────────────────────────────────────────────────
 
@@ -642,7 +697,7 @@ function AsDj({ data, onBack }: { data: Music; onBack: () => void }) {
           </ul>
         </>
       )}
-      <SectionTitle>Peticiones</SectionTitle>
+      <SectionTitle>Canciones</SectionTitle>
       {p.songs?.length ? (
         <ul className="bodas-card bodas-music__rows">
           {p.songs.map((s) => (

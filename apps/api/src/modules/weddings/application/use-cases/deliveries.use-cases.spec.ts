@@ -87,6 +87,12 @@ function setup(guests: DeliveryGuest[] = [ana()], status = 'BOOKED') {
     date: new Date('2027-06-26T00:00:00Z'),
     status,
     venue: { id: 'v1', name: 'Finca' },
+    partnerAName: 'Ana',
+    partnerBName: 'Luis',
+    contactEmail: 'ana@example.com',
+    contactPhone: '600 111 222',
+    partnerBEmail: 'Luis@example.com',
+    partnerBPhone: null,
   };
   const repo: WeddingDeliveryRepositoryPort = {
     rows: async () => [...rows.values()].map((r) => ({ ...r })),
@@ -349,5 +355,33 @@ describe('DeliveriesUseCases', () => {
     await expect(uc.deliver(couple, W, 'GUESTS', NOW)).rejects.toThrow(
       'cancelada',
     );
+  });
+
+  it('prepara el mensaje para los novios solo con lo que falta', async () => {
+    const { uc } = setup();
+    await uc.deliver(couple, W, 'GUESTS', NOW);
+    const r = await uc.reminder(manager, W, NOW);
+    expect(r.pending).toEqual(['MENUS', 'ALLERGIES', 'TABLES']);
+    expect(r.text).toMatch(/^¡Hola, Ana y Luis!/);
+    expect(r.text).toContain('· el plano de mesas, hasta el ');
+    expect(r.text).not.toContain('la lista de invitados');
+    expect(r.people[0].whatsapp).toBe('34600111222');
+    const late = await uc.reminder(planner, W, new Date('2027-06-25T10:00Z'));
+    expect(late.text).toContain('(era para el ');
+    for (const a of [couple, staff])
+      await expect(uc.reminder(a, W, NOW)).rejects.toThrow('permiso');
+  });
+
+  it('lo manda a los dos, con el texto que hayan dejado', async () => {
+    const { uc, send, record } = setup();
+    await uc.remind(planner, W, 'Hola, pareja.\n¿Cómo vais?');
+    expect(send.mock.calls.map(([m]) => m.to)).toEqual([
+      'ana@example.com',
+      'luis@example.com',
+    ]);
+    expect(send.mock.calls[0][0].html).toContain('Hola, pareja.<br />¿Cómo');
+    expect(record).toHaveBeenCalledTimes(1);
+    await expect(uc.remind(planner, W, '  ')).rejects.toThrow('Escribe');
+    await expect(uc.remind(couple, W, 'x')).rejects.toThrow('permiso');
   });
 });

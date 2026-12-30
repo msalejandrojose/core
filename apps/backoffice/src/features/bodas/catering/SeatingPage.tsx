@@ -1,46 +1,70 @@
-import { Pencil, Plus, Trash2, UserMinus, Users } from 'lucide-react';
 import {
+  Pencil,
+  Plus,
+  Printer,
+  RotateCw,
+  Trash2,
+  UserMinus,
+} from 'lucide-react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  type FormEvent,
   type PointerEvent,
 } from 'react';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import type { WeddingDetail } from '../api';
-import { EmptyState, fieldClass, Panel, Pill, Stat } from '../components/kit';
+import {
+  EmptyState,
+  fieldClass,
+  Panel,
+  Pill,
+  Segmented,
+  Stat,
+} from '../components/kit';
 import { guestName } from '../guests/model';
 import { WeddingShell } from '../guests/WeddingShell';
-import { Field } from '../pages/NewWeddingPage';
 import {
   SHAPE_LABEL,
   useDeleteTable,
   useSaveTable,
   useSeat,
   useSeating,
+  useSeatingPdf,
   type Seating,
   type SeatGuest,
   type Table,
-  type TableShape,
 } from './api';
-import { selectClass } from './dialogs';
+import { chairs, NEED_COLOR, needOf, underMin, type PlanHandle } from './plan';
+import { Plan2D } from './Plan2D';
+import { TableDialog } from './TableDialog';
+import { sortTables } from './table-summary';
 
-/** Píxeles por metro del plano. */
-const PX = 36;
-const PLAN_W = 30;
-const PLAN_H = 20;
+const Plan3D = lazy(() => import('./Plan3D'));
+
+type View = '3d' | '2d';
+const VIEW_KEY = 'unaly.plano';
+
+/** La última vista elegida; de primeras, 3D en pantallas grandes. */
+function firstView(): View {
+  const saved = localStorage.getItem(VIEW_KEY);
+  if (saved === '3d' || saved === '2d') return saved;
+  return window.matchMedia('(min-width: 1024px)').matches ? '3d' : '2d';
+}
 
 export function SeatingPage() {
   return (
@@ -48,128 +72,138 @@ export function SeatingPage() {
   );
 }
 
-function tableSize(t: Pick<Table, 'shape' | 'seats'>) {
-  if (t.shape === 'ROUND') {
-    const d = Math.max(1.2, Math.min(2.6, 0.9 + t.seats * 0.13));
-    return { w: d, h: d };
-  }
-  if (t.shape === 'SQUARE') return { w: 1.6, h: 1.6 };
-  const long = Math.max(1.8, Math.ceil(t.seats / 2) * 0.65);
-  return t.shape === 'IMPERIAL' ? { w: long, h: 1.3 } : { w: long, h: 0.9 };
-}
-
-/** Posición de cada silla alrededor de la mesa (en metros, relativa al centro). */
-function seatPositions(t: Pick<Table, 'shape' | 'seats'>) {
-  const { w, h } = tableSize(t);
-  if (t.shape === 'ROUND') {
-    const r = w / 2 + 0.3;
-    return Array.from({ length: t.seats }, (_, i) => {
-      const a = (i / t.seats) * Math.PI * 2 - Math.PI / 2;
-      return { x: Math.cos(a) * r, y: Math.sin(a) * r };
-    });
-  }
-  const top = Math.ceil(t.seats / 2);
-  const bottom = t.seats - top;
-  const row = (n: number, y: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      x: -w / 2 + (w * (i + 0.5)) / n,
-      y,
-    }));
-  return [...row(top, -h / 2 - 0.3), ...row(bottom, h / 2 + 0.3)];
-}
+const rangeText = (t: Table) =>
+  t.minSeats ? `de ${t.minSeats} a ${t.seats} personas` : `máx. ${t.seats}`;
 
 function SeatingPlan({ w }: { w: WeddingDetail }) {
   const { data, isLoading } = useSeating(w.id);
-  const seat = useSeat(w.id);
-  const saveTable = useSaveTable(w.id);
-  const [selectedTable, setSelectedTable] = useState<string | null>(null);
-  const [pickedGuest, setPickedGuest] = useState<string | null>(null);
+  const [view, setView] = useState<View>(firstView);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Table | null | undefined>(undefined);
   const [q, setQ] = useState('');
-  const [dragPos, setDragPos] = useState<{
-    id: string;
+  const [tip, setTip] = useState<{
+    guestId: string;
     x: number;
     y: number;
   } | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const drag = useRef<{
-    id: string;
-    dx: number;
-    dy: number;
-    moved: boolean;
-  } | null>(null);
+  const plan = useRef<PlanHandle>(null);
+  const seat = useSeat(w.id);
+  const saveTable = useSaveTable(w.id);
 
+  const guests = useMemo(
+    () => new Map((data?.guests ?? []).map((g) => [g.id, g])),
+    [data?.guests],
+  );
   const byTable = useMemo(() => {
     const m = new Map<string, SeatGuest[]>();
-    for (const g of data?.guests ?? []) {
-      if (!g.tableId) continue;
-      m.set(g.tableId, [...(m.get(g.tableId) ?? []), g]);
-    }
+    for (const g of data?.guests ?? [])
+      if (g.tableId) m.set(g.tableId, [...(m.get(g.tableId) ?? []), g]);
     return m;
-  }, [data]);
+  }, [data?.guests]);
+  const drag = useGuestDrag(plan, drop);
+
+  // Esc suelta a quien se había elegido.
+  useEffect(() => {
+    if (!picked) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPicked(null);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [picked]);
 
   if (isLoading || !data)
     return <Skeleton className="h-[560px] w-full rounded-[18px]" />;
 
-  const unseated = data.guests.filter(
-    (g) =>
-      !g.tableId && guestName(g).toLowerCase().includes(q.trim().toLowerCase()),
+  const { tables, canEdit } = data;
+  const unseated = data.guests.filter((g) => !g.tableId);
+  const shown = unseated.filter((g) =>
+    guestName(g).toLowerCase().includes(q.trim().toLowerCase()),
   );
-  const seatedCount = data.guests.filter((g) => g.tableId).length;
-  const capacity = data.tables.reduce((n, t) => n + t.seats, 0);
-  const table = data.tables.find((t) => t.id === selectedTable) ?? null;
+  const seatedCount = data.guests.length - unseated.length;
+  const capacity = tables.reduce((n, t) => n + t.seats, 0);
+  const short = tables.filter((t) =>
+    underMin(t, byTable.get(t.id)?.length ?? 0),
+  ).length;
+  const table = tables.find((t) => t.id === selectedId) ?? null;
 
+  /** Sienta en una mesa; con `ontoId`, encima de quien ya está ahí. */
   function seatAt(
     guestId: string,
     tableId: string | null,
-    seatNumber: number | null = null,
+    ontoId: string | null = null,
   ) {
-    seat.mutate([{ guestId, tableId, seatNumber }]);
-    setPickedGuest(null);
-  }
-
-  function toMeters(e: PointerEvent) {
-    const r = svgRef.current!.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * PLAN_W,
-      y: ((e.clientY - r.top) / r.height) * PLAN_H,
-    };
-  }
-
-  function onTableDown(e: PointerEvent<SVGGElement>, t: Table) {
-    if (!data?.canEdit || pickedGuest) return;
-    const p = toMeters(e);
-    drag.current = {
-      id: t.id,
-      dx: p.x - t.posX,
-      dy: p.y - t.posY,
-      moved: false,
-    };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
-  }
-  function onTableMove(e: PointerEvent<SVGGElement>) {
-    const d = drag.current;
-    if (!d) return;
-    const p = toMeters(e);
-    const x = Math.max(0, Math.min(PLAN_W, p.x - d.dx));
-    const y = Math.max(0, Math.min(PLAN_H, p.y - d.dy));
-    d.moved = true;
-    setDragPos({ id: d.id, x, y });
-  }
-  function onTableUp(t: Table) {
-    const d = drag.current;
-    drag.current = null;
-    if (d?.moved && dragPos) {
-      saveTable.mutate(
-        { id: t.id, body: { posX: round(dragPos.x), posY: round(dragPos.y) } },
-        { onSettled: () => setDragPos(null) },
+    setPicked(null);
+    const g = guests.get(guestId);
+    if (!g || guestId === ontoId) return;
+    const onto = ontoId ? guests.get(ontoId) : undefined;
+    const t = tables.find((x) => x.id === tableId);
+    const full = !!t && (byTable.get(t.id)?.length ?? 0) >= t.seats;
+    if (t && t.freeSeating && g.tableId === t.id) return;
+    // Cambio de sitio: en la misma mesa, o con alguien de una mesa llena.
+    if (t && onto && g.tableId && (g.tableId === t.id || full)) {
+      seat.mutate(
+        [
+          { guestId: g.id, tableId: t.id, seatNumber: onto.seatNumber },
+          { guestId: onto.id, tableId: g.tableId, seatNumber: g.seatNumber },
+        ],
+        {
+          onSuccess: () =>
+            toast.success(
+              `${g.firstName} y ${onto.firstName} se han cambiado el sitio`,
+            ),
+        },
       );
       return;
     }
-    setDragPos(null);
-    if (pickedGuest) seatAt(pickedGuest, t.id);
-    else setSelectedTable(t.id === selectedTable ? null : t.id);
+    if (g.tableId === tableId) return;
+    if (t && full) {
+      toast.warning(`${t.name} está completa`);
+      return;
+    }
+    seat.mutate([{ guestId, tableId, seatNumber: null }], {
+      onSuccess: () =>
+        toast.success(
+          t ? `${guestName(g)} → ${t.name}` : `${guestName(g)}, sin mesa`,
+        ),
+    });
   }
+
+  function drop(guestId: string, to: DropTarget) {
+    if (to === 'unseated') seatAt(guestId, null);
+    else if (to) seatAt(guestId, to.tableId, to.guestId);
+  }
+
+  function selectTable(id: string) {
+    if (picked) seatAt(picked, id);
+    else setSelectedId(id === selectedId ? null : id);
+  }
+
+  function changeView(v: View) {
+    localStorage.setItem(VIEW_KEY, v);
+    setView(v);
+  }
+
+  const planProps = {
+    ref: plan,
+    tables,
+    byTable,
+    selectedId,
+    overId:
+      drag.at && drag.over && drag.over !== 'unseated'
+        ? drag.over.tableId
+        : null,
+    placing: !!picked,
+    canEdit,
+    onSelect: selectTable,
+    onMove: (id: string, posX: number, posY: number) =>
+      saveTable.mutate({ id, body: { posX, posY } }),
+    onGuestDown: (guestId: string, tableId: string, e: PointerEvent) => {
+      setTip(null);
+      drag.start(guestId, e, () => selectTable(tableId));
+    },
+    onHover: setTip,
+  };
+  const pickedGuest = picked ? guests.get(picked) : undefined;
 
   return (
     <>
@@ -181,8 +215,12 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
         />
         <Stat
           label="Mesas"
-          value={data.tables.length}
-          hint={`${capacity} sitios`}
+          value={tables.length}
+          hint={
+            short
+              ? `${short} por debajo de su mínimo de personas`
+              : `${capacity} sitios`
+          }
         />
         <Stat
           label="Sitios libres"
@@ -196,144 +234,212 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
-        <Panel padded={false} title="Sin sentar" className="max-h-[640px]">
-          <div className="px-6">
-            <Input
-              className={fieldClass}
-              placeholder="Buscar invitado"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          <p className="text-muted-foreground px-6 text-xs">
-            {data.canEdit
-              ? 'Arrastra un invitado a una mesa, o tócalo y luego toca la mesa.'
-              : 'Solo el organizador y los novios pueden sentar invitados.'}
-          </p>
-          <ul className="flex-1 overflow-y-auto pb-3">
-            {unseated.length === 0 && (
-              <li className="text-muted-foreground px-6 py-6 text-center text-sm">
-                {data.guests.length
-                  ? 'Todos sentados 🎉'
-                  : 'Aún no hay invitados.'}
-              </li>
-            )}
-            {unseated.map((g) => (
-              <li key={g.id}>
-                <button
-                  type="button"
-                  disabled={!data.canEdit}
-                  draggable={data.canEdit}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData('text/guest', g.id)
-                  }
-                  onClick={() =>
-                    setPickedGuest(pickedGuest === g.id ? null : g.id)
-                  }
-                  className={cn(
-                    'flex w-full items-center gap-2 px-6 py-2 text-left text-sm',
-                    pickedGuest === g.id
-                      ? 'bg-primary-soft text-primary'
-                      : 'hover:bg-secondary',
-                  )}
-                >
-                  <span className="flex-1">
-                    <span className="font-semibold">{guestName(g)}</span>
-                    <span className="text-muted-foreground block text-xs">
-                      {g.groupName}
+        <div
+          data-unseated
+          className={cn(
+            'rounded-[18px]',
+            drag.at && drag.over === 'unseated' && 'ring-primary ring-2',
+          )}
+        >
+          <Panel
+            padded={false}
+            title={`Sin sentar (${unseated.length})`}
+            className="max-h-[360px] lg:max-h-[720px]"
+          >
+            <div className="px-6">
+              <Input
+                className={fieldClass}
+                placeholder="Buscar invitado"
+                aria-label="Buscar invitado sin sentar"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <p className="text-muted-foreground px-6 text-xs">
+              {canEdit
+                ? 'Arrastra a cada persona a su mesa, o tócala y luego toca la mesa. Para levantar a alguien, arrástralo aquí.'
+                : 'Solo el organizador y los novios pueden sentar invitados.'}
+            </p>
+            <ul className="flex-1 overflow-y-auto pb-3">
+              {shown.length === 0 && (
+                <li className="text-muted-foreground px-6 py-6 text-center text-sm">
+                  {unseated.length
+                    ? 'Nadie con ese nombre sin sentar.'
+                    : data.guests.length
+                      ? 'Todos sentados 🎉'
+                      : 'Aún no hay invitados.'}
+                </li>
+              )}
+              {shown.map((g) => (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    aria-pressed={picked === g.id}
+                    onPointerDown={(e) => {
+                      // Con el dedo la lista se desplaza: ahí, tocar y tocar.
+                      if (e.pointerType === 'mouse') drag.start(g.id, e);
+                    }}
+                    onClick={() => {
+                      if (!drag.justDropped())
+                        setPicked(picked === g.id ? null : g.id);
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2 px-6 py-2 text-left text-sm select-none',
+                      picked === g.id
+                        ? 'bg-primary-soft text-primary'
+                        : 'enabled:hover:bg-secondary',
+                      canEdit && 'cursor-grab',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold">{guestName(g)}</span>
+                      <span className="text-muted-foreground block text-xs">
+                        {g.groupName}
+                      </span>
                     </span>
-                  </span>
-                  {g.rsvpStatus === 'PENDING' && <Pill tone="amber">?</Pill>}
-                  {g.hasDiet && <Pill tone="amber">Dieta</Pill>}
-                  {g.ageGroup !== 'ADULT' && (
-                    <Pill>{g.ageGroup === 'CHILD' ? 'Niño' : 'Bebé'}</Pill>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+                    <GuestPills g={g} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
 
         <div className="flex min-w-0 flex-col gap-4">
           <Panel
-            padded={false}
             title="Plano"
             action={
-              data.canEdit && (
-                <Button size="sm" onClick={() => setDialog(null)}>
-                  <Plus /> Mesa
-                </Button>
-              )
+              <span className="flex flex-wrap items-center gap-2">
+                <Segmented
+                  label="Vista del plano"
+                  value={view}
+                  onChange={changeView}
+                  options={[
+                    { value: '3d', label: '3D' },
+                    { value: '2d', label: '2D' },
+                  ]}
+                />
+                {tables.length > 0 && (
+                  <PrintButton w={w} canSeeDiets={data.canSeeDiets} />
+                )}
+                {canEdit && (
+                  <Button size="sm" onClick={() => setDialog(null)}>
+                    <Plus /> Mesa
+                  </Button>
+                )}
+              </span>
             }
           >
-            {data.tables.length === 0 ? (
+            {tables.length === 0 ? (
               <EmptyState title="Sin mesas">
                 Añade las mesas del banquete. Luego puedes moverlas por el plano
                 y sentar a los invitados.
               </EmptyState>
             ) : (
-              <div className="overflow-x-auto px-6 pb-6">
-                <svg
-                  ref={svgRef}
-                  viewBox={`0 0 ${PLAN_W * PX} ${PLAN_H * PX}`}
-                  className="bg-secondary/50 w-full min-w-[640px] touch-none rounded-xl border select-none"
-                  role="img"
-                  aria-label="Plano de mesas"
+              <>
+                <div
+                  className="flex min-h-9 flex-wrap items-center gap-2 text-sm"
+                  aria-live="polite"
                 >
-                  <defs>
-                    <pattern
-                      id="grid"
-                      width={PX}
-                      height={PX}
-                      patternUnits="userSpaceOnUse"
-                    >
-                      <path
-                        d={`M ${PX} 0 L 0 0 0 ${PX}`}
-                        fill="none"
-                        stroke="currentColor"
-                        strokeOpacity={0.06}
-                      />
-                    </pattern>
-                  </defs>
-                  <rect width="100%" height="100%" fill="url(#grid)" />
-                  {data.tables.map((t) => {
-                    const pos =
-                      dragPos?.id === t.id ? dragPos : { x: t.posX, y: t.posY };
-                    const guests = byTable.get(t.id) ?? [];
-                    return (
-                      <TableShapeSvg
-                        key={t.id}
-                        t={t}
-                        x={pos.x}
-                        y={pos.y}
-                        guests={guests}
-                        selected={t.id === selectedTable}
-                        droppable={!!pickedGuest}
-                        onPointerDown={(e) => onTableDown(e, t)}
-                        onPointerMove={onTableMove}
-                        onPointerUp={() => onTableUp(t)}
-                        onDropGuest={(id) => data.canEdit && seatAt(id, t.id)}
-                      />
-                    );
-                  })}
-                </svg>
-              </div>
+                  {pickedGuest ? (
+                    <>
+                      <span className="flex-1">
+                        Toca la mesa de <b>{guestName(pickedGuest)}</b>
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPicked(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </>
+                  ) : table ? (
+                    <TableBar
+                      table={table}
+                      seated={byTable.get(table.id)?.length ?? 0}
+                      canEdit={canEdit}
+                      weddingId={w.id}
+                      onEdit={() => setDialog(table)}
+                      onRotate={() =>
+                        saveTable.mutate({
+                          id: table.id,
+                          body: { rotation: (table.rotation + 45) % 360 },
+                        })
+                      }
+                      onClose={() => setSelectedId(null)}
+                    />
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {canEdit
+                        ? 'Arrastra mesas y personas para moverlas. Toca una mesa para editarla o quitarla.'
+                        : 'Toca una mesa para ver quién se sienta en ella.'}
+                      {view === '3d' &&
+                        ' Arrastra el suelo para girar el salón.'}
+                    </span>
+                  )}
+                </div>
+                {view === '3d' ? (
+                  <Suspense
+                    fallback={
+                      <Skeleton className="h-[420px] w-full rounded-xl sm:h-[560px]" />
+                    }
+                  >
+                    <Plan3D
+                      {...planProps}
+                      onUnsupported={() => {
+                        setView('2d');
+                        toast.info(
+                          'Este navegador no puede mostrar el 3D: aquí tienes el plano en 2D',
+                        );
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  <Plan2D {...planProps} />
+                )}
+                <Legend
+                  canSeeDiets={data.canSeeDiets}
+                  free={tables.some((t) => t.freeSeating)}
+                />
+              </>
             )}
           </Panel>
 
           {table && (
             <TablePanel
               table={table}
-              guests={byTable.get(table.id) ?? []}
-              canEdit={data.canEdit}
-              weddingId={w.id}
-              onEdit={() => setDialog(table)}
-              onUnseat={(id) => seatAt(id, null)}
-              onClose={() => setSelectedTable(null)}
+              data={data}
+              byTable={byTable}
+              onSeat={seatAt}
+              onDragGuest={drag.start}
             />
           )}
         </div>
       </div>
+
+      {drag.at && (
+        <div
+          className="bg-primary text-primary-foreground pointer-events-none fixed top-0 left-0 z-50 rounded-full px-3 py-1.5 text-[13px] font-bold whitespace-nowrap shadow-lg"
+          style={{
+            transform: `translate(${drag.at.x}px, ${drag.at.y}px) translate(-50%, -140%)`,
+          }}
+        >
+          {guests.has(drag.at.guestId) &&
+            guestName(guests.get(drag.at.guestId)!)}
+        </div>
+      )}
+      {tip && !drag.at && guests.has(tip.guestId) && (
+        <GuestTip
+          g={guests.get(tip.guestId)!}
+          x={tip.x}
+          y={tip.y}
+          tableName={
+            tables.find((t) => t.id === guests.get(tip.guestId)!.tableId)?.name
+          }
+        />
+      )}
 
       {dialog !== undefined && (
         <TableDialog
@@ -347,202 +453,394 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
   );
 }
 
-const round = (n: number) => Math.round(n * 10) / 10;
+type DropTarget = ReturnType<PlanHandle['hit']> | 'unseated';
 
-function TableShapeSvg({
-  t,
+/**
+ * Arrastrar a una persona desde cualquier sitio (lista, plano o ficha de la
+ * mesa) y soltarla en cualquier otro. Sin moverse, es un toque.
+ */
+function useGuestDrag(
+  plan: React.RefObject<PlanHandle | null>,
+  onDrop: (guestId: string, to: DropTarget) => void,
+) {
+  const [at, setAt] = useState<{
+    guestId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [over, setOver] = useState<DropTarget>(null);
+  const dropRef = useRef(onDrop);
+  const stop = useRef<(() => void) | null>(null);
+  const droppedAt = useRef(0);
+  useEffect(() => {
+    dropRef.current = onDrop;
+  });
+  useEffect(() => () => stop.current?.(), []);
+
+  function target(x: number, y: number): DropTarget {
+    const hit = plan.current?.hit(x, y);
+    if (hit) return hit;
+    return document.elementFromPoint(x, y)?.closest('[data-unseated]')
+      ? 'unseated'
+      : null;
+  }
+
+  function start(guestId: string, e: PointerEvent, onTap?: () => void) {
+    if (e.button !== 0) return;
+    stop.current?.();
+    const { clientX: x0, clientY: y0, pointerId } = e;
+    let moved = false;
+    const move = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      moved = true;
+      setAt({ guestId, x: ev.clientX, y: ev.clientY });
+      setOver(target(ev.clientX, ev.clientY));
+    };
+    const end = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      stop.current?.();
+      if (moved) {
+        droppedAt.current = Date.now();
+        dropRef.current(guestId, target(ev.clientX, ev.clientY));
+      } else onTap?.();
+    };
+    const cancel = (ev: Event) => {
+      if (ev instanceof KeyboardEvent && ev.key !== 'Escape') return;
+      stop.current?.();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('keydown', cancel);
+    stop.current = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('keydown', cancel);
+      stop.current = null;
+      setAt(null);
+      setOver(null);
+    };
+  }
+
+  /** El navegador manda un clic tras soltar: no es un toque. */
+  const justDropped = () => Date.now() - droppedAt.current < 100;
+
+  return { at, over, start, justDropped };
+}
+
+function GuestPills({ g }: { g: SeatGuest }) {
+  const need = needOf(g);
+  return (
+    <>
+      {g.rsvpStatus === 'PENDING' && <Pill tone="amber">Sin resp.</Pill>}
+      {need === 'severe' ? (
+        <Pill className="bg-destructive text-white">Alergia grave</Pill>
+      ) : (
+        need === 'diet' && <Pill tone="amber">Dieta</Pill>
+      )}
+      {g.ageGroup !== 'ADULT' && (
+        <Pill>{g.ageGroup === 'CHILD' ? 'Niño' : 'Bebé'}</Pill>
+      )}
+    </>
+  );
+}
+
+function GuestTip({
+  g,
+  tableName,
   x,
   y,
-  guests,
-  selected,
-  droppable,
-  onPointerDown,
-  onPointerMove,
-  onPointerUp,
-  onDropGuest,
 }: {
-  t: Table;
+  g: SeatGuest;
+  tableName?: string;
   x: number;
   y: number;
-  guests: SeatGuest[];
-  selected: boolean;
-  droppable: boolean;
-  onPointerDown: (e: PointerEvent<SVGGElement>) => void;
-  onPointerMove: (e: PointerEvent<SVGGElement>) => void;
-  onPointerUp: () => void;
-  onDropGuest: (guestId: string) => void;
 }) {
-  const [over, setOver] = useState(false);
-  const { w, h } = tableSize(t);
-  const seats = seatPositions(t);
-  const bySeat = new Map(guests.map((g) => [g.seatNumber, g]));
-  const full = guests.length >= t.seats;
+  // Cerca del borde de abajo o de la derecha, hacia el otro lado.
+  const left = x > window.innerWidth - 280;
+  const up = y > window.innerHeight - 160;
   return (
-    <g
-      transform={`translate(${x * PX} ${y * PX}) rotate(${t.rotation})`}
-      className="cursor-pointer"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const id = e.dataTransfer.getData('text/guest');
-        if (id) onDropGuest(id);
+    <div
+      role="tooltip"
+      className="bg-popover text-popover-foreground pointer-events-none fixed top-0 left-0 z-50 flex max-w-64 flex-col gap-0.5 rounded-xl border px-3 py-2 text-[13px] shadow-lg"
+      style={{
+        transform: `translate(${x}px, ${y}px) translate(${left ? 'calc(-100% - 12px)' : '12px'}, ${up ? 'calc(-100% - 12px)' : '12px'})`,
       }}
     >
-      {seats.map((s, i) => {
-        const g = bySeat.get(i + 1);
-        return (
-          <circle
-            key={i}
-            cx={s.x * PX}
-            cy={s.y * PX}
-            r={7}
-            className={g ? 'fill-primary' : 'fill-card stroke-border'}
-            strokeWidth={1.5}
-          >
-            {g && <title>{guestName(g)}</title>}
-          </circle>
-        );
-      })}
-      {t.shape === 'ROUND' ? (
-        <circle
-          r={(w / 2) * PX}
-          className={cn(
-            'fill-card stroke-[2]',
-            selected || over || droppable ? 'stroke-primary' : 'stroke-border',
-            over && 'fill-primary-soft',
-          )}
-        />
-      ) : (
-        <rect
-          x={(-w / 2) * PX}
-          y={(-h / 2) * PX}
-          width={w * PX}
-          height={h * PX}
-          rx={6}
-          className={cn(
-            'fill-card stroke-[2]',
-            selected || over || droppable ? 'stroke-primary' : 'stroke-border',
-            over && 'fill-primary-soft',
-          )}
-        />
+      <b className="text-sm">{guestName(g)}</b>
+      <span className="text-muted-foreground">
+        {[
+          tableName,
+          g.groupName,
+          g.ageGroup !== 'ADULT' && (g.ageGroup === 'CHILD' ? 'Niño' : 'Bebé'),
+          g.rsvpStatus === 'PENDING' && 'sin responder',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </span>
+      {g.needs && (
+        <span className="flex items-start gap-1.5 font-semibold">
+          <NeedDot g={g} />
+          {g.needs}
+        </span>
       )}
-      <text
-        textAnchor="middle"
-        dy={-2}
-        className="fill-foreground text-[13px] font-bold"
-      >
-        {t.name}
-      </text>
-      <text
-        textAnchor="middle"
-        dy={12}
-        className={cn(
-          'text-[12px] font-semibold',
-          full ? 'fill-success' : 'fill-muted-foreground',
+    </div>
+  );
+}
+
+function NeedDot({ g }: { g: SeatGuest }) {
+  const need = needOf(g);
+  if (need === 'none') return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-1 size-2.5 flex-none rounded-full"
+      style={{ background: NEED_COLOR[need] }}
+    />
+  );
+}
+
+/** Un PDF con el plano y, detrás, quién va en cada mesa. */
+function PrintButton({
+  w,
+  canSeeDiets,
+}: {
+  w: WeddingDetail;
+  canSeeDiets: boolean;
+}) {
+  const pdf = useSeatingPdf(w);
+  const item = 'min-h-11 flex-col items-start gap-0 rounded-lg px-3 py-2';
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={pdf.isPending}>
+          <Printer /> {pdf.isPending ? 'Preparando…' : 'Imprimir'}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[270px] rounded-xl p-1.5">
+        {canSeeDiets && (
+          <DropdownMenuItem className={item} onSelect={() => pdf.mutate(true)}>
+            <b>Con alergias</b>
+            <span className="text-muted-foreground text-[13px]">
+              Para la cocina y la sala
+            </span>
+          </DropdownMenuItem>
         )}
-      >
-        {guests.length}/{t.seats}
-      </text>
-    </g>
+        <DropdownMenuItem className={item} onSelect={() => pdf.mutate(false)}>
+          <b>Sin alergias</b>
+          <span className="text-muted-foreground text-[13px]">
+            {canSeeDiets
+              ? 'Para enseñarlo o colgarlo'
+              : 'Tu rol no permite ver las alergias'}
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Legend({
+  canSeeDiets,
+  free,
+}: {
+  canSeeDiets: boolean;
+  free: boolean;
+}) {
+  const dot = 'size-3 rounded-full';
+  return (
+    <ul className="text-body flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+      <li className="flex items-center gap-2">
+        <span className={cn(dot, 'bg-primary')} /> Sentado
+      </li>
+      {canSeeDiets ? (
+        <>
+          <li className="flex items-center gap-2">
+            <span className={dot} style={{ background: NEED_COLOR.diet }} />
+            Alergia, dieta o indicación
+          </li>
+          <li className="flex items-center gap-2">
+            <span className={dot} style={{ background: NEED_COLOR.severe }} />
+            Alergia grave
+          </li>
+        </>
+      ) : (
+        <li>Tu cuenta no puede ver las alergias.</li>
+      )}
+      <li className="flex items-center gap-2">
+        <span className={cn(dot, 'bg-card border')} /> Silla vacía
+      </li>
+      {free && (
+        <li className="flex items-center gap-2">
+          <span className="border-body h-3 w-5 rounded-sm border border-dashed" />
+          Mesa sin sitio asignado
+        </li>
+      )}
+    </ul>
+  );
+}
+
+function TableBar({
+  table,
+  seated,
+  canEdit,
+  weddingId,
+  onEdit,
+  onRotate,
+  onClose,
+}: {
+  table: Table;
+  seated: number;
+  canEdit: boolean;
+  weddingId: string;
+  onEdit: () => void;
+  onRotate: () => void;
+  onClose: () => void;
+}) {
+  const remove = useDeleteTable(weddingId);
+  return (
+    <>
+      <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <b>{table.name}</b>
+        <span className="text-muted-foreground">
+          {SHAPE_LABEL[table.shape]} · {rangeText(table)}
+          {table.freeSeating && ' · sin sitio asignado'}
+        </span>
+        {underMin(table, seated) && (
+          <Pill tone="amber">
+            {table.minSeats! - seated === 1
+              ? 'Falta 1'
+              : `Faltan ${table.minSeats! - seated}`}{' '}
+            para el mínimo
+          </Pill>
+        )}
+      </span>
+      {canEdit && (
+        <>
+          <Button variant="outline" size="sm" onClick={onRotate}>
+            <RotateCw /> Girar
+          </Button>
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            <Pencil /> Editar
+          </Button>
+          <ConfirmDialog
+            trigger={
+              <Button variant="outline" size="sm">
+                <Trash2 /> Quitar
+              </Button>
+            }
+            title={`¿Quitar ${table.name}?`}
+            description={
+              seated
+                ? 'Sus invitados vuelven a la lista de sin sentar.'
+                : 'Está vacía.'
+            }
+            destructiveLabel="Quitar"
+            isPending={remove.isPending}
+            onConfirm={() => remove.mutate(table.id, { onSuccess: onClose })}
+          />
+        </>
+      )}
+      <Button variant="ghost" size="sm" onClick={onClose}>
+        Cerrar
+      </Button>
+    </>
   );
 }
 
 function TablePanel({
   table,
-  guests,
-  canEdit,
-  weddingId,
-  onEdit,
-  onUnseat,
-  onClose,
+  data,
+  byTable,
+  onSeat,
+  onDragGuest,
 }: {
   table: Table;
-  guests: SeatGuest[];
-  canEdit: boolean;
-  weddingId: string;
-  onEdit: () => void;
-  onUnseat: (guestId: string) => void;
-  onClose: () => void;
+  data: Seating;
+  byTable: Map<string, SeatGuest[]>;
+  onSeat: (guestId: string, tableId: string | null) => void;
+  onDragGuest: (guestId: string, e: PointerEvent) => void;
 }) {
-  const remove = useDeleteTable(weddingId);
-  const bySeat = new Map(guests.map((g) => [g.seatNumber, g]));
+  const guests = byTable.get(table.id) ?? [];
+  // Sin sitio asignado no hay sillas que enumerar: solo quién está.
+  const rows = table.freeSeating ? guests : chairs(table, guests);
+  const others = sortTables(data.tables).filter((t) => t.id !== table.id);
   return (
-    <Panel
-      title={
-        <span className="flex items-center gap-2">
-          <Users className="size-4" /> {table.name}
-          <span className="text-muted-foreground text-sm font-semibold">
-            {SHAPE_LABEL[table.shape]} · {guests.length}/{table.seats}
-          </span>
-        </span>
-      }
-      action={
-        <span className="flex">
-          {canEdit && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Editar mesa"
-                onClick={onEdit}
-              >
-                <Pencil />
-              </Button>
-              <ConfirmDialog
-                trigger={
-                  <Button variant="ghost" size="icon" aria-label="Quitar mesa">
-                    <Trash2 />
-                  </Button>
-                }
-                title={`¿Quitar ${table.name}?`}
-                description="Sus invitados vuelven a la lista de sin sentar."
-                destructiveLabel="Quitar"
-                isPending={remove.isPending}
-                onConfirm={() =>
-                  remove.mutate(table.id, { onSuccess: onClose })
-                }
-              />
-            </>
-          )}
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Cerrar
-          </Button>
-        </span>
-      }
-    >
-      <ol className="grid gap-1.5 sm:grid-cols-2">
-        {Array.from({ length: table.seats }, (_, i) => {
-          const g = bySeat.get(i + 1);
+    <Panel title={`${table.name} · ${guests.length}/${table.seats}`}>
+      {table.freeSeating && (
+        <p className="text-muted-foreground text-sm">
+          {guests.length
+            ? 'Cada uno se sienta donde quiera. Quedan '
+            : 'Nadie en esta mesa todavía. Hay '}
+          {table.seats - guests.length} libres de {table.seats}.
+        </p>
+      )}
+      <ol className="grid gap-1.5 xl:grid-cols-2">
+        {rows.map((g, i) => {
           return (
             <li
               key={i}
-              className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
+              className="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
             >
-              <span className="text-muted-foreground w-5 text-xs font-semibold">
-                {i + 1}
-              </span>
+              {!table.freeSeating && (
+                <span className="text-muted-foreground w-5 text-xs font-semibold">
+                  {i + 1}
+                </span>
+              )}
               {g ? (
                 <>
-                  <span className="flex-1 font-semibold">{guestName(g)}</span>
-                  {g.hasDiet && <Pill tone="amber">Dieta</Pill>}
-                  {canEdit && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-7"
-                      aria-label={`Levantar a ${guestName(g)}`}
-                      onClick={() => onUnseat(g.id)}
-                    >
-                      <UserMinus />
-                    </Button>
+                  <span
+                    className={cn(
+                      'min-w-0 flex-1 select-none',
+                      data.canEdit && 'cursor-grab',
+                    )}
+                    onPointerDown={(e) => {
+                      if (data.canEdit && e.pointerType === 'mouse')
+                        onDragGuest(g.id, e);
+                    }}
+                  >
+                    <span className="font-semibold">{guestName(g)}</span>
+                    {g.needs && (
+                      <span className="flex items-start gap-1.5 text-xs">
+                        <NeedDot g={g} />
+                        {g.needs}
+                      </span>
+                    )}
+                  </span>
+                  {data.canEdit && (
+                    <>
+                      {others.length > 0 && (
+                        <select
+                          className="border-input bg-card h-9 w-28 rounded-lg border px-2 text-[13px]"
+                          aria-label={`Mover a ${guestName(g)} a otra mesa`}
+                          value=""
+                          onChange={(e) => onSeat(g.id, e.target.value)}
+                        >
+                          <option value="">Mover a…</option>
+                          {others.map((t) => {
+                            const n = byTable.get(t.id)?.length ?? 0;
+                            return (
+                              <option
+                                key={t.id}
+                                value={t.id}
+                                disabled={n >= t.seats}
+                              >
+                                {t.name} ({n}/{t.seats})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Levantar a ${guestName(g)}`}
+                        onClick={() => onSeat(g.id, null)}
+                      >
+                        <UserMinus />
+                      </Button>
+                    </>
                   )}
                 </>
               ) : (
@@ -553,155 +851,5 @@ function TablePanel({
         })}
       </ol>
     </Panel>
-  );
-}
-
-function TableDialog({
-  weddingId,
-  table,
-  data,
-  onClose,
-}: {
-  weddingId: string;
-  table: Table | null;
-  data: Seating;
-  onClose: () => void;
-}) {
-  const save = useSaveTable(weddingId);
-  const next = data.tables.reduce((n, t) => Math.max(n, t.number ?? 0), 0) + 1;
-  const [f, setF] = useState({
-    name: table?.name ?? `Mesa ${next}`,
-    number: String(table?.number ?? next),
-    shape: (table?.shape ?? 'ROUND') as TableShape,
-    seats: String(table?.seats ?? 10),
-    isHeadTable: table?.isHeadTable ?? false,
-    spaceId: table?.spaceId ?? data.spaces[0]?.id ?? '',
-    rotation: String(table?.rotation ?? 0),
-  });
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    // Mesas nuevas en una rejilla para que no salgan una encima de otra.
-    const i = data.tables.length;
-    const body = {
-      name: f.name.trim(),
-      number: f.number ? Number(f.number) : null,
-      shape: f.shape,
-      seats: Number(f.seats),
-      isHeadTable: f.isHeadTable,
-      spaceId: f.spaceId || null,
-      rotation: Number(f.rotation) || 0,
-      ...(table
-        ? {}
-        : { posX: 3 + (i % 6) * 4.5, posY: 3 + Math.floor(i / 6) * 4.5 }),
-    };
-    save.mutate({ id: table?.id, body }, { onSuccess: onClose });
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{table ? 'Editar mesa' : 'Nueva mesa'}</DialogTitle>
-            <DialogDescription>
-              Después puedes moverla arrastrándola en el plano.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid grid-cols-[1fr_90px] gap-4">
-            <Field label="Nombre">
-              <Input
-                required
-                autoFocus
-                className={fieldClass}
-                value={f.name}
-                onChange={(e) => setF({ ...f, name: e.target.value })}
-              />
-            </Field>
-            <Field label="Número">
-              <Input
-                inputMode="numeric"
-                className={fieldClass}
-                value={f.number}
-                onChange={(e) =>
-                  setF({ ...f, number: e.target.value.replace(/\D/g, '') })
-                }
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            <Field label="Forma">
-              <select
-                className={selectClass}
-                value={f.shape}
-                onChange={(e) =>
-                  setF({ ...f, shape: e.target.value as TableShape })
-                }
-              >
-                {Object.entries(SHAPE_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Sitios">
-              <Input
-                type="number"
-                min={1}
-                max={40}
-                required
-                className={fieldClass}
-                value={f.seats}
-                onChange={(e) => setF({ ...f, seats: e.target.value })}
-              />
-            </Field>
-            <Field label="Giro (º)">
-              <Input
-                type="number"
-                min={-360}
-                max={360}
-                step={15}
-                className={fieldClass}
-                value={f.rotation}
-                onChange={(e) => setF({ ...f, rotation: e.target.value })}
-              />
-            </Field>
-          </div>
-          {data.spaces.length > 0 && (
-            <Field label="Espacio">
-              <select
-                className={selectClass}
-                value={f.spaceId}
-                onChange={(e) => setF({ ...f, spaceId: e.target.value })}
-              >
-                <option value="">Sin espacio</option>
-                {data.spaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={f.isHeadTable}
-              onChange={(e) => setF({ ...f, isHeadTable: e.target.checked })}
-            />
-            Mesa presidencial
-          </label>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={save.isPending || !f.name.trim()}>
-              {save.isPending ? 'Guardando…' : 'Guardar'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

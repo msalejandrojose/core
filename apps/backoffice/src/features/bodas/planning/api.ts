@@ -8,6 +8,7 @@ import { getAuthToken } from '@/store/auth.store';
 type S = components['schemas'];
 export type Tasks = S['TasksDto'];
 export type Task = S['TaskDto'];
+export type VenueTask = S['VenueTaskDto'];
 export type TaskPhase = S['TaskPhaseDto'];
 export type TaskInput = S['TaskInputDto'];
 export type PhaseInput = S['PhaseInputDto'];
@@ -26,12 +27,15 @@ const fail = (fallback: string) => (error: unknown) =>
 
 const key = (weddingId: string) => ['weddings', 'planning', weddingId] as const;
 
+const VENUE_TASKS = ['weddings', 'venue-tasks'];
+
 function useInvalidate(weddingId: string) {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: key(weddingId) });
     void qc.invalidateQueries({ queryKey: ['weddings', 'detail', weddingId] });
     void qc.invalidateQueries({ queryKey: ['weddings', 'calendar'] });
+    void qc.invalidateQueries({ queryKey: VENUE_TASKS });
   };
 }
 
@@ -45,6 +49,19 @@ export function useTasks(weddingId: string) {
         params: { path: { id: weddingId } },
       });
       if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Lo que le queda por hacer a la finca, en todas sus bodas. */
+export function useVenueTasks() {
+  return useQuery({
+    queryKey: VENUE_TASKS,
+    refetchOnMount: 'always',
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET('/wedding-tasks/venue');
+      if (error || !data) throw error;
       return data;
     },
   });

@@ -20,6 +20,7 @@ import {
   GUEST_DIETS,
   type GuestDiet,
 } from '../../../domain/services/diet';
+import { MAX_MESSAGE } from '../../../domain/services/guests';
 import type {
   AllergenRef,
   Guest,
@@ -257,6 +258,19 @@ export class SendResultDto {
     description: 'WhatsApp: enlace wa.me con el mensaje escrito.',
   })
   whatsappUrl!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Con `prepare`: el mensaje de este grupo.',
+  })
+  text!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Con `prepare`: el mensaje con `{nombres}` y `{enlace}` sin rellenar.',
+  })
+  template!: string | null;
 
   static from(r: SendResult): SendResultDto {
     return { ...r };
@@ -435,10 +449,45 @@ export class UpdateGuestGroupDto {
   allowedPlusOnes?: number;
 }
 
+export class SheetGroupDto extends GuestGroupInputDto {
+  @ApiProperty({ type: [GuestInputDto] })
+  declare guests: GuestInputDto[];
+
+  @ApiProperty({
+    type: [GuestGroupInputDto],
+    nullable: true,
+    description:
+      'Si es demasiado grande para una sola invitación, el mismo grupo repartido. Se manda uno u otro.',
+  })
+  split!: GuestGroupInputDto[] | null;
+}
+
+export class GuestSheetDto {
+  @ApiProperty({ type: [SheetGroupDto] }) groups!: SheetGroupDto[];
+  @ApiProperty({
+    type: [GuestGroupInputDto],
+    description:
+      'Se llaman igual que alguien de la boda: solo se añaden si se pide.',
+  })
+  existing!: GuestGroupInputDto[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Están en la boda y no salen en el archivo. No se borran.',
+  })
+  missing!: string[];
+  @ApiProperty({ type: [String] }) warnings!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Columnas del archivo que no se han usado.',
+  })
+  ignored!: string[];
+}
+
 export class ImportGuestsDto {
   @ApiProperty({ type: [GuestGroupInputDto] })
   @IsArray()
-  @ArrayMaxSize(500)
+  @ArrayMaxSize(1000)
   @ValidateNested({ each: true })
   @Type(() => GuestGroupInputDto)
   groups!: GuestGroupInputDto[];
@@ -474,12 +523,29 @@ export class SendInvitationsDto {
   details?: boolean;
 
   @ApiPropertyOptional({
-    description:
-      'Solo WhatsApp: devuelve los enlaces sin apuntar ningún envío.',
+    description: 'Devuelve los mensajes escritos sin enviar ni apuntar nada.',
   })
   @IsOptional()
   @IsBoolean()
   prepare?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: MAX_MESSAGE,
+    description:
+      'Mensaje cambiado a mano. `{nombres}` y `{enlace}` se rellenan en cada grupo.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_MESSAGE)
+  message?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Ya lo ha mandado quien lo copió: solo se apunta como enviado por WhatsApp.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  copied?: boolean;
 }
 
 // ── RSVP público ─────────────────────────────────────────────────────────

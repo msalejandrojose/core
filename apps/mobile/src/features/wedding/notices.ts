@@ -42,7 +42,14 @@ export const useNoticePreferences = () =>
 
 export type NoticeSwitch = 'app' | 'email' | 'deadlines';
 
-const BY_EMAIL: Topic[] = ['DELIVERED', 'CHANGED', 'VENUE_NOTE', 'APPOINTMENT'];
+const BY_EMAIL: Topic[] = [
+  'DELIVERED',
+  'CHANGED',
+  'VENUE_NOTE',
+  'APPOINTMENT',
+  'OFFER',
+  'TASK',
+];
 
 function channelsOf(sw: NoticeSwitch, topic: Topic): ('inApp' | 'email')[] {
   if (sw === 'deadlines') return topic === 'DEADLINE' ? ['inApp', 'email'] : [];

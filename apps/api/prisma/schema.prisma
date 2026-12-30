@@ -3098,9 +3098,13 @@ model Wedding {
   title             String        @db.VarChar(200)
   partnerAName      String        @map("partner_a_name") @db.VarChar(120)
   partnerBName      String        @map("partner_b_name") @db.VarChar(120)
-  /// Contacto de la pareja (antes de que tengan acceso a la app).
+  partnerALastName  String?       @map("partner_a_last_name") @db.VarChar(120)
+  partnerBLastName  String?       @map("partner_b_last_name") @db.VarChar(120)
+  /// Email y móvil de la persona 1 (`partnerA`), la de contacto.
   contactEmail      String?       @map("contact_email") @db.VarChar(255)
   contactPhone      String?       @map("contact_phone") @db.VarChar(30)
+  partnerBEmail     String?       @map("partner_b_email") @db.VarChar(255)
+  partnerBPhone     String?       @map("partner_b_phone") @db.VarChar(30)
   /// Cómo nos conocieron (recomendación, Instagram, feria…).
   leadSource        String?       @map("lead_source") @db.VarChar(120)
   date              DateTime?     @db.Date
@@ -3148,6 +3152,7 @@ model Wedding {
   timelineItems   WeddingTimelineItem[]
   dayEvents       WeddingDayEvent[]
   dayLinks        WeddingDayLink[]
+  agreements      WeddingAgreement[]
   documents       WeddingDocument[]
   threads         WeddingThread[]
   invoices        WeddingInvoice[]
@@ -3356,7 +3361,12 @@ model WeddingTable {
   name        String            @db.VarChar(80)
   number      Int?
   shape       WeddingTableShape @default(ROUND)
+  /// Personas que caben como mucho (sillas del plano).
   seats       Int
+  /// Con menos personas la finca no la monta; null = sin mínimo.
+  minSeats    Int?              @map("min_seats")
+  /// Solo se asigna la mesa: cada uno se sienta donde quiere (sin nº de silla).
+  freeSeating Boolean           @default(false) @map("free_seating")
   isHeadTable Boolean           @default(false) @map("is_head_table")
   posX        Float             @default(0) @map("pos_x")
   posY        Float             @default(0) @map("pos_y")
@@ -3493,6 +3503,7 @@ model WeddingQuote {
   payments        WeddingPayment[]
   timelineItems   WeddingTimelineItem[]
   offer           WeddingVenueOffer?    @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  agreement       WeddingAgreement?
   picks           WeddingBudgetPick[]
 
   @@index([budgetItemId])
@@ -3653,6 +3664,8 @@ model WeddingTask {
   dueDate         DateTime?         @map("due_date") @db.Date
   completedAt     DateTime?         @map("completed_at")
   visibleToCouple Boolean           @default(true) @map("visible_to_couple")
+  /// La ha añadido la finca: es suya para cambiarla o borrarla.
+  byVenue         Boolean           @default(false) @map("by_venue")
   sortOrder       Int               @default(0) @map("sort_order")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
@@ -3733,6 +3746,110 @@ model WeddingDayEvent {
 
   @@index([weddingId, at])
   @@map("wedding_day_event")
+}
+
+// ---------------------------------------------------------------------------
+// Acuerdos con la finca y los proveedores
+// ---------------------------------------------------------------------------
+
+enum WeddingAgreementSection {
+  /// Lo que entra en el precio.
+  INCLUDED
+  /// Lo que se paga aparte.
+  EXTRA
+  /// Pagos, cambios y otras fechas tope.
+  DEADLINE
+  OTHER
+}
+
+enum WeddingAgreementAnswer {
+  OK
+  CHANGE
+}
+
+enum WeddingAgreementEventKind {
+  /// Los novios lo dan por bueno y se lo mandan.
+  SENT
+  /// El proveedor dice que sí a todo.
+  CONFIRMED
+  /// El proveedor pide cambiar algo.
+  ASKED
+  /// Los novios cambian algo que ya habían mandado.
+  CHANGED
+}
+
+/// Lo hablado con la finca o un proveedor, por escrito. Vale cuando los dos
+/// han dicho que sí a la misma revisión. Solo lo ven los novios y, con su
+/// enlace, ese proveedor.
+model WeddingAgreement {
+  id                String    @id @default(uuid()) @db.Char(36)
+  weddingId         String    @map("wedding_id") @db.Char(36)
+  /// La opción del presupuesto de la que sale, si sale de alguna.
+  quoteId           String?   @unique @map("quote_id") @db.Char(36)
+  name              String    @db.VarChar(160)
+  phone             String?   @db.VarChar(30)
+  /// Con IVA.
+  totalCents        Int?      @map("total_cents")
+  token             String    @unique @db.VarChar(64)
+  /// Sube al cambiar algo que ya se había mandado.
+  revision          Int       @default(1)
+  sentRevision      Int?      @map("sent_revision")
+  /// La primera vez que abre lo último que se le mandó.
+  openedAt          DateTime? @map("opened_at")
+  confirmedRevision Int?      @map("confirmed_revision")
+  confirmedAt       DateTime? @map("confirmed_at")
+  confirmedBy       String?   @map("confirmed_by") @db.VarChar(120)
+  /// Lo que comenta el proveedor aparte de cada cosa.
+  supplierNote      String?   @map("supplier_note") @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  wedding Wedding                 @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  quote   WeddingQuote?           @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  items   WeddingAgreementItem[]
+  events  WeddingAgreementEvent[]
+
+  @@index([weddingId])
+  @@map("wedding_agreement")
+}
+
+model WeddingAgreementItem {
+  id          String                  @id @default(uuid()) @db.Char(36)
+  agreementId String                  @map("agreement_id") @db.Char(36)
+  section     WeddingAgreementSection
+  text        String                  @db.Text
+  amountCents Int?                    @map("amount_cents")
+  dueDate     DateTime?               @map("due_date") @db.Date
+  /// De dónde sale: «Presupuesto, página 2», «Lo dijo Ana por WhatsApp».
+  source      String?                 @db.VarChar(300)
+  /// Hablado, pero no está claro.
+  unclear     Boolean                 @default(false)
+  sortOrder   Int                     @default(0) @map("sort_order")
+  answer      WeddingAgreementAnswer?
+  answerNote  String?                 @map("answer_note") @db.Text
+
+  agreement WeddingAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  @@index([agreementId])
+  @@map("wedding_agreement_item")
+}
+
+/// Quién dijo que sí, a qué y cuándo. No se cambia ni se borra suelto.
+model WeddingAgreementEvent {
+  id          String                    @id @default(uuid()) @db.Char(36)
+  agreementId String                    @map("agreement_id") @db.Char(36)
+  kind        WeddingAgreementEventKind
+  revision    Int
+  who         String                    @db.VarChar(160)
+  detail      String?                   @db.Text
+  /// Lo que decía entero, al mandarlo y al confirmarlo.
+  snapshot    Json?
+  createdAt   DateTime                  @default(now()) @map("created_at")
+
+  agreement WeddingAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  @@index([agreementId])
+  @@map("wedding_agreement_event")
 }
 
 /// Enlace de un proveedor para seguir el día de una boda, sin cuenta.
@@ -4007,19 +4124,21 @@ model WeddingMusic {
 
 /// Una canción que piden los invitados.
 model WeddingSong {
-  id        String    @id @default(uuid()) @db.Char(36)
-  weddingId String    @map("wedding_id") @db.Char(36)
-  title     String    @db.VarChar(120)
-  artist    String?   @db.VarChar(120)
+  id         String    @id @default(uuid()) @db.Char(36)
+  weddingId  String    @map("wedding_id") @db.Char(36)
+  title      String    @db.VarChar(120)
+  artist     String?   @db.VarChar(120)
   /// Título y artista sin acentos ni signos: la misma no sale dos veces.
-  songKey   String    @map("song_key") @db.VarChar(255)
+  songKey    String    @map("song_key") @db.VarChar(255)
   /// Los novios la marcan como imprescindible.
-  mustPlay  Boolean   @default(false) @map("must_play")
+  mustPlay   Boolean   @default(false) @map("must_play")
+  /// Los novios la han dado por buena: hasta entonces no llega al DJ.
+  acceptedAt DateTime? @map("accepted_at")
   /// La han quitado los novios: no llega al DJ.
-  removedAt DateTime? @map("removed_at")
+  removedAt  DateTime? @map("removed_at")
   /// El DJ la ha marcado como que ya ha sonado.
-  playedAt  DateTime? @map("played_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  playedAt   DateTime? @map("played_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   votes   WeddingSongVote[]
@@ -4698,6 +4817,8 @@ enum WeddingNoticeTopic {
   OFFER
   /// Alguien necesita una persona en el Instagram de Unaly (administración).
   INSTAGRAM
+  /// Le han pasado una tarea a uno de los novios (solo novios).
+  TASK
 }
 
 enum WeddingNoticeEmail {
