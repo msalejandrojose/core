@@ -5,11 +5,15 @@ type Config = { get<T>(key: string): T | undefined };
  * de ellas). El código va detrás de # para que no llegue a los registros.
  */
 export function offerUrl(config: Config, token: string): string {
+  return `${offerPage(config, 'presupuesto')}#${token}`;
+}
+
+/** Una página de la web pública. */
+export function offerPage(config: Config, page: string): string {
   const rsvp = config.get<string>('RSVP_PUBLIC_URL');
-  const page = rsvp
-    ? new URL('/presupuesto', rsvp).toString()
-    : `${config.get<string>('APP_URL') ?? ''}/presupuesto`;
-  return `${page}#${token}`;
+  return rsvp
+    ? new URL(`/${page}`, rsvp).toString()
+    : `${config.get<string>('APP_URL') ?? ''}/${page}`;
 }
 
 /** "Presupuesto Finca El Olivar - Berta y Gael.pdf" */

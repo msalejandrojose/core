@@ -769,6 +769,21 @@ export const ERROR_CATALOG = {
     level: 'info',
     defaultMessage: 'El presupuesto ha cambiado.',
   },
+  WEDDING_AGREEMENT_NOT_FOUND: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Ese acuerdo ya no existe.',
+  },
+  WEDDING_AGREEMENT_LINK: {
+    httpStatus: 404,
+    level: 'info',
+    defaultMessage: 'Este enlace del acuerdo no es válido.',
+  },
+  WEDDING_AGREEMENT_CHANGED: {
+    httpStatus: 409,
+    level: 'info',
+    defaultMessage: 'El acuerdo ha cambiado.',
+  },
   WEDDING_REVIEW_NOT_FOUND: {
     httpStatus: 404,
     level: 'info',

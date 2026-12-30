@@ -305,6 +305,28 @@ export class WeddingOfferChangedError extends DomainError {
   }
 }
 
+export class WeddingAgreementNotFoundError extends DomainError {
+  constructor() {
+    super('WEDDING_AGREEMENT_NOT_FOUND', 'Ese acuerdo ya no existe.');
+  }
+}
+
+export class WeddingAgreementLinkError extends DomainError {
+  constructor() {
+    super(
+      'WEDDING_AGREEMENT_LINK',
+      'Este enlace no funciona. Pide a la pareja que te lo mande otra vez.',
+    );
+  }
+}
+
+/** La pareja lo ha cambiado mientras el proveedor contestaba. */
+export class WeddingAgreementChangedError extends DomainError {
+  constructor(message = 'La pareja ha cambiado algo. Míralo otra vez.') {
+    super('WEDDING_AGREEMENT_CHANGED', message);
+  }
+}
+
 export class WeddingReviewNotFoundError extends DomainError {
   constructor() {
     super('WEDDING_REVIEW_NOT_FOUND', 'Esa reseña ya no está.');
