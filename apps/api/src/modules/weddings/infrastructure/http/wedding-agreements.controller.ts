@@ -28,7 +28,7 @@ import { Public } from '../../../iam/infrastructure/http/decorators/public.decor
 import { AgreementsUseCases } from '../../application/use-cases/agreements.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
 import {
-  AgreementDto,
+  WeddingAgreementDto,
   AnswerAgreementDto,
   NewAgreementDto,
   SaveAgreementDto,
@@ -53,49 +53,49 @@ export class WeddingAgreementsController {
 
   @Get('weddings/:id/agreements')
   @ApiOperation({ summary: 'Lo acordado con la finca y los proveedores' })
-  @ApiOkResponse({ type: [AgreementDto] })
+  @ApiOkResponse({ type: [WeddingAgreementDto] })
   async list(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<AgreementDto[]> {
+  ): Promise<WeddingAgreementDto[]> {
     const all = await this.agreements.list(await this.actor(user), id);
-    return all.map((a) => AgreementDto.from(a));
+    return all.map((a) => WeddingAgreementDto.from(a));
   }
 
   @Post('weddings/:id/agreements')
   @ApiOperation({
     summary: 'Empezar uno, de una opción del presupuesto o desde cero',
   })
-  @ApiCreatedResponse({ type: AgreementDto })
+  @ApiCreatedResponse({ type: WeddingAgreementDto })
   async create(
     @CurrentUser() user: AccessTokenPayload,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: NewAgreementDto,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.create(await this.actor(user), id, dto),
     );
   }
 
   @Get('wedding-agreements/:agreementId')
-  @ApiOkResponse({ type: AgreementDto })
+  @ApiOkResponse({ type: WeddingAgreementDto })
   async get(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.get(await this.actor(user), id),
     );
   }
 
   @Patch('wedding-agreements/:agreementId')
-  @ApiOkResponse({ type: AgreementDto })
+  @ApiOkResponse({ type: WeddingAgreementDto })
   async change(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
     @Body() dto: SaveAgreementDto,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.change(await this.actor(user), id, dto),
     );
   }
@@ -111,13 +111,13 @@ export class WeddingAgreementsController {
   }
 
   @Post('wedding-agreements/:agreementId/items')
-  @ApiCreatedResponse({ type: AgreementDto })
+  @ApiCreatedResponse({ type: WeddingAgreementDto })
   async addItem(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
     @Body() dto: SaveAgreementItemDto,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.addItem(
         await this.actor(user),
         id,
@@ -127,14 +127,14 @@ export class WeddingAgreementsController {
   }
 
   @Put('wedding-agreements/:agreementId/items/:itemId')
-  @ApiOkResponse({ type: AgreementDto })
+  @ApiOkResponse({ type: WeddingAgreementDto })
   async changeItem(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() dto: SaveAgreementItemDto,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.changeItem(
         await this.actor(user),
         id,
@@ -145,13 +145,13 @@ export class WeddingAgreementsController {
   }
 
   @Delete('wedding-agreements/:agreementId/items/:itemId')
-  @ApiOkResponse({ type: AgreementDto })
+  @ApiOkResponse({ type: WeddingAgreementDto })
   async removeItem(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.removeItem(await this.actor(user), id, itemId),
     );
   }
@@ -162,13 +162,13 @@ export class WeddingAgreementsController {
     summary:
       'Darlo por bueno y abrir el enlace al proveedor. El mensaje lo manda la pareja',
   })
-  @ApiOkResponse({ type: AgreementDto })
+  @ApiOkResponse({ type: WeddingAgreementDto })
   async send(
     @CurrentUser() user: AccessTokenPayload,
     @Param('agreementId', ParseUUIDPipe) id: string,
     @Body() dto: SendAgreementDto,
-  ): Promise<AgreementDto> {
-    return AgreementDto.from(
+  ): Promise<WeddingAgreementDto> {
+    return WeddingAgreementDto.from(
       await this.agreements.send(await this.actor(user), id, dto.revision),
     );
   }

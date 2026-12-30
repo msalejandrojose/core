@@ -67,7 +67,7 @@ export class AgreementEventDto {
   @ApiProperty({ format: 'date-time' }) at!: string;
 }
 
-export class AgreementDto {
+export class WeddingAgreementDto {
   @ApiProperty() id!: string;
   @ApiProperty(text) quoteId!: string | null;
   @ApiProperty() name!: string;
@@ -84,7 +84,7 @@ export class AgreementDto {
   @ApiProperty({ type: [AgreementItemDto] }) items!: AgreementItemDto[];
   @ApiProperty({ type: [AgreementEventDto] }) events!: AgreementEventDto[];
 
-  static from(a: AgreementView): AgreementDto {
+  static from(a: AgreementView): WeddingAgreementDto {
     return {
       id: a.id,
       quoteId: a.quoteId,

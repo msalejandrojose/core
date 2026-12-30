@@ -7,7 +7,7 @@ import type { Tone } from './ui';
 import { useLoad } from './use-load';
 
 type S = components['schemas'];
-export type Agreement = S['AgreementDto'];
+export type Agreement = S['WeddingAgreementDto'];
 export type AgreementItem = S['AgreementItemDto'];
 export type AgreementItemBody = S['SaveAgreementItemDto'];
 export type Section = AgreementItem['section'];
