@@ -4663,6 +4663,8 @@ enum WeddingNoticeTopic {
   OFFER
   /// Alguien necesita una persona en el Instagram de Unaly (administración).
   INSTAGRAM
+  /// Le han pasado una tarea a uno de los novios (solo novios).
+  TASK
 }
 
 enum WeddingNoticeEmail {

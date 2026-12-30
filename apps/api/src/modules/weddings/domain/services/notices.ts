@@ -22,6 +22,7 @@ export const NOTICE_TOPICS = [
   'MUSIC',
   'OFFER',
   'INSTAGRAM',
+  'TASK',
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
@@ -61,6 +62,8 @@ const EMAIL_BY_DEFAULT: Record<NoticeTopic, boolean> = {
   OFFER: true,
   // Solo se puede contestar durante 24 horas.
   INSTAGRAM: true,
+  // Quien no abre la app no sabría que le toca algo.
+  TASK: true,
 };
 
 /** Lo guardado sobre las opciones por defecto; un tema nuevo sale activado. */
@@ -102,6 +105,8 @@ export const TOPIC_AREA: Record<NoticeTopic, PlannerArea> = {
   MUSIC: 'guests',
   OFFER: 'weddings',
   INSTAGRAM: 'team',
+  // Solo a los novios.
+  TASK: 'weddings',
 };
 
 const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
@@ -128,6 +133,7 @@ const RECEIVES: Record<PartyRole, NoticeTopic[]> = {
     'GIFT',
     'MUSIC',
     'OFFER',
+    'TASK',
   ],
   CATERER: ['DELIVERED', 'CHANGED', 'MESSAGE', 'APPOINTMENT'],
 };
@@ -223,6 +229,9 @@ export function noticeEmail(weddings: string[]): {
     intro: `Hay algo nuevo${where}. Por privacidad, el detalle se ve al entrar.`,
   };
 }
+
+/** Asunto del aviso de que le han pasado una tarea. */
+export const taskKey = (taskId: string) => `task:${taskId}`;
 
 /** Asunto del aviso de que un grupo ha respondido. */
 export const rsvpKey = (groupId: string) => `rsvp:${groupId}`;

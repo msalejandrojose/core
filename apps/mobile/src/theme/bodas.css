@@ -1862,3 +1862,27 @@ button[aria-expanded='true'] > .bodas-steps__title {
     background: var(--core-surface);
   }
 }
+
+/* Quién de los dos hace la tarea. */
+.bodas-who {
+  min-height: 36px;
+  max-width: 7.5rem;
+  overflow: hidden;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bodas-who--free {
+  border: 1px dashed var(--core-muted);
+  background: transparent;
+  color: var(--core-muted);
+}
