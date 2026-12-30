@@ -48,6 +48,7 @@ const BY_EMAIL: Topic[] = [
   'VENUE_NOTE',
   'APPOINTMENT',
   'OFFER',
+  'TASK',
 ];
 
 function channelsOf(sw: NoticeSwitch, topic: Topic): ('inApp' | 'email')[] {

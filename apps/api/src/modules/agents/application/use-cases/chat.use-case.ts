@@ -50,6 +50,15 @@ const VISITOR_MESSAGES = 30;
 const PUBLIC_DAILY_LIMIT = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export interface ExtractInput {
+  agentCode: string;
+  userId: string | null;
+  message: string;
+  file: { name: string; mimeType: string; data: Buffer };
+  /** JSON Schema estricto de la respuesta. */
+  schema: Record<string, unknown>;
+}
+
 export interface ChatInput {
   agentCode: string;
   userId: string;
@@ -328,6 +337,52 @@ export class ChatWithAgentUseCase {
         ...agent.skills.filter((s) => s.enabled).map((s) => s.instructions),
       ].join('\n'),
     };
+  }
+
+  /** Se le puede pedir algo ahora mismo: encendido y con clave. */
+  async isReady(code: string): Promise<boolean> {
+    return this.llm.ready() && (await this.isEnabled(code));
+  }
+
+  /**
+   * Saca datos de un PDF o una foto, con la forma de `schema`. No hay
+   * conversación, y se pide al proveedor que no guarde el documento.
+   */
+  async extract(input: ExtractInput): Promise<unknown> {
+    const agent = await this.enabledAgent(input.agentCode);
+    const { data, mimeType, name } = input.file;
+    const url = `data:${mimeType};base64,${data.toString('base64')}`;
+    const response = await this.call(
+      agent,
+      {
+        userId: input.userId,
+        timeZone: 'Europe/Madrid',
+        agentCode: agent.code,
+        audience: agent.audience,
+      },
+      {
+        model: agent.model.modelId,
+        instructions: buildInstructions(agent, {
+          now: new Date(),
+          timeZone: 'Europe/Madrid',
+        }),
+        input: [
+          {
+            role: 'user',
+            content: input.message,
+            ...(mimeType === 'application/pdf'
+              ? { files: [{ name, data: url }] }
+              : { images: [url] }),
+          },
+        ],
+        tools: [],
+        effort: effortFor(agent.model, agent.reasoningEffort),
+        maxOutputTokens: agent.maxOutputTokens,
+        json: { name: 'datos', schema: input.schema },
+        forget: true,
+      },
+    );
+    return JSON.parse(response.text) as unknown;
   }
 
   async isEnabled(code: string): Promise<boolean> {

@@ -7,6 +7,7 @@ import { createAgreement } from './agreements';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import type { BudgetItem, Quote } from './budget';
+import { CompareRead } from './CompareRead';
 import { CompareTable } from './CompareTable';
 import ExpenseModal from './ExpenseModal';
 import { openQuoteFile } from './files';
@@ -24,7 +25,9 @@ import {
   type SavedOffer,
 } from './money';
 import OptionModal from './OptionModal';
+import { useReadings } from './quotes-read';
 import { Muted, Pill, Screen } from './ui';
+import { UploadButton, UploadCard } from './UploadQuotes';
 import { useWeddingId } from './use-my-wedding';
 
 /** Un gasto con todas sus opciones: dos DJ, cuatro fincas… */
@@ -64,6 +67,7 @@ export default function ExpensePage() {
     );
   if (!item) return shell(<EmptyState title="Este gasto ya no existe" />);
 
+  const toRead = () => router.push(`/tabs/pagos/gasto/${item.id}/leer`);
   const props = { item, money: data, reload, onEdit: setEditing };
   const many = item.quotes.length > 1;
   return shell(
@@ -87,7 +91,14 @@ export default function ExpensePage() {
           </button>
         </div>
       )}
-      {!item.quotes.length ? (
+      {data.canRead && <Pending itemId={item.id} />}
+      {!item.quotes.length && data.canRead ? (
+        <UploadCard
+          itemId={item.id}
+          onDone={toRead}
+          onByHand={() => setEditing('new')}
+        />
+      ) : !item.quotes.length ? (
         <EmptyState
           title={
             item.isVenue ? 'Aún no hay ninguna finca' : 'Aún no hay opciones'
@@ -99,7 +110,11 @@ export default function ExpensePage() {
           }
         />
       ) : many && asTable ? (
-        <Compare {...props} />
+        item.quotes.some((q) => q.details) ? (
+          <CompareRead item={item} money={data} reload={reload} />
+        ) : (
+          <Compare {...props} />
+        )
       ) : (
         <div className="bodas-money-cards">
           {item.quotes.map((q) => (
@@ -107,9 +122,24 @@ export default function ExpensePage() {
           ))}
         </div>
       )}
-      <IonButton expand="block" onClick={() => setEditing('new')}>
-        {item.isVenue ? 'Añadir otra finca' : 'Añadir otra opción'}
-      </IonButton>
+      {item.quotes.length > 0 && data.canRead && (
+        <UploadButton itemId={item.id} onDone={toRead}>
+          Subir otro presupuesto
+        </UploadButton>
+      )}
+      {(item.quotes.length > 0 || !data.canRead) && (
+        <IonButton
+          expand="block"
+          fill={data.canRead ? 'outline' : undefined}
+          onClick={() => setEditing('new')}
+        >
+          {data.canRead
+            ? 'Apuntar una opción a mano'
+            : item.isVenue
+              ? 'Añadir otra finca'
+              : 'Añadir otra opción'}
+        </IonButton>
+      )}
       <OptionModal
         item={item}
         others={data.budget.items.filter((i) => i.id !== item.id)}
@@ -125,6 +155,27 @@ export default function ExpensePage() {
         onRemoved={() => router.push('/tabs/pagos?ver=gastos', 'back', 'pop')}
       />
     </>,
+  );
+}
+
+/** Subidos y sin guardar todavía. */
+function Pending({ itemId }: { itemId: string }) {
+  const { data } = useReadings(itemId);
+  if (!data?.length) return null;
+  const ready = data.filter((r) => r.status === 'READ').length;
+  return (
+    <section className="bodas-card bodas-reading">
+      <strong>
+        {ready
+          ? `${ready} ${ready === 1 ? 'presupuesto' : 'presupuestos'} por revisar`
+          : data.some((r) => r.status !== 'FAILED')
+            ? 'Leyendo lo que habéis subido'
+            : 'Hay algo que no hemos podido leer'}
+      </strong>
+      <IonButton size="small" routerLink={`/tabs/pagos/gasto/${itemId}/leer`}>
+        {ready ? 'Revisar' : 'Ver'}
+      </IonButton>
+    </section>
   );
 }
 

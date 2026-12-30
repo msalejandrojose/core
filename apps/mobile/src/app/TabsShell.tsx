@@ -29,6 +29,12 @@ import {
   CompareVersionsPage,
   VersionPage,
 } from '@/features/wedding/MoneyVersions';
+import { ReadQuotesPage } from '@/features/wedding/ReadQuotesPage';
+import {
+  ChangeReadPage,
+  ReviewReadingPage,
+} from '@/features/wedding/ReviewQuotePage';
+import { SimulatePage } from '@/features/wedding/SimulatePage';
 import SeatingPage from '@/features/wedding/SeatingPage';
 import DeliveriesPage from '@/features/wedding/DeliveriesPage';
 import AlbumPage from '@/features/wedding/AlbumPage';
@@ -146,6 +152,22 @@ export default function TabsShell() {
           exact
           path="/tabs/pagos/acuerdos/:id"
           component={AgreementPage}
+        />
+        <Route exact path="/tabs/pagos/simular" component={SimulatePage} />
+        <Route
+          exact
+          path="/tabs/pagos/gasto/:id/leer"
+          component={ReadQuotesPage}
+        />
+        <Route
+          exact
+          path="/tabs/pagos/gasto/:id/leer/:readingId"
+          component={ReviewReadingPage}
+        />
+        <Route
+          exact
+          path="/tabs/pagos/leido/:quoteId"
+          component={ChangeReadPage}
         />
         <Route exact path="/tabs/pagos/guardar" component={SaveOfferPage} />
         <Route exact path="/tabs/pagos/presupuesto">

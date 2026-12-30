@@ -5,6 +5,9 @@ import {
   offerFacts,
   totalWithVat,
   versionLines,
+  offerPricing,
+  quoteTotal,
+  type QuotePricing,
   type VersionItem,
 } from './couple-budget';
 
@@ -14,6 +17,7 @@ const quote = (id: string, amountCents: number, covers: string[] = []) => ({
   includesVat: true,
   vatBps: null,
   covers,
+  pricing: null as QuotePricing | null,
 });
 const item = (
   id: string,
@@ -136,4 +140,81 @@ it('saca los puntos de la finca en el mismo orden', () => {
       ],
     }).map((f) => f.label),
   ).toEqual(['Invitados', 'Espacios', 'Barra libre']);
+});
+
+describe('si son más o menos', () => {
+  const line = (over: object) => ({
+    kind: 'EXTRA' as const,
+    refId: null,
+    name: 'x',
+    unitCents: 0,
+    perGuest: false,
+    quantity: 1,
+    totalCents: 0,
+    detail: null,
+    ...over,
+  });
+  const lines = [
+    line({ kind: 'SPACE', unitCents: 450_000, totalCents: 450_000 }),
+    line({ kind: 'MENU', unitCents: 12_500, perGuest: true, totalCents: 1 }),
+    line({
+      refId: 'recena',
+      name: 'Recena',
+      unitCents: 800,
+      perGuest: true,
+      totalCents: 1,
+    }),
+  ];
+  const olivar = {
+    ...quote('olivar', 450_000 + 120 * 13_300),
+    pricing: offerPricing({ guests: 120, lines }, 100),
+  };
+  const at = (guests: number | null, leftOut: string[] = []) =>
+    quoteTotal(olivar, { guests, leftOut });
+
+  it('sin tocar nada cuesta lo que dice la finca', () => {
+    expect(at(null)).toBe(olivar.amountCents);
+    expect(at(120)).toBe(olivar.amountCents);
+  });
+  it('por debajo del mínimo se paga el mínimo', () => {
+    expect(at(100)).toBe(450_000 + 100 * 13_300);
+    expect(at(80)).toBe(at(100));
+    expect(at(130)).toBe(450_000 + 130 * 13_300);
+  });
+  it('quita la recena a los que se cobran', () =>
+    expect(at(80, ['olivar:recena'])).toBe(450_000 + 100 * 12_500));
+  it('un mínimo que no les han cobrado no cuenta', () =>
+    expect(offerPricing({ guests: 90, lines }, 100)).toMatchObject({
+      guests: 90,
+      minGuests: null,
+    }));
+  it('con solo un total, no se inventa nada', () =>
+    expect(quoteTotal(quote('rosa', 100), { guests: 50, leftOut: [] })).toBe(
+      100,
+    ));
+  it('suma el IVA de lo que cambia', () =>
+    expect(
+      quoteTotal(
+        {
+          ...quote('soto', 1_000_000),
+          includesVat: false,
+          vatBps: 1000,
+          pricing: {
+            guests: 100,
+            perGuestCents: 10_000,
+            minGuests: null,
+            extras: [],
+          },
+        },
+        { guests: 90, leftOut: [] },
+      ),
+    ).toBe(990_000));
+  it('una versión guarda para cuántos es', () => {
+    const lines = versionLines(
+      [item('finca', [olivar])],
+      new Map([['finca', 'olivar']]),
+      { guests: 100, leftOut: [] },
+    );
+    expect(linesTotal(lines)).toBe(at(100));
+  });
 });

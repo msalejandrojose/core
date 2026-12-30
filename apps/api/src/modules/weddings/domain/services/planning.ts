@@ -10,13 +10,7 @@ import {
 export type PartyRole = 'PLANNER' | 'VENUE' | 'COUPLE';
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'BLOCKED';
 export type DocumentKind =
-  | 'CONTRACT'
-  | 'ANNEX'
-  | 'QUOTE'
-  | 'INVOICE'
-  | 'MENU'
-  | 'FLOOR_PLAN'
-  | 'OTHER';
+  'CONTRACT' | 'ANNEX' | 'QUOTE' | 'INVOICE' | 'MENU' | 'FLOOR_PLAN' | 'OTHER';
 
 export const PARTY_ROLES: PartyRole[] = ['PLANNER', 'VENUE', 'COUPLE'];
 export const TASK_STATUSES: TaskStatus[] = [
@@ -99,6 +93,19 @@ export function canUpdateTaskStatus(
     return isCouple(actor, w) && t.visibleToCouple;
   if (t.responsible === 'VENUE') return isVenue(actor, w);
   return false;
+}
+
+/**
+ * Decir quién de los dos la hace: el organizador o cualquiera de los novios,
+ * que se las reparten entre ellos.
+ */
+export function canAssignTask(
+  actor: WeddingActor,
+  w: WeddingRef,
+  t: TaskRef,
+): boolean {
+  if (canManageTasks(actor, w)) return true;
+  return t.responsible === 'COUPLE' && t.visibleToCouple && isCouple(actor, w);
 }
 
 /** Fecha límite a partir de "N meses antes de la boda" (null sin fecha). */

@@ -438,7 +438,7 @@ function TaskDialog({
           phaseId: f.phaseId || null,
           responsible: f.responsible,
           assigneeId:
-            f.responsible === 'PLANNER' && f.assigneeId ? f.assigneeId : null,
+            f.responsible !== 'VENUE' && f.assigneeId ? f.assigneeId : null,
           status: f.status,
           dueDate: f.dueDate || null,
           visibleToCouple: f.visibleToCouple,
@@ -476,7 +476,12 @@ function TaskDialog({
                 className={selectClass}
                 value={f.responsible}
                 onChange={(e) =>
-                  setF({ ...f, responsible: e.target.value as PartyRole })
+                  setF({
+                    ...f,
+                    responsible: e.target.value as PartyRole,
+                    // Quien la tenía no es de la otra parte.
+                    assigneeId: '',
+                  })
                 }
               >
                 {parties.map((r) => (
@@ -486,19 +491,31 @@ function TaskDialog({
                 ))}
               </select>
             </Field>
-            {f.responsible === 'PLANNER' ? (
-              <Field label="Quién del equipo">
+            {f.responsible !== 'VENUE' ? (
+              <Field
+                label={
+                  f.responsible === 'COUPLE'
+                    ? 'Quién de los dos'
+                    : 'Quién del equipo'
+                }
+              >
                 <select
                   className={selectClass}
                   value={f.assigneeId}
                   onChange={(e) => setF({ ...f, assigneeId: e.target.value })}
                 >
-                  <option value="">Sin asignar</option>
-                  {planners.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {personName(p)}
-                    </option>
-                  ))}
+                  <option value="">
+                    {f.responsible === 'COUPLE'
+                      ? 'Que se la repartan ellos'
+                      : 'Sin asignar'}
+                  </option>
+                  {(f.responsible === 'COUPLE' ? w.couple : planners).map(
+                    (p) => (
+                      <option key={p.id} value={p.id}>
+                        {personName(p)}
+                      </option>
+                    ),
+                  )}
                 </select>
               </Field>
             ) : (

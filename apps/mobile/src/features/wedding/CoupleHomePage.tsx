@@ -42,6 +42,7 @@ import { MyWeddingCard } from './MyWeddingCard';
 import type { Thread } from './messages';
 import { useUnreadNotices } from './notices';
 import { useDocuments, useTasks } from './data';
+import { forMe, partnerName, pendingOf } from './tasks';
 import { giftsHint, useGifts } from './gifts';
 import { deliveriesHint, useDeliveries } from './deliveries';
 import { musicHint, useMusic } from './music';
@@ -195,9 +196,10 @@ export default function CoupleHomePage() {
     );
   }
 
-  const myTasks = (tasks.data?.tasks ?? [])
-    .filter((t) => t.responsible === 'COUPLE' && t.status !== 'DONE')
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+  const w = wedding.status === 'ok' ? wedding.wedding : null;
+  const pending = pendingOf(tasks.data?.tasks ?? []);
+  const myTasks = forMe(pending, user?.id);
+  const other = w?.couple.find((c) => c.id !== user?.id);
   const votes = pendingVotes(budget.data);
   const nextPayment = [...(budget.data?.payments ?? [])]
     .filter((p) => p.status === 'PENDING' || p.status === 'OVERDUE')
@@ -214,7 +216,6 @@ export default function CoupleHomePage() {
   const albumNow = albumHint(album.data);
   const giftsNow = giftsHint(gifts.data);
   const musicNow = musicHint(music.data);
-  const w = wedding.status === 'ok' ? wedding.wedding : null;
   const days = daysTo(w?.date);
   const story =
     w && site.data && album.data && w.status !== 'CANCELLED' && !w.dataErasedAt
@@ -413,7 +414,13 @@ export default function CoupleHomePage() {
       {!tasks.data ? (
         <SkeletonList rows={3} />
       ) : myTasks.length === 0 ? (
-        !money && <Muted>Nada pendiente por vuestra parte. ¡Disfrutad!</Muted>
+        pending.length > 0 && other ? (
+          <Muted>
+            {`Nada a tu nombre. A ${partnerName(other, user?.id)} le ${pending.length === 1 ? 'toca 1' : `tocan ${pending.length}`}.`}
+          </Muted>
+        ) : (
+          !money && <Muted>Nada pendiente por vuestra parte. ¡Disfrutad!</Muted>
+        )
       ) : (
         <IonList inset style={{ margin: 0 }}>
           {myTasks.slice(0, 3).map((t) => (

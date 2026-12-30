@@ -129,6 +129,8 @@ describe('BudgetUseCases', () => {
     byCouple: false,
     offerId: null,
     coupleChoice: false,
+    pricing: null,
+    details: null,
   });
   const item: BudgetItem = {
     id: 'i1',

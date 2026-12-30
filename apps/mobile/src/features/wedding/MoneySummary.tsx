@@ -69,6 +69,11 @@ export function MoneySummary({
             <Muted>{chosen?.name ?? 'Lo que lleváis hasta ahora'}</Muted>
             <span className="bodas-big">{euros(s.costCents)}</span>
             {target && <Difference text={target.long} over={target.over} />}
+            {s.costCents > 0 && (
+              <IonButton routerLink="/tabs/pagos/simular">
+                ¿Qué pasa si…?
+              </IonButton>
+            )}
             <IonButton fill="outline" routerLink="/tabs/pagos?ver=versiones">
               {versions.length
                 ? 'Cambiar de versión'

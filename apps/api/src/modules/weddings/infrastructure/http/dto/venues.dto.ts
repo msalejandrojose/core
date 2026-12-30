@@ -260,7 +260,8 @@ export class VenueSpaceDto {
   @ApiProperty() isIndoor!: boolean;
   @ApiProperty({ type: Number, nullable: true }) seatedCapacity!: number | null;
   @ApiProperty({ type: Number, nullable: true }) standingCapacity!:
-    number | null;
+    | number
+    | null;
   @ApiProperty() sortOrder!: number;
   @ApiProperty() isActive!: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;

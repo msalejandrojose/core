@@ -34,6 +34,11 @@ import { PrismaWeddingAgreementRepository } from './infrastructure/persistence/p
 import { PrismaWeddingOfferRepository } from './infrastructure/persistence/prisma-wedding-offer.repository';
 import { OfferPrivacyScheduler } from './infrastructure/scheduler/offer-privacy.scheduler';
 import { AppointmentPrivacyScheduler } from './infrastructure/scheduler/appointment-privacy.scheduler';
+import { WEDDING_QUOTE_READING_REPOSITORY } from './application/ports/wedding-quote-reading-repository.port';
+import { QuoteReadingUseCases } from './application/use-cases/quote-reading.use-cases';
+import { WeddingQuoteReadingsController } from './infrastructure/http/wedding-quote-readings.controller';
+import { PrismaWeddingQuoteReadingRepository } from './infrastructure/persistence/prisma-wedding-quote-reading.repository';
+import { QuoteReadingScheduler } from './infrastructure/scheduler/quote-reading.scheduler';
 import { AgentsModule } from '../agents/agents.module';
 import { IamModule } from '../iam/iam.module';
 import { WEDDING_ASSISTANT_REPOSITORY } from './application/ports/wedding-assistant-repository.port';
@@ -229,6 +234,7 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     WeddingPlanningController,
     WeddingFinanceController,
     WeddingCoupleBudgetController,
+    WeddingQuoteReadingsController,
     WeddingOperationsController,
     WeddingAssistantController,
     WeddingAppointmentsController,
@@ -398,6 +404,12 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
     },
     AppointmentsUseCases,
     AppointmentPrivacyScheduler,
+    {
+      provide: WEDDING_QUOTE_READING_REPOSITORY,
+      useClass: PrismaWeddingQuoteReadingRepository,
+    },
+    QuoteReadingUseCases,
+    QuoteReadingScheduler,
     AgentConnectorsUseCases,
     AssistantUseCases,
     WeddingAssistantTools,

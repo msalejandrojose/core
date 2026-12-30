@@ -64,6 +64,7 @@ Los documentos y presupuestos que se firman en Unaly usan una firma electrónica
 
 ## Asistente con inteligencia artificial
 El asistente es un programa de inteligencia artificial, no una persona, y puede equivocarse. Revisa lo que propone antes de darlo por bueno: no envía mensajes ni crea recordatorios sin tu confirmación. No sustituye la comprobación de las alergias con la finca y el catering.
+También lee los presupuestos en PDF o foto que sube la pareja, si ella quiere. Puede leer algo mal: por eso enseña de dónde sale cada dato y la pareja lo revisa antes de guardarlo.
 
 ## Alergias y menús
 Unaly ayuda a reunir y comunicar las alergias, pero la elaboración segura de la comida corresponde a la finca y al catering. Confirma siempre con ellos los casos graves.
@@ -132,6 +133,7 @@ Sin los datos marcados como obligatorios no podemos darte el servicio. No vendem
 - Los proveedores que reciben un enlace del día de la boda ven el horario que les toca, y el de la música, las canciones.
 - Las empresas que nos prestan servicios técnicos, con contrato y solo para eso. Están en el apartado siguiente.
 - Si usas el asistente, OpenAI, que presta el modelo de inteligencia artificial, recibe tu pregunta y los datos de la boda necesarios para contestarla.
+- Si subes un presupuesto para que lo leamos, OpenAI recibe ese archivo entero, con los datos que lleve dentro.
 - Si nos escribes por Instagram, puede contestarte un asistente con inteligencia artificial. OpenAI recibe lo que escribes en esa conversación. Puedes pedir que te conteste una persona. Instagram, que es de Meta, trata tus mensajes según sus propias normas.
 - Administraciones y tribunales, cuando la ley obliga.
 
@@ -229,7 +231,7 @@ Se aplica la ley española. Si eres consumidor, puedes acudir a los juzgados de 
 ## Subencargados
 El cliente autoriza a Unaly a trabajar con las empresas que alojan y envían los datos:
 {{alojamiento}}
-Si el cliente usa el asistente, también OpenAI, que presta el modelo de inteligencia artificial.
+Si el cliente usa el asistente o la lectura de presupuestos, también OpenAI, que presta el modelo de inteligencia artificial.
 Tienen con Unaly contratos con obligaciones equivalentes a estas, y Unaly responde ante el cliente de lo que hagan. Si alguna trata datos fuera del Espacio Económico Europeo, lo hace con las garantías que exige el Reglamento. Avisaremos al cliente por email 30 días antes de añadir o cambiar una, y podrá oponerse y dejar el servicio.
 
 ## Al terminar

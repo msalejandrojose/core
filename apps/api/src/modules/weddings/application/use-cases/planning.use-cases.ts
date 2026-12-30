@@ -6,6 +6,7 @@ import {
 } from '../../domain/errors/wedding.errors';
 import {
   canAddVenueTasks,
+  canAssignTask,
   canEditTask,
   canEditTimeline,
   canManageTasks,
@@ -48,6 +49,7 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { NoticesUseCases } from './notices.use-cases';
 
 export interface TaskInput {
   title: string;
@@ -85,6 +87,8 @@ export interface TimelineInput {
 export interface TaskView extends Task {
   canUpdateStatus: boolean;
   canEdit: boolean;
+  /** Puede decir quién la hace. */
+  canAssign: boolean;
 }
 
 export interface TasksView {
@@ -134,6 +138,7 @@ const taskView = (actor: WeddingActor, ref: WeddingRef, t: Task): TaskView => ({
   ...t,
   canUpdateStatus: canUpdateTaskStatus(actor, ref, t),
   canEdit: canEditTask(actor, ref, t),
+  canAssign: canAssignTask(actor, ref, t),
 });
 
 @Injectable()
@@ -145,6 +150,7 @@ export class PlanningUseCases {
     private readonly weddings: WeddingRepositoryPort,
     @Inject(WEDDING_VENUE_REPOSITORY)
     private readonly venues: WeddingVenueRepositoryPort,
+    private readonly notices: NoticesUseCases,
   ) {}
 
   // ── Tareas ─────────────────────────────────────────────────────────────
@@ -262,7 +268,7 @@ export class PlanningUseCases {
     weddingId: string,
     input: TaskInput,
   ): Promise<TaskView> {
-    const { ref } = await this.visible(actor, weddingId);
+    const { wedding, ref } = await this.visible(actor, weddingId);
     if (!canAddVenueTasks(actor, ref))
       throw new WeddingForbiddenError('tasks.write');
     // El gerente de la finca solo se pone tareas a sí misma.
@@ -272,7 +278,8 @@ export class PlanningUseCases {
     const title = input.title.trim();
     if (!title) throw new WeddingInvalidError('Escribe la tarea.');
     if (input.phaseId) await this.assertPhase(input.phaseId, weddingId);
-    if (input.assigneeId) await this.assertAssignee(input.assigneeId);
+    if (input.assigneeId)
+      await this.assertAssignee(wedding, input.responsible, input.assigneeId);
     const status = input.status ?? 'TODO';
     const data: TaskData = {
       title,
@@ -288,6 +295,7 @@ export class PlanningUseCases {
       sortOrder: input.sortOrder ?? 0,
     };
     const t = await this.planning.createTask(weddingId, data);
+    await this.tellAssignee(actor, null, t);
     return taskView(actor, ref, t);
   }
 
@@ -298,17 +306,20 @@ export class PlanningUseCases {
   ): Promise<TaskView> {
     const task = await this.planning.findTask(taskId);
     if (!task) throw new WeddingInvalidError('No existe esa tarea.');
-    const { ref } = await this.visible(actor, task.weddingId);
+    const { wedding, ref } = await this.visible(actor, task.weddingId);
     if (!canSeeTask(actor, ref, task))
       throw new WeddingInvalidError('No existe esa tarea.');
 
-    const onlyStatus = Object.keys(input).every((k) => k === 'status');
-    const allowed = onlyStatus
+    const only = (key: keyof TaskInput) =>
+      Object.keys(input).every((k) => k === key);
+    const allowed = only('status')
       ? canUpdateTaskStatus(actor, ref, task)
-      : canEditTask(actor, ref, task) &&
-        // La finca no pasa sus tareas a otros.
-        (canManageTasks(actor, ref) ||
-          ((input.responsible ?? 'VENUE') === 'VENUE' && !input.assigneeId));
+      : only('assigneeId')
+        ? canAssignTask(actor, ref, task)
+        : canEditTask(actor, ref, task) &&
+          // La finca no pasa sus tareas a otros.
+          (canManageTasks(actor, ref) ||
+            ((input.responsible ?? 'VENUE') === 'VENUE' && !input.assigneeId));
     if (!allowed) throw new WeddingForbiddenError('tasks.write');
 
     const data: Partial<TaskData> = {};
@@ -324,9 +335,14 @@ export class PlanningUseCases {
       data.phaseId = input.phaseId;
     }
     if (input.responsible !== undefined) data.responsible = input.responsible;
+    const responsible = input.responsible ?? task.responsible;
     if (input.assigneeId !== undefined) {
-      if (input.assigneeId) await this.assertAssignee(input.assigneeId);
+      if (input.assigneeId)
+        await this.assertAssignee(wedding, responsible, input.assigneeId);
       data.assigneeId = input.assigneeId;
+    } else if (responsible !== task.responsible) {
+      // Pasa a otra parte: quien la tenía ya no la lleva.
+      data.assigneeId = null;
     }
     if (input.dueDate !== undefined) data.dueDate = parseDay(input.dueDate);
     if (input.visibleToCouple !== undefined)
@@ -337,6 +353,7 @@ export class PlanningUseCases {
       data.completedAt = input.status === 'DONE' ? new Date() : null;
     }
     const t = await this.planning.updateTask(taskId, data);
+    await this.tellAssignee(actor, task, t);
     return taskView(actor, ref, t);
   }
 
@@ -536,7 +553,44 @@ export class PlanningUseCases {
     }
   }
 
-  private async assertAssignee(userId: string) {
+  /** Avisa a quien se la han pasado y retira el aviso de quien ya no la tiene. */
+  private async tellAssignee(
+    actor: WeddingActor,
+    before: Task | null,
+    after: Task,
+  ) {
+    const was = before?.assignee?.id;
+    const now = after.assignee?.id;
+    const done = after.status === 'DONE';
+    if (was && (was !== now || done))
+      await this.notices.taskSettled(after.id, was);
+    if (
+      now &&
+      now !== was &&
+      !done &&
+      after.responsible === 'COUPLE' &&
+      after.visibleToCouple
+    )
+      await this.notices.taskAssigned(
+        actor.userId,
+        after.weddingId,
+        after,
+        now,
+      );
+  }
+
+  private async assertAssignee(
+    wedding: WeddingDetail,
+    responsible: PartyRole,
+    userId: string,
+  ) {
+    if (responsible === 'COUPLE') {
+      if (!wedding.couple.some((c) => c.id === userId))
+        throw new WeddingInvalidError(
+          'Esa tarea es de los novios: elige a uno de los dos.',
+        );
+      return;
+    }
     if (!(await this.weddings.isPlanner(userId))) {
       throw new WeddingInvalidError(
         'Solo se pueden asignar tareas al equipo organizador.',
