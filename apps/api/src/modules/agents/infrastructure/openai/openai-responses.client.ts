@@ -19,6 +19,10 @@ import type {
 export class OpenAiResponsesClient implements LlmClientPort {
   constructor(private readonly config: ConfigService) {}
 
+  ready(): boolean {
+    return !!this.config.get<string>('OPENAI_API_KEY');
+  }
+
   async respond(request: LlmRequest): Promise<LlmResponse> {
     const key = this.config.get<string>('OPENAI_API_KEY');
     if (!key)
@@ -40,8 +44,12 @@ export class OpenAiResponsesClient implements LlmClientPort {
             },
       ),
       max_output_tokens: request.maxOutputTokens,
-      store: true,
+      store: !request.forget,
     };
+    if (request.json)
+      body.text = {
+        format: { type: 'json_schema', strict: true, ...request.json },
+      };
     if (request.tools.length) {
       body.tools = request.tools.map((t) => ({
         type: 'function',
@@ -74,15 +82,21 @@ export class OpenAiResponsesClient implements LlmClientPort {
   }
 }
 
-/** Texto solo, o texto + fotos (`input_image`) si la persona adjuntó alguna. */
+/** Texto solo, o texto con fotos (`input_image`) y PDF (`input_file`). */
 export function messageContent(item: {
   content: string;
   images?: string[];
+  files?: { name: string; data: string }[];
 }): string | Record<string, unknown>[] {
-  if (!item.images?.length) return item.content;
+  if (!item.images?.length && !item.files?.length) return item.content;
   return [
     { type: 'input_text', text: item.content },
-    ...item.images.map((url) => ({
+    ...(item.files ?? []).map((f) => ({
+      type: 'input_file',
+      filename: f.name,
+      file_data: f.data,
+    })),
+    ...(item.images ?? []).map((url) => ({
       type: 'input_image',
       image_url: url,
       detail: 'auto',

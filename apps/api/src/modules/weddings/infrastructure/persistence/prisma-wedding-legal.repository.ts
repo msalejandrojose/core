@@ -416,7 +416,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
       async (tx) => {
         const weddingId = id;
         const where = { weddingId };
-        const [docs, messages, quotes, payments] = await Promise.all([
+        const [docs, messages, quotes, payments, readings] = await Promise.all([
           tx.weddingDocument.findMany({
             where,
             select: {
@@ -436,6 +436,10 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             where: { weddingId, receiptFileId: { not: null } },
             select: { receiptFileId: true },
           }),
+          tx.weddingQuoteReading.findMany({
+            where: { budgetItem: where },
+            select: { fileId: true },
+          }),
         ]);
         const files = new Set(
           [
@@ -446,6 +450,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
             ...messages.map((m) => m.fileId),
             ...quotes.map((q) => q.fileId),
             ...payments.map((p) => p.receiptFileId),
+            ...readings.map((r) => r.fileId),
           ].filter((f): f is string => f !== null),
         );
 
@@ -1232,4 +1237,5 @@ const UNUSED_FILE = {
   weddingInvoicePdfs: { none: {} },
   weddingAgreements: { none: {} },
   weddingSignedOffers: { none: {} },
+  weddingQuoteReadings: { none: {} },
 } satisfies Prisma.StoredFileWhereInput;

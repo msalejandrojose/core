@@ -17,11 +17,13 @@ import {
   chooseVersion,
   createVersion,
   difference,
+  leftOutText,
   draftLines,
   lineText,
   optionName,
   optionNote,
   picksOf,
+  quoteTotal,
   removeVersion,
   saveVersion,
   setTarget,
@@ -136,6 +138,10 @@ export function MoneyVersions({ wedding, money, setMoney }: MoneyTabProps) {
                     : l.state === 'PICKED'
                       ? lineText(l, budget.items)
                       : '',
+                )
+                .concat(
+                  v.guests ? `${v.guests} invitados` : '',
+                  leftOutText(money.budget.items, v.lines, v.leftOut),
                 )
                 .filter(Boolean)
                 .join(' · ')}
@@ -299,7 +305,9 @@ function VersionForm({
   const [problem, setProblem] = useState('');
   const router = useIonRouter();
   const [alert] = useIonAlert();
-  const lines = draftLines(items, picks);
+  // Una nueva empieza como la suya, también en los invitados.
+  const { guests, leftOut } = version ?? money.current;
+  const lines = draftLines(items, picks, { guests, leftOut });
   const total = totalOf(lines);
   const diff = difference(total, money.budget.targetCents);
 
@@ -332,7 +340,10 @@ function VersionForm({
       () =>
         version
           ? saveVersion(version.id, name, valid)
-          : createVersion(weddingId, name, valid).then((r) => ({
+          : createVersion(weddingId, name, valid, {
+              guests,
+              leftOut,
+            }).then((r) => ({
               data: r.data?.view,
               error: r.error,
             })),
@@ -391,6 +402,7 @@ function VersionForm({
           onIonInput={(e) => setName(e.detail.value ?? '')}
         />
       </div>
+      {guests !== null && <Muted>Para {guests} invitados.</Muted>}
       {!items.length && (
         <EmptyState
           title="Primero, los gastos"
@@ -432,7 +444,9 @@ function VersionForm({
                         {optionName(q)}
                         {optionNote(q) && <Muted>{optionNote(q)}</Muted>}
                       </span>
-                      <strong>{euros(q.totalCents)}</strong>
+                      <strong>
+                        {euros(quoteTotal(q, { guests, leftOut }))}
+                      </strong>
                     </span>
                   </IonRadio>
                 ))}

@@ -5,6 +5,7 @@ import type {
   BudgetVersion,
   WeddingBudgetVersionRepositoryPort,
 } from '../../application/ports/wedding-budget-version-repository.port';
+import type { VersionTweaks } from '../../domain/services/couple-budget';
 import type { OfferContent } from '../../application/ports/wedding-offer-repository.port';
 import { savedQuote } from './prisma-wedding-offer.repository';
 
@@ -19,6 +20,10 @@ const toVersion = (r: Row): BudgetVersion => ({
   weddingId: r.weddingId,
   name: r.name,
   chosenAt: r.chosenAt,
+  guests: r.guests,
+  leftOut: Array.isArray(r.leftOut)
+    ? r.leftOut.filter((x): x is string => typeof x === 'string')
+    : [],
   picks: new Map(r.picks.map((p) => [p.budgetItemId, p.quoteId])),
 });
 
@@ -52,13 +57,15 @@ export class PrismaWeddingBudgetVersionRepository implements WeddingBudgetVersio
       name: string;
       picks: Map<string, string | null>;
       chosenAt: Date | null;
-    },
+    } & VersionTweaks,
   ): Promise<string> {
     const { id } = await this.prisma.weddingBudgetVersion.create({
       data: {
         weddingId,
         name: data.name,
         chosenAt: data.chosenAt,
+        guests: data.guests,
+        leftOut: data.leftOut,
         picks: { create: toPicks(data.picks) },
       },
       select: { id: true },
@@ -68,12 +75,14 @@ export class PrismaWeddingBudgetVersionRepository implements WeddingBudgetVersio
 
   async save(
     id: string,
-    data: { name: string; picks: Map<string, string | null> },
+    data: { name: string; picks: Map<string, string | null> } & VersionTweaks,
   ): Promise<void> {
     await this.prisma.weddingBudgetVersion.update({
       where: { id },
       data: {
         name: data.name,
+        guests: data.guests,
+        leftOut: data.leftOut,
         picks: { deleteMany: {}, create: toPicks(data.picks) },
       },
     });

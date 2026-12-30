@@ -15,6 +15,14 @@ export type SavedOffer = S['SavedOfferDto'];
 export type OptionBody = S['QuoteInputDto'];
 /** Partida → opción, o `null` si van sin eso; si no está, por decidir. */
 export type Picks = Record<string, string | null>;
+/** Lo que cambia en una versión sin cambiar de opción. */
+export interface Tweaks {
+  /** `null`: los que dice cada presupuesto. */
+  guests: number | null;
+  /** Extras de la finca que no quieren, como «opción:extra». */
+  leftOut: string[];
+}
+export const NO_TWEAKS: Tweaks = { guests: null, leftOut: [] };
 type Result<T> = Promise<{ data?: T; error?: unknown }>;
 
 interface MoneyStore {
@@ -72,11 +80,17 @@ const pickList = (picks: Picks) =>
     quoteId,
   }));
 
-export const createVersion = (id: string, name: string, picks: Picks) =>
+export const createVersion = (
+  id: string,
+  name: string,
+  picks: Picks,
+  tweaks: Tweaks,
+) =>
   apiClient.POST('/weddings/{id}/budget-versions', {
     params: { path: { id } },
-    body: { name, picks: pickList(picks) },
+    body: { name, picks: pickList(picks), ...tweaks },
   });
+/** Para cuántos es y qué extras no quieren se quedan como estaban. */
 export const saveVersion = (versionId: string, name: string, picks: Picks) =>
   apiClient.PUT('/wedding-budget-versions/{versionId}', {
     params: { path: { versionId } },
@@ -119,8 +133,43 @@ export function uploadFile(file: File) {
 
 // ── Totales ──────────────────────────────────────────────────────────────
 
+export const leftOutKey = (quoteId: string, extraId: string) =>
+  `${quoteId}:${extraId}`;
+
+/** Lo que cuesta una opción para tantos invitados y sin tal extra. */
+export function quoteTotal(q: Quote, t: Tweaks): number {
+  const p = q.pricing;
+  if (!p) return q.totalCents;
+  const guests = Math.max(t.guests ?? p.guests, p.minGuests ?? 0);
+  let cents = q.amountCents + p.perGuestCents * (guests - p.guests);
+  for (const x of p.extras)
+    if (t.leftOut.includes(leftOutKey(q.id, x.id)))
+      cents -= x.perGuest ? x.cents * guests : x.cents;
+  return withVat(Math.max(0, cents), addedVat(q));
+}
+
+/** «Sin recena»: los extras que han quitado de lo elegido. */
+export const leftOutText = (
+  items: BudgetItem[],
+  lines: Line[],
+  leftOut: string[],
+): string[] =>
+  items.flatMap((i) => {
+    const line = lines.find((l) => l.budgetItemId === i.id);
+    const q = i.quotes.find((x) => x.id === line?.quoteId);
+    return line?.state === 'PICKED' && q?.pricing
+      ? q.pricing.extras
+          .filter((x) => leftOut.includes(leftOutKey(q.id, x.id)))
+          .map((x) => `sin ${x.name.toLowerCase()}`)
+      : [];
+  });
+
 /** Lo que cuesta cada partida con lo elegido. La misma cuenta que la API. */
-export function draftLines(items: BudgetItem[], picks: Picks): Line[] {
+export function draftLines(
+  items: BudgetItem[],
+  picks: Picks,
+  tweaks: Tweaks = NO_TWEAKS,
+): Line[] {
   const chosen = (i: BudgetItem) => i.quotes.find((q) => q.id === picks[i.id]);
   const covered = new Map<string, string>();
   for (const i of items) {
@@ -145,7 +194,7 @@ export function draftLines(items: BudgetItem[], picks: Picks): Line[] {
       coveredBy,
       amountCents:
         state === 'PICKED'
-          ? q!.totalCents
+          ? quoteTotal(q!, tweaks)
           : state === 'OPEN'
             ? i.estimatedCents
             : 0,
@@ -332,6 +381,10 @@ export function vatBpsOf(
   const n = Number(other.replace('%', '').replace(',', '.').trim() || 'x');
   return n >= 0 && n <= 50 ? Math.round(n * 100) : undefined;
 }
+
+/** El IVA que hay que sumar; `null` si ya va dentro. */
+export const addedVat = (q: Pick<Quote, 'includesVat' | 'vatBps'>) =>
+  q.includesVat ? null : (q.vatBps ?? 2100);
 
 export const withVat = (cents: number, bps: number | null) =>
   cents + Math.round((cents * (bps ?? 0)) / 10_000);

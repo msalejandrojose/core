@@ -5,6 +5,7 @@ import {
   IonSpinner,
   IonTextarea,
   useIonAlert,
+  useIonRouter,
 } from '@ionic/react';
 import { apiClient } from '@/api/client';
 import type { BudgetItem, Quote } from './budget';
@@ -64,6 +65,11 @@ export default function OptionModal(p: Props) {
   );
 }
 
+const wholeOf = (text: string) => {
+  const n = Number(text.trim() || 'x');
+  return Number.isInteger(n) && n > 0 && n <= 5000 ? n : undefined;
+};
+
 function OptionForm({
   item,
   others,
@@ -85,6 +91,18 @@ function OptionForm({
   const [alert] = useIonAlert();
   // Lo que manda la finca lo cambia ella: aquí solo, qué trae ya.
   const fromVenue = q?.fromVenue ?? false;
+  // Lo que se leyó de un documento se corrige con sus frases delante.
+  const read = !!q?.details;
+  const locked = fromVenue || read;
+  const pricing = q?.pricing;
+  const [each, setEach] = useState(priceText(pricing?.perGuestCents || null));
+  const [guests, setGuests] = useState(
+    pricing?.perGuestCents ? String(pricing.guests) : '',
+  );
+  const [least, setLeast] = useState(
+    pricing?.minGuests ? String(pricing.minGuests) : '',
+  );
+  const router = useIonRouter();
 
   const cents = centsOf(price);
   const bps = vatBpsOf(vat, other);
@@ -96,8 +114,22 @@ function OptionForm({
       to(v);
     };
 
+  /** Texto si algo no vale; `null` si no lo han puesto. */
+  function guestPricing(): OptionBody['guestPricing'] | string {
+    if (!each.trim() && !guests.trim() && !least.trim()) return null;
+    const perGuestCents = centsOf(each);
+    if (!perGuestCents) return 'Poned cuánto sube cada invitado, en euros.';
+    const count = wholeOf(guests);
+    if (!count) return 'Poned para cuántos invitados es el precio.';
+    const minGuests = least.trim() ? wholeOf(least) : null;
+    if (minGuests === undefined) return 'Poned el mínimo con un número.';
+    return { guests: count, perGuestCents, minGuests };
+  }
+
   function save() {
-    if (!fromVenue) {
+    const byGuest = item.isVenue && !locked ? guestPricing() : undefined;
+    if (typeof byGuest === 'string') return setProblem(byGuest);
+    if (!locked) {
       if (!name.trim()) return setProblem('Poned quién o qué es.');
       if (cents === null || cents === undefined)
         return setProblem('Poned el precio en euros. Por ejemplo: 1.250.');
@@ -121,7 +153,8 @@ function OptionForm({
         const body: Partial<OptionBody> = {
           covers,
           ...(fileId !== undefined && { fileId }),
-          ...(!fromVenue && {
+          ...(byGuest !== undefined && { guestPricing: byGuest }),
+          ...(!locked && {
             title: name,
             amountCents: cents!,
             includesVat: bps === null,
@@ -183,7 +216,19 @@ function OptionForm({
 
   return (
     <div className="bodas-form bodas-money-form">
-      {!fromVenue && (
+      {read && (
+        <IonButton
+          expand="block"
+          fill="outline"
+          onClick={() => {
+            close();
+            router.push(`/tabs/pagos/leido/${q!.id}`);
+          }}
+        >
+          Corregir lo que leímos
+        </IonButton>
+      )}
+      {!locked && (
         <>
           <IonInput
             className="core-field"
@@ -238,6 +283,42 @@ function OptionForm({
               ? `En vuestras cuentas: ${euros(withVat(cents, bps))}`
               : ''}
           </strong>
+          {item.isVenue && (
+            <fieldset className="bodas-guest-pricing">
+              <legend>Si sois más o menos (opcional)</legend>
+              <IonInput
+                className="core-field"
+                label="El precio es para (invitados)"
+                labelPlacement="stacked"
+                fill="outline"
+                inputmode="numeric"
+                maxlength={4}
+                value={guests}
+                onIonInput={(e) => set(setGuests)(e.detail.value ?? '')}
+              />
+              <IonInput
+                className="core-field"
+                label="Cada invitado (€)"
+                labelPlacement="stacked"
+                fill="outline"
+                inputmode="decimal"
+                maxlength={10}
+                helperText="Como el precio de arriba, con o sin IVA."
+                value={each}
+                onIonInput={(e) => set(setEach)(e.detail.value ?? '')}
+              />
+              <IonInput
+                className="core-field"
+                label="Mínimo que cobran (invitados)"
+                labelPlacement="stacked"
+                fill="outline"
+                inputmode="numeric"
+                maxlength={4}
+                value={least}
+                onIonInput={(e) => set(setLeast)(e.detail.value ?? '')}
+              />
+            </fieldset>
+          )}
           <IonTextarea
             className="core-field"
             label="Qué incluye"

@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma } from '../../../../generated/prisma/client';
+import { Prisma } from '../../../../generated/prisma/client';
+import {
+  offerPricing,
+  type GuestPricing,
+  type QuotePricing,
+} from '../../domain/services/couple-budget';
+import type { OfferLine } from '../../domain/services/offers';
+import type { QuoteDetails } from '../../domain/services/quote-details';
 import type {
   BudgetItem,
   BudgetItemData,
@@ -39,6 +46,7 @@ const quoteInclude = {
     where: { version: { chosenAt: { not: null } } },
     select: { versionId: true },
   },
+  offer: { select: { guests: true, lines: true } },
 } satisfies Prisma.WeddingQuoteInclude;
 
 const itemInclude = {
@@ -95,7 +103,30 @@ function highlightsOf(
     .map((x) => ({ label: x.label, value: x.value }));
 }
 
-const toQuote = (r: QuoteRow): Quote => ({
+/** El mínimo de cada menú, que no va en el presupuesto de la finca. */
+type Minimums = ReadonlyMap<string, number>;
+
+const menusOf = (r: QuoteRow) =>
+  ((r.offer?.lines ?? []) as unknown as OfferLine[])
+    .filter((l) => l.kind === 'MENU')
+    .flatMap((l) => l.refId ?? []);
+
+function pricingOf(r: QuoteRow, minimums: Minimums): QuotePricing | null {
+  if (r.offer) {
+    const min = Math.max(0, ...menusOf(r).map((id) => minimums.get(id) ?? 0));
+    return offerPricing(
+      {
+        guests: r.offer.guests,
+        lines: r.offer.lines as unknown as OfferLine[],
+      },
+      min || null,
+    );
+  }
+  const own = r.guestPricing as unknown as GuestPricing | null;
+  return own && { ...own, extras: [] };
+}
+
+const toQuote = (r: QuoteRow, minimums: Minimums = new Map()): Quote => ({
   id: r.id,
   budgetItemId: r.budgetItemId,
   supplier: r.supplier,
@@ -120,9 +151,22 @@ const toQuote = (r: QuoteRow): Quote => ({
   byCouple: r.byCouple,
   offerId: r.offerId,
   coupleChoice: r.picks.length > 0,
+  pricing: pricingOf(r, minimums),
+  details: r.details as unknown as QuoteDetails | null,
 });
 
-const toItem = (r: ItemRow): BudgetItem => ({
+/** En JSON, «nada» no es lo mismo que no tocarlo. */
+const quoteJson = (d: Partial<QuoteData>) => {
+  const json = (v: unknown) =>
+    v === undefined
+      ? undefined
+      : v === null
+        ? Prisma.DbNull
+        : (v as Prisma.InputJsonValue);
+  return { guestPricing: json(d.guestPricing), details: json(d.details) };
+};
+
+const toItem = (r: ItemRow, minimums?: Minimums): BudgetItem => ({
   id: r.id,
   weddingId: r.weddingId,
   category: r.category,
@@ -134,7 +178,7 @@ const toItem = (r: ItemRow): BudgetItem => ({
   notes: r.notes,
   isVenue: r.isVenue,
   byCouple: r.byCouple,
-  quotes: r.quotes.map(toQuote),
+  quotes: r.quotes.map((q) => toQuote(q, minimums)),
 });
 
 const toPayment = (r: PaymentRow): Payment => ({
@@ -308,7 +352,15 @@ export class PrismaWeddingFinanceRepository implements WeddingFinanceRepositoryP
       include: itemInclude,
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map(toItem);
+    const menus = await this.prisma.weddingMenu.findMany({
+      where: {
+        id: { in: rows.flatMap((r) => r.quotes.flatMap(menusOf)) },
+        minGuests: { not: null },
+      },
+      select: { id: true, minGuests: true },
+    });
+    const minimums = new Map(menus.map((m) => [m.id, m.minGuests!]));
+    return rows.map((r) => toItem(r, minimums));
   }
 
   async findBudgetItem(id: string) {
@@ -353,7 +405,7 @@ export class PrismaWeddingFinanceRepository implements WeddingFinanceRepositoryP
   async createQuote(budgetItemId: string, data: QuoteData) {
     return toQuote(
       await this.prisma.weddingQuote.create({
-        data: { budgetItemId, ...data, highlights: data.highlights },
+        data: { budgetItemId, ...data, ...quoteJson(data) },
         include: quoteInclude,
       }),
     );
@@ -363,7 +415,7 @@ export class PrismaWeddingFinanceRepository implements WeddingFinanceRepositoryP
     return toQuote(
       await this.prisma.weddingQuote.update({
         where: { id },
-        data,
+        data: { ...data, ...quoteJson(data) },
         include: quoteInclude,
       }),
     );
