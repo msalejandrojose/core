@@ -21,6 +21,8 @@ import GuestsPage from '@/features/wedding/GuestsPage';
 import TasksPage from '@/features/wedding/TasksPage';
 import MoneyPage from '@/features/wedding/MoneyPage';
 import ExpensePage from '@/features/wedding/ExpensePage';
+import AgreementPage from '@/features/wedding/AgreementPage';
+import AgreementsPage from '@/features/wedding/AgreementsPage';
 import VenueOfferPage from '@/features/wedding/VenueOfferPage';
 import SaveOfferPage from '@/features/wedding/SaveOfferPage';
 import {
@@ -145,6 +147,12 @@ export default function TabsShell() {
           component={CompareVersionsPage}
         />
         <Route exact path="/tabs/pagos/version/:id" component={VersionPage} />
+        <Route exact path="/tabs/pagos/acuerdos" component={AgreementsPage} />
+        <Route
+          exact
+          path="/tabs/pagos/acuerdos/:id"
+          component={AgreementPage}
+        />
         <Route exact path="/tabs/pagos/simular" component={SimulatePage} />
         <Route
           exact

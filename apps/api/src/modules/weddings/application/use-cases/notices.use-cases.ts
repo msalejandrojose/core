@@ -713,6 +713,36 @@ export class NoticesUseCases {
     });
   }
 
+  /** La finca o un proveedor ha contestado a lo acordado: solo a los novios. */
+  async agreementAnswered(
+    agreement: { id: string; weddingId: string; name: string },
+    confirmed: boolean,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('acuerdo contestado', async () => {
+      const w = await this.notices.parties(agreement.weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'OFFER', { audiences: ['COUPLE'] }),
+        {
+          topic: 'OFFER',
+          weddingId: agreement.weddingId,
+          key: `agreement:${agreement.id}`,
+          title: confirmed
+            ? `${agreement.name} ha confirmado lo acordado`
+            : `${agreement.name} pide cambiar algo de lo acordado`,
+          body: confirmed
+            ? 'Tenéis por escrito lo que incluye, con su nombre y la fecha.'
+            : 'Miradlo y mandádselo otra vez cuando os parezca bien.',
+          important: true,
+          revision: null,
+        },
+        () => `/tabs/pagos/acuerdos/${agreement.id}`,
+        now,
+      );
+    });
+  }
+
   /** Ya están leídos los presupuestos que subieron. */
   async quotesRead(
     item: { id: string; name: string; weddingId: string },

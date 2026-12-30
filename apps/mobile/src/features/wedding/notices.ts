@@ -47,6 +47,7 @@ const BY_EMAIL: Topic[] = [
   'CHANGED',
   'VENUE_NOTE',
   'APPOINTMENT',
+  'OFFER',
   'TASK',
 ];
 

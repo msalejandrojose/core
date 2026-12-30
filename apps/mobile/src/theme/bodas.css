@@ -2131,6 +2131,21 @@ button[aria-expanded='true'] > .bodas-steps__title {
   }
 }
 
+/* Lo que pide cambiar el proveedor. */
+.bodas-ask {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bodas-amber-soft);
+  color: var(--bodas-amber);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: pre-line;
+}
+.bodas-money-rows .bodas-ask {
+  margin-top: 6px;
+}
+
 /* Quién de los dos hace la tarea. */
 .bodas-who {
   min-height: 36px;
