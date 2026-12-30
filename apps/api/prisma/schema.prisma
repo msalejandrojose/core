@@ -295,6 +295,7 @@ model User {
   weddingDeliveriesSeen        WeddingDelivery[]          @relation("WeddingDeliveryAcknowledger")
   weddingDishesReviewed        WeddingDish[]              @relation("WeddingDishReviewer")
   weddingQuoteVotes            WeddingQuoteVote[]
+  weddingQuoteReadings         WeddingQuoteReading[]
   weddingTasks                 WeddingTask[]              @relation("WeddingTaskAssignee")
   weddingDocsUploaded          WeddingDocument[]          @relation("WeddingDocumentUploader")
   weddingSignatures            WeddingDocumentSignature[] @relation("WeddingDocumentSigner")
@@ -457,6 +458,7 @@ model StoredFile {
   weddingAgreements      WeddingProcessorAgreement[]
   weddingFilePurge       WeddingFilePurge?
   weddingSignedOffers    WeddingVenueOffer[]
+  weddingQuoteReadings   WeddingQuoteReading[]
 
   @@map("stored_file")
 }
@@ -3457,6 +3459,7 @@ model WeddingBudgetItem {
   quotes        WeddingQuote[]           @relation("WeddingBudgetItemQuotes")
   payments      WeddingPayment[]
   picks         WeddingBudgetPick[]
+  readings      WeddingQuoteReading[]
 
   @@index([weddingId])
   @@map("wedding_budget_item")
@@ -3481,6 +3484,11 @@ model WeddingQuote {
   /// Otras partidas que ya van con esta opción (lista de ids en JSON).
   covers       Json?
   byCouple     Boolean            @default(false) @map("by_couple")
+  /// Cuánto cambia si son más o menos, en una apuntada por la pareja:
+  /// {guests, perGuestCents, minGuests}. Lo de una finca sale de su presupuesto.
+  guestPricing Json?              @map("guest_pricing")
+  /// Lo leído del PDF y revisado por la pareja, con su frase y su página.
+  details      Json?
   /// El presupuesto que mandó la finca. Al cambiarlo ella, cambia este.
   offerId      String?            @unique @map("offer_id") @db.Char(36)
   createdAt    DateTime           @default(now()) @map("created_at")
@@ -3499,6 +3507,42 @@ model WeddingQuote {
   @@index([budgetItemId])
   @@index([supplierId])
   @@map("wedding_quote")
+}
+
+enum WeddingQuoteReadingStatus {
+  QUEUED
+  READING
+  READ
+  FAILED
+  /// Ya guardado o quitado: queda dos días para contar cuántos van.
+  DONE
+}
+
+/// Un PDF o una foto que la IA lee para la pareja. Al guardarlo pasa a ser una
+/// opción de la partida.
+model WeddingQuoteReading {
+  id           String                    @id @default(uuid()) @db.Char(36)
+  budgetItemId String                    @map("budget_item_id") @db.Char(36)
+  fileId       String                    @map("file_id") @db.Char(36)
+  userId       String?                   @map("user_id") @db.Char(36)
+  status       WeddingQuoteReadingStatus @default(QUEUED)
+  attempts     Int                       @default(0)
+  /// Por qué no se ha podido: UNREADABLE, NOT_A_QUOTE o ERROR.
+  problem      String?                   @db.VarChar(16)
+  details      Json?
+  startedAt    DateTime?                 @map("started_at")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+
+  budgetItem WeddingBudgetItem @relation(fields: [budgetItemId], references: [id], onDelete: Cascade)
+  file       StoredFile        @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user       User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([budgetItemId])
+  @@index([fileId])
+  @@index([userId])
+  @@index([status, createdAt])
+  @@map("wedding_quote_reading")
 }
 
 /// Voto de un miembro de la pareja por un presupuesto (uno por partida y
@@ -3525,6 +3569,10 @@ model WeddingBudgetVersion {
   name      String    @db.VarChar(80)
   /// La que han elegido; solo una por boda. No avisa a nadie.
   chosenAt  DateTime? @map("chosen_at")
+  /// Para cuántos invitados; `null`, los que dice cada presupuesto.
+  guests    Int?
+  /// Extras de la finca que no quieren (lista de «opción:extra» en JSON).
+  leftOut   Json?     @map("left_out")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 

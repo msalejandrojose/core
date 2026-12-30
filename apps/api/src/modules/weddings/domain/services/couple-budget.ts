@@ -31,13 +31,94 @@ export const totalWithVat = (q: Priced): number =>
     ? q.amountCents
     : q.amountCents + bps(q.amountCents, q.vatBps ?? DEFAULT_VAT_BPS);
 
+// ── Si son más o menos ───────────────────────────────────────────────────
+
+/** Lo que una pareja apunta de una finca que no usa Unaly. */
+export interface GuestPricing {
+  /** Para cuántos es el precio que tienen. */
+  guests: number;
+  /** De ese precio, lo que va por invitado. */
+  perGuestCents: number;
+  /** Los que cobra aunque vengan menos. */
+  minGuests: number | null;
+}
+
+export interface PricingExtra {
+  id: string;
+  name: string;
+  cents: number;
+  perGuest: boolean;
+}
+
+/** Con esto se calcula una opción para otro número de invitados. */
+export interface QuotePricing extends GuestPricing {
+  /** Lo que se puede quitar, como la recena. Ya va en el precio. */
+  extras: PricingExtra[];
+}
+
+/** Lo que cambia en una versión sin cambiar de opción. */
+export interface VersionTweaks {
+  /** `null`: los que dice cada presupuesto. */
+  guests: number | null;
+  /** Extras que no quieren, como «opción:extra». */
+  leftOut: string[];
+}
+export const NO_TWEAKS: VersionTweaks = { guests: null, leftOut: [] };
+
+export const MAX_LEFT_OUT = 60;
+export const leftOutKey = (quoteId: string, extraId: string) =>
+  `${quoteId}:${extraId}`;
+
+/**
+ * El precio por invitado de lo que mandó una finca. Si se lo presupuestó para
+ * menos del mínimo del menú, es que a ellos no se lo cobra.
+ */
+export function offerPricing(
+  o: { guests: number; lines: OfferLine[] },
+  menuMinimum: number | null,
+): QuotePricing {
+  return {
+    guests: o.guests,
+    perGuestCents: o.lines
+      .filter((l) => l.perGuest)
+      .reduce((n, l) => n + l.unitCents, 0),
+    minGuests:
+      menuMinimum !== null && menuMinimum <= o.guests ? menuMinimum : null,
+    extras: o.lines
+      .filter((l) => l.kind === 'EXTRA' && l.totalCents > 0)
+      .map((l) => ({
+        id: l.refId ?? l.name,
+        name: l.name,
+        cents: l.unitCents,
+        perGuest: l.perGuest,
+      })),
+  };
+}
+
+export type PricedQuote = Priced & {
+  id: string;
+  pricing: QuotePricing | null;
+};
+
+/** Lo que cuesta una opción, con IVA, para tantos invitados y sin tal extra. */
+export function quoteTotal(q: PricedQuote, t: VersionTweaks): number {
+  const p = q.pricing;
+  if (!p) return totalWithVat(q);
+  const guests = Math.max(t.guests ?? p.guests, p.minGuests ?? 0);
+  let amountCents = q.amountCents + p.perGuestCents * (guests - p.guests);
+  for (const x of p.extras)
+    if (t.leftOut.includes(leftOutKey(q.id, x.id)))
+      amountCents -= x.perGuest ? x.cents * guests : x.cents;
+  return totalWithVat({ ...q, amountCents: Math.max(0, amountCents) });
+}
+
 // ── Versiones ────────────────────────────────────────────────────────────
 
 export interface VersionItem {
   id: string;
   estimatedCents: number;
   acceptedQuoteId: string | null;
-  quotes: (Priced & { id: string; covers: string[] })[];
+  quotes: (PricedQuote & { covers: string[] })[];
 }
 
 /** Por partida: la opción, o `null` si van sin eso. Si no está, por decidir. */
@@ -64,6 +145,7 @@ export interface VersionLine {
 export function versionLines(
   items: VersionItem[],
   picks: Picks,
+  tweaks: VersionTweaks = NO_TWEAKS,
 ): VersionLine[] {
   const pickedOf = (i: VersionItem) =>
     i.quotes.find((q) => q.id === picks.get(i.id)) ?? null;
@@ -90,7 +172,7 @@ export function versionLines(
       coveredBy: by,
       amountCents:
         state === 'PICKED'
-          ? totalWithVat(quote!)
+          ? quoteTotal(quote!, tweaks)
           : state === 'OPEN'
             ? i.estimatedCents
             : 0,

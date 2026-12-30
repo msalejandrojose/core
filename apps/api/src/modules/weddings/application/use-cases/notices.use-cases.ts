@@ -674,6 +674,31 @@ export class NoticesUseCases {
     });
   }
 
+  /** Ya están leídos los presupuestos que subieron. */
+  async quotesRead(
+    item: { id: string; name: string; weddingId: string },
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('presupuestos leídos', async () => {
+      const w = await this.notices.parties(item.weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'OFFER', { audiences: ['COUPLE'] }),
+        {
+          topic: 'OFFER',
+          weddingId: item.weddingId,
+          key: `quotes-read:${item.id}`,
+          title: 'Ya hemos leído vuestros presupuestos',
+          body: `${item.name}. Revisadlos antes de guardarlos.`,
+          important: false,
+          revision: null,
+        },
+        () => `/tabs/pagos/gasto/${item.id}/leer`,
+        now,
+      );
+    });
+  }
+
   /** Alguien espera a una persona en el Instagram de Unaly. */
   async instagram(
     conversation: { id: string; who: string; reason: string },
