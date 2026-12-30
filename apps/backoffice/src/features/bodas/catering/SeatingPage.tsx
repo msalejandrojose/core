@@ -1,4 +1,11 @@
-import { Pencil, Plus, RotateCw, Trash2, UserMinus } from 'lucide-react';
+import {
+  Pencil,
+  Plus,
+  Printer,
+  RotateCw,
+  Trash2,
+  UserMinus,
+} from 'lucide-react';
 import {
   lazy,
   Suspense,
@@ -10,6 +17,12 @@ import {
 } from 'react';
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/lib/toast';
@@ -31,6 +44,7 @@ import {
   useSaveTable,
   useSeat,
   useSeating,
+  useSeatingPdf,
   type Seating,
   type SeatGuest,
   type Table,
@@ -306,6 +320,9 @@ function SeatingPlan({ w }: { w: WeddingDetail }) {
                     { value: '2d', label: '2D' },
                   ]}
                 />
+                {tables.length > 0 && (
+                  <PrintButton w={w} canSeeDiets={data.canSeeDiets} />
+                )}
                 {canEdit && (
                   <Button size="sm" onClick={() => setDialog(null)}>
                     <Plus /> Mesa
@@ -582,6 +599,45 @@ function NeedDot({ g }: { g: SeatGuest }) {
       className="mt-1 size-2.5 flex-none rounded-full"
       style={{ background: NEED_COLOR[need] }}
     />
+  );
+}
+
+/** Un PDF con el plano y, detrás, quién va en cada mesa. */
+function PrintButton({
+  w,
+  canSeeDiets,
+}: {
+  w: WeddingDetail;
+  canSeeDiets: boolean;
+}) {
+  const pdf = useSeatingPdf(w);
+  const item = 'min-h-11 flex-col items-start gap-0 rounded-lg px-3 py-2';
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={pdf.isPending}>
+          <Printer /> {pdf.isPending ? 'Preparando…' : 'Imprimir'}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[270px] rounded-xl p-1.5">
+        {canSeeDiets && (
+          <DropdownMenuItem className={item} onSelect={() => pdf.mutate(true)}>
+            <b>Con alergias</b>
+            <span className="text-muted-foreground text-[13px]">
+              Para la cocina y la sala
+            </span>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem className={item} onSelect={() => pdf.mutate(false)}>
+          <b>Sin alergias</b>
+          <span className="text-muted-foreground text-[13px]">
+            {canSeeDiets
+              ? 'Para enseñarlo o colgarlo'
+              : 'Tu rol no permite ver las alergias'}
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

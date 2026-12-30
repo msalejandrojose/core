@@ -1,6 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { downloadFile, shareFile } from './share-file';
 
 const NAME = 'historia-boda.jpg';
 
@@ -29,45 +28,12 @@ export function canShareStory(): boolean {
  */
 export const canDownloadStory = () => !Capacitor.isNativePlatform() && !isIos();
 
-const base64 = (blob: Blob) =>
-  new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result).split(',')[1]);
-    reader.onerror = () => fail(reader.error ?? new Error('lectura'));
-    reader.readAsDataURL(blob);
-  });
-
 /**
  * Abre el menú del móvil con la imagen. Va sola, sin texto: con texto,
  * Instagram deja de salir. Devuelve `false` si se cierra sin elegir.
  */
-export async function shareStory(blob: Blob): Promise<boolean> {
-  try {
-    if (
-      Capacitor.isNativePlatform() &&
-      Capacitor.isPluginAvailable('Share') &&
-      Capacitor.isPluginAvailable('Filesystem')
-    ) {
-      const { uri } = await Filesystem.writeFile({
-        path: NAME,
-        directory: Directory.Cache,
-        data: await base64(blob),
-      });
-      await Share.share({ files: [uri] });
-    } else await navigator.share({ files: [asFile(blob)] });
-    return true;
-  } catch (e) {
-    const { name, message } = e as Error;
-    if (name === 'AbortError' || /cancel/i.test(message ?? '')) return false;
-    throw e;
-  }
+export function shareStory(blob: Blob): Promise<boolean> {
+  return shareFile(asFile(blob));
 }
 
-export function downloadStory(blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = NAME;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+export const downloadStory = (blob: Blob) => downloadFile(asFile(blob));

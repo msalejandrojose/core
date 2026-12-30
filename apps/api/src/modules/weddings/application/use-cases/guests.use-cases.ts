@@ -50,6 +50,14 @@ import {
 } from '../../domain/services/wedding-actor';
 import type { GuestDiet } from '../../domain/services/diet';
 import {
+  readGuestSheet,
+  type GuestSheet,
+} from '../../domain/services/guest-sheet';
+import {
+  readSpreadsheet,
+  SpreadsheetError,
+} from '../../domain/services/spreadsheet';
+import {
   WEDDING_GUEST_REPOSITORY,
   type AllergenRef,
   type Guest,
@@ -209,6 +217,35 @@ export class GuestsUseCases {
     await this.deliveries.guestsChanged(weddingId);
     await this.history.record({ actor }, weddingId, groupAdded(group));
     return this.present(group, this.sees(actor, weddingId));
+  }
+
+  /**
+   * Lee un Excel o un CSV y dice qué se añadiría, sin guardar nada: ni los
+   * invitados ni el archivo. Lo que se acepte se manda a `importGroups`.
+   */
+  async readFile(
+    actor: WeddingActor,
+    weddingId: string,
+    file: Buffer,
+  ): Promise<GuestSheet> {
+    await this.editableWedding(actor, weddingId);
+    const groups = await this.guests.listGroups(weddingId);
+    try {
+      const { rows, sheet, others } = readSpreadsheet(file);
+      const read = readGuestSheet(
+        rows,
+        groups.flatMap((g) => g.guests.map(guestName)),
+      );
+      if (others.length)
+        read.warnings.unshift(
+          `Solo se ha leído la hoja «${sheet}». El archivo también tiene: ${others.join(', ')}.`,
+        );
+      return read;
+    } catch (e) {
+      if (e instanceof SpreadsheetError)
+        throw new WeddingInvalidError(e.message);
+      throw e;
+    }
   }
 
   /** Alta masiva (pegar una lista o importar una hoja de cálculo). */

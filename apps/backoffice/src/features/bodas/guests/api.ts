@@ -103,6 +103,29 @@ export function useImportGroups(weddingId: string) {
   });
 }
 
+/** Lee un Excel o un CSV sin guardar nada. */
+export function useReadGuestFile(weddingId: string) {
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      const { data, error } = await apiClient.POST(
+        '/weddings/{id}/guest-groups/read-file',
+        {
+          params: { path: { id: weddingId } },
+          body: {} as never,
+          bodySerializer: () => form,
+        },
+      );
+      if (error || !data)
+        throw new Error(
+          getApiErrorMessage(error, 'No se pudo leer el archivo'),
+        );
+      return data;
+    },
+  });
+}
+
 export function useUpdateGroup(weddingId: string) {
   const refresh = useRefresh(weddingId);
   return useMutation({

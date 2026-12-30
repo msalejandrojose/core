@@ -10,19 +10,24 @@ import {
   Patch,
   Post,
   Put,
+  Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { type AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
 import { CateringUseCases } from '../../application/use-cases/catering.use-cases';
+import type { Response } from 'express';
 import { SeatingUseCases } from '../../application/use-cases/seating.use-cases';
+import { sendPdf } from './send-pdf';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
 import {
   AddWeddingMenuDto,
@@ -34,6 +39,7 @@ import {
   MenuInputDto,
   SeatGuestsDto,
   SeatingDto,
+  SeatingPdfQueryDto,
   SendToKitchenResultDto,
   TableDto,
   TableInputDto,
@@ -242,6 +248,20 @@ export class WeddingCateringController {
   ): Promise<SeatingDto> {
     const actor = await this.actors.resolve(user.sub);
     return SeatingDto.from(await this.seating.view(actor, id));
+  }
+
+  @Get('weddings/:id/seating/pdf')
+  @ApiOperation({ summary: 'El plano y quién va en cada mesa, para imprimir' })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async seatingPdf(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() q: SeatingPdfQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const actor = await this.actors.resolve(user.sub);
+    sendPdf(res, await this.seating.pdf(actor, id, q.needs === 'true'));
   }
 
   @Post('weddings/:id/tables')

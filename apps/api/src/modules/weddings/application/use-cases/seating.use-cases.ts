@@ -35,7 +35,9 @@ import {
   WEDDING_VENUE_REPOSITORY,
   type WeddingVenueRepositoryPort,
 } from '../ports/wedding-venue-repository.port';
+import { renderSeatingPdf } from '../../infrastructure/pdf/seating-pdf';
 import { HistoryUseCases } from './history.use-cases';
+import type { PdfFile } from './offers.use-cases';
 
 export interface TableInput {
   name: string;
@@ -98,6 +100,33 @@ export class SeatingUseCases {
       spaces: spaces
         .filter((s) => s.isActive)
         .map((s) => ({ id: s.id, name: s.name })),
+    };
+  }
+
+  /** El plano y quién va en cada mesa, para imprimir. */
+  async pdf(
+    actor: WeddingActor,
+    weddingId: string,
+    needs: boolean,
+  ): Promise<PdfFile> {
+    const view = await this.view(actor, weddingId);
+    // Sin poder verlas, un papel «con alergias» y ninguna escrita engañaría.
+    if (needs && !view.canSeeDiets)
+      throw new WeddingForbiddenError('guests.diets');
+    if (!view.tables.length)
+      throw new WeddingInvalidError('Todavía no hay mesas que imprimir.');
+    const wedding = (await this.weddings.findById(weddingId))!;
+    return {
+      name: `Mesas ${wedding.title}${needs ? '' : ' (sin alergias)'}.pdf`,
+      body: await renderSeatingPdf({
+        title: wedding.title,
+        date: wedding.date,
+        venueName: wedding.venue?.name ?? null,
+        tables: view.tables,
+        guests: view.guests,
+        needs,
+        printedAt: new Date(),
+      }),
     };
   }
 
