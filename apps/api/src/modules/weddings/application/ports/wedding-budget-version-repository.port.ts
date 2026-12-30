@@ -1,10 +1,11 @@
+import type { VersionTweaks } from '../../domain/services/couple-budget';
 import type { OfferContent } from './wedding-offer-repository.port';
 
 export const WEDDING_BUDGET_VERSION_REPOSITORY = Symbol(
   'WEDDING_BUDGET_VERSION_REPOSITORY',
 );
 
-export interface BudgetVersion {
+export interface BudgetVersion extends VersionTweaks {
   id: string;
   weddingId: string;
   name: string;
@@ -23,11 +24,11 @@ export interface WeddingBudgetVersionRepositoryPort {
       name: string;
       picks: Map<string, string | null>;
       chosenAt: Date | null;
-    },
+    } & VersionTweaks,
   ): Promise<string>;
   save(
     id: string,
-    data: { name: string; picks: Map<string, string | null> },
+    data: { name: string; picks: Map<string, string | null> } & VersionTweaks,
   ): Promise<void>;
   /** La suya es esta; las demás dejan de serlo. */
   choose(weddingId: string, id: string, at: Date): Promise<void>;

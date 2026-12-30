@@ -92,6 +92,7 @@ function setup(
     logRequest: async () => {},
   };
   const llm: LlmClientPort = {
+    ready: () => true,
     respond: async (r) => {
       requests.push(r);
       return {

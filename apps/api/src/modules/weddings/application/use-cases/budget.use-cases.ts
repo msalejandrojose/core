@@ -12,6 +12,7 @@ import {
   MAX_COUPLE_QUOTES,
   MAX_FACTS,
   totalWithVat,
+  type GuestPricing,
 } from '../../domain/services/couple-budget';
 import {
   budgetTotals,
@@ -83,6 +84,7 @@ export interface QuoteInput {
   includesVat?: boolean;
   vatBps?: number | null;
   covers?: string[];
+  guestPricing?: GuestPricing | null;
   status?: QuoteStatus;
   highlights?: { label: string; value: string }[];
   validUntil?: string | null;
@@ -409,6 +411,7 @@ export class BudgetUseCases {
           'includesVat',
           'vatBps',
           'highlights',
+          'guestPricing',
           'validUntil',
         ] as const
       ).some((k) => input[k] !== undefined)
@@ -438,6 +441,25 @@ export class BudgetUseCases {
         data,
         this.vat(input.includesVat ?? quote.includesVat, input.vatBps),
       );
+    if (input.guestPricing !== undefined)
+      data.guestPricing = this.guestPricing(
+        input.guestPricing,
+        data.amountCents ?? quote.amountCents,
+      );
+    // Con otro precio, lo leído deja de ser lo que cuesta.
+    if (
+      quote.details &&
+      (data.amountCents !== undefined || data.includesVat !== undefined)
+    )
+      data.details = {
+        ...quote.details,
+        priceCents: data.amountCents ?? quote.amountCents,
+        priceSource: null,
+        includesVat: data.includesVat ?? quote.includesVat,
+        vatBps: data.includesVat === undefined ? quote.vatBps : data.vatBps!,
+        vatSource: null,
+        wants: null,
+      };
     if (input.covers !== undefined)
       data.covers = await this.covers(quote, input.covers);
     if (input.highlights !== undefined)
@@ -675,6 +697,21 @@ export class BudgetUseCases {
     return n;
   }
 
+  /** Si no cuadra con el total, al quitar invitados saldría un disparate. */
+  private guestPricing(p: GuestPricing | null, amountCents: number) {
+    if (!p) return null;
+    if (p.guests * p.perGuestCents > amountCents)
+      throw new WeddingInvalidError(
+        'El precio por invitado no cuadra con el total.',
+      );
+    return {
+      guests: p.guests,
+      perGuestCents: p.perGuestCents,
+      minGuests:
+        p.minGuests !== null && p.minGuests <= p.guests ? p.minGuests : null,
+    };
+  }
+
   private rating(n: number | null): number | null {
     if (n === null) return null;
     if (!Number.isInteger(n) || n < 1 || n > 5)
@@ -738,6 +775,9 @@ export class BudgetUseCases {
       highlights: this.highlights(input.highlights ?? []),
       validUntil: parseDay(input.validUntil),
       fileId: input.fileId ?? null,
+      ...(input.guestPricing && {
+        guestPricing: this.guestPricing(input.guestPricing, input.amountCents),
+      }),
       covers: input.covers?.length
         ? await this.covers(
             { weddingId: item.weddingId, budgetItemId: item.id },

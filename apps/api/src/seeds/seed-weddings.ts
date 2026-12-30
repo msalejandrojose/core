@@ -306,7 +306,7 @@ async function seedAssistants(prisma: PrismaService) {
   await seedNewAgents(prisma);
 }
 
-/** Los especializados se crean una vez y apagados; luego manda el panel. */
+/** Los especializados se crean una vez; luego manda el panel. */
 async function seedNewAgents(prisma: PrismaService) {
   for (const s of WEDDING_SKILLS)
     await prisma.aiSkill.upsert({
@@ -320,6 +320,8 @@ async function seedNewAgents(prisma: PrismaService) {
     skills,
     tools,
     placements,
+    maxOutputTokens = 1500,
+    enabled = false,
     ...a
   } of WEDDING_AGENTS) {
     if (await prisma.aiAgent.findUnique({ where: { code: a.code } })) continue;
@@ -344,11 +346,11 @@ async function seedNewAgents(prisma: PrismaService) {
         tools: tools.join(','),
         modelId: row.id,
         reasoningEffort: effort,
-        maxOutputTokens: 1500,
-        enabled: false,
+        maxOutputTokens,
+        enabled,
         skills: { create: found.map((s) => ({ skillId: s.id })) },
       },
     });
-    console.log(`  + ${a.code} (apagado)`);
+    console.log(`  + ${a.code}${enabled ? '' : ' (apagado)'}`);
   }
 }

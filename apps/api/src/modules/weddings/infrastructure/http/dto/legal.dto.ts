@@ -143,7 +143,8 @@ export class LegalDocumentStatusDto {
   @ApiProperty({ enum: LEGAL_KINDS }) kind!: LegalKind;
   @ApiProperty() title!: string;
   @ApiProperty({ type: Number, nullable: true }) publishedVersion!:
-    number | null;
+    | number
+    | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   publishedAt!: Date | null;
   @ApiProperty({

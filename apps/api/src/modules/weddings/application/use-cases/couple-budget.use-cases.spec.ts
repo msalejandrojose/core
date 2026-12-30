@@ -74,6 +74,7 @@ function setup(o: object | null = {}, userType = 'APP') {
     includesVat: true,
     vatBps: null,
     covers: [],
+    pricing: null,
   };
   const budgets = {
     budget: jest.fn().mockResolvedValue({
@@ -97,6 +98,7 @@ function setup(o: object | null = {}, userType = 'APP') {
         Promise.resolve({ id: 'lucia', email: 'l@x.test', userType }),
     } as never,
     { get: () => 'https://unaly.test' } as never,
+    { ready: () => Promise.resolve(true) } as never,
   );
   return { uc, versions, offers, weddings, notices };
 }
@@ -118,15 +120,26 @@ describe('versiones de la pareja', () => {
       name: 'La barata',
       picks: new Map([['i', 'q']]),
       chosenAt: NOW,
+      guests: null,
+      leftOut: [],
     });
     const picks = new Map([['i', null]]);
     t.versions.list.mockResolvedValue([
-      { id: 'b', name: 'La barata', picks, chosenAt: NOW },
+      {
+        id: 'b',
+        name: 'La barata',
+        picks,
+        chosenAt: NOW,
+        guests: 80,
+        leftOut: ['q:recena'],
+      },
     ]);
     await t.uc.create(couple, 'w', { name: 'Otra' }, NOW);
     expect(t.versions.create).toHaveBeenLastCalledWith('w', {
       name: 'Otra',
       picks,
+      guests: 80,
+      leftOut: ['q:recena'],
       chosenAt: null,
     });
   });
