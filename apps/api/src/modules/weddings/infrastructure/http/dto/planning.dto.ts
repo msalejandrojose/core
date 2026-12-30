@@ -70,8 +70,7 @@ export class TaskDto {
   assignee!: WeddingPersonDto | null;
   @ApiProperty({ enum: TASK_STATUSES }) status!: Status;
   @ApiProperty({ type: String, format: 'date', nullable: true }) dueDate!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   completedAt!: string | null;
   @ApiProperty() visibleToCouple!: boolean;
@@ -80,6 +79,8 @@ export class TaskDto {
   canUpdateStatus!: boolean;
   @ApiProperty({ description: 'Quien consulta puede cambiarla o borrarla.' })
   canEdit!: boolean;
+  @ApiProperty({ description: 'Quien consulta puede decir quién la hace.' })
+  canAssign!: boolean;
 
   static from(t: TaskView): TaskDto {
     return {
@@ -97,6 +98,7 @@ export class TaskDto {
       sortOrder: t.sortOrder,
       canUpdateStatus: t.canUpdateStatus,
       canEdit: t.canEdit,
+      canAssign: t.canAssign,
     };
   }
 }
@@ -185,7 +187,8 @@ export class TaskInputDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Persona del equipo organizador.',
+    description:
+      'Quién la hace: uno de los novios si es suya; si no, alguien del equipo organizador.',
   })
   @IsOptional()
   @IsUUID()
@@ -222,8 +225,7 @@ export class TimelineItemDto {
   @ApiProperty({ type: String, nullable: true }) description!: string | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) endsAt!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: TimelineSpaceDto, nullable: true })
   space!: TimelineSpaceDto | null;
   @ApiProperty({ type: TimelineSupplierDto, nullable: true })

@@ -331,9 +331,14 @@ export class PrismaWeddingRepository implements WeddingRepositoryPort {
   }
 
   async removeCouple(weddingId: string, userId: string): Promise<void> {
-    await this.prisma.weddingCouple.deleteMany({
-      where: { weddingId, userId },
-    });
+    await this.prisma.$transaction([
+      this.prisma.weddingCouple.deleteMany({ where: { weddingId, userId } }),
+      // Las tareas que tenía vuelven a estar sin repartir.
+      this.prisma.weddingTask.updateMany({
+        where: { weddingId, assigneeId: userId, responsible: 'COUPLE' },
+        data: { assigneeId: null },
+      }),
+    ]);
   }
 
   async coupleWeddingIdsOf(userId: string): Promise<string[]> {
