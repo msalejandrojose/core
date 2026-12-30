@@ -35,6 +35,7 @@ import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
 import { GuestMessageModal, type MessageKind } from './GuestMessageModal';
 import { GuestModal } from './GuestModal';
+import { GuestSheetModal } from './GuestSheetModal';
 import { Muted } from './ui';
 import { useLoad } from './use-load';
 import { useMyWedding } from './use-my-wedding';
@@ -78,6 +79,7 @@ export default function GuestsPage() {
   const { data, error, reload } = useGuests(weddingId);
   const [filter, setFilter] = useState<Filter>('all');
   const [adding, setAdding] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [editing, setEditing] = useState<{
     guest: Guest;
     groupName: string;
@@ -321,6 +323,16 @@ export default function GuestsPage() {
               >
                 Vuestra web para ellos
               </IonButton>
+              {data.canEdit && data.groups.length > 0 && (
+                <IonButton
+                  fill="clear"
+                  size="small"
+                  onClick={() => setUploading(true)}
+                  style={{ margin: '4px 0 0 -8px', display: 'table' }}
+                >
+                  Subir un Excel de invitados
+                </IonButton>
+              )}
             </div>
             <div style={{ padding: '8px 16px' }}>
               <IonSegment
@@ -364,10 +376,14 @@ export default function GuestsPage() {
             {data.groups.length === 0 ? (
               <EmptyState
                 title="Aún no hay invitados"
-                description="Añadid a vuestros invitados por familias: cada una recibe su invitación y confirma con su enlace."
-                actionLabel="Añadir familia o grupo"
-                onAction={() => setAdding(true)}
-              />
+                description="Si ya tenéis la lista en un Excel, subidla tal cual. O añadidlos por familias: cada una recibe su invitación y confirma con su enlace."
+                actionLabel="Subir un Excel"
+                onAction={() => setUploading(true)}
+              >
+                <IonButton fill="clear" onClick={() => setAdding(true)}>
+                  Añadir familia o grupo
+                </IonButton>
+              </EmptyState>
             ) : (
               // Hueco para que el botón de añadir no tape la última fila.
               <IonList inset style={{ marginBottom: 88 }}>
@@ -492,6 +508,14 @@ export default function GuestsPage() {
             weddingId={weddingId}
             onClose={() => setMessage(null)}
             onSent={() => void reload()}
+          />
+        )}
+        {weddingId && (
+          <GuestSheetModal
+            isOpen={uploading}
+            weddingId={weddingId}
+            onClose={() => setUploading(false)}
+            onAdded={() => void reload()}
           />
         )}
         {weddingId && (

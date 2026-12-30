@@ -358,6 +358,16 @@ export class SeatingDto {
   }
 }
 
+export class SeatingPdfQueryDto {
+  @ApiPropertyOptional({
+    enum: ['true', 'false'],
+    description: 'Con alergias y dietas: para la finca, no para enseñarlo.',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  needs?: 'true' | 'false';
+}
+
 // ── Peticiones ───────────────────────────────────────────────────────────
 
 export class DishInputDto {

@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  FileSpreadsheet,
   MessageCircle,
   Pencil,
   Plus,
@@ -23,6 +24,7 @@ import {
   type GuestList,
 } from './api';
 import { GroupDialog, GuestDialog, ImportDialog } from './dialogs';
+import { FileImportDialog } from './FileImportDialog';
 import { GroupMessageDialog } from './GroupMessageDialog';
 import {
   AGE_LABEL,
@@ -54,6 +56,7 @@ function Guests({ w }: { w: WeddingDetail }) {
     | { kind: 'group'; group: GuestGroup | null }
     | { kind: 'guest'; group: GuestGroup; guest: Guest | null }
     | { kind: 'import' }
+    | { kind: 'file' }
     | { kind: 'ask'; group: GuestGroup }
     | { kind: 'askAll'; groups: GuestGroup[] }
     | null
@@ -109,6 +112,7 @@ function Guests({ w }: { w: WeddingDetail }) {
         setQ={setQ}
         onNewGroup={() => setDialog({ kind: 'group', group: null })}
         onImport={() => setDialog({ kind: 'import' })}
+        onFile={() => setDialog({ kind: 'file' })}
         onEditGroup={(group) => setDialog({ kind: 'group', group })}
         onGuest={(group, guest) => setDialog({ kind: 'guest', group, guest })}
         onAsk={(group) => setDialog({ kind: 'ask', group })}
@@ -154,6 +158,9 @@ function Guests({ w }: { w: WeddingDetail }) {
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === 'file' && (
+        <FileImportDialog w={w} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === 'import' && (
         <ImportDialog weddingId={w.id} onClose={() => setDialog(null)} />
       )}
@@ -170,6 +177,7 @@ function GuestTable({
   setQ,
   onNewGroup,
   onImport,
+  onFile,
   onEditGroup,
   onGuest,
   onAsk,
@@ -183,6 +191,7 @@ function GuestTable({
   setQ: (q: string) => void;
   onNewGroup: () => void;
   onImport: () => void;
+  onFile: () => void;
   onEditGroup: (g: GuestGroup) => void;
   onGuest: (g: GuestGroup, guest: Guest | null) => void;
   onAsk: (g: GuestGroup) => void;
@@ -244,6 +253,9 @@ function GuestTable({
                 {silent.length === 1 ? 'grupo' : 'grupos'}
               </Button>
             )}
+            <Button variant="outline" size="sm" onClick={onFile}>
+              <FileSpreadsheet /> Subir un Excel
+            </Button>
             <Button variant="outline" size="sm" onClick={onImport}>
               <ClipboardList /> Pegar una lista
             </Button>
@@ -303,11 +315,16 @@ function GuestTable({
           title="Aún no hay invitados"
           action={
             data.canEdit ? (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={onFile}>
+                  <FileSpreadsheet /> Subir un Excel
+                </Button>
                 <Button variant="outline" onClick={onImport}>
                   Pegar una lista
                 </Button>
-                <Button onClick={onNewGroup}>Añadir grupo</Button>
+                <Button variant="outline" onClick={onNewGroup}>
+                  Añadir grupo
+                </Button>
               </div>
             ) : undefined
           }

@@ -449,10 +449,45 @@ export class UpdateGuestGroupDto {
   allowedPlusOnes?: number;
 }
 
+export class SheetGroupDto extends GuestGroupInputDto {
+  @ApiProperty({ type: [GuestInputDto] })
+  declare guests: GuestInputDto[];
+
+  @ApiProperty({
+    type: [GuestGroupInputDto],
+    nullable: true,
+    description:
+      'Si es demasiado grande para una sola invitación, el mismo grupo repartido. Se manda uno u otro.',
+  })
+  split!: GuestGroupInputDto[] | null;
+}
+
+export class GuestSheetDto {
+  @ApiProperty({ type: [SheetGroupDto] }) groups!: SheetGroupDto[];
+  @ApiProperty({
+    type: [GuestGroupInputDto],
+    description:
+      'Se llaman igual que alguien de la boda: solo se añaden si se pide.',
+  })
+  existing!: GuestGroupInputDto[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Están en la boda y no salen en el archivo. No se borran.',
+  })
+  missing!: string[];
+  @ApiProperty({ type: [String] }) warnings!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Columnas del archivo que no se han usado.',
+  })
+  ignored!: string[];
+}
+
 export class ImportGuestsDto {
   @ApiProperty({ type: [GuestGroupInputDto] })
   @IsArray()
-  @ArrayMaxSize(500)
+  @ArrayMaxSize(1000)
   @ValidateNested({ each: true })
   @Type(() => GuestGroupInputDto)
   groups!: GuestGroupInputDto[];

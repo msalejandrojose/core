@@ -432,3 +432,33 @@ export const euros = (cents: number | null | undefined) =>
         style: 'currency',
         currency: 'EUR',
       });
+
+/** El plano y quién va en cada mesa, en PDF para imprimir. */
+export function useSeatingPdf(w: { id: string; title: string }) {
+  return useMutation({
+    mutationFn: async (needs: boolean) => {
+      const { data, error } = await apiClient.GET(
+        '/weddings/{id}/seating/pdf',
+        {
+          params: {
+            path: { id: w.id },
+            query: { needs: needs ? 'true' : 'false' },
+          },
+          parseAs: 'blob',
+        },
+      );
+      if (error || !data) throw error;
+      return data as unknown as Blob;
+    },
+    onSuccess(blob, needs) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Mesas ${w.title}${needs ? '' : ' (sin alergias)'}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('PDF descargado: ábrelo para imprimirlo');
+    },
+    onError: fail('No se pudo preparar el PDF'),
+  });
+}

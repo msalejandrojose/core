@@ -1,4 +1,9 @@
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/unbound-method -- dobles de prueba con jest.fn */
+// pdfkit trae módulos ESM que jest no carga; el PDF se mira en la app.
+jest.mock('../../infrastructure/pdf/seating-pdf', () => ({
+  renderSeatingPdf: jest.fn(() => Promise.resolve(Buffer.from('%PDF'))),
+}));
+
 import {
   allergenConflicts,
   autoAssignMenus,
@@ -16,6 +21,7 @@ import type {
   WeddingRepositoryPort,
 } from '../ports/wedding-repository.port';
 import type { WeddingVenueRepositoryPort } from '../ports/wedding-venue-repository.port';
+import { renderSeatingPdf } from '../../infrastructure/pdf/seating-pdf';
 import { SeatingUseCases } from './seating.use-cases';
 import type { HistoryUseCases } from './history.use-cases';
 
@@ -297,6 +303,28 @@ describe('SeatingUseCases.seat', () => {
     ]);
     await b.uc.updateTable(planner, 't1', { posX: 4 });
     expect(b.catering.applySeating).toHaveBeenCalledTimes(1);
+  });
+
+  it('imprime sin quien ha dicho que no, y las alergias solo a quien las ve', async () => {
+    const { uc } = setup([
+      guest('ana', { tableId: 't1' }),
+      guest('eva', { rsvpStatus: 'DECLINED' }),
+    ]);
+    const { name } = await uc.pdf(planner, WEDDING, true);
+    expect(name).toMatch(/^Mesas .*\.pdf$/);
+    const printed = jest.mocked(renderSeatingPdf).mock.lastCall![0];
+    expect(printed.guests.map((g) => g.id)).toEqual(['ana']);
+    expect(printed.needs).toBe(true);
+
+    const blind: WeddingActor = {
+      ...planner,
+      planner: { ...planner.planner, blocked: ['diets'] },
+    };
+    await expect(uc.pdf(blind, WEDDING, true)).rejects.toThrow();
+    await expect(uc.pdf(planner, WEDDING, false)).resolves.toBeDefined();
+    await expect(setup([], []).uc.pdf(planner, WEDDING, true)).rejects.toThrow(
+      'no hay mesas',
+    );
   });
 
   it('la finca no puede sentar invitados', async () => {

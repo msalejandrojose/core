@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  IonButton,
   IonItem,
   IonLabel,
   IonList,
@@ -13,6 +14,7 @@ import { apiClient } from '@/api/client';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/ux';
 import { toast } from '@/lib/toast';
 import { apiMessage } from './format';
+import { giveFile } from './share-file';
 import { Muted, Pill, Screen, SectionTitle } from './ui';
 import { useLoad } from './use-load';
 import { useWeddingId } from './use-my-wedding';
@@ -38,6 +40,7 @@ export default function SeatingPage() {
       }),
   );
   const [view, setView] = useState<'free' | 'tables'>('free');
+  const [printing, setPrinting] = useState(false);
   const [sheet] = useIonActionSheet();
 
   const guests = (data?.guests ?? []).filter(
@@ -98,6 +101,56 @@ export default function SeatingPage() {
     });
   }
 
+  async function print(needs: boolean) {
+    if (!weddingId || printing) return;
+    setPrinting(true);
+    try {
+      const { data: blob, error: err } = await apiClient.GET(
+        '/weddings/{id}/seating/pdf',
+        {
+          params: {
+            path: { id: weddingId },
+            query: { needs: needs ? 'true' : 'false' },
+          },
+          parseAs: 'blob',
+        },
+      );
+      if (err || !blob) {
+        toast.error(apiMessage(err, 'No se pudo preparar el PDF'));
+        return;
+      }
+      const how = await giveFile(
+        new File(
+          [blob as unknown as Blob],
+          needs ? 'Mesas.pdf' : 'Mesas (sin alergias).pdf',
+          { type: 'application/pdf' },
+        ),
+      );
+      if (how === 'downloaded')
+        toast.success('PDF descargado: abridlo para imprimirlo');
+    } catch {
+      toast.error('No se pudo preparar el PDF');
+    } finally {
+      setPrinting(false);
+    }
+  }
+
+  const choosePrint = () =>
+    void sheet({
+      header: 'Imprimir el plano y quién va en cada mesa',
+      buttons: [
+        {
+          text: 'Con alergias, para la finca',
+          handler: () => void print(true),
+        },
+        {
+          text: 'Sin alergias, para enseñarlo',
+          handler: () => void print(false),
+        },
+        { text: 'Cancelar', role: 'cancel' },
+      ],
+    });
+
   const guestRow = (g: SeatGuest) => (
     <IonItem
       key={g.id}
@@ -120,7 +173,18 @@ export default function SeatingPage() {
   );
 
   return (
-    <Screen title="Mesas" back="/tabs/home" onRefresh={reload}>
+    <Screen
+      title="Mesas"
+      back="/tabs/home"
+      onRefresh={reload}
+      end={
+        tables.length > 0 && (
+          <IonButton disabled={printing} onClick={choosePrint}>
+            {printing ? 'Preparando…' : 'Imprimir'}
+          </IonButton>
+        )
+      }
+    >
       {error ? (
         <ErrorState onRetry={() => void reload()} />
       ) : loading || !data ? (

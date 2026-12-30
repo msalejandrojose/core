@@ -1862,3 +1862,38 @@ button[aria-expanded='true'] > .bodas-steps__title {
     background: var(--core-surface);
   }
 }
+
+/* ── Subir un Excel de invitados ─────────────────────────────────────── */
+.bodas-sheet-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.bodas-sheet-notes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+  font-size: var(--fs-sm);
+}
+.bodas-sheet-check {
+  display: flex;
+  min-height: 44px;
+}
+.bodas-sheet-check::part(label) {
+  white-space: normal;
+}
+.bodas-sheet-row {
+  --padding-start: 12px;
+  --inner-padding-end: 0;
+}
+/* La lista puede ser muy larga: guardar, siempre a mano. */
+.bodas-sheet-end {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  margin: 0 -16px -32px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--core-border);
+  background: var(--ion-background-color);
+}
