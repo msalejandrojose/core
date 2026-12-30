@@ -72,6 +72,7 @@ function setup(responses: LlmResponse[]) {
   } as unknown as AgentsRepositoryPort;
   const requests: LlmRequest[] = [];
   const llm: LlmClientPort = {
+    ready: () => true,
     respond: jest.fn().mockImplementation((r: LlmRequest) => {
       requests.push(r);
       return Promise.resolve(responses.shift());
@@ -175,7 +176,10 @@ describe('ChatWithAgentUseCase', () => {
     (repo as unknown as { logRequest: jest.Mock }).logRequest.mockClear();
     const failing = new ChatWithAgentUseCase(
       repo,
-      { respond: jest.fn().mockRejectedValue(new Error('401 invalid key')) },
+      {
+        ready: () => true,
+        respond: jest.fn().mockRejectedValue(new Error('401 invalid key')),
+      },
       new AgentToolRegistry(),
     );
     await expect(

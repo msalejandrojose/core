@@ -36,6 +36,8 @@ import {
   PAYMENT_STATUSES,
   QUOTE_STATUSES,
 } from '../../../domain/services/finance';
+import { MAX_CENTS, MAX_GUESTS } from '../../../domain/services/offers';
+import { QuoteDetailsDto } from './quote-details.dto';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -190,6 +192,43 @@ export class QuoteVoteDto {
   @ApiProperty({ type: String, nullable: true }) comment!: string | null;
 }
 
+export class GuestPricingDto {
+  @ApiProperty({ description: 'Para cuántos es el precio.' })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_GUESTS)
+  guests!: number;
+  @ApiProperty({ description: 'De ese precio, lo que va por invitado.' })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_CENTS)
+  perGuestCents!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Los que cobra aunque vengan menos.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_GUESTS)
+  minGuests!: number | null;
+}
+
+class PricingExtraDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() cents!: number;
+  @ApiProperty() perGuest!: boolean;
+}
+
+export class QuotePricingDto {
+  @ApiProperty() guests!: number;
+  @ApiProperty() perGuestCents!: number;
+  @ApiProperty({ type: Number, nullable: true }) minGuests!: number | null;
+  @ApiProperty({ type: [PricingExtraDto] }) extras!: PricingExtraDto[];
+}
+
 class QuoteFileDto {
   @ApiProperty() id!: string;
   @ApiProperty() originalName!: string;
@@ -227,6 +266,18 @@ export class QuoteDto {
   @ApiProperty({ description: 'La mandó la finca.' }) fromVenue!: boolean;
   @ApiProperty({ description: 'En la versión que ha elegido la pareja.' })
   coupleChoice!: boolean;
+  @ApiProperty({
+    type: QuotePricingDto,
+    nullable: true,
+    description: 'Para calcularla con más o menos invitados.',
+  })
+  pricing!: QuotePricingDto | null;
+  @ApiProperty({
+    type: QuoteDetailsDto,
+    nullable: true,
+    description: 'Lo leído de su PDF.',
+  })
+  details!: QuoteDetailsDto | null;
 
   static from({ offerId, ...q }: Quote): QuoteDto {
     return {
@@ -405,6 +456,11 @@ export class QuoteInputDto {
   @ArrayMaxSize(60)
   @IsUUID(undefined, { each: true })
   covers?: string[];
+  @ApiPropertyOptional({ type: GuestPricingDto, nullable: true })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GuestPricingDto)
+  guestPricing?: GuestPricingDto | null;
   @ApiPropertyOptional({ enum: QUOTE_STATUSES })
   @IsOptional()
   @IsIn(QUOTE_STATUSES)

@@ -5,6 +5,7 @@ import {
   FileText,
   Lock,
   Gift,
+  ListChecks,
   MailOpen,
   MapPin,
   MessageCircle,
@@ -122,6 +123,13 @@ const TOPIC: Record<
     label: 'Instagram',
     when: 'Alguien espera tu respuesta en Instagram',
     hint: 'Solo administración',
+  },
+  // Solo les llega a los novios, en su app.
+  TASK: {
+    icon: ListChecks,
+    tone: 'plum',
+    label: 'Tareas',
+    when: 'Le pasan una tarea a uno de los dos',
   },
 };
 

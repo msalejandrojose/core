@@ -1,4 +1,9 @@
 import type {
+  GuestPricing,
+  QuotePricing,
+} from '../../domain/services/couple-budget';
+import type { QuoteDetails } from '../../domain/services/quote-details';
+import type {
   InvoiceKind,
   InvoiceStatus,
   PaymentStatus,
@@ -79,6 +84,10 @@ export interface Quote {
   offerId: string | null;
   /** Está en la versión que ha elegido la pareja. */
   coupleChoice: boolean;
+  /** Para calcularla con más o menos invitados; `null`, si no se sabe. */
+  pricing: QuotePricing | null;
+  /** Lo leído de su PDF. */
+  details: QuoteDetails | null;
 }
 
 export interface QuoteData {
@@ -94,6 +103,8 @@ export interface QuoteData {
   fileId: string | null;
   covers: string[];
   byCouple: boolean;
+  guestPricing?: GuestPricing | null;
+  details?: QuoteDetails | null;
 }
 
 export interface BudgetItem {

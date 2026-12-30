@@ -5,6 +5,9 @@ name: Deploy Unaly PRO backoffice
 # Variable del repo UNALY_PRO_DEPLOY_ENABLED vale `true`; a mano (Run workflow)
 # siempre. El job `aprobar` usa el Environment `unaly-pro` de GitHub: con
 # «Required reviewers» en ese Environment, nada sale a pro sin aprobarlo.
+#
+# No está en `main`: GitHub solo permite lanzarlo a mano después de un primer
+# push a bodas-pro que toque este fichero.
 on:
   push:
     branches: [bodas-pro]

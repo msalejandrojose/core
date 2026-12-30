@@ -13,9 +13,11 @@ import {
   linesTotal,
   MAX_VERSIONS,
   moneySummary,
+  NO_TWEAKS,
   versionLines,
   type MoneySummary,
   type VersionLine,
+  type VersionTweaks,
 } from '../../domain/services/couple-budget';
 import {
   answerProblem,
@@ -51,9 +53,10 @@ import { BudgetUseCases, type BudgetView } from './budget.use-cases';
 import { CoupleOfferUseCases } from './couple-offer.use-cases';
 import { NoticesUseCases } from './notices.use-cases';
 import { offerUrl } from './offer.links';
+import { QuoteReadingUseCases } from './quote-reading.use-cases';
 import { WeddingActorResolver } from './wedding-actor.resolver';
 
-export interface VersionView {
+export interface VersionView extends VersionTweaks {
   id: string;
   name: string;
   chosen: boolean;
@@ -74,9 +77,11 @@ export interface CoupleBudgetView {
   budget: BudgetView;
   versions: VersionView[];
   /** La elegida o, si aún no hay ninguna, lo que ya está claro. */
-  current: { versionId: string | null; lines: VersionLine[] };
+  current: { versionId: string | null; lines: VersionLine[] } & VersionTweaks;
   summary: MoneySummary & { giftsCents: number; giftsCount: number };
   offers: SavedOffer[];
+  /** Se pueden subir PDF para que los lea la IA. */
+  canRead: boolean;
 }
 
 interface Pick {
@@ -85,7 +90,8 @@ interface Pick {
   quoteId: string | null;
 }
 
-export interface VersionInput {
+/** Lo que no venga se queda como está. */
+export interface VersionInput extends Partial<VersionTweaks> {
   name: string;
   picks: Pick[];
 }
@@ -117,6 +123,7 @@ export class CoupleBudgetUseCases {
     private readonly notices: NoticesUseCases,
     private readonly actors: WeddingActorResolver,
     private readonly config: ConfigService,
+    private readonly reader: QuoteReadingUseCases,
   ) {}
 
   async view(
@@ -148,11 +155,13 @@ export class CoupleBudgetUseCases {
         }),
     );
     const views = versions.map((v): VersionView => {
-      const lines = versionLines(budget.items, v.picks);
+      const lines = versionLines(budget.items, v.picks, v);
       return {
         id: v.id,
         name: v.name,
         chosen: v.chosenAt !== null,
+        guests: v.guests,
+        leftOut: v.leftOut,
         totalCents: linesTotal(lines),
         lines,
       };
@@ -166,13 +175,19 @@ export class CoupleBudgetUseCases {
     return {
       budget,
       versions: views,
-      current: { versionId: chosen?.id ?? null, lines },
+      current: {
+        versionId: chosen?.id ?? null,
+        lines,
+        guests: chosen?.guests ?? null,
+        leftOut: chosen?.leftOut ?? [],
+      },
       summary: {
         ...moneySummary(linesTotal(lines), budget.payments),
         giftsCents: received.reduce((n, c) => n + (c.amountCents ?? 0), 0),
         giftsCount: received.length,
       },
       offers: offers.filter((o): o is SavedOffer => o !== null),
+      canRead: await this.reader.ready(),
     };
   }
 
@@ -182,7 +197,7 @@ export class CoupleBudgetUseCases {
   async create(
     actor: WeddingActor,
     weddingId: string,
-    input: { name: string; picks?: Pick[] },
+    input: { name: string; picks?: Pick[] } & Partial<VersionTweaks>,
     now = new Date(),
   ): Promise<{ id: string; view: CoupleBudgetView }> {
     this.own(actor, weddingId);
@@ -195,11 +210,13 @@ export class CoupleBudgetUseCases {
       throw new WeddingInvalidError(
         `Podéis tener hasta ${MAX_VERSIONS} versiones. Borrad alguna.`,
       );
+    const chosen = all.find((v) => v.chosenAt);
     const id = await this.versions.create(weddingId, {
       name,
       picks: input.picks
         ? this.picks(items, input.picks)
-        : (all.find((v) => v.chosenAt)?.picks ?? defaultPicks(items)),
+        : (chosen?.picks ?? defaultPicks(items)),
+      ...tweaks(input, input.picks ? NO_TWEAKS : (chosen ?? NO_TWEAKS)),
       // La primera es la suya mientras no elijan otra.
       chosenAt: all.length ? null : now,
     });
@@ -213,6 +230,7 @@ export class CoupleBudgetUseCases {
     await this.versions.save(id, {
       name: this.name(input.name),
       picks: this.picks(items, input.picks),
+      ...tweaks(input, v),
     });
     return this.view(actor, v.weddingId);
   }
@@ -402,6 +420,14 @@ export class CoupleBudgetUseCases {
     return name;
   }
 }
+
+const tweaks = (
+  input: Partial<VersionTweaks>,
+  before: VersionTweaks,
+): VersionTweaks => ({
+  guests: input.guests === undefined ? before.guests : input.guests,
+  leftOut: input.leftOut ?? before.leftOut,
+});
 
 const taken = () =>
   new WeddingInvalidError(

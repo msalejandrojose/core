@@ -37,6 +37,8 @@ import { CoupleMessageDto } from './dto/offers.dto';
 const versionOf = (dto: SaveBudgetVersionDto) => ({
   name: dto.name,
   picks: dto.picks.map((p) => ({ ...p, quoteId: p.quoteId ?? null })),
+  guests: dto.guests,
+  leftOut: dto.leftOut,
 });
 
 // Solo la pareja: lo comprueban los casos de uso. Ni la finca ni la

@@ -44,3 +44,12 @@ export function openQuoteFile(quoteId: string) {
     }),
   );
 }
+
+/** El presupuesto subido que aún no se ha guardado. */
+export function openReadingFile(readingId: string) {
+  return openViewUrl(() =>
+    apiClient.GET('/wedding-quote-readings/{readingId}/file-url', {
+      params: { path: { readingId } },
+    }),
+  );
+}

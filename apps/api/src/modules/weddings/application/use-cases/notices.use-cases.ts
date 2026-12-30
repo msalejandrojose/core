@@ -37,6 +37,7 @@ import {
   leadFor,
   noticeEmail,
   rsvpKey,
+  taskKey,
   TOPIC_AREA,
   topicsFor,
   withDefaults,
@@ -492,6 +493,49 @@ export class NoticesUseCases {
     });
   }
 
+  /** Le han pasado una tarea a uno de los novios: solo a esa persona. */
+  async taskAssigned(
+    actorId: string,
+    weddingId: string,
+    task: { id: string; title: string; dueDate: Date | null },
+    assigneeId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('tarea asignada', async () => {
+      if (assigneeId === actorId) return;
+      const w = await this.notices.parties(weddingId);
+      if (!w?.couple.includes(assigneeId)) return;
+      const due = task.dueDate
+        ? ` Antes del ${task.dueDate.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.`
+        : '';
+      await this.send(
+        [{ userId: assigneeId, audience: 'COUPLE' }],
+        {
+          topic: 'TASK',
+          weddingId,
+          key: taskKey(task.id),
+          title: `${await this.nameOf(actorId)} te ha pasado una tarea`,
+          body: `${task.title}.${due}`,
+          important: false,
+          revision: null,
+        },
+        () => '/tabs/tareas',
+        now,
+      );
+    });
+  }
+
+  /** Ya está hecha o la lleva otra persona: su aviso sobra. */
+  async taskSettled(
+    taskId: string,
+    userId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('tarea resuelta', () =>
+      this.notices.markKeyRead(taskKey(taskId), { userId }, now),
+    );
+  }
+
   /** Un invitado ha hecho un regalo: solo a los novios, y sin la cantidad. */
   async gift(
     weddingId: string,
@@ -605,12 +649,7 @@ export class NoticesUseCases {
   async offer(
     offer: { id: string; coupleNames: string; venueName: string },
     what:
-      | 'INTERESTED'
-      | 'ACCEPTED'
-      | 'DECLINED'
-      | 'MESSAGE'
-      | 'SIGNED'
-      | 'TOLD',
+      'INTERESTED' | 'ACCEPTED' | 'DECLINED' | 'MESSAGE' | 'SIGNED' | 'TOLD',
     managers: string[],
     now = new Date(),
   ): Promise<void> {
@@ -669,6 +708,31 @@ export class NoticesUseCases {
           revision: null,
         },
         () => `/tabs/pagos/finca/${saved.quoteId}`,
+        now,
+      );
+    });
+  }
+
+  /** Ya están leídos los presupuestos que subieron. */
+  async quotesRead(
+    item: { id: string; name: string; weddingId: string },
+    now = new Date(),
+  ): Promise<void> {
+    await this.safely('presupuestos leídos', async () => {
+      const w = await this.notices.parties(item.weddingId);
+      if (!w) return;
+      await this.send(
+        await this.recipients(w, 'OFFER', { audiences: ['COUPLE'] }),
+        {
+          topic: 'OFFER',
+          weddingId: item.weddingId,
+          key: `quotes-read:${item.id}`,
+          title: 'Ya hemos leído vuestros presupuestos',
+          body: `${item.name}. Revisadlos antes de guardarlos.`,
+          important: false,
+          revision: null,
+        },
+        () => `/tabs/pagos/gasto/${item.id}/leer`,
         now,
       );
     });

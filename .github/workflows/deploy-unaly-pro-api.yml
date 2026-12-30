@@ -9,6 +9,9 @@ name: Deploy Unaly PRO API
 # API en Cloud Run con deploy.sh y DEPLOY_ENV=pro (project.pro.env,
 # cloudrun.pro.env.yaml). Se autentica con los secretos del repo
 # UNALY_PRO_GCP_WIF_PROVIDER y UNALY_PRO_GCP_DEPLOY_SA (outputs de terraform).
+#
+# No está en `main`: GitHub solo permite lanzarlo a mano después de un primer
+# push a bodas-pro que toque este fichero.
 on:
   push:
     branches: [bodas-pro]
