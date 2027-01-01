@@ -51,8 +51,8 @@ export function ConnectDialog({
             </DialogTitle>
             <DialogDescription>
               La cuenta tiene que ser profesional y pública. Los datos salen de
-              tu aplicación en developers.facebook.com, en el producto
-              Instagram.
+              tu aplicación en developers.facebook.com, en la configuración de
+              Instagram con inicio de sesión unificado.
             </DialogDescription>
           </DialogHeader>
           <Step n={1} title="Pega esto en Meta, en Webhooks">
@@ -73,7 +73,7 @@ export function ConnectDialog({
                 onChange={(e) => setToken(e.target.value)}
               />
             </Field>
-            <Field label="Clave secreta de la aplicación de Instagram">
+            <Field label="Clave secreta de la aplicación">
               <Input
                 className={fieldClass}
                 type="password"
@@ -84,7 +84,9 @@ export function ConnectDialog({
               />
             </Field>
             <p className="text-muted-foreground text-sm">
-              Se guardan cifrados y se renuevan solos.
+              La clave secreta está en Configuración de la aplicación, en
+              Información básica. Se guardan cifrados y, si el token caduca, se
+              renueva solo.
             </p>
           </Step>
           {connect.isError && (
