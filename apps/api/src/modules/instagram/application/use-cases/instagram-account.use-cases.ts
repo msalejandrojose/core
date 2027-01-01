@@ -12,7 +12,7 @@ import {
 } from '../ports/instagram-repository.port';
 
 const DAY = 24 * 3600_000;
-/** Las claves duran 60 días: se renuevan a la mitad. */
+/** Las claves que caducan duran 60 días: se renuevan a la mitad. */
 const RENEW_WITHIN = 30 * DAY;
 
 export interface AccountView {
@@ -64,15 +64,15 @@ export class InstagramAccountUseCases {
     appSecret: string;
   }): Promise<AccountView> {
     const accessToken = input.accessToken.trim();
+    const appSecret = input.appSecret.trim();
     const me = await this.graph.me(accessToken);
+    const tokenExpiresAt = await this.graph.expiry(accessToken, appSecret);
     await this.graph.subscribe(accessToken, me.igUserId);
     await this.repo.saveAccount({
       ...me,
       accessToken,
-      // Meta no dice cuánto le queda a la clave que da su panel: con esta
-      // fecha se renueva en cuanto se puede, al día siguiente.
-      tokenExpiresAt: new Date(Date.now() + 2 * DAY),
-      appSecret: input.appSecret.trim(),
+      tokenExpiresAt,
+      appSecret,
     });
     return this.view();
   }
@@ -99,7 +99,7 @@ export class InstagramAccountUseCases {
     return given.length === own.length && timingSafeEqual(given, own);
   }
 
-  /** Meta solo renueva claves con más de un día. Se intenta una vez al día. */
+  /** Si falla, se vuelve a intentar al día siguiente. */
   async renewIfDue(now = new Date()): Promise<void> {
     if (this.renewing) return;
     this.renewing = true;
@@ -112,7 +112,7 @@ export class InstagramAccountUseCases {
       )
         return;
       try {
-        const next = await this.graph.renew(a.accessToken);
+        const next = await this.graph.renew(a.accessToken, a.appSecret);
         await this.repo.renewToken(next.accessToken, next.expiresAt, now);
       } catch (e) {
         this.logger.error(`No se pudo renovar la clave: ${text(e)}`);
