@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type {
   LlmClientPort,
   LlmFunctionCall,
+  LlmInputItem,
   LlmRequest,
   LlmResponse,
 } from '../../application/ports/llm-client.port';
@@ -12,8 +13,10 @@ import type {
  *
  * - La clave va en `OPENAI_API_KEY` (nunca en el código ni en la base de datos).
  * - `OPENAI_BASE_URL` permite apuntar a otro endpoint compatible (pruebas).
- * - Las herramientas se continúan con `previous_response_id` + las salidas de
- *   las funciones (`function_call_output`).
+ * - `store: false` siempre: OpenAI no guarda la respuesta para consultarla
+ *   después. Por eso no vale `previous_response_id`: tras las herramientas se
+ *   reenvía toda la entrada, con la salida anterior (incluido el razonamiento
+ *   cifrado) y los `function_call_output`.
  */
 @Injectable()
 export class OpenAiResponsesClient implements LlmClientPort {
@@ -34,17 +37,9 @@ export class OpenAiResponsesClient implements LlmClientPort {
     const body: Record<string, unknown> = {
       model: request.model,
       instructions: request.instructions,
-      input: request.input.map((item) =>
-        'role' in item
-          ? { role: item.role, content: messageContent(item) }
-          : {
-              type: 'function_call_output',
-              call_id: item.callId,
-              output: item.output,
-            },
-      ),
+      input: inputItems(request.input),
       max_output_tokens: request.maxOutputTokens,
-      store: !request.forget,
+      store: false,
     };
     if (request.json)
       body.text = {
@@ -60,8 +55,6 @@ export class OpenAiResponsesClient implements LlmClientPort {
       }));
     }
     if (request.effort) body.reasoning = { effort: request.effort };
-    if (request.previousResponseId)
-      body.previous_response_id = request.previousResponseId;
 
     const res = await fetch(`${base}/responses`, {
       method: 'POST',
@@ -80,6 +73,22 @@ export class OpenAiResponsesClient implements LlmClientPort {
     }
     return parseResponse(json);
   }
+}
+
+/** Los elementos de entrada con la forma que pide la API. */
+export function inputItems(input: LlmInputItem[]): unknown[] {
+  return input.flatMap((item): unknown[] => {
+    if ('role' in item)
+      return [{ role: item.role, content: messageContent(item) }];
+    if (item.type === 'previous_output') return item.items;
+    return [
+      {
+        type: 'function_call_output',
+        call_id: item.callId,
+        output: item.output,
+      },
+    ];
+  });
 }
 
 /** Texto solo, o texto con fotos (`input_image`) y PDF (`input_file`). */
@@ -145,6 +154,7 @@ export function parseResponse(json: OpenAiResponse): LlmResponse {
     id: json.id ?? '',
     text: text ?? '',
     functionCalls,
+    output,
     usage: {
       inputTokens: json.usage?.input_tokens ?? 0,
       cachedInputTokens: json.usage?.input_tokens_details?.cached_tokens ?? 0,
