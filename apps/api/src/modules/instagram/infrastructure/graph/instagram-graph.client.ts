@@ -6,26 +6,59 @@ import type {
 } from '../../application/ports/instagram-graph.port';
 import { InstagramRejectedError } from '../../domain/errors';
 
-const DEFAULT_URL = 'https://graph.instagram.com';
-const VERSION = 'v25.0';
+const DEFAULT_URL = 'https://graph.facebook.com';
+const VERSION = 'v27.0';
 const TIMEOUT_MS = 10_000;
 const FIELDS = 'messages,comments';
 /** Lo que se contesta desde la app de Instagram, para que el agente se aparte. */
 const ECHOES = 'message_echoes';
 
+/** Meta dice 0 cuando la clave no caduca. */
+const NEVER = new Date('2100-01-01T00:00:00Z');
+
 type Json = Record<string, unknown>;
 
-/** API de Instagram con inicio de sesión de Instagram (sin página de Facebook). */
+/**
+ * API de Instagram con inicio de sesión unificado, la única que Meta ofrece a
+ * las aplicaciones nuevas. No hace falta página de Facebook.
+ */
 @Injectable()
 export class InstagramGraphClient implements InstagramGraphPort {
   constructor(private readonly config: ConfigService) {}
 
   async me(token: string) {
-    const r = await this.call(token, 'GET', '/me?fields=user_id,username');
-    const igUserId = idOf(r.user_id);
-    if (!igUserId || typeof r.username !== 'string')
-      throw new InstagramRejectedError('no es de una cuenta profesional.');
-    return { igUserId, username: r.username };
+    const r = await this.call(
+      token,
+      'GET',
+      '/me/assigned_instagram_accounts?fields=id,username',
+    );
+    const accounts = (Array.isArray(r.data) ? r.data : []) as Json[];
+    if (accounts.length > 1)
+      throw new InstagramRejectedError(
+        'el token da acceso a varias cuentas. Genera uno solo para la de Unaly.',
+      );
+    const igUserId = idOf(accounts[0]?.id);
+    const username = accounts[0]?.username;
+    if (!igUserId || typeof username !== 'string')
+      throw new InstagramRejectedError(
+        'el token no da acceso a ninguna cuenta profesional.',
+      );
+    return { igUserId, username };
+  }
+
+  async expiry(token: string, appSecret: string) {
+    const appId = await this.appId(token);
+    // Con la clave secreta de la aplicación: si no es la suya, falla aquí y no
+    // al recibir el primer aviso.
+    const r = await this.call(
+      `${appId}|${appSecret}`,
+      'GET',
+      `/debug_token?${new URLSearchParams({ input_token: token })}`,
+    );
+    const at = Number((r.data as Json | undefined)?.expires_at);
+    if (!Number.isFinite(at))
+      throw new InstagramRejectedError('no ha dicho cuándo caduca el token.');
+    return at > 0 ? new Date(at * 1000) : NEVER;
   }
 
   async subscribe(token: string, igUserId: string) {
@@ -44,13 +77,16 @@ export class InstagramGraphClient implements InstagramGraphPort {
     await this.call(token, 'DELETE', `/${igUserId}/subscribed_apps`);
   }
 
-  async renew(token: string) {
-    // Esta ruta solo admite la clave en la dirección, y va sin versión.
+  async renew(token: string, appSecret: string) {
+    // Meta pide aquí las claves en la dirección.
     const q = new URLSearchParams({
-      grant_type: 'ig_refresh_token',
-      access_token: token,
+      grant_type: 'fb_exchange_token',
+      client_id: await this.appId(token),
+      client_secret: appSecret,
+      set_token_expires_in_60_days: 'true',
+      fb_exchange_token: token,
     });
-    const r = await this.request(`/refresh_access_token?${q}`, {});
+    const r = await this.request(`/${VERSION}/oauth/access_token?${q}`, {});
     if (typeof r.access_token !== 'string')
       throw new InstagramRejectedError('no ha devuelto una clave nueva.');
     return {
@@ -85,6 +121,13 @@ export class InstagramGraphClient implements InstagramGraphPort {
     if (!externalId)
       throw new InstagramRejectedError('no ha confirmado el envío.');
     return { externalId, recipientId: idOf(r.recipient_id) };
+  }
+
+  /** La aplicación de Meta que dio la clave. */
+  private async appId(token: string): Promise<string> {
+    const id = idOf((await this.call(token, 'GET', '/app?fields=id')).id);
+    if (!id) throw new InstagramRejectedError('no reconoce la aplicación.');
+    return id;
   }
 
   private call(
