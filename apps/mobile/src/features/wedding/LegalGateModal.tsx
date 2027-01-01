@@ -95,14 +95,11 @@ function Accept({ legal }: { legal: LegalGate }) {
           onIonChange={(e) => setOk(e.detail.checked)}
         >
           <span className="ion-text-wrap">
-            He leído y acepto{' '}
-            {legal.pending
-              .map(
-                (d) =>
-                  `${d.kind === 'TERMS' ? 'las' : 'la'} ${d.title.toLowerCase()}`,
-              )
-              .join(' y ')}
-            .
+            {legal.pending.some((d) => d.kind === 'TERMS')
+              ? legal.pending.length > 1
+                ? 'Acepto las condiciones de uso y he leído la política de privacidad.'
+                : 'Acepto las condiciones de uso.'
+              : 'He leído la política de privacidad.'}
           </span>
         </IonCheckbox>
         <IonButton

@@ -341,7 +341,7 @@ export class LegalUseCases {
       );
     const url = this.webUrl(`/legal/${LEGAL_PATHS.DPA}`);
     const { privacyEmail } = await this.legal.settings();
-    const intro = `Para compartir con ${party.name} los datos de los invitados, como las alergias, necesitamos que firméis el acuerdo de encargo de tratamiento. Leedlo, imprimidlo, firmadlo y enviádnoslo a ${privacyEmail ?? 'nuestro email'}.`;
+    const intro = `Para que ${party.name} guarde datos en Unaly y reciba los de los invitados, como las alergias, necesitamos que firméis el acuerdo de encargo de tratamiento. Leedlo, imprimidlo, firmadlo y enviádnoslo a ${privacyEmail ?? 'nuestro email'}.`;
     await this.mailer.send({
       to: party.email,
       subject: 'Acuerdo de protección de datos para firmar',

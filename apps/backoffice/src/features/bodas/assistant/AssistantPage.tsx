@@ -340,9 +340,10 @@ export function AssistantPage() {
                 <ArrowUp size={18} />
               </button>
             </div>
-            <div className="text-muted-foreground hidden text-center text-xs lg:block">
-              El asistente nunca envía mensajes ni guarda nada sin que lo
-              confirmes.
+            <div className="text-muted-foreground text-center text-xs">
+              Te contesta una inteligencia artificial, no una persona. Puede
+              equivocarse. El asistente nunca envía mensajes ni guarda nada sin
+              que lo confirmes.
             </div>
           </form>
         </section>

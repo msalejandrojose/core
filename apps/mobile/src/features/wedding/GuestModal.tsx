@@ -301,6 +301,7 @@ function GuestForm({
               ))
             )}
           </fieldset>
+          <Muted>Apuntad alergias solo si la persona os ha dado permiso.</Muted>
 
           <IonToggle
             checked={severe}

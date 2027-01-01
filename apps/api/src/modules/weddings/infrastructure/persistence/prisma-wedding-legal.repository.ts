@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CATERER_ACCOUNTS } from '../../domain/services/active-roles';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { Prisma } from '../../../../generated/prisma/client';
 import { forgetPerson } from '../../domain/services/history-privacy';
@@ -307,18 +308,21 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
         where: { isActive: true },
         select: partySelect,
       }),
-      this.prisma.weddingSupplier.findMany({
-        where: {
-          isActive: true,
-          category: { code: CATERING_CATEGORY },
-          // Solo los que ya ven datos: tienen cuenta o llevan alguna boda.
-          OR: [
-            { members: { some: {} } },
-            { cateredWeddings: { some: { deletedAt: null } } },
-          ],
-        },
-        select: partySelect,
-      }),
+      // Sin cuenta, el catering no guarda nada en Unaly: el acuerdo es de la finca.
+      !CATERER_ACCOUNTS
+        ? []
+        : this.prisma.weddingSupplier.findMany({
+            where: {
+              isActive: true,
+              category: { code: CATERING_CATEGORY },
+              // Solo los que ya ven datos: tienen cuenta o llevan alguna boda.
+              OR: [
+                { members: { some: {} } },
+                { cateredWeddings: { some: { deletedAt: null } } },
+              ],
+            },
+            select: partySelect,
+          }),
     ]);
     return [
       ...venues.map((v) => toParty('VENUE', v)),

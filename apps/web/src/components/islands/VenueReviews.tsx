@@ -129,8 +129,17 @@ function Page({ data }: { data: Data }) {
           </h2>
           <p className="m-0 text-[15px] leading-[1.55] text-[#3D3734]">
             Solo puede escribir la pareja de una boda celebrada aquí y
-            organizada con Unaly, en los 30 días siguientes. Se publican todas,
-            buenas y malas, y nadie recibe nada a cambio.
+            organizada con Unaly, en los 30 días siguientes. Se publican las
+            buenas y las malas, salvo las que incumplen las{' '}
+            <a
+              href="/legal/condiciones"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              normas
+            </a>
+            , y nadie recibe nada a cambio.
           </p>
         </section>
         <section aria-label="Reseñas" className="min-w-0 flex-[2_1_min(480px,100%)]">

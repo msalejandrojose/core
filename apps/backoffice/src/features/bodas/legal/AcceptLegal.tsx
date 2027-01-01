@@ -31,12 +31,12 @@ export function AcceptLegal({
     title: string;
   } | null>(null);
   const accept = useAcceptLegal();
-  const names = pending
-    .map(
-      (d) =>
-        `${d.kind === 'NOTICE' ? 'el' : d.kind === 'TERMS' ? 'las' : 'la'} ${d.title.toLowerCase()}`,
-    )
-    .join(' y ');
+  // La privacidad se informa, no se acepta: por eso van separadas.
+  const sentence = pending.some((d) => d.kind === 'TERMS')
+    ? pending.length > 1
+      ? 'Acepto las condiciones de uso y he leído la política de privacidad.'
+      : 'Acepto las condiciones de uso.'
+    : 'He leído la política de privacidad.';
 
   return (
     <div className="bg-background flex min-h-svh items-center justify-center px-5 py-10">
@@ -90,7 +90,7 @@ export function AcceptLegal({
             onChange={(e) => setOk(e.target.checked)}
             className="accent-primary mt-px size-5 flex-none"
           />
-          <span>He leído y acepto {names}.</span>
+          <span>{sentence}</span>
         </label>
         <Button
           className="h-[50px] rounded-[14px] text-[15px] font-bold"

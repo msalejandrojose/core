@@ -1122,9 +1122,11 @@ export default function RsvpForm() {
               className="m-0 mt-0.5 size-[22px] flex-none accent-[#8C3B55]"
             />
             <span>
-              Acepto que guardéis los datos de salud y dieta que he indicado.
-              Solo los verán los novios, la organización, la finca y el
-              catering, para preparar la comida.
+              Doy permiso a Unaly para guardar los datos de salud y dieta que he
+              indicado y enseñárselos a los novios, la organización, la finca y
+              el catering, solo para preparar la comida. Si son de un menor de
+              14 años, soy su madre, padre o tutor. Si son de otro adulto, me ha
+              dado su permiso. Puedo retirarlo cuando quiera.
             </span>
           </label>
         )}

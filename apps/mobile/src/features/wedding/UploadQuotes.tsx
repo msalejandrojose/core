@@ -79,6 +79,10 @@ export function UploadButton({
       <div role="alert" className="bodas-problem">
         {problem}
       </div>
+      <Muted>
+        Lo lee una inteligencia artificial de OpenAI, que recibe el archivo
+        entero. Antes de guardar nada, lo revisáis vosotros.
+      </Muted>
     </div>
   );
 }
@@ -106,10 +110,6 @@ export function UploadCard({
           Apuntar una opción a mano
         </IonButton>
       </section>
-      <Muted>
-        Los lee una inteligencia artificial. Antes de guardar nada, lo revisáis
-        vosotros.
-      </Muted>
     </>
   );
 }
