@@ -352,7 +352,7 @@ function Field({
         <strong className={value ? undefined : 'bodas-unsaid'}>
           {value || 'No lo dice'}
         </strong>
-        {source && (
+        {value && source && (
           <Muted>
             «{source.quote}», página {source.page}
           </Muted>
