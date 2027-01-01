@@ -144,6 +144,20 @@ export default function ContactForm() {
         </p>
       )}
 
+      <label
+        className="flex items-start gap-3 text-sm"
+        style={{ color: 'var(--color-fg-muted)' }}
+      >
+        <input type="checkbox" name="consent" required className="mt-0.5 size-5 flex-none" />
+        <span>
+          Acepto que me contactéis por email. Usamos tus datos solo para contestarte. Lo explica la{' '}
+          <a href="/legal/privacidad" className="underline">
+            política de privacidad
+          </a>
+          .
+        </span>
+      </label>
+
       <button
         type="submit"
         disabled={status === 'submitting'}

@@ -621,6 +621,18 @@ function Who({
             <p className="m-0">{o.paymentText}</p>
           </More>
         </div>
+        <p className="m-0 text-sm text-[#5C544F]">
+          Usamos estos datos para preparar la firma y guardar la prueba. Los reciben la finca y Unaly. Más en la{' '}
+          <a
+            href="/legal/privacidad"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            política de privacidad
+          </a>
+          .
+        </p>
       </div>
       <Bottom>
         {error && <Alert>{error}</Alert>}

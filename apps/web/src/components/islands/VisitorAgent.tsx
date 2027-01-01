@@ -179,7 +179,7 @@ function Panel({ agent, onClose }: { agent: Agent; onClose: () => void }) {
       <header className="va__top">
         <div>
           <h2>Preguntad a Unaly</h2>
-          <p>Os contesta un asistente automático</p>
+          <p>Os contesta una inteligencia artificial, no una persona</p>
         </div>
         <button type="button" className="va__icon" aria-label="Cerrar" onClick={onClose}>
           <Icon d="M6 6l12 12M18 6L6 18" />

@@ -240,6 +240,16 @@ function AgentChat({
               ))}
             </div>
           )}
+          <p
+            style={{
+              margin: 0,
+              color: 'var(--core-muted)',
+              fontSize: 'var(--fs-sm)',
+            }}
+          >
+            Os contesta una inteligencia artificial, no una persona. Puede
+            equivocarse.
+          </p>
           {failed ? (
             <Empty
               title="No hemos podido abrirlo"

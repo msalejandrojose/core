@@ -121,7 +121,8 @@ export function FileImportDialog({
             <p className="text-body m-0 text-[13px] leading-relaxed">
               Cada columna, con su título encima. Se reconocen: Nombre,
               Apellidos, Familia o Grupo, Móvil, Email, Acompañante, Edad,
-              Confirmado, Alergias y Notas. Solo hace falta el nombre.
+              Confirmado, Alergias y Notas. Solo hace falta el nombre. Incluye
+              alergias solo de quien haya dado permiso.
             </p>
           </>
         )}

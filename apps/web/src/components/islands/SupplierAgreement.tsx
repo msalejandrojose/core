@@ -311,7 +311,17 @@ function Sheet({
         )}
         <p className="m-0 text-sm text-[#5C544F]">
           Queda guardado tu nombre, la fecha y lo que pone aquí. Sirve para
-          tenerlo por escrito; no es una firma ni sustituye al contrato.
+          tenerlo por escrito; no es una firma ni sustituye al contrato. Lo ve
+          la pareja. Más en la{' '}
+          <a
+            href="/legal/privacidad"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            política de privacidad
+          </a>
+          .
         </p>
       </main>
     </form>

@@ -181,6 +181,7 @@ function Upload({ weddingId, onAdded }: Props) {
             Apellidos, Familia, Móvil, Email, Acompañante, Edad, Confirmado,
             Alergias o Notas. Solo hace falta el nombre.
           </Muted>
+          <Muted>Incluid alergias solo de quien os haya dado permiso.</Muted>
         </>
       )}
     </div>
