@@ -346,7 +346,7 @@ export class ChatWithAgentUseCase {
 
   /**
    * Saca datos de un PDF o una foto, con la forma de `schema`. No hay
-   * conversación, y se pide al proveedor que no guarde el documento.
+   * conversación.
    */
   async extract(input: ExtractInput): Promise<unknown> {
     const agent = await this.enabledAgent(input.agentCode);
@@ -379,7 +379,6 @@ export class ChatWithAgentUseCase {
         effort: effortFor(agent.model, agent.reasoningEffort),
         maxOutputTokens: agent.maxOutputTokens,
         json: { name: 'datos', schema: input.schema },
-        forget: true,
       },
     );
     return JSON.parse(response.text) as unknown;
@@ -462,7 +461,7 @@ export class ChatWithAgentUseCase {
       .filter((t) => t !== undefined)
       .filter((t) => toolAllowed(t, agent.audience));
 
-    let next: LlmInputItem[] = [
+    const items: LlmInputItem[] = [
       ...input.history.map((m) => ({
         role: m.role === 'USER' ? ('user' as const) : ('assistant' as const),
         content: m.imageCount
@@ -471,7 +470,6 @@ export class ChatWithAgentUseCase {
       })),
       { role: 'user', content: input.message, images: input.images },
     ];
-    let previousResponseId: string | undefined;
     let usage: TokenUsage = {
       inputTokens: 0,
       cachedInputTokens: 0,
@@ -486,7 +484,8 @@ export class ChatWithAgentUseCase {
       const response = await this.call(agent, ctx, {
         model: agent.model.modelId,
         instructions,
-        input: next,
+        // Copia: la lista crece en cada vuelta.
+        input: [...items],
         tools: tools.map((t) => ({
           name: t.code,
           description: t.description,
@@ -494,7 +493,6 @@ export class ChatWithAgentUseCase {
         })),
         effort: effortFor(agent.model, agent.reasoningEffort),
         maxOutputTokens: agent.maxOutputTokens,
-        previousResponseId,
       });
       usage = sumUsage(usage, response.usage);
       cost += costUsd(response.usage, agent.model);
@@ -504,16 +502,16 @@ export class ChatWithAgentUseCase {
         break;
       }
 
-      next = [];
+      // El proveedor no guarda nada: hay que volver a mandárselo todo.
+      items.push({ type: 'previous_output', items: response.output });
       for (const fc of response.functionCalls) {
         used.add(fc.name);
-        next.push({
+        items.push({
           type: 'function_call_output',
           callId: fc.callId,
           output: await this.runTool(tools, fc.name, fc.arguments, ctx),
         });
       }
-      previousResponseId = response.id;
     }
 
     const answered = !!reply;
