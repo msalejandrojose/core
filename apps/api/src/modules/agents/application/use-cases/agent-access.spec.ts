@@ -99,6 +99,7 @@ function setup(
         id: 'r',
         text: 'ok',
         functionCalls: [],
+        output: [],
         usage: {
           inputTokens: 0,
           cachedInputTokens: 0,

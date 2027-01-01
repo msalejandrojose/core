@@ -112,12 +112,14 @@ describe('ChatWithAgentUseCase', () => {
         functionCalls: [
           { callId: 'k1', name: 'get_day', arguments: '{"day":"2026-11-16"}' },
         ],
+        output: [{ type: 'reasoning', encrypted_content: 'x' }],
         usage: usage(1000, 100),
       },
       {
         id: 'r2',
         text: 'Llevas 1.200 kcal.',
         functionCalls: [],
+        output: [],
         usage: usage(1500, 200),
       },
     ]);
@@ -140,9 +142,15 @@ describe('ChatWithAgentUseCase', () => {
     // Solo se ofrecen las herramientas del agente.
     expect(requests[0].tools.map((t) => t.name)).toEqual(['get_day']);
     expect(requests[0].effort).toBe('low');
-    // La segunda llamada continúa la primera con el resultado de la herramienta.
-    expect(requests[1].previousResponseId).toBe('r1');
+    // La segunda llamada repite la primera, con su salida y el resultado de la
+    // herramienta: el proveedor no guarda nada.
+    expect(requests[0].input).toHaveLength(1);
     expect(requests[1].input).toEqual([
+      ...requests[0].input,
+      {
+        type: 'previous_output',
+        items: [{ type: 'reasoning', encrypted_content: 'x' }],
+      },
       { type: 'function_call_output', callId: 'k1', output: '{"kcalIn":1200}' },
     ]);
     expect(logs).toHaveLength(2);
@@ -157,9 +165,16 @@ describe('ChatWithAgentUseCase', () => {
         id: 'r1',
         text: '',
         functionCalls: [{ callId: 'k1', name: 'secret', arguments: '{}' }],
+        output: [],
         usage: usage(10, 1),
       },
-      { id: 'r2', text: 'Vale.', functionCalls: [], usage: usage(10, 1) },
+      {
+        id: 'r2',
+        text: 'Vale.',
+        functionCalls: [],
+        output: [],
+        usage: usage(10, 1),
+      },
     ]);
     await useCase.execute({
       agentCode: 'coach',
@@ -167,7 +182,7 @@ describe('ChatWithAgentUseCase', () => {
       message: 'hola',
     });
     expect(
-      String((requests[1].input[0] as { output: string }).output),
+      String((requests[1].input.at(-1) as { output: string }).output),
     ).toContain('no disponible');
   });
 
@@ -210,6 +225,7 @@ describe('ChatWithAgentUseCase', () => {
       id: 'r1',
       text: 'Hola',
       functionCalls: [],
+      output: [],
       usage: usage(1, 1),
     };
     function channel(responses: LlmResponse[], today = 0) {

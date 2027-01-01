@@ -19,7 +19,9 @@ export type LlmInputItem =
       /** Documentos PDF como data URL, solo en `user`. */
       files?: { name: string; data: string }[];
     }
-  | { type: 'function_call_output'; callId: string; output: string };
+  | { type: 'function_call_output'; callId: string; output: string }
+  /** Lo que devolvió el proveedor en la vuelta anterior, tal cual. */
+  | { type: 'previous_output'; items: unknown[] };
 
 export interface LlmRequest {
   model: string;
@@ -28,12 +30,8 @@ export interface LlmRequest {
   tools: LlmToolDef[];
   effort: ReasoningEffort | null;
   maxOutputTokens: number;
-  /** Para continuar la misma respuesta tras ejecutar herramientas. */
-  previousResponseId?: string;
   /** La respuesta tiene que ser un JSON con esta forma. */
   json?: { name: string; schema: Record<string, unknown> };
-  /** Que el proveedor no guarde lo enviado. */
-  forget?: boolean;
 }
 
 export interface LlmFunctionCall {
@@ -47,6 +45,8 @@ export interface LlmResponse {
   id: string;
   text: string;
   functionCalls: LlmFunctionCall[];
+  /** Salida del proveedor sin tocar, para continuar tras las herramientas. */
+  output: unknown[];
   usage: TokenUsage;
 }
 
