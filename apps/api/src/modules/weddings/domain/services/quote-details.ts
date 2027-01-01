@@ -157,9 +157,17 @@ export const READING_SCHEMA = object({
   smallPrint: list(object({ text, ...from })),
 });
 
+/**
+ * Va aquí y no en las instrucciones del agente: esas se cambian en el panel y
+ * el seed no las pisa.
+ */
+const TOTAL_RULE =
+  'Si el documento suma varias líneas en un total, un subtotal o una base imponible, "price" es esa suma (la de antes del IVA, si pone las dos) y su frase es la de la suma. Todo lo que entra en ella va como INCLUDED, con "euros" null y "required" false, aunque su línea lleve importe. Solo es PRICED lo que queda fuera de esa suma.';
+
 export const readingRequest = (item: string, known: string[]) =>
   [
     `Lee este presupuesto. Es para el gasto «${item}» de una boda.`,
+    TOTAL_RULE,
     known.length
       ? `En otros presupuestos de este gasto ya hay estos extras: ${known.join(', ')}. Si aquí sale lo mismo, usa ese nombre exacto; si no sale, no lo pongas.`
       : '',

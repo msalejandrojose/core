@@ -3,6 +3,7 @@ import {
   quoteFromDetails,
   READING_SCHEMA,
   type QuoteDetails,
+  readingRequest,
 } from './quote-details';
 
 const from = (quote: string, page = 1) => ({ quote, page });
@@ -142,5 +143,13 @@ describe('la opción que se guarda', () => {
   it('sin precio o sin nombre no se guarda', () => {
     expect(quoteFromDetails({ ...read(), priceCents: null })).toMatch(/precio/);
     expect(quoteFromDetails({ ...read(), name: ' ' })).toMatch(/quién/);
+  });
+});
+
+describe('readingRequest', () => {
+  it('pide el total del documento, no solo su primera línea', () => {
+    const text = readingRequest('DJ', []);
+    expect(text).toContain('«DJ»');
+    expect(text).toContain('base imponible');
   });
 });
