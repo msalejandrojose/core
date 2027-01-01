@@ -225,6 +225,14 @@ export default function GuestsPage() {
               },
             ]
           : []),
+        ...(group.guests.some((g) => g.dietToConfirm)
+          ? [
+              {
+                text: 'Pedir que confirmen sus alergias',
+                handler: () => write(group, 'diets'),
+              },
+            ]
+          : []),
         ...(group.rsvpUrl
           ? [
               {
@@ -455,6 +463,9 @@ export default function GuestsPage() {
                           )}
                           {dietOf(x) && (
                             <p className="bodas-diet">{dietOf(x)}</p>
+                          )}
+                          {x.dietToConfirm && (
+                            <p>Sin confirmar por el invitado</p>
                           )}
                           {x.rsvpStatus !== 'DECLINED' &&
                             menuName.has(x.menuId ?? '') && (

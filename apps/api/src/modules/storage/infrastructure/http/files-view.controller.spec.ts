@@ -77,7 +77,9 @@ describe('FilesController — inline view (Range)', () => {
   // prueba en files-access.controller.spec.ts.
 
   it('serves the full file inline with Accept-Ranges', async () => {
-    const res = await request(app.getHttpServer()).get('/files/file-1/view');
+    const res = await request(app.getHttpServer()).get(
+      '/files/view?token=signed-token',
+    );
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('video/mp4');
     expect(res.headers['content-disposition']).toBe(
@@ -89,17 +91,17 @@ describe('FilesController — inline view (Range)', () => {
 
   it('serves a partial range with 206 and Content-Range', async () => {
     const res = await request(app.getHttpServer())
-      .get('/files/file-1/view')
+      .get('/files/view?token=signed-token')
       .set('Range', 'bytes=2-5');
     expect(res.status).toBe(206);
     expect(res.headers['content-range']).toBe('bytes 2-5/10');
     expect(res.headers['content-length']).toBe('4');
-    expect(res.body.toString()).toBe('2345');
+    expect((res.body as Buffer).toString()).toBe('2345');
   });
 
   it('answers 416 for an unsatisfiable range', async () => {
     const res = await request(app.getHttpServer())
-      .get('/files/file-1/view')
+      .get('/files/view?token=signed-token')
       .set('Range', 'bytes=100-200');
     expect(res.status).toBe(416);
     expect(res.headers['content-range']).toBe('bytes */10');
@@ -111,7 +113,7 @@ describe('FilesController — inline view (Range)', () => {
     );
     expect(res.status).toBe(200);
     expect(viewTokens.verify).toHaveBeenCalledWith('signed-token');
-    expect(res.body.toString()).toBe('0123456789');
+    expect((res.body as Buffer).toString()).toBe('0123456789');
   });
 
   it('rejects the public route without a token', async () => {

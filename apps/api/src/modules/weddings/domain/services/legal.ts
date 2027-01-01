@@ -20,6 +20,17 @@ export type LegalKind = (typeof LEGAL_KINDS)[number];
 /** Los que hay que aceptar para entrar. */
 export const ACCEPTED_KINDS: LegalKind[] = ['TERMS', 'PRIVACY'];
 
+/** Con cuántos días se avisa de un cambio en los que hay que aceptar. */
+export const NOTICE_DAYS = 30;
+
+/** ¿Vale ya esta versión, o solo está anunciada? */
+export function inForce(
+  d: { publishedAt: Date | null; effectiveAt: Date | null },
+  now = new Date(),
+): boolean {
+  return d.publishedAt !== null && (!d.effectiveAt || d.effectiveAt <= now);
+}
+
 export const LEGAL_TITLES: Record<LegalKind, string> = {
   TERMS: 'Condiciones de uso',
   PRIVACY: 'Política de privacidad',

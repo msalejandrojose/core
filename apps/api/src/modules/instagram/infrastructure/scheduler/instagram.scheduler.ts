@@ -1,11 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InstagramAccountUseCases } from '../../application/use-cases/instagram-account.use-cases';
 import { InstagramAgentUseCases } from '../../application/use-cases/instagram-agent.use-cases';
 import { InstagramInboxUseCases } from '../../application/use-cases/instagram-inbox.use-cases';
 
 @Injectable()
-export class InstagramScheduler {
+export class InstagramScheduler implements OnApplicationBootstrap {
   private readonly logger = new Logger(InstagramScheduler.name);
   private busy = false;
 
@@ -29,7 +33,12 @@ export class InstagramScheduler {
     }
   }
 
-  @Cron('37 4 * * *', { name: 'instagram-daily' })
+  /** La API se apaga sin uso: lo que no se borró entonces, al arrancar. */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV !== 'test') void this.daily();
+  }
+
+  @Cron('57 * * * *', { name: 'instagram-daily' })
   async daily(): Promise<void> {
     try {
       await this.account.renewIfDue();

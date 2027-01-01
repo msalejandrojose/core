@@ -29,6 +29,7 @@ import { GroupMessageDialog } from './GroupMessageDialog';
 import {
   AGE_LABEL,
   awaitsReply,
+  dietsToConfirm,
   groupState,
   guestName,
   hasDiet,
@@ -58,6 +59,7 @@ function Guests({ w }: { w: WeddingDetail }) {
     | { kind: 'import' }
     | { kind: 'file' }
     | { kind: 'ask'; group: GuestGroup }
+    | { kind: 'diets'; group: GuestGroup }
     | { kind: 'askAll'; groups: GuestGroup[] }
     | null
   >(null);
@@ -92,7 +94,9 @@ function Guests({ w }: { w: WeddingDetail }) {
           value={data.canSeeDiets ? s.withDiet : '—'}
           hint={
             data.canSeeDiets
-              ? 'Entre los que vienen o no han respondido'
+              ? s.dietToConfirm > 0
+                ? `${s.dietToConfirm} sin confirmar por el invitado`
+                : 'Entre los que vienen o no han respondido'
               : 'Tu rol no permite verlo'
           }
         />
@@ -116,6 +120,7 @@ function Guests({ w }: { w: WeddingDetail }) {
         onEditGroup={(group) => setDialog({ kind: 'group', group })}
         onGuest={(group, guest) => setDialog({ kind: 'guest', group, guest })}
         onAsk={(group) => setDialog({ kind: 'ask', group })}
+        onAskDiets={(group) => setDialog({ kind: 'diets', group })}
         onAskAll={(groups) => setDialog({ kind: 'askAll', groups })}
       />
 
@@ -142,6 +147,15 @@ function Guests({ w }: { w: WeddingDetail }) {
           weddingId={w.id}
           group={dialog.group}
           kind={groupState(dialog.group) === 'draft' ? 'invite' : 'remind'}
+          sees={data}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'diets' && (
+        <GroupMessageDialog
+          weddingId={w.id}
+          group={dialog.group}
+          kind="diets"
           sees={data}
           onClose={() => setDialog(null)}
         />
@@ -181,6 +195,7 @@ function GuestTable({
   onEditGroup,
   onGuest,
   onAsk,
+  onAskDiets,
   onAskAll,
 }: {
   data: GuestList;
@@ -195,6 +210,7 @@ function GuestTable({
   onEditGroup: (g: GuestGroup) => void;
   onGuest: (g: GuestGroup, guest: Guest | null) => void;
   onAsk: (g: GuestGroup) => void;
+  onAskDiets: (g: GuestGroup) => void;
   onAskAll: (groups: GuestGroup[]) => void;
 }) {
   const removeGroup = useDeleteGroup(w.id);
@@ -382,6 +398,16 @@ function GuestTable({
                                   : 'Enviar invitación'}
                               </Button>
                             )}
+                          {data.canSend && dietsToConfirm(g) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-primary"
+                              onClick={() => onAskDiets(g)}
+                            >
+                              <MessageCircle /> Que confirme sus alergias
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -458,6 +484,11 @@ function GuestTable({
                         x.dietSummary || (
                           <span className="text-muted-foreground">—</span>
                         )
+                      )}
+                      {x.dietToConfirm && (
+                        <div className="text-warning text-xs font-semibold">
+                          Sin confirmar por el invitado
+                        </div>
                       )}
                     </td>
                     <td className="text-body px-3 py-2.5">

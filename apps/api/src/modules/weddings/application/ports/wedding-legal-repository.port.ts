@@ -7,6 +7,15 @@ export interface LegalDocumentRow {
   source: string;
   text: string | null;
   publishedAt: Date | null;
+  /** Anunciada: aún no vale hasta ese día. */
+  effectiveAt: Date | null;
+  changeNote: string | null;
+}
+
+/** Alguien a quien falta avisar de una versión anunciada. */
+export interface LegalNoticeTarget {
+  userId: string;
+  email: string;
 }
 
 export interface LegalAcceptanceData {
@@ -99,7 +108,10 @@ export interface WeddingLegalRepositoryPort {
   settings(): Promise<LegalSettings>;
   saveSettings(data: LegalSettings): Promise<void>;
   documents(): Promise<LegalDocumentRow[]>;
+  /** La versión que vale ahora. */
   latestPublished(kind: LegalKind): Promise<LegalDocumentRow | null>;
+  /** La anunciada que la va a sustituir, si hay. */
+  upcoming(kind: LegalKind): Promise<LegalDocumentRow | null>;
   saveDraft(kind: LegalKind, version: number, source: string): Promise<void>;
   /** Crea (o convierte el borrador en) la versión publicada. */
   publish(data: {
@@ -108,7 +120,21 @@ export interface WeddingLegalRepositoryPort {
     source: string;
     text: string;
     publishedById: string;
+    effectiveAt: Date | null;
+    changeNote: string | null;
   }): Promise<void>;
+  // Avisos de cambios
+  /** Personas con acceso a las que falta avisar de esa versión. */
+  noticeTargets(
+    documentId: string,
+    limit: number,
+  ): Promise<LegalNoticeTarget[]>;
+  markNotice(
+    documentId: string,
+    userId: string,
+    sentAt: Date | null,
+  ): Promise<void>;
+  noticesSent(where: { documentId?: string; since?: Date }): Promise<number>;
   // Aceptaciones
   pendingFor(userId: string, kinds: LegalKind[]): Promise<LegalDocumentRow[]>;
   accept(documentIds: string[], data: LegalAcceptanceData): Promise<void>;

@@ -275,7 +275,7 @@ export function useSendInvitations(weddingId: string) {
  */
 export function usePreparedMessages(
   weddingId: string,
-  kind: 'invite' | 'remind' | 'details',
+  kind: 'invite' | 'remind' | 'details' | 'diets',
   channel: 'WHATSAPP' | 'EMAIL',
   batches: { ids: string[]; message?: string }[],
   enabled = true,
@@ -298,6 +298,7 @@ export function usePreparedMessages(
                 groupIds: ids,
                 reminder: kind === 'remind',
                 details: kind === 'details',
+                diets: kind === 'diets',
                 prepare: true,
                 message,
               },

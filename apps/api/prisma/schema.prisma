@@ -307,6 +307,7 @@ model User {
   weddingAssistantDrafts       WeddingAssistantDraft[]
   weddingLegalPublished        WeddingLegalDocument[]
   weddingLegalAcceptances      WeddingLegalAcceptance[]
+  weddingLegalNotices          WeddingLegalNotice[]
   weddingDataRequests          WeddingDataRequest[]
   weddingChanges               WeddingChange[]
   weddingNotices               WeddingNotice[]
@@ -3293,6 +3294,9 @@ model WeddingGuest {
   isPregnant    Boolean              @default(false) @map("is_pregnant")
   /// Alguna de sus alergias es grave: cocina la aísla y sirve aparte.
   severeAllergy Boolean              @default(false) @map("severe_allergy")
+  /// Cuándo apuntó otra persona sus alergias o su dieta; `null` si no hay o si
+  /// ya las ha confirmado desde su invitación.
+  healthNotedAt DateTime?            @map("health_noted_at")
   needsBus      Boolean              @default(false) @map("needs_bus")
   tableId       String?              @map("table_id") @db.Char(36)
   seatNumber    Int?                 @map("seat_number")
@@ -4634,12 +4638,17 @@ model WeddingLegalDocument {
   /// Texto publicado, con los huecos ya rellenos. No se cambia nunca.
   text          String?          @db.Text
   publishedAt   DateTime?        @map("published_at")
+  /// Cuándo empieza a valer si se anunció antes; `null` = desde que se publica.
+  effectiveAt   DateTime?        @map("effective_at")
+  /// Qué cambia, en el email que lo anuncia.
+  changeNote    String?          @map("change_note") @db.Text
   publishedById String?          @map("published_by_id") @db.Char(36)
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")
 
   publishedBy User?                    @relation(fields: [publishedById], references: [id], onDelete: SetNull)
   acceptances WeddingLegalAcceptance[]
+  notices     WeddingLegalNotice[]
 
   @@unique([kind, version])
   @@map("wedding_legal_document")
@@ -4647,6 +4656,22 @@ model WeddingLegalDocument {
 
 /// Quién aceptó qué versión y cuándo. Guarda el email porque es la prueba
 /// de la aceptación aunque la cuenta se borre.
+/// Email que avisa a una persona de una versión nueva antes de que empiece.
+model WeddingLegalNotice {
+  documentId String    @map("document_id") @db.Char(36)
+  userId     String    @map("user_id") @db.Char(36)
+  attempts   Int       @default(0)
+  sentAt     DateTime? @map("sent_at")
+
+  document WeddingLegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, userId])
+  @@index([userId])
+  @@index([sentAt])
+  @@map("wedding_legal_notice")
+}
+
 model WeddingLegalAcceptance {
   id         String   @id @default(uuid()) @db.Char(36)
   documentId String   @map("document_id") @db.Char(36)

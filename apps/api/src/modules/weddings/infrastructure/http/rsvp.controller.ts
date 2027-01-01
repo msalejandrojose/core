@@ -18,7 +18,11 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { LegalUseCases } from '../../application/use-cases/legal.use-cases';
 import { RsvpUseCases } from '../../application/use-cases/rsvp.use-cases';
-import { RsvpSubmitDto, RsvpViewDto } from './dto/guests.dto';
+import {
+  RsvpConfirmDietsDto,
+  RsvpSubmitDto,
+  RsvpViewDto,
+} from './dto/guests.dto';
 import { AskSongDto } from './dto/music.dto';
 import { InvitationDataRequestDto, DataRequestSentDto } from './dto/legal.dto';
 
@@ -75,6 +79,20 @@ export class RsvpController {
     @Body() dto: RsvpSubmitDto,
   ): Promise<RsvpViewDto> {
     return RsvpViewDto.from(await this.rsvp.submit(token, dto));
+  }
+
+  @Post(':token/confirm-diets')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Confirmar las alergias y dietas que apuntó otra persona, con permiso para guardarlas',
+  })
+  @ApiOkResponse({ type: RsvpViewDto })
+  async confirmDiets(
+    @Param('token') token: string,
+    @Body() dto: RsvpConfirmDietsDto,
+  ): Promise<RsvpViewDto> {
+    return RsvpViewDto.from(await this.rsvp.confirmHealth(token, dto.version));
   }
 
   @Post(':token/songs')

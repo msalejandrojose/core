@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsIn,
@@ -42,12 +43,26 @@ export class LegalBlockDto implements LegalBlock {
   @ApiProperty() text!: string;
 }
 
+export class NextLegalDocumentDto {
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) effectiveAt!: Date;
+  @ApiProperty({ type: String, nullable: true, description: 'Qué cambia.' })
+  changeNote!: string | null;
+  @ApiProperty({ type: [LegalBlockDto] }) blocks!: LegalBlockDto[];
+}
+
 export class LegalDocumentDto {
   @ApiProperty({ enum: LEGAL_KINDS }) kind!: LegalKind;
   @ApiProperty() title!: string;
   @ApiProperty() version!: number;
   @ApiProperty({ type: String, format: 'date-time' }) publishedAt!: Date;
   @ApiProperty({ type: [LegalBlockDto] }) blocks!: LegalBlockDto[];
+  @ApiProperty({
+    type: NextLegalDocumentDto,
+    nullable: true,
+    description: 'La versión anunciada que la va a sustituir.',
+  })
+  next!: NextLegalDocumentDto | null;
 
   static from(d: LegalDocumentView): LegalDocumentDto {
     return { ...d };
@@ -139,6 +154,34 @@ export class LegalSettingsDto {
   retentionDays!: number | null;
 }
 
+export class PublishLegalDto {
+  @ApiPropertyOptional({
+    description:
+      'Que valga ya, sin avisar un mes antes: solo por ley, por seguridad o para corregir una errata.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  now?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 2000,
+    description: 'Qué cambia: va en el email que avisa a todos.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  changeNote?: string | null;
+}
+
+export class UpcomingLegalDocumentDto {
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) effectiveAt!: Date;
+  @ApiProperty({ description: 'Personas avisadas por email.' })
+  notified!: number;
+}
+
 export class LegalDocumentStatusDto {
   @ApiProperty({ enum: LEGAL_KINDS }) kind!: LegalKind;
   @ApiProperty() title!: string;
@@ -159,6 +202,12 @@ export class LegalDocumentStatusDto {
   })
   missing!: string[];
   @ApiProperty() mustAccept!: boolean;
+  @ApiProperty({
+    type: UpcomingLegalDocumentDto,
+    nullable: true,
+    description: 'Versión anunciada que aún no vale.',
+  })
+  upcoming!: UpcomingLegalDocumentDto | null;
 }
 
 export class LegalAcceptancesDto {

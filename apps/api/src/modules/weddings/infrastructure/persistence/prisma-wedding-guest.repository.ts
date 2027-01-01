@@ -63,6 +63,7 @@ function toGuest(r: GuestRow): Guest {
     diet: r.diet,
     isPregnant: r.isPregnant,
     severeAllergy: r.severeAllergy,
+    healthNotedAt: r.healthNotedAt,
     needsBus: r.needsBus,
     notes: r.notes,
     allergens: r.allergens
@@ -125,6 +126,7 @@ function guestCreate(
     diet: d.diet,
     isPregnant: d.isPregnant,
     severeAllergy: d.severeAllergy,
+    healthNotedAt: d.healthNotedAt ?? null,
     needsBus: d.needsBus,
     notes: d.notes,
     menuId: d.menuId,
@@ -265,44 +267,52 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
   }
 
   async summary(weddingId: string): Promise<GuestSummary> {
-    const [byStatus, byAge, needsBus, withDiet, groups] = await Promise.all([
-      this.prisma.weddingGuest.groupBy({
-        by: ['rsvpStatus'],
-        where: { weddingId },
-        _count: { _all: true },
-      }),
-      this.prisma.weddingGuest.groupBy({
-        by: ['ageGroup'],
-        where: { weddingId, rsvpStatus: { not: 'DECLINED' } },
-        _count: { _all: true },
-      }),
-      this.prisma.weddingGuest.count({
-        where: { weddingId, needsBus: true, rsvpStatus: 'ATTENDING' },
-      }),
-      this.prisma.weddingGuest.count({
-        where: {
-          weddingId,
-          rsvpStatus: { not: 'DECLINED' },
-          OR: [
-            { dietaryNotes: { not: null } },
-            { diet: { not: null } },
-            { isPregnant: true },
-            { severeAllergy: true },
-            { allergens: { some: {} } },
-          ],
-        },
-      }),
-      this.prisma.weddingGuestGroup.findMany({
-        where: { weddingId },
-        select: {
-          respondedAt: true,
-          invitations: {
-            where: { status: { not: 'DRAFT' } },
-            select: { openedAt: true, status: true },
+    const [byStatus, byAge, needsBus, withDiet, dietToConfirm, groups] =
+      await Promise.all([
+        this.prisma.weddingGuest.groupBy({
+          by: ['rsvpStatus'],
+          where: { weddingId },
+          _count: { _all: true },
+        }),
+        this.prisma.weddingGuest.groupBy({
+          by: ['ageGroup'],
+          where: { weddingId, rsvpStatus: { not: 'DECLINED' } },
+          _count: { _all: true },
+        }),
+        this.prisma.weddingGuest.count({
+          where: { weddingId, needsBus: true, rsvpStatus: 'ATTENDING' },
+        }),
+        this.prisma.weddingGuest.count({
+          where: {
+            weddingId,
+            rsvpStatus: { not: 'DECLINED' },
+            OR: [
+              { dietaryNotes: { not: null } },
+              { diet: { not: null } },
+              { isPregnant: true },
+              { severeAllergy: true },
+              { allergens: { some: {} } },
+            ],
           },
-        },
-      }),
-    ]);
+        }),
+        this.prisma.weddingGuest.count({
+          where: {
+            weddingId,
+            rsvpStatus: { not: 'DECLINED' },
+            healthNotedAt: { not: null },
+          },
+        }),
+        this.prisma.weddingGuestGroup.findMany({
+          where: { weddingId },
+          select: {
+            respondedAt: true,
+            invitations: {
+              where: { status: { not: 'DRAFT' } },
+              select: { openedAt: true, status: true },
+            },
+          },
+        }),
+      ]);
     const status = (s: string) =>
       byStatus.find((r) => r.rsvpStatus === s)?._count._all ?? 0;
     const age = (a: string) =>
@@ -318,6 +328,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
       babies: age('BABY'),
       needsBus,
       withDiet,
+      dietToConfirm,
       groupsInvited: groups.filter(
         // Quien ha respondido la ha recibido, aunque el enlace se pasara a mano.
         (g) => g.respondedAt || g.invitations.length > 0,
@@ -374,6 +385,31 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
     });
   }
 
+  async confirmHealth(groupId: string, version: string): Promise<boolean> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM wedding_guest_group WHERE id = ${groupId} FOR UPDATE`;
+        const current = await tx.weddingGuestGroup.findUnique({
+          where: { id: groupId },
+          include: groupInclude,
+        });
+        const g = current && toGroup(current);
+        if (!g || answersVersion(g.guests, g.responseNote) !== version)
+          return false;
+        await tx.weddingGuest.updateMany({
+          where: { groupId },
+          data: { healthNotedAt: null },
+        });
+        await tx.weddingGuestGroup.update({
+          where: { id: groupId },
+          data: { healthConsentAt: new Date() },
+        });
+        return true;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+  }
+
   async applyRsvp(
     groupId: string,
     weddingId: string,
@@ -406,6 +442,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             diet: a.diet,
             isPregnant: a.isPregnant,
             severeAllergy: a.severeAllergy,
+            healthNotedAt: null,
             needsBus: a.rsvpStatus === 'ATTENDING' && a.needsBus,
             allergens: {
               deleteMany: {},
@@ -450,6 +487,7 @@ export class PrismaWeddingGuestRepository implements WeddingGuestRepositoryPort 
             diet: p.diet,
             isPregnant: p.isPregnant,
             severeAllergy: p.severeAllergy,
+            healthNotedAt: null,
             needsBus: p.needsBus,
             allergens: {
               deleteMany: {},

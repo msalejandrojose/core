@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   fetchLegal,
+  type LegalBlock,
   type LegalDocument as Doc,
   type LegalKind,
 } from '../../lib/legal';
@@ -8,8 +9,7 @@ import {
 const day = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' });
 
 type State =
-  | { status: 'loading' | 'error' | 'missing' }
-  | { status: 'ok'; doc: Doc };
+  { status: 'loading' | 'error' | 'missing' } | { status: 'ok'; doc: Doc };
 
 /**
  * Texto legal publicado. Se lee de la API al abrir la página, para que una
@@ -21,7 +21,9 @@ export default function LegalDocument({ kind }: { kind: LegalKind }) {
   const load = useCallback(() => {
     setState({ status: 'loading' });
     fetchLegal(kind)
-      .then((doc) => setState(doc ? { status: 'ok', doc } : { status: 'missing' }))
+      .then((doc) =>
+        setState(doc ? { status: 'ok', doc } : { status: 'missing' }),
+      )
       .catch(() => setState({ status: 'error' }));
   }, [kind]);
   useEffect(load, [load]);
@@ -46,17 +48,25 @@ export default function LegalDocument({ kind }: { kind: LegalKind }) {
       <p className="legal__version">
         Versión {doc.version}.0 · {day.format(new Date(doc.publishedAt))}
       </p>
-      {doc.blocks.map((b, i) =>
-        b.type === 'HEADING' ? (
-          <h2 key={i}>{b.text}</h2>
-        ) : b.type === 'ITEM' ? (
-          <p key={i} className="legal__item">
-            {b.text}
+      {doc.next && (
+        <div className="legal__next" id="version-nueva">
+          <p>
+            <strong>
+              El {day.format(new Date(doc.next.effectiveAt))} empieza a valer la
+              versión {doc.next.version}.0.
+            </strong>{' '}
+            Hasta entonces vale la de ahora, que está debajo.
           </p>
-        ) : (
-          <p key={i}>{b.text}</p>
-        ),
+          {doc.next.changeNote && (
+            <p style={{ whiteSpace: 'pre-line' }}>{doc.next.changeNote}</p>
+          )}
+          <details>
+            <summary>Leer la versión nueva</summary>
+            <Blocks blocks={doc.next.blocks} />
+          </details>
+        </div>
       )}
+      <Blocks blocks={doc.blocks} />
       {kind === 'DPA' && (
         <div className="legal__sign">
           <p>Por Unaly (nombre, cargo, fecha y firma):</p>
@@ -74,5 +84,19 @@ export default function LegalDocument({ kind }: { kind: LegalKind }) {
         Imprimir o guardar en PDF
       </button>
     </>
+  );
+}
+
+function Blocks({ blocks }: { blocks: LegalBlock[] }) {
+  return blocks.map((b, i) =>
+    b.type === 'HEADING' ? (
+      <h2 key={i}>{b.text}</h2>
+    ) : b.type === 'ITEM' ? (
+      <p key={i} className="legal__item">
+        {b.text}
+      </p>
+    ) : (
+      <p key={i}>{b.text}</p>
+    ),
   );
 }

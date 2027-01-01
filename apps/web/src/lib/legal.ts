@@ -20,11 +20,23 @@ export const LEGAL_PAGES: { slug: string; kind: LegalKind; title: string }[] = [
   },
 ];
 
+export interface LegalBlock {
+  type: 'HEADING' | 'PARAGRAPH' | 'ITEM';
+  text: string;
+}
+
 export interface LegalDocument {
   title: string;
   version: number;
   publishedAt: string;
-  blocks: { type: 'HEADING' | 'PARAGRAPH' | 'ITEM'; text: string }[];
+  blocks: LegalBlock[];
+  /** La versión anunciada que la va a sustituir. */
+  next: {
+    version: number;
+    effectiveAt: string;
+    changeNote: string | null;
+    blocks: LegalBlock[];
+  } | null;
 }
 
 /** El texto publicado, o `null` si todavía no lo está. */

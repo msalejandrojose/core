@@ -223,6 +223,21 @@ Un abrazo,
 ${t.coupleNames}`;
 }
 
+/** Pide que confirmen lo que otros apuntaron; no dice qué es, es de salud. */
+export function dietTemplate(t: {
+  alone: boolean;
+  coupleNames: string;
+}): string {
+  const say = (one: string, many: string) => (t.alone ? one : many);
+  return `¡Hola, ${NAMES_TAG}!
+
+Hemos apuntado lo que nos ${say('contaste', 'contasteis')} de lo que ${say('puedes', 'podéis')} comer, para que la cocina lo tenga en cuenta. ¿${say('Miras', 'Miráis')} si está bien y nos lo ${say('confirmas', 'confirmáis')}? Es un momento, en este enlace:
+${LINK_TAG}
+
+¡Mil gracias!
+${t.coupleNames}`;
+}
+
 /**
  * Pone los nombres y el enlace de cada grupo en el mensaje. Si al cambiarlo se
  * ha borrado el enlace, va al final: sin él no se puede contestar. El nombre

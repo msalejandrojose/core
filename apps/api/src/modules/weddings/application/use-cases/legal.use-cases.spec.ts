@@ -4,6 +4,7 @@ import type { StoragePort } from '../../../storage/application/ports/storage.por
 import type { FileViewTokenService } from '../../../storage/infrastructure/http/file-view-token.service';
 import {
   EMPTY_SETTINGS,
+  inForce,
   type LegalKind,
   type LegalSettings,
 } from '../../domain/services/legal';
@@ -45,6 +46,7 @@ const FULL: LegalSettings = {
   retentionDays: 30,
   retentionSince: d('2027-01-01'),
 };
+const YA = { now: true, changeNote: null };
 const who = {
   userId: 'novia',
   email: 'novia@example.com',
@@ -86,6 +88,7 @@ function setup(
     weddings?: RetentionWedding[];
     request?: DataRequestRow;
     taken?: string;
+    sentToday?: number;
   } = {},
 ) {
   let settings = opts.settings ?? FULL;
@@ -95,7 +98,7 @@ function setup(
     (['TERMS', 'PRIVACY'] as LegalKind[]).flatMap(
       (k) =>
         docs
-          .filter((x) => x.kind === k && x.publishedAt)
+          .filter((x) => x.kind === k && inForce(x))
           .sort((a, b) => b.version - a.version)[0] ?? [],
     );
   const legal = {
@@ -112,10 +115,24 @@ function setup(
         version: number;
         source: string;
         text: string;
+        effectiveAt: Date | null;
+        changeNote: string | null;
       }) => {
         docs.push({ ...x, id: `${x.kind}-${x.version}`, publishedAt: NOW });
       },
     ),
+    upcoming: jest.fn(
+      async (k: LegalKind) =>
+        docs.find((x) => x.kind === k && !inForce(x)) ?? null,
+    ),
+    acceptanceCounts: jest.fn(async () => ({ people: 60, accepted: 0 })),
+    noticeTargets: jest.fn(async (_: string, limit: number) =>
+      ['ana', 'roto', 'leo']
+        .slice(0, limit)
+        .map((u) => ({ userId: u, email: `${u}@example.com` })),
+    ),
+    markNotice: jest.fn(async () => undefined),
+    noticesSent: jest.fn(async () => opts.sentToday ?? 0),
     pendingFor: jest.fn(async () => live().filter((x) => !accepted.has(x.id))),
     accept: jest.fn(async (ids: string[]) => {
       ids.forEach((id) => accepted.add(id));
@@ -152,7 +169,9 @@ function setup(
       async () => new Map([['v1', opts.taken ?? 'FREE']]),
     ),
   };
-  const mailer = { send: jest.fn(async () => undefined) };
+  const mailer = {
+    send: jest.fn<Promise<void>, [{ to: string }]>(async () => undefined),
+  };
   const storage = {
     delete: jest.fn(async (key: string) => {
       if (key === 'roto') throw new Error('sin red');
@@ -185,7 +204,7 @@ describe('LegalUseCases', () => {
     const { uc } = setup();
     for (const p of [
       uc.overview(couple),
-      uc.publish(couple, 'TERMS'),
+      uc.publish(couple, 'TERMS', YA),
       uc.trash(couple, 'w1', null),
       uc.exportWedding(couple, 'w1'),
     ])
@@ -194,14 +213,18 @@ describe('LegalUseCases', () => {
 
   it('no publica con datos del titular sin rellenar', async () => {
     const { uc, legal } = setup({ settings: EMPTY_SETTINGS });
-    await expect(uc.publish(admin, 'TERMS')).rejects.toThrow(/Razón social/);
+    await expect(uc.publish(admin, 'TERMS', YA)).rejects.toThrow(
+      /Razón social/,
+    );
     expect(legal.publish).not.toHaveBeenCalled();
   });
 
   it('una versión nueva se vuelve a aceptar, y solo la que se ha visto', async () => {
     const { uc, get } = setup();
-    await uc.publish(admin, 'TERMS');
-    await expect(uc.publish(admin, 'TERMS')).rejects.toThrow(/No hay cambios/);
+    await uc.publish(admin, 'TERMS', YA);
+    await expect(uc.publish(admin, 'TERMS', YA)).rejects.toThrow(
+      /No hay cambios/,
+    );
     expect((await uc.gate('novia')).pending.map((p) => p.id)).toEqual([
       'TERMS-1',
     ]);
@@ -209,9 +232,71 @@ describe('LegalUseCases', () => {
 
     // Cambia un dato del texto: hay versión 2 por publicar y por aceptar.
     await uc.saveSettings(admin, { ...get(), ownerName: 'Otra SL' });
-    await uc.publish(admin, 'TERMS');
+    await uc.publish(admin, 'TERMS', YA);
     const again = await uc.accept(['TERMS-1'], who);
     expect(again.pending.map((p) => p.id)).toEqual(['TERMS-2']);
+  });
+
+  describe('cambios en lo que hay que aceptar', () => {
+    const AVISO = { now: false, changeNote: 'Cambia el titular.' };
+    async function changed(opts: Parameters<typeof setup>[0] = {}) {
+      const t = setup(opts);
+      await t.uc.publish(admin, 'TERMS', { now: false, changeNote: null });
+      await t.uc.accept(['TERMS-1'], who);
+      await t.uc.saveSettings(admin, { ...t.get(), ownerName: 'Otra SL' });
+      return t;
+    }
+
+    it('se anuncian y nadie se queda fuera hasta que empiezan', async () => {
+      const { uc, legal, mailer } = await changed();
+      // La primera versión vale desde que se publica: no hay a quién avisar.
+      expect(legal.publish.mock.calls[0][0].effectiveAt).toBeNull();
+      mailer.send.mockImplementation(async (m: { to: string }) => {
+        if (m.to.startsWith('roto')) throw new Error('rebota');
+      });
+      await uc.publish(admin, 'TERMS', AVISO);
+      // 30 días más los que tardan en salir 60 avisos, a 50 por día.
+      expect(legal.publish.mock.calls[1][0]).toMatchObject({
+        version: 2,
+        effectiveAt: new Date('2027-07-17T10:00:00Z'),
+      });
+      expect((await uc.gate('novia')).pending).toEqual([]);
+      expect(legal.markNotice.mock.calls).toEqual([
+        ['TERMS-2', 'ana', NOW],
+        ['TERMS-2', 'roto', null],
+        ['TERMS-2', 'leo', NOW],
+      ]);
+      jest.setSystemTime(new Date('2027-07-18T10:00:00Z'));
+      expect((await uc.gate('novia')).pending.map((p) => p.id)).toEqual([
+        'TERMS-2',
+      ]);
+    });
+
+    it('hay que decir qué cambia, y no se anuncian dos a la vez', async () => {
+      const { uc, get } = await changed();
+      await expect(
+        uc.publish(admin, 'TERMS', { now: false, changeNote: ' ' }),
+      ).rejects.toThrow(/qué cambia/);
+      await uc.publish(admin, 'TERMS', AVISO);
+      await uc.saveSettings(admin, { ...get(), ownerName: 'Tercera SL' });
+      await expect(uc.publish(admin, 'TERMS', AVISO)).rejects.toThrow(
+        /Ya hay una versión anunciada/,
+      );
+      await uc.publish(admin, 'TERMS', YA);
+    });
+
+    it('no pasa del tope de emails del día ni escribe de noche', async () => {
+      const { uc, mailer } = await changed({ sentToday: 50 });
+      await uc.publish(admin, 'TERMS', AVISO);
+      expect(mailer.send).not.toHaveBeenCalled();
+      const night = await changed();
+      await night.uc.publish(admin, 'TERMS', AVISO);
+      night.mailer.send.mockClear();
+      await night.uc.sendNotices(new Date('2027-06-16T02:00:00Z'));
+      expect(night.mailer.send).not.toHaveBeenCalled();
+      await night.uc.sendNotices(new Date('2027-06-16T10:00:00Z'));
+      expect(night.mailer.send).toHaveBeenCalledTimes(3);
+    });
   });
 
   it('al activar o acortar el plazo se vuelve a contar el margen', async () => {

@@ -4,7 +4,6 @@
 import {
   plannerCan,
   type WeddingActor,
-  type AssistantView,
   type WeddingProfile,
 } from './wedding-actor';
 
@@ -12,6 +11,17 @@ export type ReminderAudience = 'ME' | 'COUPLE' | 'VENUE';
 export type ReminderOrigin = 'MANUAL' | 'ASSISTANT';
 
 export const DEFAULT_TIME_ZONE = 'Europe/Madrid';
+
+/** Hora del día (0 a 23) en España. */
+export function localHour(now: Date): number {
+  return Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: DEFAULT_TIME_ZONE,
+    }).format(now),
+  );
+}
 
 export interface ReminderRef {
   createdById: string;

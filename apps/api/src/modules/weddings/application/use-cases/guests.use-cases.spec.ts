@@ -97,6 +97,7 @@ function guest(id: string, firstName: string) {
     diet: null,
     isPregnant: false,
     severeAllergy: false,
+    healthNotedAt: null,
     needsBus: false,
     notes: null,
     allergens: [],
@@ -123,6 +124,15 @@ function setup(w = wedding(), groups = [group()]) {
     recordInvitation: jest.fn(async () => undefined),
     markOpened: jest.fn(async () => undefined),
     applyRsvp: jest.fn(async () => true),
+    confirmHealth: jest.fn(async () => true),
+    findGuest: jest.fn(async (id: string) => {
+      const g = groups.flatMap((x) => x.guests).find((x) => x.id === id);
+      return g ? { ...g, weddingId: WEDDING } : null;
+    }),
+    updateGuest: jest.fn(async (id: string, data: object) => ({
+      ...groups.flatMap((x) => x.guests).find((x) => x.id === id)!,
+      ...data,
+    })),
     recordDetailsSent: jest.fn(async () => undefined),
     createGroup: jest.fn(),
   } as unknown as jest.Mocked<WeddingGuestRepositoryPort>;
@@ -208,6 +218,70 @@ describe('reglas de invitados', () => {
     expect(rsvpOpen(deadline, new Date('2027-10-01T22:00:00Z'))).toBe(true);
     expect(rsvpOpen(deadline, new Date('2027-10-02T00:00:01Z'))).toBe(false);
     expect(rsvpOpen(null)).toBe(true);
+  });
+});
+
+describe('alergias que apunta otra persona', () => {
+  const NOTED = new Date('2027-01-02');
+  const noted = (over: Partial<GuestGroup> = {}) =>
+    group({
+      guests: [
+        {
+          ...guest('a', 'Ana'),
+          dietaryNotes: 'Sin nueces',
+          healthNotedAt: NOTED,
+        },
+      ],
+      ...over,
+    });
+
+  it('quedan por confirmar al apuntarlas, no al cambiar otra cosa', async () => {
+    const { guests, repo } = setup();
+    await guests.updateGuest(couple, 'a', { notes: 'Tía' });
+    expect(repo.updateGuest.mock.calls[0][1]).not.toHaveProperty(
+      'healthNotedAt',
+    );
+    await guests.updateGuest(couple, 'a', { dietaryNotes: 'Sin nueces' });
+    expect(repo.updateGuest.mock.calls[1][1].healthNotedAt).toBeInstanceOf(
+      Date,
+    );
+    const again = setup(wedding(), [noted()]);
+    await again.guests.updateGuest(couple, 'a', { dietaryNotes: '' });
+    expect(again.repo.updateGuest.mock.calls[0][1].healthNotedAt).toBeNull();
+  });
+
+  it('el mensaje que lo pide no las dice y salta a quien no tiene', async () => {
+    const { guests, mailer, repo } = setup(wedding(), [
+      noted(),
+      group({ id: 'g2', rsvpToken: 't2' }),
+    ]);
+    const res = await guests.sendInvitations(couple, WEDDING, {
+      channel: 'EMAIL',
+      reminder: false,
+      diets: true,
+    });
+    expect(res.map((r) => r.result)).toEqual(['SENT', 'SKIPPED']);
+    const mail = mailer.send.mock.calls[0][0];
+    expect(JSON.stringify(mail)).not.toMatch(/nueces|alergia/i);
+    expect(repo.recordInvitation).not.toHaveBeenCalled();
+  });
+
+  it('el invitado las confirma, también con el plazo cerrado', async () => {
+    const { rsvp, repo, record } = setup(
+      wedding({ rsvpDeadline: new Date('2020-01-01') }),
+      [noted({ healthConsentAt: NOTED })],
+    );
+    const view = await rsvp.view('tok');
+    // El permiso de antes no vale para lo que otros han apuntado después.
+    expect(view.group.healthConsent).toBe(false);
+    expect(view.guests[0].healthPending).toBe(true);
+    await rsvp.confirmHealth('tok', view.version);
+    expect(repo.confirmHealth).toHaveBeenCalledWith('g1', view.version);
+    expect(record).toHaveBeenCalledTimes(1);
+    repo.confirmHealth.mockResolvedValueOnce(false);
+    await expect(rsvp.confirmHealth('tok', 'vieja')).rejects.toMatchObject({
+      code: 'WEDDING_RSVP_CHANGED',
+    });
   });
 });
 

@@ -22,6 +22,7 @@ import {
   canSeeGuests,
   canSendInvitations,
   detailsTemplate,
+  dietTemplate,
   fillMessage,
   invitationTemplate,
   LINK_TAG,
@@ -48,7 +49,12 @@ import {
   canSeeWedding,
   type WeddingActor,
 } from '../../domain/services/wedding-actor';
-import type { GuestDiet } from '../../domain/services/diet';
+import {
+  dietText,
+  hasNeeds,
+  type DietInfo,
+  type GuestDiet,
+} from '../../domain/services/diet';
 import {
   readGuestSheet,
   type GuestSheet,
@@ -120,6 +126,8 @@ export interface SendInvitationsInput {
   reminder: boolean;
   /** Los detalles de la boda: solo a los grupos en los que viene alguien. */
   details?: boolean;
+  /** Que confirmen las alergias y dietas que apuntó otra persona. */
+  diets?: boolean;
   /** Solo los mensajes escritos, para verlos y cambiarlos: no sale ninguno. */
   prepare?: boolean;
   /** El mensaje cambiado a mano, con `{nombres}` y `{enlace}` o ya rellenos. */
@@ -409,6 +417,16 @@ export class GuestsUseCases {
       }
       data.menuId = input.menuId;
     }
+    // Lo cambia otra persona: queda por confirmar hasta que lo diga él.
+    const health = (g: Omit<DietInfo, 'allergens'>, ids: string[]) => ({
+      ...g,
+      allergens: ids.map((name) => ({ name })),
+    });
+    const ids = guest.allergens.map((a) => a.id);
+    const before = health(guest, ids);
+    const after = health({ ...guest, ...data }, data.allergenIds ?? ids);
+    if (dietText(before) !== dietText(after))
+      data.healthNotedAt = hasNeeds(after) ? new Date() : null;
     const updated = await this.guests.updateGuest(guestId, data);
     await this.deliveries.guestsChanged(guest.weddingId);
     const menus =
@@ -462,11 +480,13 @@ export class GuestsUseCases {
     const wanted = input.groupIds?.length
       ? all.filter((g) => input.groupIds!.includes(g.id))
       : all;
-    if (input.details && weddingOver(wedding.date)) {
+    if ((input.details || input.diets) && weddingOver(wedding.date)) {
       throw new WeddingInvalidError(
         'La boda ya ha pasado: los detalles se han retirado del enlace.',
       );
     }
+    if (input.diets && !sees.diets)
+      throw new WeddingForbiddenError('guests.diets');
     const message = input.message?.trim();
     if (input.message !== undefined && !message)
       throw new WeddingInvalidError('Escribe el mensaje antes de enviarlo.');
@@ -485,7 +505,12 @@ export class GuestsUseCases {
         text: null as string | null,
         template: null as string | null,
       };
-      if (input.reminder && !input.details && group.respondedAt) {
+      if (
+        input.reminder &&
+        !input.details &&
+        !input.diets &&
+        group.respondedAt
+      ) {
         results.push({
           ...base,
           result: 'SKIPPED',
@@ -504,6 +529,14 @@ export class GuestsUseCases {
         });
         continue;
       }
+      if (input.diets && !group.guests.some((g) => g.healthNotedAt)) {
+        results.push({
+          ...base,
+          result: 'SKIPPED',
+          reason: 'No tiene alergias ni dietas por confirmar',
+        });
+        continue;
+      }
       const url = this.rsvpUrl(group.rsvpToken);
       // Los detalles no son una invitación: no cambian su estado.
       const record = async (
@@ -512,7 +545,7 @@ export class GuestsUseCases {
           'channel' | 'status' | 'recipient' | 'errorMessage'
         >,
       ) => {
-        if (input.prepare) return;
+        if (input.prepare || input.diets) return;
         if (input.details) {
           if (r.status === 'SENT')
             await this.guests.recordDetailsSent(group.id);
@@ -531,16 +564,18 @@ export class GuestsUseCases {
       const alone = guestNames.length === 1;
       const template =
         message ??
-        (input.details
-          ? detailsTemplate({ alone, coupleNames })
-          : invitationTemplate({
-              alone,
-              coupleNames,
-              date: wedding.date,
-              venueName: wedding.venue?.name ?? null,
-              deadline: wedding.rsvpDeadline,
-              isReminder: input.reminder,
-            }));
+        (input.diets
+          ? dietTemplate({ alone, coupleNames })
+          : input.details
+            ? detailsTemplate({ alone, coupleNames })
+            : invitationTemplate({
+                alone,
+                coupleNames,
+                date: wedding.date,
+                venueName: wedding.venue?.name ?? null,
+                deadline: wedding.rsvpDeadline,
+                isReminder: input.reminder,
+              }));
       const text = fillMessage(template, guestNames, url);
       if (input.prepare) {
         base.template = template;
@@ -605,20 +640,27 @@ export class GuestsUseCases {
       try {
         await this.mailer.send({
           to: group.contactEmail,
-          subject: input.details
-            ? `Los detalles de la boda de ${coupleNames}`
-            : input.reminder
-              ? `¿${alone ? 'Vienes' : 'Venís'} a la boda de ${coupleNames}?`
-              : `Invitación a la boda de ${coupleNames}`,
-          html: renderActionEmail({
-            title: input.details
-              ? `La boda de ${coupleNames}`
+          subject: input.diets
+            ? `¿Está bien lo que ${alone ? 'puedes' : 'podéis'} comer? Boda de ${coupleNames}`
+            : input.details
+              ? `Los detalles de la boda de ${coupleNames}`
               : input.reminder
-                ? `¿Contamos ${alone ? 'contigo' : 'con vosotros'}?`
-                : `${coupleNames} se casan`,
+                ? `¿${alone ? 'Vienes' : 'Venís'} a la boda de ${coupleNames}?`
+                : `Invitación a la boda de ${coupleNames}`,
+          html: renderActionEmail({
+            title:
+              input.details || input.diets
+                ? `La boda de ${coupleNames}`
+                : input.reminder
+                  ? `¿Contamos ${alone ? 'contigo' : 'con vosotros'}?`
+                  : `${coupleNames} se casan`,
             intro: parts.before,
             outro: parts.after,
-            cta: input.details ? 'Ver los detalles' : 'Confirmar asistencia',
+            cta: input.diets
+              ? 'Ver y confirmar'
+              : input.details
+                ? 'Ver los detalles'
+                : 'Confirmar asistencia',
             url,
           }),
           text,
@@ -681,7 +723,9 @@ export class GuestsUseCases {
   }
 
   private presentGuest(guest: Guest, sees: Sees): Guest {
-    const g = sees.diets ? guest : withoutDiet(guest);
+    const g = sees.diets
+      ? guest
+      : { ...withoutDiet(guest), healthNotedAt: null };
     return sees.contacts ? g : { ...g, email: null, phone: null };
   }
 
@@ -710,6 +754,13 @@ export class GuestsUseCases {
   private guestData(input: GuestInput): GuestData {
     const firstName = input.firstName.trim();
     if (!firstName) throw new WeddingInvalidError('Escribe el nombre.');
+    const health = {
+      dietaryNotes: clean(input.dietaryNotes),
+      diet: input.diet ?? null,
+      isPregnant: input.isPregnant ?? false,
+      severeAllergy: input.severeAllergy ?? false,
+    };
+    const allergenIds = input.allergenIds ?? [];
     return {
       firstName,
       lastName: clean(input.lastName),
@@ -718,13 +769,17 @@ export class GuestsUseCases {
       ageGroup: input.ageGroup ?? 'ADULT',
       isPlusOne: false,
       rsvpStatus: input.rsvpStatus ?? 'PENDING',
-      dietaryNotes: clean(input.dietaryNotes),
-      diet: input.diet ?? null,
-      isPregnant: input.isPregnant ?? false,
-      severeAllergy: input.severeAllergy ?? false,
+      ...health,
+      // No lo dice el invitado: falta que lo confirme desde su invitación.
+      healthNotedAt: hasNeeds({
+        ...health,
+        allergens: allergenIds.map((name) => ({ name })),
+      })
+        ? new Date()
+        : null,
       needsBus: input.needsBus ?? false,
       notes: clean(input.notes),
-      allergenIds: input.allergenIds ?? [],
+      allergenIds,
       menuId: input.menuId ?? null,
     };
   }

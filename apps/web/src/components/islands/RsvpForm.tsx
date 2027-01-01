@@ -20,6 +20,14 @@ import {
 } from '../../lib/rsvp';
 import DataRequestDialog from './DataRequestDialog';
 import { keepOffline } from '../../lib/offline';
+import ConfirmDiets from './ConfirmDiets';
+import {
+  allergenName,
+  DIETS,
+  dietLines,
+  list,
+  pendingDiets,
+} from '../../lib/rsvp-needs';
 import { Details, Section } from './GuestPortal';
 import RsvpSong from './RsvpSong';
 
@@ -63,13 +71,6 @@ const anySpecial = (n: Omit<Needs, 'special' | 'needsBus'>) =>
 /** Falta decir si tiene alergias, o cuáles. */
 const unclear = (n: Needs) =>
   n.special === null || (n.special && !anySpecial(n));
-
-const DIETS: { value: Diet | null; label: string }[] = [
-  { value: null, label: 'Como de todo' },
-  { value: 'VEGETARIAN', label: 'Vegetariana' },
-  { value: 'VEGAN', label: 'Vegana' },
-  { value: 'PESCATARIAN', label: 'Pescetariana' },
-];
 
 function needsOf(g: RsvpView['guests'][number]): Needs {
   const menu = {
@@ -138,22 +139,11 @@ function daysUntil(value: string): number {
   return Math.round((parseDay(value).getTime() - utcToday) / 86_400_000);
 }
 
-const list = (names: string[]) =>
-  new Intl.ListFormat('es', { type: 'conjunction' }).format(names);
-
 /** Saludo con nombres de pila: el nombre del grupo es interno de los novios. */
 function greeting(names: string[]): string {
   if (names.length <= 4) return list(names);
   return list([...names.slice(0, 3), `${names.length - 3} más`]);
 }
-
-/** Los alérgenos llevan su nombre legal; aquí, como los llama la gente. */
-const ALLERGEN_LABEL: Record<string, string> = {
-  gluten: 'Gluten (celíacos)',
-  'frutos-cascara': 'Frutos secos (nueces, almendras…)',
-};
-const allergenName = (a: RsvpView['allergens'][number]) =>
-  ALLERGEN_LABEL[a.code] ?? a.name;
 
 /** Lo respondido y sin enviar, por si se recarga la página o se sale. */
 interface SavedDraft {
@@ -620,6 +610,17 @@ export default function RsvpForm() {
     />
   );
 
+  /** Los novios apuntaron sus alergias: falta que digan si están bien. */
+  const confirmDiets = pendingDiets(view) && (
+    <ConfirmDiets
+      token={token}
+      view={view}
+      solo={solo}
+      onDone={(v) => load(v)}
+      onChange={view.isOpen ? openForm : undefined}
+    />
+  );
+
   // La portada: arriba en el móvil; en ordenador, media pantalla fija al lado.
   const cover = (on: 'intro' | 'portal' | 'form') => {
     const Names = on === 'form' ? 'p' : 'h1';
@@ -713,6 +714,7 @@ export default function RsvpForm() {
                 Responder a la invitación
               </button>
             )}
+            {!view.isOpen && confirmDiets}
             <Details view={view} token={token} />
             {yourData}
           </div>
@@ -753,6 +755,7 @@ export default function RsvpForm() {
                 </Notice>
               )}
             </div>
+            {confirmDiets}
             <Section
               focusable
               title={
@@ -811,6 +814,7 @@ export default function RsvpForm() {
       <Screen wide>
         {cover('portal')}
         <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:mx-auto lg:min-h-svh lg:w-full lg:max-w-[600px] lg:justify-center lg:py-12">
+          {confirmDiets}
           <Section
             focusable
             title={
@@ -894,6 +898,14 @@ export default function RsvpForm() {
           >
             Hemos recuperado lo que {solo ? 'llevabas' : 'llevabais'} escrito.
             Falta enviarlo.
+          </p>
+        )}
+
+        {pendingDiets(view) && (
+          <p className="m-0 rounded-[14px] bg-[#FBEBCB] px-3.5 py-3 text-base font-medium text-[#5C3D05]">
+            Los novios ya han apuntado alergias o comida especial. Mira si está
+            bien, cambia lo que haga falta y da {solo ? 'tu' : 'vuestro'}{' '}
+            permiso al final.
           </p>
         )}
 
@@ -1417,21 +1429,10 @@ function Allergens({
 /** Quién viene, con lo que ha respondido y, si se ha publicado, su mesa. */
 function People({ view }: { view: RsvpView }) {
   const { attending } = view.info ?? {};
-  const details = (g: RsvpView['guests'][number]) =>
-    [
-      g.allergenIds.length > 0 &&
-        `Alergias: ${list(
-          view.allergens
-            .filter((a) => g.allergenIds.includes(a.id))
-            .map((a) => allergenName(a).toLowerCase()),
-        )}`,
-      g.severeAllergy && 'La alergia es grave',
-      g.diet &&
-        `Dieta ${DIETS.find((d) => d.value === g.diet)!.label.toLowerCase()}`,
-      g.isPregnant && 'Embarazo',
-      g.dietaryNotes && `Indicaciones: ${g.dietaryNotes}`,
-      g.needsBus && 'Usará el autobús',
-    ].filter(Boolean) as string[];
+  const details = (g: RsvpView['guests'][number]) => [
+    ...dietLines(view, g),
+    ...(g.needsBus ? ['Usará el autobús'] : []),
+  ];
   return (
     <>
       <ul className="m-0 list-none p-0">

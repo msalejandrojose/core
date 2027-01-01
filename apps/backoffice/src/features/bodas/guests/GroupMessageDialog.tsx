@@ -14,6 +14,7 @@ const TITLE: Record<SendKind, string> = {
   invite: 'Invitación para',
   remind: 'Pedir confirmación a',
   details: 'Los detalles para',
+  diets: 'Confirmar las alergias de',
 };
 
 /** El mensaje de un grupo, para verlo y cambiarlo antes de mandarlo. */
@@ -50,6 +51,7 @@ export function GroupMessageDialog({
     groupIds: [g.id],
     reminder: kind === 'remind',
     details: kind === 'details',
+    diets: kind === 'diets',
   };
   const note = (copied: boolean) =>
     send.mutate({ ...body, channel: 'WHATSAPP', copied });
@@ -107,7 +109,8 @@ export function GroupMessageDialog({
       }
       onSentByHand={() => {
         note(true);
-        toast.success('Apuntado como enviado');
+        // Esto no cambia el estado de la invitación.
+        if (kind !== 'diets') toast.success('Apuntado como enviado');
         onClose();
       }}
       note={

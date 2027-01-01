@@ -20,12 +20,13 @@ import { useBackCloses } from './use-back-closes';
 import type { GuestGroup } from './use-guests';
 
 type Prepared = components['schemas']['SendResultDto'];
-export type MessageKind = 'invite' | 'remind' | 'details';
+export type MessageKind = 'invite' | 'remind' | 'details' | 'diets';
 
 const TITLE: Record<MessageKind, string> = {
   invite: 'Enviar invitación',
   remind: 'Pedir confirmación',
   details: 'Enviar los detalles',
+  diets: 'Confirmar alergias',
 };
 /** El mismo tope que en el servidor. */
 const MAX_MESSAGE = 1500;
@@ -105,6 +106,7 @@ function Message({
           groupIds: [groupId],
           reminder: kind === 'remind',
           details: kind === 'details',
+          diets: kind === 'diets',
           ...body,
         },
       }),
@@ -147,7 +149,7 @@ function Message({
     const { error } = await post({ channel: 'WHATSAPP', copied: byHand });
     if (error)
       toast.error(apiMessage(error, 'No hemos podido apuntarlo como enviado'));
-    else if (byHand) toast.success('Apuntado como enviado');
+    else if (byHand && kind !== 'diets') toast.success('Apuntado como enviado');
     onDone();
   }
 

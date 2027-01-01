@@ -34,6 +34,8 @@ export interface RsvpView {
     diet: Diet | null;
     isPregnant: boolean;
     severeAllergy: boolean;
+    /** Lo apuntó otra persona y falta que lo confirmen. */
+    healthPending: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -186,6 +188,17 @@ export function submitRsvp(
   return call(token, { method: 'POST', body: JSON.stringify(body) });
 }
 
+/** Confirma las alergias y dietas que apuntó otra persona. */
+export const confirmDiets = (token: string, version: string) =>
+  call(
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({ version, healthConsent: true }),
+    },
+    '/confirm-diets',
+  );
+
 /** Una canción para la fiesta. */
 export const askSong = (token: string, body: AskSong) =>
   call(token, { method: 'POST', body: JSON.stringify(body) }, '/songs');
@@ -236,6 +249,7 @@ export function saveView(token: string, v: RsvpView): void {
         diet: null,
         isPregnant: false,
         severeAllergy: false,
+        healthPending: false,
       })),
       group: { ...v.group, responseNote: null },
     };

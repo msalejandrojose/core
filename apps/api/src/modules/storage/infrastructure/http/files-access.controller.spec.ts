@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { AccessTokenPayload } from '../../../iam/application/ports/token-issuer.port';
 import type { ResolvePermissionUseCase } from '../../../iam/application/use-cases/resolve-permission.use-case';
 import type { StoredFile } from '../../domain/entities/stored-file.entity';
+import { IS_PUBLIC_KEY } from '../../../iam/infrastructure/http/decorators/public.decorator';
 import { FilesController } from './files.controller';
 
 // Cada fichero es de quien lo subió: sin permiso sobre la sección `files`
@@ -89,6 +90,9 @@ describe('FilesController — acceso por propietario', () => {
     await expect(ctrl.get(user('pepe'), 'f1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    await expect(
+      ctrl.viewById(user('pepe'), 'f1', {} as never, {} as never),
+    ).rejects.toBeInstanceOf(NotFoundException);
     await expect(ctrl.remove(user('pepe'), 'f1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
@@ -103,5 +107,17 @@ describe('FilesController — acceso por propietario', () => {
       'files',
       'READ',
     );
+  });
+
+  // Un id acaba en registros, correos o capturas: no puede bastar para abrirlo.
+  it('solo se abre sin sesión con un token de corta duración', () => {
+    const open = Object.getOwnPropertyNames(FilesController.prototype).filter(
+      (m) =>
+        Reflect.getMetadata(
+          IS_PUBLIC_KEY,
+          FilesController.prototype[m as keyof FilesController],
+        ),
+    );
+    expect(open.sort()).toEqual(['raw', 'view']);
   });
 });

@@ -27,6 +27,7 @@ const COPY: Record<SendKind, { title: string; left: string }> = {
   invite: { title: 'Enviar invitaciones', left: 'siguen sin enviar' },
   remind: { title: 'Pedir confirmación', left: 'se quedan sin recordatorio' },
   details: { title: 'Enviar los detalles', left: 'se quedan sin recibirlos' },
+  diets: { title: 'Pedir que confirmen', left: 'se quedan sin recibirlo' },
 };
 
 const groupsText = (n: number) => (n === 1 ? '1 grupo' : `${n} grupos`);
@@ -96,6 +97,7 @@ export function SendDialog({
     groupIds,
     reminder: kind === 'remind',
     details: kind === 'details',
+    diets: kind === 'diets',
   });
 
   async function sendEmails() {

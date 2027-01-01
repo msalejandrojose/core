@@ -5,13 +5,14 @@ import {
   IonContent,
   IonIcon,
   IonModal,
+  useIonAlert,
 } from '@ionic/react';
 import { chevronForward } from 'ionicons/icons';
 import { apiClient } from '@/api/client';
 import { toast } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth.store';
 import { apiMessage, longDay } from './format';
-import { retentionLabel, type LegalGate } from './legal';
+import { retentionLabel, type DataRequestKind, type LegalGate } from './legal';
 import { LegalTextModal, type LegalReading } from './LegalTextModal';
 import { useMyWedding, useWeddingStore } from './use-my-wedding';
 
@@ -44,6 +45,7 @@ function Accept({ legal }: { legal: LegalGate }) {
   const [ok, setOk] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reading, setReading] = useState<LegalReading | null>(null);
+  const [alert] = useIonAlert();
 
   async function accept() {
     setSaving(true);
@@ -53,6 +55,36 @@ function Accept({ legal }: { legal: LegalGate }) {
     if (error) toast.error(apiMessage(error, 'No se ha podido guardar'));
     else await load(true);
     setSaving(false);
+  }
+
+  /** Quien no acepta puede llevarse sus datos o pedir que se borren. */
+  async function request(kind: DataRequestKind) {
+    const { data, error } = await apiClient.POST('/wedding-legal/my-requests', {
+      body: { kind },
+    });
+    if (error || !data)
+      toast.error(apiMessage(error, 'No se ha podido enviar'));
+    else
+      toast.success(
+        `Petición enviada. Os contestaremos por email antes del ${longDay(data.dueDate)}.`,
+      );
+  }
+
+  function askData() {
+    void alert({
+      header: 'Si no queréis aceptar',
+      message:
+        'Podéis pedirnos una copia de vuestros datos o que borremos la boda. Os contestaremos por email.',
+      buttons: [
+        { text: 'Pedir una copia', handler: () => void request('ACCESS') },
+        {
+          text: 'Pedir que se borre todo',
+          role: 'destructive',
+          handler: () => void request('ERASE'),
+        },
+        { text: 'Cancelar', role: 'cancel' },
+      ],
+    });
   }
 
   return (
@@ -108,6 +140,9 @@ function Accept({ legal }: { legal: LegalGate }) {
           onClick={() => void accept()}
         >
           {saving ? 'Guardando…' : 'Aceptar y continuar'}
+        </IonButton>
+        <IonButton expand="block" fill="clear" onClick={askData}>
+          No quiero aceptar
         </IonButton>
         <IonButton expand="block" fill="clear" onClick={logout}>
           Salir
