@@ -143,6 +143,10 @@ export function DocumentDialog({
   const [tab, setTab] = useState<'read' | 'edit'>('read');
   const [edited, setEdited] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [changeNote, setChangeNote] = useState('');
+  const [now, setNow] = useState(false);
+  // Lo que ya se aceptó no cambia de un día para otro: se avisa un mes antes.
+  const announce = d.mustAccept && d.publishedVersion !== null;
   const saveDraft = useSaveLegalDraft(d.kind);
   const publish = usePublishLegal(d.kind);
   const dirty = edited !== null && data !== undefined && edited !== data.source;
@@ -214,6 +218,43 @@ export function DocumentDialog({
               </p>
             ) : (
               <div className="flex flex-col gap-3 border-t pt-4">
+                {announce && (
+                  <>
+                    <Segmented
+                      label="Cuándo empieza a valer"
+                      value={now ? 'now' : 'notice'}
+                      onChange={(v) => setNow(v === 'now')}
+                      options={[
+                        { value: 'notice', label: 'Avisar un mes antes' },
+                        { value: 'now', label: 'Ya mismo' },
+                      ]}
+                    />
+                    {now ? (
+                      <p className="bg-warning-soft text-warning rounded-xl px-4 py-3 text-sm">
+                        Nadie recibe aviso y todos tendrán que aceptarlo al
+                        entrar. Las condiciones prometen avisar 30 días antes:
+                        úsalo solo si lo obliga la ley, por una urgencia de
+                        seguridad o para corregir una errata.
+                      </p>
+                    ) : d.upcoming ? (
+                      <p className="bg-warning-soft text-warning rounded-xl px-4 py-3 text-sm">
+                        Ya está anunciada la versión{' '}
+                        {versionName(d.upcoming.version)} para el{' '}
+                        {formatDay(d.upcoming.effectiveAt)}. Espera a ese día
+                        para anunciar otra.
+                      </p>
+                    ) : (
+                      <Field label="Qué cambia (va en el email que avisa a todos)">
+                        <Textarea
+                          rows={4}
+                          maxLength={2000}
+                          value={changeNote}
+                          onChange={(e) => setChangeNote(e.target.value)}
+                        />
+                      </Field>
+                    )}
+                  </>
+                )}
                 <label className="flex items-start gap-3 text-sm">
                   <input
                     type="checkbox"
@@ -224,19 +265,31 @@ export function DocumentDialog({
                   <span>
                     Un abogado ha revisado este texto.
                     {d.mustAccept &&
-                      ' Al publicarlo, todo el mundo tendrá que aceptarlo para seguir entrando, tú también.'}
+                      (announce && !now
+                        ? ' Cuando empiece a valer, todo el mundo tendrá que aceptarlo para seguir entrando, tú también.'
+                        : ' Al publicarlo, todo el mundo tendrá que aceptarlo para seguir entrando, tú también.')}
                   </span>
                 </label>
                 <Button
                   className="self-start"
-                  disabled={!reviewed || dirty || publish.isPending}
+                  disabled={
+                    !reviewed ||
+                    dirty ||
+                    publish.isPending ||
+                    (announce && !now && (!changeNote.trim() || !!d.upcoming))
+                  }
                   onClick={() =>
-                    publish.mutate(undefined, { onSuccess: onClose })
+                    publish.mutate(
+                      { now, changeNote: changeNote.trim() || null },
+                      { onSuccess: onClose },
+                    )
                   }
                 >
                   {dirty
                     ? 'Guarda antes el borrador'
-                    : `Publicar la versión ${versionName(d.draftVersion)}`}
+                    : publish.isPending
+                      ? 'Publicando…'
+                      : `${announce && !now ? 'Anunciar' : 'Publicar'} la versión ${versionName(d.draftVersion)}`}
                 </Button>
               </div>
             ))}

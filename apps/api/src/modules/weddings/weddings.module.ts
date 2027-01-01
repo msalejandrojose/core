@@ -125,6 +125,9 @@ import {
 import { PrismaWeddingSurveyRepository } from './infrastructure/persistence/prisma-wedding-survey.repository';
 import { SurveyMailScheduler } from './infrastructure/scheduler/survey-mail.scheduler';
 import { WEDDING_LEGAL_REPOSITORY } from './application/ports/wedding-legal-repository.port';
+import { WEDDING_ERASURE_REPOSITORY } from './application/ports/wedding-erasure-repository.port';
+import { ErasureUseCases } from './application/use-cases/erasure.use-cases';
+import { PrismaWeddingErasureRepository } from './infrastructure/persistence/prisma-wedding-erasure.repository';
 import { LegalUseCases } from './application/use-cases/legal.use-cases';
 import { WeddingLegalController } from './infrastructure/http/wedding-legal.controller';
 import { PrismaWeddingLegalRepository } from './infrastructure/persistence/prisma-wedding-legal.repository';
@@ -319,6 +322,11 @@ import { PrismaWeddingRepository } from './infrastructure/persistence/prisma-wed
       provide: WEDDING_LEGAL_REPOSITORY,
       useClass: PrismaWeddingLegalRepository,
     },
+    {
+      provide: WEDDING_ERASURE_REPOSITORY,
+      useClass: PrismaWeddingErasureRepository,
+    },
+    ErasureUseCases,
     LegalUseCases,
     DataRetentionScheduler,
     {

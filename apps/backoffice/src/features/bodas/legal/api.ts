@@ -123,9 +123,10 @@ export const useSaveLegalDraft = (kind: LegalKind) =>
 
 export const usePublishLegal = (kind: LegalKind) =>
   useLegalMutation(
-    () =>
+    (body: S['PublishLegalDto']) =>
       apiClient.POST('/wedding-legal/documents/{kind}/publish', {
         params: { path: { kind } },
+        body,
       }),
     'Texto publicado',
     'No se ha podido publicar',
@@ -253,6 +254,50 @@ export function useGuestSearch(q: string) {
     },
   });
 }
+
+/** Lo que se guarda de un email: contactos de la web, visitas y cuenta. */
+export function useFindPerson() {
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { data, error } = await apiClient.POST(
+        '/wedding-legal/people/search',
+        { body: { email } },
+      );
+      if (error) throw error;
+      return { email, ...data! };
+    },
+    onError: fail('No se ha podido buscar'),
+  });
+}
+
+export const useErasePerson = () =>
+  useLegalMutation(
+    (email: string) =>
+      apiClient.POST('/wedding-legal/people/erase', { body: { email } }),
+    'Datos borrados',
+    'No se han podido borrar los datos',
+  );
+
+export function useErasableVenues() {
+  return useQuery({
+    queryKey: [...KEY, 'venues'],
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET('/wedding-legal/venues');
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export const useEraseVenue = () =>
+  useLegalMutation(
+    (id: string) =>
+      apiClient.DELETE('/wedding-legal/venues/{id}', {
+        params: { path: { id } },
+      }),
+    'Finca borrada',
+    'No se ha podido borrar la finca',
+  );
 
 /** Abre el acuerdo firmado. */
 export function openAgreement(partyId: string, version: number) {

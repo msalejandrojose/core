@@ -371,7 +371,8 @@ export function GuestDialog({
                     })}
                   </div>
                   <p className="text-muted-foreground mt-2 mb-0 text-[13px]">
-                    Apunta alergias solo si la persona ha dado permiso.
+                    Apunta alergias solo si la persona ha dado permiso. Podrá
+                    confirmarlas desde su invitación.
                   </p>
                 </fieldset>
               )}

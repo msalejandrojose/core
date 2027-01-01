@@ -28,5 +28,10 @@ export class DataRetentionScheduler implements OnApplicationBootstrap {
     } catch (e) {
       this.logger.error(`Repaso de borrado de datos fallido: ${String(e)}`);
     }
+    try {
+      await this.legal.sendNotices();
+    } catch (e) {
+      this.logger.error(`Avisos de cambios legales fallidos: ${String(e)}`);
+    }
   }
 }

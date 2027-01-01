@@ -163,7 +163,11 @@ export function parseGuestList(text: string): ParsedLine[] {
 }
 
 export type Channel = 'WHATSAPP' | 'EMAIL';
-export type SendKind = 'invite' | 'remind' | 'details';
+export type SendKind = 'invite' | 'remind' | 'details' | 'diets';
+
+/** Alguien tiene alergias o dieta apuntadas por otra persona. */
+export const dietsToConfirm = (g: GuestGroup) =>
+  g.guests.some((x) => x.dietToConfirm);
 
 /** Por dónde escribir a este grupo: por el canal preferido o, si no, el otro. */
 export function channelFor(

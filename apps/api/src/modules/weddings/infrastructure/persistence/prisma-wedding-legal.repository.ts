@@ -41,6 +41,8 @@ const documentSelect = {
   source: true,
   text: true,
   publishedAt: true,
+  effectiveAt: true,
+  changeNote: true,
 } satisfies Prisma.WeddingLegalDocumentSelect;
 
 const retentionSelect = {
@@ -53,6 +55,15 @@ const retentionSelect = {
   deletedReason: true,
   dataErasedAt: true,
 } satisfies Prisma.WeddingSelect;
+
+/** Versiones que ya valen: las anunciadas esperan a su día. */
+const inForceNow = (): Prisma.WeddingLegalDocumentWhereInput => ({
+  publishedAt: { not: null },
+  OR: [{ effectiveAt: null }, { effectiveAt: { lte: new Date() } }],
+});
+
+/** Con fallos repetidos no se insiste: que no tape a los demás. */
+const NOTICE_ATTEMPTS = 5;
 
 const requestInclude = {
   wedding: { select: { id: true, title: true } },
@@ -209,9 +220,65 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
 
   latestPublished(kind: LegalKind): Promise<LegalDocumentRow | null> {
     return this.prisma.weddingLegalDocument.findFirst({
+      where: { kind, ...inForceNow() },
+      select: documentSelect,
+      orderBy: { version: 'desc' },
+    });
+  }
+
+  async upcoming(kind: LegalKind): Promise<LegalDocumentRow | null> {
+    // Si después se ha publicado otra que ya vale, la anunciada no llega a valer.
+    const last = await this.prisma.weddingLegalDocument.findFirst({
       where: { kind, publishedAt: { not: null } },
       select: documentSelect,
       orderBy: { version: 'desc' },
+    });
+    return last?.effectiveAt && last.effectiveAt > new Date() ? last : null;
+  }
+
+  async noticeTargets(documentId: string, limit: number) {
+    const rows = await this.prisma.user.findMany({
+      where: {
+        AND: [
+          PEOPLE,
+          {
+            weddingLegalNotices: {
+              none: {
+                documentId,
+                OR: [
+                  { sentAt: { not: null } },
+                  { attempts: { gte: NOTICE_ATTEMPTS } },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: { id: true, email: true },
+    });
+    return rows.map((u) => ({ userId: u.id, email: u.email }));
+  }
+
+  async markNotice(
+    documentId: string,
+    userId: string,
+    sentAt: Date | null,
+  ): Promise<void> {
+    await this.prisma.weddingLegalNotice.upsert({
+      where: { documentId_userId: { documentId, userId } },
+      create: { documentId, userId, attempts: 1, sentAt },
+      update: { attempts: { increment: 1 }, sentAt },
+    });
+  }
+
+  noticesSent(where: { documentId?: string; since?: Date }): Promise<number> {
+    return this.prisma.weddingLegalNotice.count({
+      where: {
+        documentId: where.documentId,
+        sentAt: { not: null, gte: where.since },
+      },
     });
   }
 
@@ -233,6 +300,8 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     source: string;
     text: string;
     publishedById: string;
+    effectiveAt: Date | null;
+    changeNote: string | null;
   }): Promise<void> {
     const { kind, version, ...rest } = data;
     const published = { ...rest, publishedAt: new Date() };
@@ -250,7 +319,7 @@ export class PrismaWeddingLegalRepository implements WeddingLegalRepositoryPort 
     kinds: LegalKind[],
   ): Promise<LegalDocumentRow[]> {
     const rows = await this.prisma.weddingLegalDocument.findMany({
-      where: { kind: { in: kinds }, publishedAt: { not: null } },
+      where: { kind: { in: kinds }, ...inForceNow() },
       orderBy: { version: 'desc' },
       select: {
         id: true,

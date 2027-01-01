@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  Equals,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -90,6 +91,11 @@ export class GuestDto {
     description: 'Alergias, dieta, embarazo e indicaciones, en una línea.',
   })
   dietSummary!: string | null;
+  @ApiProperty({
+    description:
+      'Sus alergias o su dieta las apuntó otra persona y no las ha confirmado.',
+  })
+  dietToConfirm!: boolean;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: String, nullable: true }) notes!: string | null;
   @ApiProperty({ type: [AllergenDto] }) allergens!: AllergenDto[];
@@ -114,6 +120,7 @@ export class GuestDto {
       isPregnant: g.isPregnant,
       severeAllergy: g.severeAllergy,
       dietSummary: dietText(g),
+      dietToConfirm: g.healthNotedAt !== null,
       needsBus: g.needsBus,
       notes: g.notes,
       allergens: g.allergens.map((x) => AllergenDto.from(x)),
@@ -199,6 +206,10 @@ export class GuestSummaryDto {
   needsBus!: number;
   @ApiProperty({ description: 'Con alergias o adaptaciones de menú.' })
   withDiet!: number;
+  @ApiProperty({
+    description: 'De esos, sin confirmar por el propio invitado.',
+  })
+  dietToConfirm!: number;
   @ApiProperty() groupsInvited!: number;
   @ApiProperty() groupsOpened!: number;
   @ApiProperty() groupsResponded!: number;
@@ -523,6 +534,14 @@ export class SendInvitationsDto {
   details?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Pedir que confirmen las alergias y dietas que apuntó otra persona.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  diets?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Devuelve los mensajes escritos sin enviar ni apuntar nada.',
   })
   @IsOptional()
@@ -583,6 +602,10 @@ export class RsvpGuestDto {
   @ApiProperty({ enum: GUEST_DIETS, nullable: true }) diet!: GuestDiet | null;
   @ApiProperty() isPregnant!: boolean;
   @ApiProperty() severeAllergy!: boolean;
+  @ApiProperty({
+    description: 'Lo apuntó otra persona y falta que lo confirmen.',
+  })
+  healthPending!: boolean;
   @ApiProperty() needsBus!: boolean;
   @ApiProperty({ type: [String] }) allergenIds!: string[];
 }
@@ -749,6 +772,22 @@ export class RsvpPlusOneDto {
   @ArrayMaxSize(20)
   @IsUUID('all', { each: true })
   allergenIds?: string[];
+}
+
+export class RsvpConfirmDietsDto {
+  @ApiProperty({
+    description:
+      'La de la vista que han leído. Si ha cambiado desde entonces, 409.',
+  })
+  @IsString()
+  @MaxLength(64)
+  version!: string;
+
+  @ApiProperty({ description: 'Permiso para guardar estos datos de salud.' })
+  @Equals(true, {
+    message: 'Para guardarlo necesitamos vuestro consentimiento.',
+  })
+  healthConsent!: boolean;
 }
 
 export class RsvpSubmitDto {

@@ -630,6 +630,7 @@ const SAMPLE: Guest = {
   diet: null,
   isPregnant: false,
   severeAllergy: false,
+  healthNotedAt: null,
   needsBus: false,
   notes: null,
   allergens: [],

@@ -34,7 +34,7 @@ No somos parte de los contratos que la pareja firme con la finca, el catering u 
 - Para tener cuenta hay que ser mayor de edad. Si la usas en nombre de una empresa, tienes que poder representarla.
 
 ## Datos de otras personas
-Si añades datos de invitados, proveedores o personal, tienes que poder hacerlo y haberles informado. No añadas datos que no hagan falta para la boda. Apunta alergias u otras necesidades de salud solo si la persona te ha dado permiso. Si es menor de 14 años, el permiso lo da quien tiene su patria potestad o su tutela.
+Si añades datos de invitados, proveedores o personal, tienes que poder hacerlo y haberles informado. No añadas datos que no hagan falta para la boda. Apunta alergias u otras necesidades de salud solo si la persona te ha dado permiso, y pídele que las confirme desde su invitación. Si es menor de 14 años, el permiso lo da quien tiene su patria potestad o su tutela.
 Esto vale también para las listas que subas desde un Excel. Revisa lo que se ha leído antes de guardarlo.
 Tú decides qué mensajes se envían a tus invitados y respondes de lo que escribes en ellos.
 
@@ -131,7 +131,7 @@ Si entras con Google, Apple o Facebook, ellos nos dan tu nombre y tu email.
 ## Para qué y con qué base legal
 - Prestar el servicio y gestionar la boda: el contrato con la pareja, la finca o el organizador.
 - Gestionar invitados y proveedores, incluidas la web de la boda, los regalos y las canciones: el interés legítimo de la pareja y nuestro en organizar la celebración a la que están invitados o en la que trabajan.
-- Alergias, dieta, embarazo y otras necesidades de salud: el consentimiento explícito de la persona. Es voluntario y se puede retirar en cualquier momento. Si las apunta la pareja, antes tiene que haberle pedido permiso.
+- Alergias, dieta, embarazo y otras necesidades de salud: el consentimiento explícito de la persona. Es voluntario y se puede retirar en cualquier momento. Si las apunta la pareja, antes tiene que haberle pedido permiso, y la persona puede confirmarlas desde su invitación.
 - Álbum de fotos: el interés legítimo en compartir los recuerdos de la celebración. Quien salga en una foto puede pedir que se quite, y se oculta al momento.
 - Encuestas y reseñas tras la boda: el interés legítimo en mejorar el servicio y en que otras parejas puedan elegir. Son voluntarias, y la pareja puede quitar su reseña cuando quiera.
 - Escribirte si nos dejas tu email en la web: tu consentimiento. Lo puedes retirar cuando quieras.
@@ -184,7 +184,7 @@ No usamos cookies de publicidad ni de análisis. Unaly guarda en tu dispositivo 
 Puedes borrarlo desde los ajustes de tu navegador o desinstalando la app.
 
 ## Cambios
-Si cambiamos esta política, te enseñaremos la versión nueva al entrar.
+Si cambiamos esta política, te avisaremos por email al menos 30 días antes, salvo que la ley o una urgencia de seguridad nos obligue a hacerlo antes. Cuando empiece a valer, te la enseñaremos al entrar.
 `,
 
   NOTICE: `Información general de este sitio, conforme a la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico.
@@ -245,6 +245,7 @@ Se aplica la ley española. Si eres consumidor, puedes acudir a los juzgados de 
 ## Medidas de seguridad
 - Conexiones cifradas y contraseñas guardadas de forma que no se pueden leer.
 - Cuentas personales, con permisos según el papel de cada uno.
+- Enlaces de los archivos privados que caducan.
 - Registro de los cambios importantes de cada boda.
 
 ## Subencargados

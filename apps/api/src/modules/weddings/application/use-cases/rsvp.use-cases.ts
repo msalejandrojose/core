@@ -71,6 +71,8 @@ export interface RsvpView {
     diet: GuestDiet | null;
     isPregnant: boolean;
     severeAllergy: boolean;
+    /** Lo apuntó otra persona y falta que lo confirmen. */
+    healthPending: boolean;
     needsBus: boolean;
     allergenIds: string[];
   }[];
@@ -191,7 +193,9 @@ export class RsvpUseCases {
         allowedPlusOnes: group.allowedPlusOnes,
         respondedAt: group.respondedAt,
         responseNote: group.responseNote,
-        healthConsent: group.healthConsentAt !== null,
+        healthConsent:
+          group.healthConsentAt !== null &&
+          !group.guests.some((g) => g.healthNotedAt),
       },
       guests: group.guests.map((g) => ({
         id: g.id,
@@ -204,6 +208,7 @@ export class RsvpUseCases {
         diet: g.diet,
         isPregnant: g.isPregnant,
         severeAllergy: g.severeAllergy,
+        healthPending: g.healthNotedAt !== null,
         needsBus: g.needsBus,
         allergenIds: g.allergens.map((a) => a.id),
       })),
@@ -260,6 +265,7 @@ export class RsvpUseCases {
           diet: null,
           isPregnant: false,
           severeAllergy: false,
+          healthPending: false,
           needsBus: false,
           allergenIds: [],
         },
@@ -386,6 +392,26 @@ export class RsvpUseCases {
       answered.guests.filter((g) => g.rsvpStatus === 'ATTENDING').length,
       answered.guests.length,
     );
+    return this.view(token);
+  }
+
+  /**
+   * Confirma lo que otros apuntaron de sus alergias y dietas, y da permiso para
+   * guardarlo. Vale también con el plazo de respuesta cerrado.
+   */
+  async confirmHealth(token: string, version: string): Promise<RsvpView> {
+    const { group, wedding } = await this.load(token);
+    if (weddingOver(wedding.date)) throw new WeddingRsvpNotFoundError();
+    if (group.guests.some((g) => g.healthNotedAt)) {
+      if (!(await this.guests.confirmHealth(group.id, version)))
+        throw new WeddingRsvpChangedError();
+      await this.history.record({ guest: group.name }, group.weddingId, [
+        {
+          section: 'GUESTS',
+          action: `confirmó las alergias y dietas de ${group.name}`,
+        },
+      ]);
+    }
     return this.view(token);
   }
 

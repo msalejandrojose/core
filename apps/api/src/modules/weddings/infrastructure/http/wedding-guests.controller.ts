@@ -141,6 +141,7 @@ export class WeddingGuestsController {
       groupIds: dto.groupIds,
       reminder: dto.reminder ?? false,
       details: dto.details ?? false,
+      diets: dto.diets ?? false,
       prepare: dto.prepare ?? false,
       message: dto.message,
       copied: dto.copied ?? false,

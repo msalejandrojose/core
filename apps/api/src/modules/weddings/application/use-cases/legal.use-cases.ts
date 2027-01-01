@@ -25,9 +25,11 @@ import {
   canManageLegal,
   eraseDayOf,
   fillLegalText,
+  inForce,
   LEGAL_KINDS,
   LEGAL_TITLES,
   legalBlocks,
+  NOTICE_DAYS,
   RETENTION_OPTIONS,
   requestDueDate,
   type LegalBlock,
@@ -35,7 +37,7 @@ import {
   type LegalSettings,
 } from '../../domain/services/legal';
 import { DEFAULT_LEGAL_TEXTS } from '../../domain/services/legal-texts';
-import { localDate } from '../../domain/services/reminders';
+import { localDate, localHour } from '../../domain/services/reminders';
 import type { WeddingActor } from '../../domain/services/wedding-actor';
 import {
   WEDDING_GUEST_REPOSITORY,
@@ -68,6 +70,9 @@ import { SiteEraser } from './site-eraser';
 const ERASE_BATCH = 20;
 const FILE_BATCH = 100;
 const REQUESTS_SHOWN = 100;
+/** Avisos de cambios por repaso y por día: el correo tiene un tope diario. */
+const NOTICE_BATCH = 10;
+const NOTICES_PER_DAY = 50;
 
 /** Página de cada texto en la web pública. */
 export const LEGAL_PATHS: Record<LegalKind, string> = {
@@ -84,6 +89,20 @@ export interface LegalDocumentView {
   version: number;
   publishedAt: Date;
   blocks: LegalBlock[];
+  /** La anunciada, con lo que cambia y desde cuándo. */
+  next: {
+    version: number;
+    effectiveAt: Date;
+    changeNote: string | null;
+    blocks: LegalBlock[];
+  } | null;
+}
+
+/** Cómo se publica: avisando un mes antes o para que valga ya. */
+export interface PublishInput {
+  /** Solo por ley, por seguridad o para corregir una errata. */
+  now: boolean;
+  changeNote: string | null;
 }
 
 export interface PendingDocument {
@@ -106,6 +125,8 @@ export interface LegalDocumentStatus {
   /** Versión publicada, si hay. */
   publishedVersion: number | null;
   publishedAt: Date | null;
+  /** Versión anunciada, cuándo empieza y a cuántos se ha avisado. */
+  upcoming: { version: number; effectiveAt: Date; notified: number } | null;
   /** Versión que se publicaría ahora; `null` si no hay cambios. */
   draftVersion: number | null;
   /** Datos del titular que faltan para publicarla. */
@@ -149,6 +170,7 @@ const clean = (v: string | null | undefined) => v?.trim() || null;
 export class LegalUseCases {
   private readonly logger = new Logger(LegalUseCases.name);
   private running = false;
+  private noticing = false;
 
   constructor(
     @Inject(WEDDING_LEGAL_REPOSITORY)
@@ -170,15 +192,27 @@ export class LegalUseCases {
   // ── Leer y aceptar ─────────────────────────────────────────────────────
 
   async read(kind: LegalKind): Promise<LegalDocumentView> {
-    const doc = await this.legal.latestPublished(kind);
+    const [doc, next] = await Promise.all([
+      this.legal.latestPublished(kind),
+      this.legal.upcoming(kind),
+    ]);
     if (!doc?.text || !doc.publishedAt)
       throw new WeddingLegalNotFoundError(kind);
     return {
       kind,
       title: LEGAL_TITLES[kind],
       version: doc.version,
-      publishedAt: doc.publishedAt,
+      publishedAt: doc.effectiveAt ?? doc.publishedAt,
       blocks: legalBlocks(doc.text),
+      next:
+        next?.text && next.effectiveAt
+          ? {
+              version: next.version,
+              effectiveAt: next.effectiveAt,
+              changeNote: next.changeNote,
+              blocks: legalBlocks(next.text),
+            }
+          : null,
     };
   }
 
@@ -193,7 +227,7 @@ export class LegalUseCases {
         kind: d.kind,
         title: LEGAL_TITLES[d.kind],
         version: d.version,
-        publishedAt: d.publishedAt!,
+        publishedAt: d.effectiveAt ?? d.publishedAt!,
       })),
       retentionDays: settings.retentionDays,
     };
@@ -231,20 +265,33 @@ export class LegalUseCases {
       this.legal.listRequests(REQUESTS_SHOWN),
     ]);
     const published = ACCEPTED_KINDS.flatMap(
-      (k) => docs.find((d) => d.kind === k && d.publishedAt)?.id ?? [],
+      (k) => docs.find((d) => d.kind === k && inForce(d, now))?.id ?? [],
     );
     const withDay = weddings
       .map((wedding) => ({ wedding, eraseDay: eraseDayOf(wedding, settings) }))
       .sort((a, b) => (a.eraseDay ?? '9').localeCompare(b.eraseDay ?? '9'));
     return {
       settings,
-      documents: LEGAL_KINDS.map((k) => this.statusOf(k, docs, settings)),
+      documents: await Promise.all(
+        LEGAL_KINDS.map(async (k) => {
+          const status = this.statusOf(k, docs, settings, now);
+          const next = announced(k, docs, now);
+          return {
+            ...status,
+            upcoming: next && {
+              version: next.version,
+              effectiveAt: next.effectiveAt!,
+              notified: await this.legal.noticesSent({ documentId: next.id }),
+            },
+          };
+        }),
+      ),
       acceptances: {
         ...(await this.legal.acceptanceCounts(published)),
         published: published.length > 0,
       },
       dpaVersion:
-        docs.find((d) => d.kind === 'DPA' && d.publishedAt)?.version ?? null,
+        docs.find((d) => d.kind === 'DPA' && inForce(d, now))?.version ?? null,
       agreements,
       toErase: withDay.filter((w) => !w.wedding.deletedAt),
       trash: withDay.filter((w) => w.wedding.deletedAt),
@@ -307,19 +354,46 @@ export class LegalUseCases {
     return this.draft(actor, kind);
   }
 
-  async publish(actor: WeddingActor, kind: LegalKind): Promise<void> {
+  /**
+   * Publica la versión nueva. Un cambio en lo que hay que aceptar se anuncia
+   * por email y empieza a valer un mes después, salvo que corra prisa.
+   */
+  async publish(
+    actor: WeddingActor,
+    kind: LegalKind,
+    input: PublishInput,
+    now = new Date(),
+  ): Promise<void> {
     this.assertManage(actor);
     const [settings, docs] = await Promise.all([
       this.legal.settings(),
       this.legal.documents(),
     ]);
-    const status = this.statusOf(kind, docs, settings);
+    const status = this.statusOf(kind, docs, settings, now);
     if (status.missing.length)
       throw new WeddingInvalidError(
         `Antes de publicar faltan datos: ${status.missing.join(', ')}.`,
       );
     if (status.draftVersion === null)
       throw new WeddingInvalidError('No hay cambios que publicar.');
+    const first = status.publishedVersion === null;
+    const notice = ACCEPTED_KINDS.includes(kind) && !first && !input.now;
+    const changeNote = clean(input.changeNote);
+    if (notice && !changeNote)
+      throw new WeddingInvalidError(
+        'Escribe qué cambia: va en el email que avisa a todos.',
+      );
+    if (notice && announced(kind, docs, now))
+      throw new WeddingInvalidError(
+        'Ya hay una versión anunciada. Espera a que empiece a valer o publica esta para ahora.',
+      );
+    let effectiveAt: Date | null = null;
+    if (notice) {
+      // Con mucha gente los avisos tardan días: todos tienen su mes entero.
+      const { people } = await this.legal.acceptanceCounts([]);
+      const days = NOTICE_DAYS + Math.ceil(people / NOTICES_PER_DAY);
+      effectiveAt = new Date(now.getTime() + days * 86_400_000);
+    }
     const { source } = currentSource(kind, docs);
     await this.legal.publish({
       kind,
@@ -327,7 +401,75 @@ export class LegalUseCases {
       source,
       text: fillLegalText(source, settings).text,
       publishedById: actor.userId,
+      effectiveAt,
+      changeNote: notice ? changeNote : null,
     });
+    // Los de hoy salen ya, sin esperar al repaso: la API puede apagarse antes.
+    if (notice) await this.sendNotices(now, true);
+  }
+
+  /**
+   * Avisa por email de las versiones anunciadas, poco a poco. Cada repaso
+   * sigue donde se quedó el anterior.
+   */
+  async sendNotices(now = new Date(), asked = false): Promise<void> {
+    const hour = localHour(now);
+    if (this.noticing || (!asked && (hour < 9 || hour > 20))) return;
+    this.noticing = true;
+    try {
+      for (const kind of ACCEPTED_KINDS) {
+        const doc = await this.legal.upcoming(kind);
+        if (!doc?.effectiveAt) continue;
+        const today = await this.legal.noticesSent({
+          since: new Date(now.getTime() - 86_400_000),
+        });
+        const left = Math.min(
+          asked ? NOTICES_PER_DAY : NOTICE_BATCH,
+          NOTICES_PER_DAY - today,
+        );
+        if (left <= 0) return;
+        const mail = this.noticeMail(kind, doc, doc.effectiveAt);
+        for (const p of await this.legal.noticeTargets(doc.id, left)) {
+          let sentAt: Date | null = now;
+          try {
+            await this.mailer.send({ to: p.email, ...mail });
+          } catch (e) {
+            sentAt = null;
+            this.logger.warn(`Aviso legal sin enviar: ${String(e)}`);
+          }
+          await this.legal.markNotice(doc.id, p.userId, sentAt);
+        }
+      }
+    } finally {
+      this.noticing = false;
+    }
+  }
+
+  private noticeMail(
+    kind: LegalKind,
+    doc: LegalDocumentRow,
+    effectiveAt: Date,
+  ) {
+    const title =
+      kind === 'PRIVACY'
+        ? 'Cambia la política de privacidad de Unaly'
+        : 'Cambian las condiciones de uso de Unaly';
+    const url = this.webUrl(`/legal/${LEGAL_PATHS[kind]}#version-nueva`);
+    const day = effectiveAt.toLocaleDateString('es-ES', {
+      dateStyle: 'long',
+      timeZone: 'Europe/Madrid',
+    });
+    const intro = `Hola. El ${day} empieza a valer una versión nueva. Esto es lo que cambia:\n\n${doc.changeNote}\n\nPuedes leerla entera ya. Hasta ese día sigue valiendo la de ahora, y al entrar después te pediremos que aceptes la nueva. Si no estás de acuerdo, puedes dejar de usar Unaly y pedirnos una copia de tus datos o que los borremos.`;
+    return {
+      subject: title,
+      html: renderActionEmail({
+        title,
+        intro,
+        cta: 'Leer la versión nueva',
+        url,
+      }),
+      text: `${intro}\n${url}`,
+    };
   }
 
   // ── Acuerdos con fincas y caterings ────────────────────────────────────────
@@ -704,16 +846,21 @@ export class LegalUseCases {
     kind: LegalKind,
     docs: LegalDocumentRow[],
     settings: LegalSettings,
-  ): LegalDocumentStatus {
-    const published = docs.find((d) => d.kind === kind && d.publishedAt);
+    now: Date,
+  ): Omit<LegalDocumentStatus, 'upcoming'> {
+    const mine = docs.filter((d) => d.kind === kind && d.publishedAt);
+    const current = mine.find((d) => inForce(d, now));
     const { source, version } = currentSource(kind, docs);
     const { text, missing } = fillLegalText(source, settings);
-    const changed = !published || published.text !== text;
+    // Se compara con lo último publicado, aunque solo esté anunciado.
+    const changed = !mine.length || mine[0].text !== text;
     return {
       kind,
       title: LEGAL_TITLES[kind],
-      publishedVersion: published?.version ?? null,
-      publishedAt: published?.publishedAt ?? null,
+      publishedVersion: current?.version ?? null,
+      publishedAt: current
+        ? (current.effectiveAt ?? current.publishedAt)
+        : null,
       draftVersion: changed ? version : null,
       missing: changed ? missing : [],
       mustAccept: ACCEPTED_KINDS.includes(kind),
@@ -801,4 +948,14 @@ function currentSource(
   if (published)
     return { source: published.source, version: published.version + 1 };
   return { source: DEFAULT_LEGAL_TEXTS[kind], version: 1 };
+}
+
+/** La última publicada, si aún no ha empezado a valer. */
+function announced(
+  kind: LegalKind,
+  docs: LegalDocumentRow[],
+  now: Date,
+): LegalDocumentRow | null {
+  const last = docs.find((d) => d.kind === kind && d.publishedAt);
+  return last && !inForce(last, now) ? last : null;
 }

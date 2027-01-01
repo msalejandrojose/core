@@ -243,17 +243,18 @@ export class FilesController {
   }
 
   @Get(':id/view')
-  @Public()
   @ApiOperation({
     summary:
       'Visualiza el binario de un fichero inline (imagen/vídeo/doc) proxeado por ' +
-      'la API, sin exponer la ruta del bucket. Soporta HTTP Range.',
+      'la API, con sesión. Para <img>/<video>, usar `view-url`. Soporta HTTP Range.',
   })
   async viewById(
+    @CurrentUser() user: AccessTokenPayload,
     @Param('id') id: string,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
+    await this.assertAccess(user, id, 'READ');
     const { file, buffer } = await this.downloadFile.execute(id);
     this.streamInline(req, res, file, buffer);
   }

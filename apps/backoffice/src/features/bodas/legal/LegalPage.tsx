@@ -31,6 +31,7 @@ import {
   SettingsDialog,
 } from './dialogs';
 import { canManageLegal } from './model';
+import { ErasurePanel } from './ErasurePanel';
 import { RequestsPanel } from './RequestsPanel';
 
 const th =
@@ -104,6 +105,7 @@ export function LegalPage() {
             <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
               <TrashPanel trash={data.trash} />
               <RequestsPanel requests={data.requests} />
+              <ErasurePanel />
             </div>
           </div>
           {editing && (
@@ -121,7 +123,13 @@ export function LegalPage() {
 // ── Textos ───────────────────────────────────────────────────────────────
 
 function documentState(d: LegalDocumentStatus): { label: string; tone: Tone } {
-  if (d.draftVersion === null) return { label: 'Publicada', tone: 'green' };
+  if (d.draftVersion === null)
+    return d.upcoming
+      ? {
+          label: `Vale desde el ${formatDay(d.upcoming.effectiveAt)}`,
+          tone: 'blue',
+        }
+      : { label: 'Publicada', tone: 'green' };
   if (d.missing.length) return { label: 'Faltan datos', tone: 'amber' };
   return d.publishedVersion === null
     ? { label: 'Borrador', tone: 'amber' }
@@ -138,8 +146,9 @@ function DocumentsPanel({ documents }: { documents: LegalDocumentStatus[] }) {
     >
       <p className="text-muted-foreground -mt-2 px-6 text-[13px]">
         Los textos de partida son borradores: pide a un abogado que los revise
-        antes de publicarlos. Al publicar una versión nueva de condiciones o privacidad, todos la
-        aceptan en su siguiente acceso.
+        antes de publicarlos. Un cambio en las condiciones o la privacidad se
+        avisa por email un mes antes, y todos lo aceptan al entrar cuando
+        empieza a valer.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-sm">
@@ -171,10 +180,24 @@ function DocumentsPanel({ documents }: { documents: LegalDocumentStatus[] }) {
                     )}
                   </td>
                   <td className={td}>
-                    {versionName(d.draftVersion ?? d.publishedVersion ?? 1)}
+                    {versionName(
+                      d.draftVersion ??
+                        d.upcoming?.version ??
+                        d.publishedVersion ??
+                        1,
+                    )}
                   </td>
                   <td className={td}>
                     <Pill tone={state.tone}>{state.label}</Pill>
+                    {d.upcoming && (
+                      <div className="text-muted-foreground mt-1 text-xs">
+                        {d.upcoming.notified}{' '}
+                        {d.upcoming.notified === 1
+                          ? 'persona avisada'
+                          : 'personas avisadas'}{' '}
+                        por email
+                      </div>
+                    )}
                   </td>
                   <td className={cn(td, 'text-body')}>
                     {d.mustAccept

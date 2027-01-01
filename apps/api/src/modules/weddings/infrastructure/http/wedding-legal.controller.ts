@@ -27,6 +27,7 @@ import { type AccessTokenPayload } from '../../../iam/application/ports/token-is
 import { Auth } from '../../../iam/infrastructure/http/decorators/auth.decorator';
 import { CurrentUser } from '../../../iam/infrastructure/http/decorators/current-user.decorator';
 import { Public } from '../../../iam/infrastructure/http/decorators/public.decorator';
+import { ErasureUseCases } from '../../application/use-cases/erasure.use-cases';
 import { LegalUseCases } from '../../application/use-cases/legal.use-cases';
 import { WeddingActorResolver } from '../../application/use-cases/wedding-actor.resolver';
 import { LEGAL_KINDS, type LegalKind } from '../../domain/services/legal';
@@ -43,12 +44,18 @@ import {
   LegalGateDto,
   LegalOverviewDto,
   LegalSettingsDto,
+  PublishLegalDto,
   ResolveDataRequestDto,
   SaveLegalDraftDto,
   SignAgreementDto,
   TrashWeddingDto,
   WeddingExportDto,
 } from './dto/legal.dto';
+import {
+  ErasableVenueDto,
+  PersonEmailDto,
+  PersonRecordDto,
+} from './dto/erasure.dto';
 import { ViewUrlDto } from './dto/planning.dto';
 import { parseDateOnly } from './dto/venues.dto';
 
@@ -65,6 +72,7 @@ const ApiKind = () => ApiParam({ name: 'kind', enum: LEGAL_KINDS });
 export class WeddingLegalController {
   constructor(
     private readonly legal: LegalUseCases,
+    private readonly erasure: ErasureUseCases,
     private readonly actors: WeddingActorResolver,
   ) {}
 
@@ -151,14 +159,18 @@ export class WeddingLegalController {
   @ApiKind()
   @ApiOperation({
     summary:
-      'Publicar la versión nueva. Condiciones y privacidad se vuelven a aceptar.',
+      'Publicar la versión nueva. En condiciones y privacidad se avisa por email y empieza a valer un mes después.',
   })
   @ApiNoContentResponse()
   async publish(
     @CurrentUser() user: AccessTokenPayload,
     @Param('kind', KindPipe) kind: LegalKind,
+    @Body() dto: PublishLegalDto,
   ): Promise<void> {
-    await this.legal.publish(await this.actor(user), kind);
+    await this.legal.publish(await this.actor(user), kind, {
+      now: dto.now ?? false,
+      changeNote: dto.changeNote ?? null,
+    });
   }
 
   // ── Acuerdos con fincas y caterings ────────────────────────────────────────
@@ -252,6 +264,58 @@ export class WeddingLegalController {
     await this.legal.destroy(await this.actor(user), id);
   }
 
+  // ── Borrar lo que no va con una boda ───────────────────────────────────
+
+  @Post('wedding-legal/people/search')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Lo que se guarda de un email: contactos de la web y cuenta',
+  })
+  @ApiOkResponse({ type: PersonRecordDto })
+  async findPerson(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() dto: PersonEmailDto,
+  ): Promise<PersonRecordDto> {
+    return PersonRecordDto.from(
+      await this.erasure.findPerson(await this.actor(user), dto.email),
+    );
+  }
+
+  @Post('wedding-legal/people/erase')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Borrar los contactos y la cuenta de ese email (sin vuelta atrás)',
+  })
+  @ApiNoContentResponse()
+  async erasePerson(
+    @CurrentUser() user: AccessTokenPayload,
+    @Body() dto: PersonEmailDto,
+  ): Promise<void> {
+    await this.erasure.erasePerson(await this.actor(user), dto.email);
+  }
+
+  @Get('wedding-legal/venues')
+  @ApiOperation({ summary: 'Fincas que se pueden borrar' })
+  @ApiOkResponse({ type: [ErasableVenueDto] })
+  async erasableVenues(
+    @CurrentUser() user: AccessTokenPayload,
+  ): Promise<ErasableVenueDto[]> {
+    return this.erasure.venues(await this.actor(user));
+  }
+
+  @Delete('wedding-legal/venues/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Borrar una finca y las cuentas de su equipo (sin vuelta atrás)',
+  })
+  @ApiNoContentResponse()
+  async eraseVenue(
+    @CurrentUser() user: AccessTokenPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.erasure.eraseVenue(await this.actor(user), id);
+  }
+
   // ── Peticiones de datos ────────────────────────────────────────────────
 
   @Get('wedding-legal/guests')
@@ -292,8 +356,9 @@ export class WeddingLegalController {
     @CurrentUser() user: AccessTokenPayload,
     @Body() dto: CoupleDataRequestDto,
   ): Promise<DataRequestSentDto> {
+    // También quien no acepta las condiciones puede pedir sus datos.
     const { dueDate } = await this.legal.requestFromCouple(
-      await this.actor(user),
+      await this.actors.resolve(user.sub, { allowPending: true }),
       { kind: dto.kind, message: dto.message ?? null },
     );
     return { dueDate: dueDate.toISOString().slice(0, 10) };

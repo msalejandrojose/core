@@ -30,6 +30,8 @@ export interface Guest {
   diet: GuestDiet | null;
   isPregnant: boolean;
   severeAllergy: boolean;
+  /** Apuntado por otra persona y sin confirmar por el invitado. */
+  healthNotedAt: Date | null;
   needsBus: boolean;
   notes: string | null;
   allergens: AllergenRef[];
@@ -90,6 +92,8 @@ export interface GuestData {
   diet: GuestDiet | null;
   isPregnant: boolean;
   severeAllergy: boolean;
+  /** Sin él, se entiende que lo dice el propio invitado. */
+  healthNotedAt?: Date | null;
   needsBus: boolean;
   notes: string | null;
   allergenIds: string[];
@@ -107,6 +111,8 @@ export interface GuestSummary {
   babies: number;
   needsBus: number;
   withDiet: number;
+  /** De esos, los apuntados por otra persona que no lo han confirmado. */
+  dietToConfirm: number;
   groupsInvited: number;
   groupsOpened: number;
   groupsResponded: number;
@@ -169,6 +175,11 @@ export interface WeddingGuestRepositoryPort {
   recordDetailsSent(groupId: string): Promise<void>;
   /** Marca como abiertas las invitaciones enviadas del grupo (visitó su enlace). */
   markOpened(groupId: string): Promise<void>;
+  /**
+   * El grupo confirma lo que otros apuntaron de sus alergias y dietas. `false`
+   * si ha cambiado desde la versión que vieron.
+   */
+  confirmHealth(groupId: string, version: string): Promise<boolean>;
   /**
    * Guarda la respuesta del grupo en una transacción: respuestas por persona,
    * acompañantes y nota. Los acompañantes que siguen conservan su menú, su
